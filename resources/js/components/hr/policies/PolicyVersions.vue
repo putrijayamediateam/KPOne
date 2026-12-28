@@ -1,5 +1,7 @@
 <script setup lang="ts">
-/** Earlier saved settings, newest first: what they were at the left, who saved them at the right. */
+import { HR_LINK } from '@/lib/hr-ui';
+
+/** Earlier saved settings, folded until asked for, newest first: what they were at the left, who saved them at the right. */
 defineProps<{
     title: string;
     rows: { id: string | number; text: string; by?: string | null }[];
@@ -7,10 +9,13 @@ defineProps<{
 </script>
 
 <template>
-    <div v-if="rows.length > 0">
-        <h3 class="border-t border-border/60 py-2 text-[13px] font-semibold">
-            {{ title }}
-        </h3>
+    <details v-if="rows.length > 0">
+        <summary
+            :class="HR_LINK.blue"
+            class="w-fit list-none [&::-webkit-details-marker]:hidden"
+        >
+            {{ title }} ({{ rows.length }})
+        </summary>
         <ul class="text-[13px]">
             <li
                 v-for="row in rows"
@@ -23,5 +28,5 @@ defineProps<{
                 >
             </li>
         </ul>
-    </div>
+    </details>
 </template>

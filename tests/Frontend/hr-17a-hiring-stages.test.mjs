@@ -90,7 +90,7 @@ test('HR records the phone call with the checklist, a 1 to 5 rating and pass or 
         template('hr').indexOf('data-test="screening-form"') <
             template('hr').indexOf('id="application-details-title"'),
     );
-    assert.match(template('hr'), /KPJaya\s+ships\s+none\./);
+    assert.match(template('hr'), /One question per line, up to 15\./);
     assert.match(source.hr, /'\/hr\/applications\/checklist'/);
     assert.match(
         source.hr,

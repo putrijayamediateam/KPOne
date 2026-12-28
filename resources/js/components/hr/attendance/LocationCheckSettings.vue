@@ -39,7 +39,7 @@ const turnOff = () => {
 <template>
     <PolicyCard
         title="Location check at clock-in"
-        sub="On at one branch at a time. A press there keeps only inside, outside or not available, with how accurate the reading was. Nobody's location is stored, and a refusal never stops a clock-in."
+        sub="One branch at a time. Nobody's location is stored, and it never stops a clock-in."
         data-test="location-check-settings"
     >
         <PolicyTable
@@ -62,20 +62,21 @@ const turnOff = () => {
                     />
                 </td>
                 <td>
-                    <button
+                    <Button
                         type="button"
-                        :class="HR_ROW.blue"
+                        variant="outline"
+                        :class="HR_ROW"
                         :aria-label="`Change ${b.name}`"
                         @click="change(b.id)"
                     >
                         Change
-                    </button>
+                    </Button>
                 </td>
             </tr>
         </PolicyTable>
         <p :class="HR_NOTE">
             Synthetic data only until the PDPA review. The consent text is a
-            draft for that review with the Data Protection Officer.
+            draft.
         </p>
         <HrFormDialog
             v-model:open="open"

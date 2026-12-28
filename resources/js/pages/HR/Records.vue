@@ -210,8 +210,8 @@ const pillBadge =
                 :message="errors.records"
             />
             <PolicyCard
-                title="Documents and checklist settings"
-                :sub="`How long documents are kept: days after the person's last employment period ends. KPJaya ships no number; until you enter one, documents of that type are kept. The files of anyone with no ended employment period are always kept. A first or shorter retention starts after ${records.settings.graceDays} days, so a mistake can be undone.`"
+                title="How long documents are kept"
+                sub="Counted from the day the person's employment ends."
             >
                 <PolicyTable
                     caption="How long documents are kept"
@@ -237,14 +237,15 @@ const pillBadge =
                             >
                         </td>
                         <td>
-                            <button
+                            <Button
                                 type="button"
-                                :class="HR_ROW.blue"
+                                variant="outline"
+                                :class="HR_ROW"
                                 :aria-label="`Change how long ${r.label} is kept`"
                                 @click="editRetention(r)"
                             >
                                 Change
-                            </button>
+                            </Button>
                         </td>
                     </tr>
                 </PolicyTable>
@@ -254,7 +255,6 @@ const pillBadge =
                     v-for="list in CHECKLISTS"
                     :key="list.value"
                     :title="list.label"
-                    sub="Checklist items"
                     :data-test="`checklist-${list.value}`"
                 >
                     <p
@@ -279,14 +279,15 @@ const pillBadge =
                                 >
                             </th>
                             <td>
-                                <button
+                                <Button
                                     type="button"
-                                    :class="HR_ROW.blue"
+                                    variant="outline"
+                                    :class="HR_ROW"
                                     :aria-label="`Archive ${item.label}`"
                                     @click="archiveItem(item)"
                                 >
                                     Archive
-                                </button>
+                                </Button>
                             </td>
                         </tr>
                     </PolicyTable>
@@ -305,7 +306,7 @@ const pillBadge =
         <HrFormDialog
             :open="retentionEdit !== null"
             title="Change how long it is kept"
-            description="Days after the person's last employment period ends. Leave it empty to keep these documents."
+            :description="`Days after the person's last employment period ends; files of current staff are always kept. Leave it empty to keep these documents. A first or shorter period starts after ${records.settings?.graceDays} days, so a mistake can be undone.`"
             :hero="{
                 label: 'Document',
                 value: retentionEdit?.label,

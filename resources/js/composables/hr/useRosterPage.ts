@@ -727,7 +727,8 @@ export function useRosterPage(props: RosterProps) {
             });
     };
     // One session at a time in a pop-up; every opening starts from what is saved.
-    const minimumSession = ref<{ value: string; label: string } | null>(null);
+    // Every session is changed in one pop-up (owner pick 1A, 28 Dec 2026).
+    const minimumsOpen = ref(false);
     const resetMinimums = () => {
         minimumForm.values = JSON.parse(
             JSON.stringify(props.roster.minimums?.values ?? {}),
@@ -735,21 +736,16 @@ export function useRosterPage(props: RosterProps) {
         minimumForm.plan_stations =
             props.roster.minimums?.planStations ?? false;
     };
-    const editMinimum = (session: { value: string; label: string }) => {
+    const editMinimums = () => {
         resetMinimums();
-        minimumSession.value = session;
+        minimumsOpen.value = true;
     };
-    const closeMinimum = () => (minimumSession.value = null);
+    const closeMinimums = () => (minimumsOpen.value = false);
     const togglePlanStations = () => {
         resetMinimums();
         minimumForm.plan_stations = !minimumForm.plan_stations;
         saveMinimums();
     };
-    const minimumsEmpty = computed(() =>
-        Object.values(props.roster.minimums?.values ?? {}).every((roles) =>
-            Object.values(roles).every((n) => n === 0),
-        ),
-    );
     // HR-2a: "On leave" only, never the leave type or reason.
     const onLeave = (date: string) =>
         (planner.value?.rows ?? [])
@@ -815,10 +811,9 @@ export function useRosterPage(props: RosterProps) {
         timeText,
         minimumForm,
         saveMinimums,
-        minimumsEmpty,
-        minimumSession,
-        editMinimum,
-        closeMinimum,
+        minimumsOpen,
+        editMinimums,
+        closeMinimums,
         togglePlanStations,
         onLeave,
         minimumError,

@@ -60,11 +60,9 @@ test('the planner shows a worded chip in warning tone and a side panel that says
 
 test('rules: KPJaya ships no number, the form only suggests, each limit can be left empty, and each pop-up saves its own rule', () => {
     const rules = template('rules');
-    assert.match(
-        rules,
-        /KPJaya ships no number: the form suggests\s+values, and nothing counts until you save\./,
-    );
-    assert.match(rules, /A gap of 15 minutes\s+or more is shown\./);
+    assert.match(rules, /is a suggestion until you\s+save\./);
+    assert.match(rules, /are suggestions until you\s+save\./);
+    assert.match(rules, /A gap of 15 minutes\s+or\s+more\s+is\s+shown\./);
     assert.match(rules, /approved leave counts as a day\s+off\./);
 
     for (const id of ['coverage-min', 'work-days', 'work-rest', 'work-week']) {

@@ -41,6 +41,13 @@ const open = defineModel<boolean>('open', { required: true });
                     }}</DialogDescription
                 >
                 <slot />
+                <!-- Rare actions on the same record (owner, 28 Dec 2026: one button per table row). -->
+                <div
+                    v-if="$slots.more"
+                    class="flex flex-wrap items-center justify-between gap-x-5 border-t border-border/60 pt-2"
+                >
+                    <slot name="more" />
+                </div>
             </div>
             <div class="confirm-actions shrink-0">
                 <slot name="foot" />

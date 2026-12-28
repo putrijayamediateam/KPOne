@@ -63,9 +63,9 @@ test('void is destructive with a reason; given and retire confirm; only allowed 
     assert.match(script('page'), /\.filter\(\(w\) => w\.refusal === null\)/);
 });
 
-test('templates list the fields KPJaya fills and say KPJaya ships no wording', () => {
+test('templates list the fields KPJaya fills and say an adviser approves each one', () => {
     const page = template('page');
-    assert.match(page, /KPJaya ships no letter wording\./);
+    assert.match(page, /adviser approve each template before real use\./);
     assert.match(page, /Fields KPJaya fills: \{\{ fields \}\}/);
     assert.match(page, /\{details\} is only for warning and show-cause/);
 });

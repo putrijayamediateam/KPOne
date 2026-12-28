@@ -33,11 +33,8 @@ test('Plan stations is a switch saved with the minimums, a warning only', () => 
     assert.match(page, /data-test="plan-stations"/);
     assert.match(
         page,
-        /:aria-checked="roster\.minimums\.planStations"[\s\S]{0,160}@click="togglePlanStations"/,
+        /<Switch\s+:model-value="roster\.minimums\.planStations"[\s\S]{0,260}@update:model-value="togglePlanStations"/,
     );
-    assert.match(
-        page,
-        /A\s+warning\s+only:\s+weeks\s+can\s+still\s+be\s+sent\s+and\s+approved\./,
-    );
+    assert.match(page, /They never\s+block\s+approval\./);
     assert.match(composable, /plan_stations: data\.plan_stations/);
 });

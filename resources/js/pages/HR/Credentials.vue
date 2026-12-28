@@ -32,7 +32,7 @@ import type {
     CredentialsPageProps,
     Waiting,
 } from '@/composables/hr/useCredentialsPage';
-import { dots, HR_ROW } from '@/lib/hr-ui';
+import { dots, HR_LINK, HR_ROW } from '@/lib/hr-ui';
 
 const props = defineProps<CredentialsPageProps>();
 
@@ -169,8 +169,9 @@ const railStatus = computed(() =>
                 <PolicyTable
                     v-else
                     caption="Credential types"
-                    :heads="['Type', 'Rule', '']"
-                    :widths="['w-[26%]', '', 'w-[17rem] max-sm:w-28']"
+                    stack
+                    :heads="['Type', 'Rule', 'Who needs it', '']"
+                    :widths="['w-[32%]', '', '', 'w-36']"
                 >
                     <tr
                         v-for="t in policies.types"
@@ -195,38 +196,30 @@ const railStatus = computed(() =>
                                       : t.expires
                                         ? `Expires · warn from ${t.warnFromDays} days`
                                         : 'Does not expire'
-                            }}<span
-                                class="block text-[12.5px] text-muted-foreground"
-                                >{{ roleList(t.roles) }}</span
-                            >
+                            }}
                         </td>
+                        <td>{{ roleList(t.roles) }}</td>
                         <td>
-                            <button
+                            <Button
+                                v-if="t.isActive"
                                 type="button"
-                                :class="HR_ROW.blue"
+                                variant="outline"
+                                :class="HR_ROW"
+                                :aria-label="`Change ${t.name}`"
+                                @click="startEdit(t)"
+                            >
+                                Change
+                            </Button>
+                            <Button
+                                v-else
+                                type="button"
+                                variant="outline"
+                                :class="HR_ROW"
                                 :aria-label="`Saved versions of ${t.name}`"
                                 @click="showVersions(t)"
                             >
-                                Saved versions ({{ t.versions.length }})
-                            </button>
-                            <template v-if="t.isActive">
-                                <button
-                                    type="button"
-                                    :class="HR_ROW.blue"
-                                    :aria-label="`Change ${t.name}`"
-                                    @click="startEdit(t)"
-                                >
-                                    Change
-                                </button>
-                                <button
-                                    type="button"
-                                    :class="HR_ROW.red"
-                                    :aria-label="`Archive ${t.name}`"
-                                    @click="archiving = t"
-                                >
-                                    Archive
-                                </button>
-                            </template>
+                                Versions ({{ t.versions.length }})
+                            </Button>
                         </td>
                     </tr>
                 </PolicyTable>
@@ -471,6 +464,28 @@ const railStatus = computed(() =>
                     </label>
                 </fieldset>
             </form>
+            <template v-if="edit.type" #more>
+                <button
+                    type="button"
+                    :class="HR_LINK.blue"
+                    @click="
+                        showVersions(edit.type);
+                        edit.open = false;
+                    "
+                >
+                    Saved versions ({{ edit.type.versions.length }})
+                </button>
+                <button
+                    type="button"
+                    :class="HR_LINK.red"
+                    @click="
+                        archiving = edit.type;
+                        edit.open = false;
+                    "
+                >
+                    Archive this type
+                </button>
+            </template>
             <template #foot>
                 <Button
                     type="button"

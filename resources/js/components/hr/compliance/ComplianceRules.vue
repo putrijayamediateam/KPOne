@@ -1,16 +1,16 @@
 <script setup lang="ts">
-// HR-5b rules (HR-PLAN 12.3 rule 7), shown under Minimum staffing to Director and HR Manager. KPJaya ships no number:
+// HR-5b rules (HR-PLAN 12.3 rule 7), two rows of the Minimum staffing list for Director and HR Manager. KPJaya ships no number:
 // the form only suggests values, and nothing counts until a manager saves. Every save is a new version.
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
-import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
-import PolicyRows from '@/components/hr/policies/PolicyRows.vue';
+import PolicyLine from '@/components/hr/policies/PolicyLine.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ErrorState } from '@/components/ui/state';
+import { dots, HR_ROW } from '@/lib/hr-ui';
 
 export type ComplianceSettings = {
     suggested: {
@@ -97,47 +97,60 @@ const edit = (part: 'cover' | 'work') => {
     fill(props.settings);
     open.value = part;
 };
-const versionLine = (version: number) =>
-    version === 0 ? 'Not set yet.' : `Version ${version} in force.`;
 const clock = (time: string) =>
     new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
         hour: 'numeric',
         minute: '2-digit',
     });
-const coverRows = computed(() => {
+// Days that follow each other with the same hours are one part: "Mon to Fri 8:00 AM to 10:00 PM".
+const coverLine = computed(() => {
     const { hours, minDoctors, version } = props.settings.coverage;
 
-    return version === 0
-        ? []
-        : [
-              ...days.map(([day, label]) => ({
-                  label,
-                  value: hours[day]?.open
-                      ? `${clock(hours[day].open)} to ${clock(hours[day].close)}`
-                      : 'Closed',
-              })),
-              {
-                  label: 'Resident doctors on duty, at least',
-                  value: minDoctors || 'Off',
-              },
-          ];
+    if (version === 0) {
+        return 'Not set yet';
+    }
+
+    const runs: { from: string; to: string; text: string }[] = [];
+
+    for (const [day, label] of days) {
+        const text = hours[day]?.open
+            ? `${clock(hours[day].open)} to ${clock(hours[day].close)}`
+            : 'closed';
+        const last = runs.at(-1);
+
+        if (last?.text === text) {
+            last.to = label.slice(0, 3);
+        } else {
+            runs.push({ from: label.slice(0, 3), to: label.slice(0, 3), text });
+        }
+    }
+
+    return dots(
+        ...(runs.length === 1
+            ? [`Every day, ${runs[0].text}`]
+            : runs.map(
+                  (r) =>
+                      `${r.from === r.to ? r.from : `${r.from} to ${r.to}`} ${r.text}`,
+              )),
+        minDoctors
+            ? `at least ${minDoctors} ${minDoctors === 1 ? 'doctor' : 'doctors'} on duty`
+            : 'doctor cover off',
+    );
 });
-const workRows = computed(() => {
+const workLine = computed(() => {
     const w = props.settings.workHours;
 
     return w.version === 0
-        ? []
-        : [
-              { label: 'Most days in a row', value: w.maxDaysInRow ?? 'Off' },
-              {
-                  label: 'Least rest between shifts (hours)',
-                  value: w.minRestHours ?? 'Off',
-              },
-              {
-                  label: 'Most planned hours a week',
-                  value: w.maxWeekHours ?? 'Off',
-              },
-          ];
+        ? 'Not set yet'
+        : `All branches: ${
+              [
+                  w.maxDaysInRow && `${w.maxDaysInRow} days in a row`,
+                  w.minRestHours && `${w.minRestHours} hours rest`,
+                  w.maxWeekHours && `${w.maxWeekHours} hours a week`,
+              ]
+                  .filter(Boolean)
+                  .join(', ') || 'off'
+          }`;
 });
 
 const saveCover = () => {
@@ -182,48 +195,32 @@ const saveWork = () => {
 </script>
 
 <template>
-    <PolicyCard
-        title="Compliance rules"
-        sub="Warnings on the planner only; they never stop saving, sending or approving a roster. KPJaya ships no number: the form suggests values, and nothing counts until you save. Confirm the limits with your HR adviser."
+    <ErrorState
+        v-if="errors.compliance && !open"
+        :message="errors.compliance"
+    />
+    <PolicyLine
+        title="Opening hours"
+        :value="coverLine"
         data-test="compliance-rules"
     >
-        <ErrorState
-            v-if="errors.compliance && !open"
-            :message="errors.compliance"
-        />
-    </PolicyCard>
-    <div class="grid items-start gap-4 lg:grid-cols-2">
-        <PolicyCard
-            :title="`Opening hours and doctor cover · ${branch.name}`"
-            :sub="`${versionLine(settings.coverage.version)} Leave both times empty for a closed day. A gap of 15 minutes or more is shown.`"
+        <Button
+            variant="outline"
+            :class="HR_ROW"
+            aria-label="Change opening hours and doctor cover"
+            @click="edit('cover')"
+            >Change</Button
         >
-            <template #actions
-                ><Button
-                    variant="outline"
-                    class="min-h-11 sm:min-h-9"
-                    aria-label="Change opening hours and doctor cover"
-                    @click="edit('cover')"
-                    >Change</Button
-                ></template
-            >
-            <PolicyRows :rows="coverRows" />
-        </PolicyCard>
-        <PolicyCard
-            title="Work-hour limits · all branches"
-            :sub="`${versionLine(settings.workHours.version)} Counted across every branch; approved leave counts as a day off. Leave a box empty to turn that warning off.`"
+    </PolicyLine>
+    <PolicyLine title="Work-hour limits" :value="workLine">
+        <Button
+            variant="outline"
+            :class="HR_ROW"
+            aria-label="Change work-hour limits"
+            @click="edit('work')"
+            >Change</Button
         >
-            <template #actions
-                ><Button
-                    variant="outline"
-                    class="min-h-11 sm:min-h-9"
-                    aria-label="Change work-hour limits"
-                    @click="edit('work')"
-                    >Change</Button
-                ></template
-            >
-            <PolicyRows :rows="workRows" />
-        </PolicyCard>
-    </div>
+    </PolicyLine>
     <HrFormDialog
         :open="open === 'cover'"
         title="Change opening hours and doctor cover"
@@ -243,7 +240,11 @@ const saveWork = () => {
             @submit.prevent="saveCover"
         >
             <p class="text-xs text-muted-foreground">
-                Leave both times empty for a closed day.
+                Leave both times empty for a closed day. A gap of 15 minutes or
+                more is shown.<template v-if="settings.coverage.version === 0"
+                    >&nbsp;The number of doctors is a suggestion until you
+                    save.</template
+                >
             </p>
             <div
                 class="grid grid-cols-2 gap-2 text-xs text-muted-foreground sm:grid-cols-[7.5rem_1fr_1fr]"
@@ -258,24 +259,31 @@ const saveWork = () => {
                 :key="d"
                 class="grid grid-cols-2 items-center gap-2 sm:grid-cols-[7.5rem_1fr_1fr]"
             >
-                <span
-                    class="col-span-2 text-sm font-medium sm:col-span-1 sm:font-normal"
-                    >{{ label }}</span
-                >
-                <Input
-                    v-model="cover.hours[d].open"
-                    type="time"
-                    class="max-lg:h-11"
-                    :aria-label="`${label} opens`"
-                    :aria-invalid="errors[`hours.${d}`] ? 'true' : undefined"
-                />
-                <Input
-                    v-model="cover.hours[d].close"
-                    type="time"
-                    class="max-lg:h-11"
-                    :aria-label="`${label} closes`"
-                    :aria-invalid="errors[`hours.${d}`] ? 'true' : undefined"
-                />
+                <span class="col-span-2 text-sm font-normal sm:col-span-1">{{
+                    label
+                }}</span>
+                <div>
+                    <Input
+                        v-model="cover.hours[d].open"
+                        type="time"
+                        class="max-lg:h-11"
+                        :aria-label="`${label} opens`"
+                        :aria-invalid="
+                            errors[`hours.${d}`] ? 'true' : undefined
+                        "
+                    />
+                </div>
+                <div>
+                    <Input
+                        v-model="cover.hours[d].close"
+                        type="time"
+                        class="max-lg:h-11"
+                        :aria-label="`${label} closes`"
+                        :aria-invalid="
+                            errors[`hours.${d}`] ? 'true' : undefined
+                        "
+                    />
+                </div>
                 <InputError
                     v-if="errors[`hours.${d}`]"
                     class="col-span-2 sm:col-span-3"
@@ -322,7 +330,6 @@ const saveWork = () => {
         :hero="{
             label: 'Work-hour limits',
             value: 'All branches',
-            detail: 'Approved leave counts as a day off',
         }"
         width="sm:max-w-[480px]"
         @update:open="(v) => !v && (open = null)"
@@ -335,7 +342,12 @@ const saveWork = () => {
             @submit.prevent="saveWork"
         >
             <p class="text-xs text-muted-foreground">
-                Leave a box empty to turn that warning off.
+                Counted across every branch; approved leave counts as a day off.
+                Leave a box empty to turn that warning off.<template
+                    v-if="settings.workHours.version === 0"
+                    >&nbsp;These numbers are suggestions until you
+                    save.</template
+                >
             </p>
             <div class="grid gap-1.5">
                 <Label for="work-days">Most days in a row</Label>

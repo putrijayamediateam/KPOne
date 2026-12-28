@@ -1524,15 +1524,13 @@ const clockFacts = computed(() => {
             aria-label="Attendance settings"
             class="flex flex-col gap-4"
         >
-            <PolicyCard title="Attendance settings">
-                <PolicyTabs
-                    v-model="settingsSection"
-                    :options="settingsSections"
-                    label="Attendance settings"
-                    remember="hr-attendance-settings"
-                    data-test="settings-sections"
-                />
-            </PolicyCard>
+            <PolicyTabs
+                v-model="settingsSection"
+                :options="settingsSections"
+                label="Attendance settings"
+                remember="hr-attendance-settings"
+                data-test="settings-sections"
+            />
             <PolicyCard
                 v-if="settingsSection === 'attendance'"
                 title="Attendance"

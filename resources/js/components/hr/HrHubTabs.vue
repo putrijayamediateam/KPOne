@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Settings } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
@@ -301,7 +300,8 @@ const locumTabs = computed<Tab[]>(() => {
     ].filter((tab) => holds(tab.any));
 });
 
-// HR Policies: the settings tab of each page, grouped as the HR menus are (owner, 28 Dec 2026).
+// HR Policies: the settings tab of each page, grouped as the HR menus are (owner, 28 Dec 2026). It opens
+// from Settings in the side panel (App\Domain\Access\ShellMenu lists the same parts and permissions).
 const POLICIES: Pill[] = (
     [
         [
@@ -413,18 +413,6 @@ const policies = computed(() =>
         tabs: pill.tabs.filter((tab) => holds(tab.any)),
     })).filter((pill) => pill.tabs.length > 0),
 );
-// The button opens the group this page belongs to.
-const policiesHref = computed(() => {
-    const group = props.hub === 'notices' ? 'conduct' : props.hub;
-
-    return props.hub === 'policies' || own.value
-        ? null
-        : ((
-              policies.value.find((pill) => pill.key === group) ??
-              policies.value[0]
-          )?.tabs[0].href ?? null);
-});
-
 const own = computed(
     () =>
         props.hub !== 'policies' &&
@@ -561,7 +549,7 @@ onBeforeUnmount(() => {
     <!-- w-full: under the page title on its own line, never beside it. -->
     <div class="flex w-full min-w-0 flex-col gap-2 pt-1">
         <div
-            v-if="menu.pills.length > 1 || policiesHref"
+            v-if="menu.pills.length > 1"
             class="flex w-full min-w-0 flex-wrap items-center gap-2"
         >
             <nav
@@ -593,14 +581,6 @@ onBeforeUnmount(() => {
                     >{{ pill.label }}</Link
                 >
             </nav>
-            <Link
-                v-if="policiesHref"
-                :href="policiesHref"
-                class="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-[13px] font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                data-testid="hr-policies"
-            >
-                <Settings class="size-4" aria-hidden="true" />HR Policies
-            </Link>
         </div>
         <nav
             v-if="chosen && chosen.tabs.length > 1"

@@ -887,7 +887,6 @@ export function useLeavePage(props: LeavePageProps) {
     };
     const flagValue = (key: string) =>
         (typeForm as unknown as Record<string, boolean>)[key];
-    const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
 
     // ---- Settings: entitlements ----
     const balanceTypes = computed(
@@ -1118,7 +1117,15 @@ export function useLeavePage(props: LeavePageProps) {
                     },
                 },
             );
-    const decideEntry = (entry: Entry, decision: 'confirm' | 'reject') =>
+    const decideEntry = (
+        entry: Entry,
+        decision: 'confirm' | 'reject',
+        done: {
+            onSuccess?: () => void;
+            onError?: (errors: Record<string, string>) => void;
+            onFinish?: () => void;
+        } = {},
+    ) =>
         router.post(
             `/hr/leave/${entry.kind === 'opening' ? 'openings' : 'adjustments'}/${entry.publicId}/${decision}`,
             {
@@ -1126,7 +1133,7 @@ export function useLeavePage(props: LeavePageProps) {
                 year: props.leave.year,
                 idempotency_key: crypto.randomUUID(),
             },
-            { preserveScroll: true },
+            { preserveScroll: true, ...done },
         );
     const entryTone = {
         pending: 'warning',
@@ -1229,7 +1236,6 @@ export function useLeavePage(props: LeavePageProps) {
         flags,
         setFlag,
         flagValue,
-        yesNo,
         balanceTypes,
         entitlementValues,
         resetEntitlements,

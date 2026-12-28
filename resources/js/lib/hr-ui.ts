@@ -86,13 +86,14 @@ export const SHIFT_NEED =
     'inline-flex cursor-pointer items-center gap-0.5 rounded-full bg-warning-wash px-2 py-0.5 text-[12px] font-semibold text-warning hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
 // ---- HR Policies (owner, 28 Dec 2026) ----
-/** A word button at the end of a table row. */
-const ROW =
-    'inline-flex min-h-11 cursor-pointer items-center rounded-full px-1.5 text-[13px] font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 sm:min-h-8 ';
-export const HR_ROW = {
-    blue: `${ROW}text-primary`,
-    green: `${ROW}text-success`,
-    red: `${ROW}text-destructive`,
+/** The one button of a table row, as on Money setup (owner, 28 Dec 2026); anything else is a link in its pop-up. */
+export const HR_ROW = 'h-11 rounded-full px-4 text-[13px] font-semibold sm:h-8';
+/** A quiet word link inside a pop-up: saved versions (blue), archive or retire (red). */
+const LINK =
+    'inline-flex min-h-11 cursor-pointer items-center text-[13px] font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 sm:min-h-7 ';
+export const HR_LINK = {
+    blue: `${LINK}text-primary`,
+    red: `${LINK}text-destructive`,
 } as const;
 /** A grey line under a table or tiles. */
 export const HR_NOTE =

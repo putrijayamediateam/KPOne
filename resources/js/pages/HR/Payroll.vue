@@ -14,13 +14,8 @@ import MtdScheduleSheet from '@/components/hr/payroll/MtdScheduleSheet.vue';
 import ProfileSheet from '@/components/hr/payroll/ProfileSheet.vue';
 import RunsTab from '@/components/hr/payroll/RunsTab.vue';
 import TableSheet from '@/components/hr/payroll/TableSheet.vue';
-import {
-    day,
-    on,
-    profileWords,
-    tableWords,
-    tone,
-} from '@/components/hr/payroll/types';
+import TablesPolicy from '@/components/hr/payroll/TablesPolicy.vue';
+import { day, on, profileWords, tone } from '@/components/hr/payroll/types';
 import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
 import PolicyFacts from '@/components/hr/policies/PolicyFacts.vue';
 import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
@@ -39,7 +34,7 @@ import { StatusBadge } from '@/components/ui/status';
 import { Switch } from '@/components/ui/switch';
 import { usePayrollPage } from '@/composables/hr/usePayrollPage';
 import type { PayrollPageProps } from '@/composables/hr/usePayrollPage';
-import { HR_NOTE, HR_ROW } from '@/lib/hr-ui';
+import { HR_ROW } from '@/lib/hr-ui';
 
 const props = defineProps<PayrollPageProps>();
 const {
@@ -701,333 +696,29 @@ const lineFacts = computed(() => {
 
             <!-- Tables, a page of HR Policies -->
             <template v-if="payroll.tab === 'tables' && payroll.tables">
-                <PolicyCard
-                    title="Statutory tables"
-                    sub="EPF, SOCSO, EIS and the HRD Corp levy, entered by the clinic from the official tables. KPJaya ships no statutory number."
-                    data-test="statutory-tables"
-                >
-                    <template #actions
-                        ><Button
-                            class="min-h-11 sm:min-h-9"
-                            data-test="table-enter"
-                            @click="tableSheet = true"
-                            >Enter a table</Button
-                        ></template
-                    >
-                    <EmptyState
-                        v-if="!payroll.tables.tables.length"
-                        title="No tables checked yet."
-                        description="Enter a table from the official figures; it counts after it is checked."
-                    />
-                </PolicyCard>
-                <div
-                    v-if="payroll.tables.tables.length"
-                    class="grid items-start gap-4 xl:grid-cols-2"
-                >
-                    <PolicyCard
-                        v-for="t in payroll.tables.tables"
-                        :key="t.id"
-                        :title="`${t.schemeLabel} · ${t.category}`"
-                        :sub="`From ${day(t.effectiveFrom)} · ${t.roundingLabel} · Source: ${t.sourceNote}`"
-                        data-test="statutory-table"
-                    >
-                        <template #chip
-                            ><StatusBadge
-                                :status="t.status"
-                                :label="
-                                    t.reason
-                                        ? `${tableWords[t.status]}: ${t.reason}`
-                                        : tableWords[t.status]
-                                "
-                                :tone="tone(t.status)"
-                        /></template>
-                        <ul class="flex flex-col sm:hidden" aria-label="Bands">
-                            <li
-                                v-for="(r, i) in t.rows"
-                                :key="i"
-                                class="border-t border-border/60 py-2 text-[13.5px]"
-                            >
-                                <dl class="flex flex-col gap-0.5">
-                                    <div class="flex justify-between gap-3">
-                                        <dt class="text-muted-foreground">
-                                            Wages from
-                                        </dt>
-                                        <dd class="tabular-nums">
-                                            {{ r.from }}
-                                        </dd>
-                                    </div>
-                                    <div class="flex justify-between gap-3">
-                                        <dt class="text-muted-foreground">
-                                            To
-                                        </dt>
-                                        <dd class="tabular-nums">
-                                            {{ r.to ?? 'and above' }}
-                                        </dd>
-                                    </div>
-                                    <div class="flex justify-between gap-3">
-                                        <dt class="text-muted-foreground">
-                                            Employee
-                                        </dt>
-                                        <dd class="tabular-nums">
-                                            {{ r.employee }}
-                                        </dd>
-                                    </div>
-                                    <div class="flex justify-between gap-3">
-                                        <dt class="text-muted-foreground">
-                                            Employer
-                                        </dt>
-                                        <dd class="tabular-nums">
-                                            {{ r.employer }}
-                                        </dd>
-                                    </div>
-                                </dl>
-                            </li>
-                        </ul>
-                        <PolicyTable
-                            class="max-sm:hidden"
-                            caption="Bands"
-                            :heads="[
-                                'Wages from',
-                                'To',
-                                'Employee',
-                                'Employer',
-                            ]"
-                        >
-                            <tr v-for="(r, i) in t.rows" :key="i">
-                                <td class="tabular-nums">{{ r.from }}</td>
-                                <td class="tabular-nums">
-                                    {{ r.to ?? 'and above' }}
-                                </td>
-                                <td class="tabular-nums">{{ r.employee }}</td>
-                                <td class="text-left! tabular-nums">
-                                    {{ r.employer }}
-                                </td>
-                            </tr>
-                        </PolicyTable>
-                        <p :class="HR_NOTE">
-                            Entered by {{ t.enteredBy }} on {{ on(t.enteredAt)
-                            }}<template v-if="t.decidedBy && t.decidedAt">
-                                ·
-                                {{
-                                    t.status === 'rejected'
-                                        ? 'Rejected'
-                                        : 'Checked'
-                                }}
-                                by {{ t.decidedBy }} on
-                                {{ on(t.decidedAt) }}</template
-                            >
-                        </p>
-                        <div
-                            v-if="t.status === 'entered'"
-                            class="flex flex-wrap items-center gap-2"
-                        >
-                            <template v-if="t.canDecide">
-                                <Button
-                                    class="min-h-11 bg-success text-white hover:bg-success/90 sm:min-h-9"
-                                    data-test="table-check"
-                                    @click="askDecide(tableTarget(t), 'check')"
-                                    >Check</Button
-                                >
-                                <Button
-                                    variant="outline"
-                                    class="min-h-11 border-destructive/40 text-destructive hover:text-destructive sm:min-h-9"
-                                    data-test="table-reject"
-                                    @click="askDecide(tableTarget(t), 'reject')"
-                                    >Reject</Button
-                                >
-                            </template>
-                            <p
-                                v-else-if="t.decideRefusal"
-                                class="text-sm text-muted-foreground"
-                            >
-                                {{ t.decideRefusal }}
-                            </p>
-                            <Button
-                                v-if="t.canWithdraw"
-                                variant="outline"
-                                class="min-h-11 sm:min-h-9"
-                                data-test="table-withdraw"
-                                @click="askWithdraw(tableTarget(t))"
-                                >Withdraw</Button
-                            >
-                        </div>
-                    </PolicyCard>
-                </div>
-
-                <!-- HR-7d: the yearly MTD schedules (HR-PLAN 18.2), after the statutory tables. -->
-                <PolicyCard
-                    title="MTD (PCB) schedules"
-                    sub="The year's chargeable income bands and reliefs, entered by the clinic from LHDN's published schedule. Once checked, KPJaya works out MTD on monthly runs for staff whose pay profile has MTD details. KPJaya ships no tax number."
-                    data-test="mtd-schedules"
-                >
-                    <template #actions
-                        ><Button
-                            class="min-h-11 sm:min-h-9"
-                            data-test="mtd-enter"
-                            @click="mtdSheet = true"
-                            >Enter an MTD schedule</Button
-                        ></template
-                    >
-                    <EmptyState
-                        v-if="!payroll.tables.mtdSchedules.length"
-                        title="No MTD schedule yet."
-                        description="Until a schedule is checked for the year, MTD is typed for each person on each run."
-                    />
-                </PolicyCard>
-                <PolicyCard
-                    v-for="m in payroll.tables.mtdSchedules"
-                    :key="m.id"
-                    :title="`MTD schedule · ${m.year}`"
-                    :sub="`${m.rounding} · nothing deducted below ${m.minimum} · Source: ${m.sourceNote}`"
-                    data-test="mtd-schedule"
-                >
-                    <template #chip
-                        ><StatusBadge
-                            :status="m.status"
-                            :label="
-                                m.reason
-                                    ? `${tableWords[m.status]}: ${m.reason}`
-                                    : tableWords[m.status]
-                            "
-                            :tone="tone(m.status)"
-                    /></template>
-                    <PolicyFacts
-                        :facts="
-                            m.reliefs.map((r) => ({
-                                label: r.label,
-                                value: r.amount,
-                            }))
-                        "
-                    />
-                    <ul class="flex flex-col sm:hidden" aria-label="Bands">
-                        <li
-                            v-for="(r, i) in m.rows"
-                            :key="i"
-                            class="border-t border-border/60 py-2 text-[13.5px]"
-                        >
-                            <dl class="flex flex-col gap-0.5">
-                                <div class="flex justify-between gap-3">
-                                    <dt class="text-muted-foreground">
-                                        From (M)
-                                    </dt>
-                                    <dd class="tabular-nums">{{ r.from }}</dd>
-                                </div>
-                                <div class="flex justify-between gap-3">
-                                    <dt class="text-muted-foreground">To</dt>
-                                    <dd class="tabular-nums">
-                                        {{ r.to ?? 'and above' }}
-                                    </dd>
-                                </div>
-                                <div class="flex justify-between gap-3">
-                                    <dt class="text-muted-foreground">
-                                        Rate (R)
-                                    </dt>
-                                    <dd class="tabular-nums">{{ r.rate }}</dd>
-                                </div>
-                                <div class="flex justify-between gap-3">
-                                    <dt class="text-muted-foreground">
-                                        Tax on M, categories 1 and 3
-                                    </dt>
-                                    <dd class="tabular-nums">
-                                        {{ r.baseCat13 }}
-                                    </dd>
-                                </div>
-                                <div class="flex justify-between gap-3">
-                                    <dt class="text-muted-foreground">
-                                        Tax on M, category 2
-                                    </dt>
-                                    <dd class="tabular-nums">
-                                        {{ r.baseCat2 }}
-                                    </dd>
-                                </div>
-                            </dl>
-                        </li>
-                    </ul>
-                    <PolicyTable
-                        class="max-sm:hidden"
-                        caption="Bands"
-                        :heads="[
-                            'From (M)',
-                            'To',
-                            'Rate (R)',
-                            'Tax on M, categories 1 and 3',
-                            'Tax on M, category 2',
-                        ]"
-                    >
-                        <tr v-for="(r, i) in m.rows" :key="i">
-                            <td class="tabular-nums">{{ r.from }}</td>
-                            <td class="tabular-nums">
-                                {{ r.to ?? 'and above' }}
-                            </td>
-                            <td class="tabular-nums">{{ r.rate }}</td>
-                            <td class="tabular-nums">{{ r.baseCat13 }}</td>
-                            <td class="text-left! tabular-nums">
-                                {{ r.baseCat2 }}
-                            </td>
-                        </tr>
-                    </PolicyTable>
-                    <p :class="HR_NOTE">
-                        Entered by {{ m.enteredBy }} on {{ on(m.enteredAt)
-                        }}<template v-if="m.decidedBy && m.decidedAt">
-                            ·
-                            {{
-                                m.status === 'rejected' ? 'Rejected' : 'Checked'
-                            }}
-                            by {{ m.decidedBy }} on
-                            {{ on(m.decidedAt) }}</template
-                        >
-                    </p>
-                    <div
-                        v-if="m.status === 'entered'"
-                        class="flex flex-wrap items-center gap-2"
-                    >
-                        <template v-if="m.canDecide">
-                            <Button
-                                class="min-h-11 bg-success text-white hover:bg-success/90 sm:min-h-9"
-                                data-test="mtd-check"
-                                @click="askDecide(mtdTarget(m), 'check')"
-                                >Check</Button
-                            >
-                            <Button
-                                variant="outline"
-                                class="min-h-11 border-destructive/40 text-destructive hover:text-destructive sm:min-h-9"
-                                data-test="mtd-reject"
-                                @click="askDecide(mtdTarget(m), 'reject')"
-                                >Reject</Button
-                            >
-                        </template>
-                        <p
-                            v-else-if="m.decideRefusal"
-                            class="text-sm text-muted-foreground"
-                        >
-                            {{ m.decideRefusal }}
-                        </p>
-                        <Button
-                            v-if="m.canWithdraw"
-                            variant="outline"
-                            class="min-h-11 sm:min-h-9"
-                            data-test="mtd-withdraw"
-                            @click="askWithdraw(mtdTarget(m))"
-                            >Withdraw</Button
-                        >
-                    </div>
-                </PolicyCard>
+                <TablesPolicy
+                    :tables="payroll.tables.tables"
+                    :mtd-schedules="payroll.tables.mtdSchedules"
+                    @enter-table="tableSheet = true"
+                    @enter-mtd="mtdSheet = true"
+                    @decide-table="
+                        (t, action) => askDecide(tableTarget(t), action)
+                    "
+                    @decide-mtd="(m, action) => askDecide(mtdTarget(m), action)"
+                    @withdraw-table="(t) => askWithdraw(tableTarget(t))"
+                    @withdraw-mtd="(m) => askWithdraw(mtdTarget(m))"
+                />
             </template>
 
             <!-- Settings, a page of HR Policies -->
             <template v-if="payroll.tab === 'settings' && payroll.settings">
-                <PolicyCard
-                    title="Payroll settings"
-                    data-test="payroll-settings"
-                >
-                    <PolicyTabs
-                        v-model="settingsSection"
-                        :options="settingsSections"
-                        label="Payroll settings"
-                        remember="hr-payroll-settings"
-                        data-test="settings-sections"
-                    />
-                </PolicyCard>
+                <PolicyTabs
+                    v-model="settingsSection"
+                    :options="settingsSections"
+                    label="Payroll settings"
+                    remember="hr-payroll-settings"
+                    data-test="settings-sections"
+                />
                 <PolicyCard
                     v-if="settingsSection === 'groups'"
                     title="Pay groups"
@@ -1048,8 +739,9 @@ const lineFacts = computed(() => {
                     <PolicyTable
                         v-else
                         caption="Pay groups"
-                        :heads="['Name', 'Pay day', '']"
-                        :widths="['w-[38%]', '', 'w-20']"
+                        stack
+                        :heads="['Name', 'Pay day', 'Status', '']"
+                        :widths="['w-[38%]', '', '', 'w-28']"
                     >
                         <tr
                             v-for="g in payroll.settings.groups"
@@ -1060,20 +752,21 @@ const lineFacts = computed(() => {
                             <td>
                                 {{
                                     g.payDay
-                                        ? `Pay day ${g.payDay} of each month`
-                                        : 'Pay day not set'
+                                        ? `Day ${g.payDay} of each month`
+                                        : 'Not set'
                                 }}
-                                · {{ g.isActive ? 'In use' : 'Not in use' }}
                             </td>
+                            <td>{{ g.isActive ? 'In use' : 'Not in use' }}</td>
                             <td>
-                                <button
+                                <Button
                                     type="button"
-                                    :class="HR_ROW.blue"
+                                    variant="outline"
+                                    :class="HR_ROW"
                                     :aria-label="`Change ${g.name}`"
                                     @click="openGroup(g)"
                                 >
                                     Change
-                                </button>
+                                </Button>
                             </td>
                         </tr>
                     </PolicyTable>
@@ -1081,7 +774,7 @@ const lineFacts = computed(() => {
                 <PolicyCard
                     v-if="settingsSection === 'types'"
                     title="Pay item types"
-                    sub="The clinic decides which items count for each scheme. Each save is a new version."
+                    sub="Which items count for EPF, SOCSO, EIS and HRD Corp."
                 >
                     <template #actions
                         ><Button
@@ -1094,35 +787,42 @@ const lineFacts = computed(() => {
                     <PolicyTable
                         v-if="payroll.settings.itemTypes.length"
                         caption="Pay item types"
-                        :heads="['Name', 'Counts for', '']"
-                        :widths="['w-[28%]', '', 'w-20']"
+                        stack
+                        :heads="['Name', 'Counts for', 'Status', '']"
+                        :widths="['w-[32%]', '', 'w-[18%]', 'w-28']"
                     >
                         <tr
                             v-for="t in payroll.settings.itemTypes"
                             :key="t.id"
                             data-test="item-type"
                         >
-                            <th scope="row">{{ t.name }}</th>
-                            <td>
-                                {{ t.kindLabel }} · counts for
+                            <th scope="row">
+                                {{ t.name
+                                }}<span
+                                    class="block text-[12.5px] font-normal text-muted-foreground"
+                                    >{{ t.kindLabel }} · version
+                                    {{ t.version }}</span
+                                >
+                            </th>
+                            <td data-label="Counts for">
                                 {{
                                     schemeFlags
                                         .filter((f) => t[f.key])
                                         .map((f) => f.label)
-                                        .join(', ') || 'no scheme'
+                                        .join(', ') || 'No scheme'
                                 }}
-                                · {{ t.isActive ? 'In use' : 'Not in use' }} ·
-                                version {{ t.version }}
                             </td>
+                            <td>{{ t.isActive ? 'In use' : 'Not in use' }}</td>
                             <td>
-                                <button
+                                <Button
                                     type="button"
-                                    :class="HR_ROW.blue"
+                                    variant="outline"
+                                    :class="HR_ROW"
                                     :aria-label="`Change ${t.name}`"
                                     @click="openType(t)"
                                 >
                                     Change
-                                </button>
+                                </Button>
                             </td>
                         </tr>
                     </PolicyTable>
@@ -1147,7 +847,7 @@ const lineFacts = computed(() => {
                 <PolicyCard
                     v-if="settingsSection === 'lines'"
                     title="Pay item types used by runs"
-                    sub="Which pay item type a run uses for overtime, unpaid leave and staff claim refunds, so it knows which schemes each counts for. Each save is a new version. Unpaid leave lowers the EPF, SOCSO or EIS wage only when its pay item type counts for that scheme."
+                    sub="The pay item type each payroll run uses."
                 >
                     <template #actions
                         ><Button
@@ -1161,6 +861,7 @@ const lineFacts = computed(() => {
                     <HrFormDialog
                         v-model:open="linesOpen"
                         title="Change run line types"
+                        description="Unpaid leave lowers the EPF, SOCSO or EIS wage only when its pay item type counts for that scheme."
                         :hero="{
                             label: 'Payroll runs',
                             value: 'Pay item types',
@@ -1260,7 +961,7 @@ const lineFacts = computed(() => {
                 <PolicyCard
                     v-if="settingsSection === 'rates'"
                     title="Rate settings"
-                    sub="How a day's and an hour's rate come from a monthly salary, for overtime and unpaid leave. KPJaya ships no divisor; the clinic enters them."
+                    sub="Turns a monthly salary into a day and an hour rate, for overtime and unpaid leave."
                 >
                     <template #actions
                         ><Button

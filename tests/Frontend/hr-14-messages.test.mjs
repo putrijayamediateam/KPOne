@@ -38,8 +38,11 @@ test('settings send the expected version, a cap and the clinic price, and ship n
     assert.match(template, /KPJaya ships no number/);
     assert.match(template, /placeholder="Not set"/);
     assert.match(template, /<template v-if="s\.connected">/);
-    // Nothing is saved ahead for a channel that is not connected, and Save is the primary button only with changes.
-    assert.match(template, /Settings open when this channel is connected\./);
+    // A channel that is not connected has only its chip, no button (owner, 28 Dec 2026), and Save is the primary button only with changes.
+    assert.match(
+        template,
+        /v-if="!s\.connected"\s+status="not_connected"[\s\S]{0,160}<template v-else>/,
+    );
     assert.match(template, /!dirty\(channel\)/);
     assert.match(source, /`cost \$\{s\.cost\}`/);
 });

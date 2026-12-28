@@ -90,7 +90,7 @@ class ShellMenuTest extends VisitTestCase
     public function test_every_menu_page_sits_in_a_named_hub_and_a_hub_opens_its_first_page(): void
     {
         $roles = ['director', 'resident_doctor', 'ca', 'ca_supervisor', 'medical_assistant', 'panel_officer', 'finance_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin', 'administrator', 'branch_manager', 'account_assistant', 'store_admin', 'locum', 'queue_display'];
-        $named = ['My day', 'Approvals', 'Registration board', 'Check-in requests', 'Patients', 'Consultation queue', 'Dispensary board', 'Dispensary settings', 'Waiting-room display', 'Display settings', 'Billing desk', 'Awaiting billing', 'Collect and close', 'Panel claims', 'Panel setup', 'Product & service', 'Inventory', 'Reports', 'My Employment', 'Time and Attendance', 'Payroll and Claims', 'Employee Management', 'Insights', 'Management overview', 'Sales targets', 'Branch reports', 'AI agents', 'Clinic settings', 'Staff and access', 'Money setup', 'Compliance', 'Check-in QR links', 'Website drafts'];
+        $named = ['My day', 'Approvals', 'Registration board', 'Check-in requests', 'Patients', 'Consultation queue', 'Dispensary board', 'Dispensary settings', 'Waiting-room display', 'Display settings', 'Billing desk', 'Awaiting billing', 'Collect and close', 'Panel claims', 'Panel setup', 'Product & service', 'Inventory', 'Reports', 'My Employment', 'Time and Attendance', 'Payroll and Claims', 'Employee Management', 'Insights', 'Management overview', 'Sales targets', 'Branch reports', 'AI agents', 'Clinic settings', 'Staff and access', 'HR Policies', 'Money setup', 'Compliance', 'Check-in QR links', 'Website drafts'];
         foreach ($roles as $role) {
             $actor = $this->actor($role);
             $this->selectBranch($actor);
@@ -151,6 +151,13 @@ class ShellMenuTest extends VisitTestCase
         $this->assertEqualsCanonicalizing(['/hr/dashboard', '/hr/roster', '/hr/open-shifts', '/hr/leave', '/hr/attendance'], $hr['hr']['Time and Attendance']);
         $this->assertContains('/hr/payroll', $hr['hr']['Payroll and Claims']);
         $this->assertContains('/hr/discipline', $hr['hr']['Employee Management']);
+
+        // HR Policies opens from Settings, only for whoever may change a part of it (owner, 28 Dec 2026).
+        $this->assertCount(12, $hr['settings']['HR Policies']);
+        $this->assertContains('/hr/leave?tab=settings', $hr['settings']['HR Policies']);
+        foreach (['ca', 'finance_officer', 'resident_doctor', 'technical_admin'] as $role) {
+            $this->assertArrayNotHasKey('HR Policies', $hrefs($this->actor($role))['settings'] ?? [], $role);
+        }
 
         // A CA manages no HR page: every HR link they may open is their own, in one row under Home, and nothing is lost.
         $actor = $this->actor('ca');

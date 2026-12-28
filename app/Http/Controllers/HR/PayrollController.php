@@ -187,7 +187,7 @@ class PayrollController extends Controller
 
     public function enterTable(Request $request, PayrollSetupService $setup): RedirectResponse
     {
-        return $this->run($request, 'tables', 'Table entered. Someone else checks it before it counts.', fn () => $setup->enterTable($request->user(),
+        return $this->run($request, 'tables', 'Table entered. It is checked before it counts.', fn () => $setup->enterTable($request->user(),
             $request->only(['scheme', 'category', 'effective_from', 'rounding', 'source_note', 'rows', 'idempotency_key'])));
     }
 
@@ -206,7 +206,7 @@ class PayrollController extends Controller
     /** HR-7d: the year's MTD schedule (HR-PLAN 18.2), for someone else to check. */
     public function enterMtdSchedule(Request $request, MtdScheduleService $schedules): RedirectResponse
     {
-        return $this->run($request, 'tables', 'MTD schedule entered. Someone else checks it before it counts.', fn () => $schedules->enter($request->user(),
+        return $this->run($request, 'tables', 'MTD schedule entered. It is checked before it counts.', fn () => $schedules->enter($request->user(),
             $request->only(['year', 'rounding', 'minimum', ...array_keys(MtdScheduleService::RELIEFS), 'source_note', 'rows', 'idempotency_key'])));
     }
 

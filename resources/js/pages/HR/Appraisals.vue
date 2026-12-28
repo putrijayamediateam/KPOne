@@ -142,7 +142,7 @@ const hero = computed(() => {
                         ? `Criteria · version ${appraisals.criteria.version}`
                         : 'Criteria'
                 "
-                sub="KPJaya ships no criteria. Each save is a new version; a cycle keeps the version it was opened with."
+                sub="What staff are scored on. An open cycle keeps its own version."
             >
                 <template #actions
                     ><Button

@@ -132,7 +132,8 @@ test('Daniel: no primary button in a list; the primary lives in the dialog', () 
     );
     assert.match(
         template,
-        /:class="HR_ROW\.green"[\s\S]{0,200}@click="decideEntry\(e, 'confirm'\)"/,
+        // One outline button a row; Confirm and Reject are in its pop-up (owner, 28 Dec 2026).
+        /:class="HR_ROW"[\s\S]{0,200}@click="checking = e"/,
     );
     assert.match(source, /confirm: 'Approve leave'/);
     assert.equal((template.match(/<CalendarCheck/g) ?? []).length, 2);

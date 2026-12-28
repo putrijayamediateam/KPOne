@@ -93,10 +93,7 @@ test('the HR page records each CV open on the server and asks before a closing s
         /\['passed', 'failed', 'not_taken_forward', 'withdrawn'\]\.includes\(to\)/,
     );
     assert.match(template('hr'), /A closed application cannot be moved again/);
-    assert.match(
-        template('hr'),
-        /KPJaya\s+ships no number\. Leave it empty to keep applications\./,
-    );
+    assert.match(template('hr'), /Leave it empty to keep applications\./);
     assert.match(
         template('hr'),
         /or from when it was sent if nobody closed\s+it/,

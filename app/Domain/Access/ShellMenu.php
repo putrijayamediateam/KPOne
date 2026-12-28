@@ -64,6 +64,8 @@ final class ShellMenu
         'settings' => ['Settings', 'settings', [
             ['Clinic settings', ['/business-details', '/registration-settings', '/consultation-settings', '/consultation-settings/review', '/triage-guideline', '/medical-certificate-templates', '/inventory-services-settings/medicine-details', '/dispensary-settings', '/queue-display-settings', '/queue-display']],
             ['Staff and access', ['/staff', '/branches', '/access-control', '/audit-logs']],
+            // Owner, 28 Dec 2026: HR Policies sits here, not on the HR pages; a row for each part the person may change.
+            ['HR Policies', ['/hr/leave?tab=settings', '/hr/attendance?tab=settings', '/hr/roster?tab=minimums', '/hr/payroll?tab=settings', '/hr/payroll?tab=tables', '/hr/claims?tab=settings', '/hr/records?tab=settings', '/hr/credentials?tab=settings', '/hr/applications?tab=settings', '/hr/letters?tab=templates', '/hr/messages?tab=settings', '/hr/appraisals?tab=criteria']],
             ['Money setup', ['/payment-methods', '/billing-approval-limits']],
             ['Compliance', ['/clinic-compliance']],
             ['Check-in QR links', ['/public-checkin-links']],
@@ -88,6 +90,22 @@ final class ShellMenu
             // Owner, 21 Dec 2026 (card A): the prototype's report pills.
             '/inventory/service-performance', '/inventory/expiry-risk', '/inventory/journal-summary'],
         'Product & service' => ['/catalogue/packages', '/clinical-services', '/medicines'],
+    ];
+
+    /** HR Policies: address => [title, permission], the parts and permissions of HrHubTabs. */
+    private const HR_POLICIES = [
+        '/hr/leave?tab=settings' => ['Leave policy', 'hr.leave.manage.organisation'],
+        '/hr/attendance?tab=settings' => ['Attendance policy', 'hr.attendance.review.organisation'],
+        '/hr/roster?tab=minimums' => ['Minimum staffing', 'hr.roster.manage.organisation'],
+        '/hr/payroll?tab=settings' => ['Payroll policy', 'hr.payroll.prepare.organisation'],
+        '/hr/payroll?tab=tables' => ['Statutory tables', 'hr.payroll.prepare.organisation'],
+        '/hr/claims?tab=settings' => ['Staff claims policy', 'hr.claims.manage.organisation'],
+        '/hr/records?tab=settings' => ['Staff files policy', 'hr.records.manage.organisation'],
+        '/hr/credentials?tab=settings' => ['Credential types', 'hr.credentials.manage.organisation'],
+        '/hr/applications?tab=settings' => ['Job applications policy', 'hr.applications.manage.organisation'],
+        '/hr/letters?tab=templates' => ['Letter templates', 'hr.letters.issue.organisation'],
+        '/hr/messages?tab=settings' => ['Message channels', 'hr.messages.manage.organisation'],
+        '/hr/appraisals?tab=criteria' => ['Appraisal criteria', 'hr.appraisal.manage.organisation'],
     ];
 
     public function __construct(private ClinicManagementNavigation $management, private BranchAccessService $branches) {}
@@ -134,6 +152,12 @@ final class ShellMenu
             // Slice 4 (owner, 18 Dec 2026): Inventory reports opens on the dashboard, which every stock holder may see.
             $links[] = ['title' => 'Inventory reports', 'href' => '/inventory/dashboard'];
             $links[] = ['title' => 'Records', 'href' => '/inventory/activity'];
+        }
+
+        foreach (self::HR_POLICIES as $href => [$title, $permission]) {
+            if ($actor->can($permission)) {
+                $links[] = ['title' => $title, 'href' => $href];
+            }
         }
 
         /** @var array<string, array<string, list<array{title: string, href: string}>>> $placed */

@@ -7,9 +7,6 @@ import { computed, ref } from 'vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import HrPolicies from '@/components/hr/HrPolicies.vue';
-import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
-import PolicyFacts from '@/components/hr/policies/PolicyFacts.vue';
-import PolicyRows from '@/components/hr/policies/PolicyRows.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -25,7 +22,7 @@ import type {
     ChannelSettings,
     MessagesPageProps,
 } from '@/composables/hr/useMessagesPage';
-import { HR_NOTE } from '@/lib/hr-ui';
+import { dots, HR_CARD, HR_H2, HR_ROW } from '@/lib/hr-ui';
 
 const props = defineProps<MessagesPageProps>();
 
@@ -83,6 +80,19 @@ const editChannel = (s: ChannelSettings) => {
     resetForm(s);
     channel.value = s;
 };
+// The list at the left, the chosen message at the right (owner pick 4B, 28 Dec 2026). The texts are the fixed templates.
+const WHEN: Record<string, [string, string]> = {
+    leave_decided: ['Leave', 'When leave is approved or rejected'],
+    roster_ready: ['Roster', 'When a new week is ready'],
+    payslip_ready: ['Payslip', 'When a payslip is ready'],
+    claim_decided: ['Claim', 'When a claim is decided or paid'],
+};
+const previewCode = ref('');
+const preview = computed(
+    () =>
+        props.messages.templates.find((t) => t.code === previewCode.value) ??
+        props.messages.templates[0],
+);
 const countLine = (s: ChannelSettings) =>
     [
         `${s.month}: ${s.sent} sent${s.monthlyCap ? ` of ${s.monthlyCap}` : ''}`,
@@ -115,79 +125,121 @@ const HERO_TILE =
             data-test="message-settings"
         >
             <ErrorState v-if="failure" :message="failure" />
-            <div class="grid items-start gap-4 lg:grid-cols-3">
-                <PolicyCard
+            <div class="grid gap-3 md:grid-cols-3">
+                <section
                     v-for="s in messages.settings"
                     :key="s.channel"
-                    :title="s.label"
-                    :sub="
-                        s.connected
-                            ? `${s.people} staff chose it.`
-                            : 'Settings open when this channel is connected.'
-                    "
+                    :class="HR_CARD"
+                    class="flex min-w-0 flex-col gap-1 p-4"
                     :data-test="`settings-${s.channel}`"
                 >
-                    <template #chip>
+                    <div class="flex min-h-8 items-center gap-2">
+                        <h2 class="min-w-0 flex-1 text-[14.5px] font-semibold">
+                            {{ s.label }}
+                        </h2>
                         <StatusBadge
                             v-if="!s.connected"
                             status="not_connected"
                             label="Not connected"
                             tone="neutral"
                         />
-                        <StatusBadge
-                            v-else
-                            :status="s.enabled ? 'on' : 'off'"
-                            :label="s.enabled ? 'On' : 'Off'"
-                            :tone="s.enabled ? 'success' : 'neutral'"
-                        />
-                    </template>
-                    <template v-if="s.connected">
-                        <PolicyFacts
-                            :facts="[
-                                {
-                                    label: 'Price per message (RM)',
-                                    value:
-                                        s.price?.replace(/^RM /, '') ??
-                                        'Not set',
-                                },
-                                {
-                                    label: 'Monthly cap',
-                                    value: s.monthlyCap ?? 'Not set',
-                                },
-                            ]"
-                        />
-                        <p
-                            :class="HR_NOTE"
-                            class="tabular-nums"
-                            :data-test="`count-${s.channel}`"
-                        >
-                            {{ countLine(s) }}
-                        </p>
-                        <div>
+                        <template v-else>
+                            <StatusBadge
+                                :status="s.enabled ? 'on' : 'off'"
+                                :label="s.enabled ? 'On' : 'Off'"
+                                :tone="s.enabled ? 'success' : 'neutral'"
+                            />
                             <Button
                                 variant="outline"
-                                class="min-h-11 sm:min-h-9"
+                                :class="HR_ROW"
                                 :aria-label="`Change ${s.label}`"
                                 @click="editChannel(s)"
                                 >Change</Button
                             >
-                        </div>
+                        </template>
+                    </div>
+                    <template v-if="s.connected">
+                        <p class="text-[13px] text-muted-foreground">
+                            {{
+                                dots(
+                                    `${s.people} staff chose it`,
+                                    s.price
+                                        ? `${s.price} a message`
+                                        : 'no price set',
+                                    s.monthlyCap
+                                        ? `cap ${s.monthlyCap} a month`
+                                        : 'no cap set',
+                                )
+                            }}
+                        </p>
+                        <p
+                            class="text-[13px] text-muted-foreground tabular-nums"
+                            :data-test="`count-${s.channel}`"
+                        >
+                            {{ countLine(s) }}
+                        </p>
                     </template>
-                </PolicyCard>
+                </section>
             </div>
-            <PolicyCard
-                title="What staff can be told"
-                sub="KPJaya sends only these messages. Nobody types message text, so a message never carries a patient, an amount, a leave type or reason, or an identity or bank value."
+            <section
+                :class="HR_CARD"
+                class="grid gap-4 p-4 md:grid-cols-[1fr_1.15fr]"
+                data-test="what-staff-can-be-told"
             >
-                <PolicyRows
-                    :rows="
-                        messages.templates.map((t) => ({
-                            label: `${t.label}:`,
-                            value: `&quot;${t.example}&quot;`,
-                        }))
-                    "
-                />
-            </PolicyCard>
+                <div class="min-w-0">
+                    <h2 :class="HR_H2" class="mb-2">Messages staff receive</h2>
+                    <div
+                        class="flex flex-col gap-0.5"
+                        role="group"
+                        aria-label="Messages staff receive"
+                    >
+                        <button
+                            v-for="t in messages.templates"
+                            :key="t.code"
+                            type="button"
+                            class="min-h-11 cursor-pointer rounded-[12px] px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                t.code === preview?.code
+                                    ? 'bg-info-wash'
+                                    : 'hover:bg-muted/60'
+                            "
+                            :aria-pressed="t.code === preview?.code"
+                            @click="previewCode = t.code"
+                        >
+                            <span class="block font-semibold">{{
+                                WHEN[t.code]?.[0] ?? t.label
+                            }}</span>
+                            <span
+                                v-if="WHEN[t.code]"
+                                class="block text-[13px] text-muted-foreground"
+                                >{{ WHEN[t.code][1] }}</span
+                            >
+                        </button>
+                    </div>
+                </div>
+                <div
+                    class="flex flex-col gap-3 rounded-[16px] bg-muted/60 p-4"
+                    aria-live="polite"
+                >
+                    <p class="text-center text-[12.5px] text-muted-foreground">
+                        Preview
+                    </p>
+                    <div
+                        v-if="preview"
+                        class="flex max-w-[24rem] flex-col gap-1.5 rounded-[18px] rounded-bl-[5px] bg-card px-4 py-3 shadow-card"
+                    >
+                        <p
+                            v-for="(line, i) in preview.example.split('\n\n')"
+                            :key="i"
+                            :class="
+                                i > 0 && 'text-[13px] text-muted-foreground'
+                            "
+                        >
+                            {{ line }}
+                        </p>
+                    </div>
+                </div>
+            </section>
         </div>
         <HrFormDialog
             :open="channel !== null"

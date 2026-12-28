@@ -9,13 +9,14 @@ import {
     FileText,
     Trash2,
 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import HrPolicies from '@/components/hr/HrPolicies.vue';
 import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
 import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
 import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
+import PolicyTick from '@/components/hr/policies/PolicyTick.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -46,12 +47,13 @@ import type {
     PendingRow,
     ApprovedRow,
     DecidedRow,
+    Entry,
     LeaveTypeOption,
     Balance,
     Settings,
     Calendar,
 } from '@/composables/hr/useLeavePage';
-import { dots, hrDate, HR_NOTE, HR_ROW } from '@/lib/hr-ui';
+import { dots, hrDate, HR_LINK, HR_NOTE, HR_ROW } from '@/lib/hr-ui';
 
 const props = defineProps<{
     leave: {
@@ -247,7 +249,6 @@ const {
     flags,
     setFlag,
     flagValue,
-    yesNo,
     balanceTypes,
     entitlementValues,
     resetEntitlements,
@@ -281,6 +282,37 @@ const {
     cellName,
     calendarDays,
 } = useLeavePage(props);
+const compactSelect =
+    '!w-auto !border-0 !bg-muted !px-3.5 !text-[13px] !font-semibold !shadow-none max-sm:!h-11 sm:!h-8';
+// "Use KPJaya defaults" shows only while it would add something.
+const defaultsToAdd = computed(() => {
+    const d = props.leave.settings?.defaults;
+
+    return !!d && (d.typesToAdd.length > 0 || d.rows > 0);
+});
+const editingType = computed(() =>
+    props.leave.settings?.types.find((t) => t.id === typeForm.leave_type_id),
+);
+const checking = ref<Entry | null>(null);
+const checkState = reactive({
+    busy: false,
+    action: 'confirm' as 'confirm' | 'secondary',
+    error: '',
+});
+const check = (decision: 'confirm' | 'reject') => {
+    if (!checking.value) {
+        return;
+    }
+
+    checkState.action = decision === 'confirm' ? 'confirm' : 'secondary';
+    checkState.error = '';
+    checkState.busy = true;
+    decideEntry(checking.value, decision, {
+        onSuccess: () => (checking.value = null),
+        onError: (e) => (checkState.error = Object.values(e)[0] ?? ''),
+        onFinish: () => (checkState.busy = false),
+    });
+};
 // Leave type panel band: the rules that are on, in the panel's own words.
 const typeChips = computed(() => [
     ...flags.filter((f) => flagValue(f.key)).map((f) => f.label),
@@ -1327,52 +1359,54 @@ const pill = (on: boolean) =>
             aria-label="Leave settings"
             class="flex flex-col gap-4"
         >
-            <PolicyCard title="Leave settings">
-                <div class="flex flex-wrap items-end gap-3">
-                    <PolicyTabs
-                        v-model="settingsSection"
-                        :options="settingsSections"
-                        label="Leave settings"
-                        remember="hr-leave-settings"
-                        class="lg:mr-auto"
-                        data-test="settings-sections"
-                    />
-                    <div class="grid w-full gap-2 sm:w-32">
-                        <Label for="settings-year">Year</Label>
-                        <OperationalSelect
-                            id="settings-year"
-                            :model-value="leave.year"
-                            :options="yearOptions"
-                            label="Year"
-                            @update:model-value="
-                                (v: string | number) => visit({ year: v })
-                            "
-                        />
-                    </div>
-                    <div class="grid w-full gap-2 sm:w-52">
-                        <Label for="settings-branch">Branch</Label>
-                        <OperationalSelect
-                            id="settings-branch"
-                            :model-value="leave.branchId ?? ''"
-                            :options="branchOptions"
-                            label="Branch"
-                            @update:model-value="
-                                (v: string | number) => visit({ branch: v })
-                            "
-                        />
-                    </div>
-                </div>
-            </PolicyCard>
+            <div class="flex flex-wrap items-center gap-2">
+                <PolicyTabs
+                    v-model="settingsSection"
+                    :options="settingsSections"
+                    label="Leave settings"
+                    remember="hr-leave-settings"
+                    class="lg:mr-auto"
+                    data-test="settings-sections"
+                />
+                <!-- Only where the choice changes what is shown. -->
+                <OperationalSelect
+                    v-if="settingsSection !== 'working'"
+                    id="settings-year"
+                    :model-value="leave.year"
+                    :options="yearOptions"
+                    label="Year"
+                    :trigger-class="compactSelect"
+                    @update:model-value="
+                        (v: string | number) => visit({ year: v })
+                    "
+                />
+                <OperationalSelect
+                    v-if="['working', 'holidays'].includes(settingsSection)"
+                    id="settings-branch"
+                    :model-value="leave.branchId ?? ''"
+                    :options="branchOptions"
+                    label="Branch"
+                    :trigger-class="compactSelect"
+                    @update:model-value="
+                        (v: string | number) => visit({ branch: v })
+                    "
+                />
+            </div>
 
             <!-- 1. Leave types -->
             <PolicyCard
                 v-if="settingsSection === 'types'"
                 title="Leave types"
-                sub="Add the types the clinic uses, or start from the KPJaya defaults."
+                :sub="
+                    defaultsToAdd
+                        ? 'Add the types the clinic uses, or start from the KPJaya defaults.'
+                        : undefined
+                "
                 data-test="types-card"
             >
                 <template #actions>
                     <Button
+                        v-if="defaultsToAdd"
                         variant="outline"
                         class="min-h-11 sm:min-h-9"
                         data-test="use-defaults"
@@ -1391,50 +1425,67 @@ const pill = (on: boolean) =>
                 </p>
                 <PolicyTable
                     v-else
+                    stack
                     caption="Leave types"
-                    :heads="['Type', 'Rules', '']"
-                    :widths="['w-[34%]', '', 'w-[9.5rem]']"
+                    :heads="[
+                        'Type',
+                        'Paid',
+                        'Uses balance',
+                        'Half days',
+                        'Evidence',
+                        '',
+                    ]"
+                    :widths="['w-[36%]', '', '', '', '', 'w-24']"
                 >
                     <tr v-for="t in leave.settings.types" :key="t.id">
                         <th scope="row">
-                            {{ t.name }} · {{ t.code }}
+                            {{ t.name }}
                             <span
-                                v-if="t.setByDefaults || !t.isActive"
-                                class="block text-[12px] leading-snug font-normal text-muted-foreground"
+                                class="block text-[12.5px] leading-snug font-normal text-muted-foreground"
                                 >{{
                                     dots(
+                                        t.code,
                                         !t.isActive && 'Archived',
                                         t.setByDefaults && 'KPJaya default',
+                                        t.carryMaxDays &&
+                                            `Carry up to ${t.carryMaxDays}`,
+                                    )
+                                }}</span
+                            >
+                            <span
+                                class="block text-[12.5px] font-normal sm:hidden"
+                                >{{
+                                    dots(
+                                        t.isPaid ? 'Paid' : 'Unpaid',
+                                        t.usesBalance && 'Uses balance',
+                                        t.allowHalfDays && 'Half days',
+                                        t.evidenceNeeded && 'Evidence needed',
                                     )
                                 }}</span
                             >
                         </th>
-                        <td>
-                            Paid {{ yesNo(t.isPaid) }} · Balance
-                            {{ yesNo(t.usesBalance) }} · Half days
-                            {{ yesNo(t.allowHalfDays) }} · Evidence
-                            {{ yesNo(t.evidenceNeeded)
-                            }}<template v-if="t.carryMaxDays">
-                                · Carry up to {{ t.carryMaxDays }}</template
-                            >
+                        <td class="max-sm:!hidden">
+                            <PolicyTick :on="t.isPaid" />
+                        </td>
+                        <td class="max-sm:!hidden">
+                            <PolicyTick :on="t.usesBalance" />
+                        </td>
+                        <td class="max-sm:!hidden">
+                            <PolicyTick :on="t.allowHalfDays" />
+                        </td>
+                        <td class="max-sm:!hidden">
+                            <PolicyTick :on="t.evidenceNeeded" />
                         </td>
                         <td>
-                            <button
+                            <Button
                                 type="button"
-                                :class="HR_ROW.blue"
+                                variant="outline"
+                                :class="HR_ROW"
                                 :aria-label="`Edit ${t.name}`"
                                 @click="openType(t)"
                             >
                                 Edit
-                            </button>
-                            <button
-                                type="button"
-                                :class="HR_ROW.blue"
-                                :aria-label="`${t.isActive ? 'Archive' : 'Restore'} ${t.name}`"
-                                @click="archiveType(t)"
-                            >
-                                {{ t.isActive ? 'Archive' : 'Restore' }}
-                            </button>
+                            </Button>
                         </td>
                     </tr>
                 </PolicyTable>
@@ -1451,7 +1502,7 @@ const pill = (on: boolean) =>
             <template v-if="settingsSection === 'entitlements'">
                 <PolicyCard
                     :title="`Entitlements for ${leave.year}`"
-                    sub="Days per year by role, in steps of 0.5. A person row wins over the role. Nothing reaches a balance until you give the entitlement."
+                    sub="Days a year for each role."
                     data-test="entitlements-card"
                 >
                     <ErrorState
@@ -1478,7 +1529,7 @@ const pill = (on: boolean) =>
                                 :widths="[
                                     'w-[24%]',
                                     ...balanceTypes.map(() => ''),
-                                    'w-16',
+                                    'w-24',
                                 ]"
                             >
                                 <tr
@@ -1494,14 +1545,15 @@ const pill = (on: boolean) =>
                                         {{ savedDays(t.id, role.value) || '—' }}
                                     </td>
                                     <td>
-                                        <button
+                                        <Button
                                             type="button"
-                                            :class="HR_ROW.blue"
+                                            variant="outline"
+                                            :class="HR_ROW"
                                             :aria-label="`Edit ${role.label}`"
                                             @click="editRole(role)"
                                         >
                                             Edit
-                                        </button>
+                                        </Button>
                                     </td>
                                 </tr>
                             </PolicyTable>
@@ -1529,14 +1581,15 @@ const pill = (on: boolean) =>
                                             )
                                         }}</span
                                     ></span
-                                ><button
+                                ><Button
                                     type="button"
-                                    :class="HR_ROW.blue"
+                                    variant="outline"
+                                    :class="HR_ROW"
                                     :aria-label="`Edit ${role.label}`"
                                     @click="editRole(role)"
                                 >
                                     Edit
-                                </button>
+                                </Button>
                             </li>
                         </ul>
                         <div class="flex flex-wrap gap-2">
@@ -1623,7 +1676,7 @@ const pill = (on: boolean) =>
             <PolicyCard
                 v-if="settingsSection === 'working'"
                 :title="`Working days · ${branchName}`"
-                sub="Leave counts only these weekdays. Requests already sent keep their day count."
+                sub="Leave is counted on these days only."
                 data-test="working-days-card"
             >
                 <div
@@ -1665,7 +1718,6 @@ const pill = (on: boolean) =>
             <PolicyCard
                 v-if="settingsSection === 'holidays'"
                 :title="`Public holidays ${leave.year} · ${branchName}`"
-                sub="KPJaya ships no holiday list. Add each one for this branch."
                 data-test="holidays-card"
             >
                 <template #actions>
@@ -1692,14 +1744,15 @@ const pill = (on: boolean) =>
                         <td class="tabular-nums">{{ h.label }}</td>
                         <th scope="row">{{ h.name }}</th>
                         <td>
-                            <button
+                            <Button
                                 type="button"
-                                :class="HR_ROW.red"
+                                variant="outline"
+                                :class="HR_ROW"
                                 :aria-label="`Remove ${h.name}, ${h.label}`"
                                 @click="removeHoliday(h.id)"
                             >
                                 Remove
-                            </button>
+                            </Button>
                         </td>
                     </tr>
                 </PolicyTable>
@@ -1709,7 +1762,7 @@ const pill = (on: boolean) =>
             <PolicyCard
                 v-if="settingsSection === 'entries'"
                 title="Opening balances and adjustments"
-                sub="Each one counts after it is confirmed."
+                sub="Counts after it is checked."
                 data-test="entries-card"
             >
                 <template #actions>
@@ -1759,24 +1812,16 @@ const pill = (on: boolean) =>
                             />
                         </td>
                         <td>
-                            <template v-if="e.canDecide">
-                                <button
-                                    type="button"
-                                    :class="HR_ROW.green"
-                                    :aria-label="`Confirm ${e.person}, ${e.days} days`"
-                                    @click="decideEntry(e, 'confirm')"
-                                >
-                                    Confirm
-                                </button>
-                                <button
-                                    type="button"
-                                    :class="HR_ROW.red"
-                                    :aria-label="`Reject ${e.person}, ${e.days} days`"
-                                    @click="decideEntry(e, 'reject')"
-                                >
-                                    Reject
-                                </button>
-                            </template>
+                            <Button
+                                v-if="e.canDecide"
+                                type="button"
+                                variant="outline"
+                                :class="HR_ROW"
+                                :aria-label="`Check ${e.person}, ${e.days} days`"
+                                @click="checking = e"
+                            >
+                                Check
+                            </Button>
                             <span
                                 v-else-if="e.status === 'pending'"
                                 class="text-xs text-muted-foreground"
@@ -2681,6 +2726,40 @@ const pill = (on: boolean) =>
             </div>
         </OperationalConfirmDialog>
 
+        <!-- Opening balance or adjustment: confirm or reject -->
+        <OperationalConfirmDialog
+            :open="checking !== null"
+            title="Check this entry"
+            description="Confirm to count it in the balance, or reject it."
+            :hero="{
+                label: checking
+                    ? `${checking.type} ${checking.year} · ${checking.kind === 'opening' ? 'Opening balance' : checking.reason}`
+                    : '',
+                value: `${checking?.days} days`,
+                detail: dots(
+                    checking?.person,
+                    checking && `Entered by ${checking.enteredBy}`,
+                    checking?.note,
+                ),
+            }"
+            confirm-label="Confirm"
+            secondary-label="Reject"
+            secondary-variant="destructive"
+            :processing="checkState.busy"
+            :processing-action="checkState.action"
+            :error="checkState.error"
+            @update:open="
+                (v: boolean) => {
+                    if (!v) {
+                        checking = null;
+                        checkState.error = '';
+                    }
+                }
+            "
+            @confirm="check('confirm')"
+            @secondary="check('reject')"
+        />
+
         <!-- Leave type -->
         <HrFormDialog
             v-model:open="typeOpen"
@@ -2875,6 +2954,22 @@ const pill = (on: boolean) =>
                     <InputError :message="typeForm.errors.carry_expires_on" />
                 </section>
             </form>
+            <template v-if="editingType" #more>
+                <button
+                    type="button"
+                    :class="editingType.isActive ? HR_LINK.red : HR_LINK.blue"
+                    @click="
+                        archiveType(editingType);
+                        typeOpen = false;
+                    "
+                >
+                    {{
+                        editingType.isActive
+                            ? 'Archive this leave type'
+                            : 'Restore this leave type'
+                    }}
+                </button>
+            </template>
             <template #foot>
                 <Button
                     type="button"

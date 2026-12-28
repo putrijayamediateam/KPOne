@@ -56,12 +56,18 @@ test('the MTD schedule sheet ships no tax number and posts every band and relief
 });
 
 test('the Tables tab lists MTD schedules with check, reject and withdraw by someone else', () => {
-    assert.match(template('payroll'), /data-test="mtd-schedules"/);
-    assert.match(template('payroll'), /MTD \(PCB\) schedules/);
-    assert.match(template('payroll'), /askDecide\(mtdTarget\(m\), 'check'\)/);
+    // Cards and one pop-up with Check, Reject and Withdraw (owner pick 2B, 28 Dec 2026).
+    const tables = readFileSync(
+        'resources/js/components/hr/payroll/TablesPolicy.vue',
+        'utf8',
+    );
+    assert.match(tables, /title="PCB \(MTD\)"/);
+    assert.match(tables, /emit\('decideMtd', item\.row, action\)/);
+    assert.match(tables, /emit\('withdrawMtd', item\.row\)/);
+    assert.match(template('payroll'), /askDecide\(mtdTarget\(m\), action\)/);
     assert.match(template('payroll'), /askWithdraw\(mtdTarget\(m\)\)/);
     assert.match(source.payroll, /'mtd-schedules'/);
-    assert.match(template('payroll'), /KPJaya\s+ships\s+no\s+tax\s+number\./);
+    assert.match(tables, /Typed by hand on each run/);
 });
 
 test('the pay profile holds optional MTD details, and none keeps MTD typed each run', () => {

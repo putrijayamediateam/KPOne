@@ -9,8 +9,7 @@ import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import HrPolicies from '@/components/hr/HrPolicies.vue';
 import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
-import PolicyFacts from '@/components/hr/policies/PolicyFacts.vue';
-import PolicyRows from '@/components/hr/policies/PolicyRows.vue';
+import PolicyLine from '@/components/hr/policies/PolicyLine.vue';
 import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
 import MaskedValue from '@/components/hr/records/MaskedValue.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
@@ -41,7 +40,7 @@ import { Switch } from '@/components/ui/switch';
 
 import { useApplicationsPage } from '@/composables/hr/useApplicationsPage';
 import type { ApplicationsPageProps } from '@/composables/hr/useApplicationsPage';
-import { HR_ROW } from '@/lib/hr-ui';
+import { dots, HR_CARD, HR_CHIP, HR_ROW } from '@/lib/hr-ui';
 
 const props = defineProps<ApplicationsPageProps>();
 
@@ -186,20 +185,53 @@ const checklistCount = computed(
 const formLine = computed(() => {
     const { form, email } = props.applications;
 
-    return [
+    return dots(
         form.state === 'on'
-            ? `The public form is on at ${form.url}.`
+            ? form.url
             : form.state === 'needs_retention'
-              ? 'The public form is off until you set how long applications are kept, because the privacy notice promises deletion after that period.'
-              : 'The public form is off. Nobody can apply until the privacy notice is approved and the form is switched on.',
-        `Privacy notice version ${form.privacyNoticeVersion}.`,
-        email.enabled
-            ? 'Hiring email is on: candidates get each message by email as well as on their private page.'
-            : "Hiring email is off: candidates see the clinic's messages on their private page only.",
-        ...(email.enabled && !email.mailbox
-            ? ['No hiring mailbox is set, so reminders show here only.']
-            : []),
-    ].join(' ');
+              ? 'Set how long applications are kept first'
+              : 'Waiting for the privacy notice to be approved',
+        form.state === 'on' && `privacy notice ${form.privacyNoticeVersion}`,
+        email.enabled ? 'hiring email on' : 'hiring email off',
+        email.enabled && !email.mailbox && 'no hiring mailbox set',
+    );
+});
+// One line each on HR Policies; a first or shorter period waits a few days (owner, 28 Dec 2026: fewer words).
+const period = (
+    days: number | null | undefined,
+    pending: { from: string; days: number | null } | null | undefined,
+    none: string,
+) => {
+    const text = (n: number | null | undefined) =>
+        n == null ? none : `${n} days after it closes`;
+
+    return dots(
+        text(days),
+        pending && `from ${pending.from}: ${text(pending.days)}`,
+    );
+};
+const keptLine = computed(() =>
+    period(
+        props.applications.settings?.retentionDays,
+        props.applications.settings?.pending,
+        'Not set, all are kept',
+    ),
+);
+const poolLine = computed(() =>
+    period(
+        props.applications.pool.days,
+        props.applications.pool.pending,
+        'Not set, no pool',
+    ),
+);
+const checklistLine = computed(() => {
+    const n = props.applications.checklist.items.length;
+
+    return n === 0
+        ? 'No questions yet'
+        : n === 1
+          ? '1 question'
+          : `${n} questions`;
 });
 const positionChips = computed(() =>
     [
@@ -255,135 +287,66 @@ const openFromRow = (
                 v-if="failure && !positionForm.open"
                 :message="failure"
             />
-            <PolicyCard
-                title="Open applications"
-                :sub="formLine"
-                data-test="hiring-state"
-            >
-                <template #actions
-                    ><Button class="min-h-11 sm:min-h-9" @click="startAdd"
-                        >Add a position</Button
-                    ></template
+            <section :class="HR_CARD" class="px-4 py-1">
+                <PolicyLine
+                    title="Public application form"
+                    :value="formLine"
+                    data-test="hiring-state"
                 >
-                <p
-                    class="rounded-[14px] bg-info-wash px-3.5 py-2 text-[28px] leading-tight font-bold text-info tabular-nums"
+                    <span
+                        :class="
+                            applications.form.state === 'on'
+                                ? HR_CHIP.green
+                                : HR_CHIP.grey
+                        "
+                        >{{
+                            applications.form.state === 'on' ? 'On' : 'Off'
+                        }}</span
+                    >
+                </PolicyLine>
+                <PolicyLine
+                    title="How long applications are kept"
+                    :value="keptLine"
+                    data-test="retention-settings"
                 >
-                    {{ openApplications }}
-                </p>
-                <PolicyFacts :facts="heroTiles" />
-            </PolicyCard>
-            <PolicyCard
-                title="How long applications are kept"
-                sub="Days before the applicant's details and CV are deleted, counted from when the application closed (Passed, Failed, rejected or Withdrawn), or from when it was sent if nobody closed it. KPJaya ships no number. Leave it empty to keep applications."
-                data-test="retention-settings"
-            >
-                <template #actions
-                    ><Button
+                    <Button
                         variant="outline"
-                        class="min-h-11 sm:min-h-9"
+                        :class="HR_ROW"
                         aria-label="Change: How long applications are kept"
                         @click="editRetention"
                         >Change</Button
-                    ></template
+                    >
+                </PolicyLine>
+                <PolicyLine
+                    title="Talent pool"
+                    :value="poolLine"
+                    data-test="pool-settings"
                 >
-                <PolicyFacts
-                    :facts="[
-                        {
-                            label: 'In force',
-                            value:
-                                applications.settings.retentionDays === null
-                                    ? 'Not set (kept)'
-                                    : `${applications.settings.retentionDays} days`,
-                        },
-                    ]"
-                    data-test="retention-in-force"
-                />
-                <p
-                    v-if="applications.settings.pending"
-                    class="text-[13px]"
-                    data-test="retention-pending"
-                >
-                    From {{ applications.settings.pending.from }}:
-                    {{
-                        applications.settings.pending.days === null
-                            ? 'kept'
-                            : `${applications.settings.pending.days} days`
-                    }}. A first or shorter period waits
-                    {{ applications.options.graceDays }} days, so a mistake can
-                    be undone.
-                </p>
-            </PolicyCard>
-            <PolicyCard
-                title="How long the talent pool keeps a candidate"
-                sub="Days after a Passed or Failed application closes that a candidate who ticked the talent-pool box is kept, and can be invited to a new position. KPJaya ships no number. Leave it empty to keep nobody in the pool beyond the usual retention."
-                data-test="pool-settings"
-            >
-                <template #actions
-                    ><Button
+                    <Button
                         variant="outline"
-                        class="min-h-11 sm:min-h-9"
+                        :class="HR_ROW"
                         aria-label="Change: How long the talent pool keeps a candidate"
                         @click="editPoolDays"
                         >Change</Button
-                    ></template
+                    >
+                </PolicyLine>
+                <PolicyLine
+                    title="Phone screening checklist"
+                    :value="checklistLine"
+                    data-test="screening-checklist"
                 >
-                <PolicyFacts
-                    :facts="[
-                        {
-                            label: 'In force',
-                            value:
-                                applications.pool.days === null
-                                    ? 'Not set (no pool)'
-                                    : `${applications.pool.days} days`,
-                        },
-                    ]"
-                    data-test="pool-days-in-force"
-                />
-                <p
-                    v-if="applications.pool.pending"
-                    class="text-[13px]"
-                    data-test="pool-days-pending"
-                >
-                    From {{ applications.pool.pending.from }}:
-                    {{
-                        applications.pool.pending.days === null
-                            ? 'no pool'
-                            : `${applications.pool.pending.days} days`
-                    }}. A first or shorter period waits
-                    {{ applications.options.graceDays }} days, so a mistake can
-                    be undone.
-                </p>
-            </PolicyCard>
-            <PolicyCard
-                title="Phone screening checklist"
-                sub="The questions you ask on the call, one per line, up to 15. KPJaya ships none. Each save is a new version; calls already recorded keep the version they used."
-                data-test="screening-checklist"
-            >
-                <template #actions
-                    ><Button
+                    <Button
                         variant="outline"
-                        class="min-h-11 sm:min-h-9"
+                        :class="HR_ROW"
                         aria-label="Change the phone screening checklist"
                         @click="editChecklist"
                         >Change</Button
-                    ></template
-                >
-                <PolicyRows
-                    v-if="applications.checklist.items.length"
-                    :rows="
-                        applications.checklist.items.map((label) => ({
-                            label,
-                            value: '',
-                        }))
-                    "
-                />
-                <p v-else class="text-[13.5px] text-muted-foreground">
-                    No questions yet.
-                </p>
-            </PolicyCard>
+                    >
+                </PolicyLine>
+            </section>
             <PolicyCard
                 title="Interview documents"
-                :sub="`PDFs a candidate can download from their private page once their interview is confirmed, for their position type only. Up to ${DOCS_MAX} per type, 10 MB each. Each download is recorded. Do not upload a document that contains a person's private details.`"
+                sub="PDFs a candidate can download once their interview is confirmed."
                 data-test="interview-documents"
             >
                 <template #actions
@@ -436,9 +399,10 @@ const openFromRow = (
                                 >
                             </td>
                             <td>
-                                <button
+                                <Button
                                     type="button"
-                                    :class="HR_ROW.red"
+                                    variant="outline"
+                                    :class="HR_ROW"
                                     :aria-label="`Remove ${doc.title}`"
                                     data-test="interview-document-remove"
                                     @click="
@@ -450,7 +414,7 @@ const openFromRow = (
                                     "
                                 >
                                     Remove
-                                </button>
+                                </Button>
                             </td>
                         </tr>
                     </template>
@@ -460,7 +424,7 @@ const openFromRow = (
         <HrFormDialog
             v-model:open="retention.open"
             title="How long applications are kept"
-            description="Leave it empty for no period. A first or shorter period waits a few days, so a mistake can be undone."
+            :description="`Days before the applicant's details and CV are deleted, counted from when the application closed, or from when it was sent if nobody closed it. Leave it empty to keep applications. A first or shorter period waits ${applications.options.graceDays} days, so a mistake can be undone.`"
             :hero="{
                 label: 'Days after closing',
                 value: retention.days.trim()
@@ -509,7 +473,7 @@ const openFromRow = (
         <HrFormDialog
             v-model:open="poolDays.open"
             title="How long the talent pool keeps a candidate"
-            description="Leave it empty for no period. A first or shorter period waits a few days, so a mistake can be undone."
+            :description="`A Passed or Failed candidate who ticked the talent-pool box is kept this many days and can be invited again. Leave it empty for no pool. A first or shorter period waits ${applications.options.graceDays} days, so a mistake can be undone.`"
             :hero="{
                 label: 'Days after closing',
                 value: poolDays.days.trim()
@@ -601,7 +565,7 @@ const openFromRow = (
         <HrFormDialog
             v-model:open="documentForm.open"
             title="Add a document"
-            description="Candidates can download it once their interview is confirmed."
+            :description="`Up to ${DOCS_MAX} PDFs for each position type, 10 MB each. Do not upload anything with a person's private details.`"
             :hero="{
                 label: 'Interview document',
                 value: documentForm.title.trim() || 'New document',

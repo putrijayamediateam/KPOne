@@ -38,7 +38,6 @@ test('Classic Messages keeps its opt-in and delivery wording', () => {
         'One row per message. The text itself is never kept.',
         'A channel sends only when it is connected, switched on here and under its monthly cap.',
         "The price is the clinic's own figure, used to show this month's cost; KPJaya ships no number.",
-        'Settings open when this channel is connected.',
     ]) {
         const text = phrase.replace(/\s+/g, ' ');
         const strip = (t) => t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');

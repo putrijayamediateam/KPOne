@@ -59,6 +59,10 @@ test('the template panel has a band, kind pills and English / Malay tabs', () =>
 });
 
 test('Cancel and Save template sit in a sticky footer outside the form', () => {
-    assert.match(tplSheet, /<\/form> <template #foot>/);
+    // Retire is a quiet link between the form and the footer (owner, 28 Dec 2026).
+    assert.match(
+        tplSheet,
+        /<\/form> <template[^>]* #more[\s\S]*<\/template> <template #foot>/,
+    );
     assert.match(tplSheet, /type="submit" form="template-form"/);
 });

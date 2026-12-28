@@ -12,9 +12,8 @@ import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import HrPolicies from '@/components/hr/HrPolicies.vue';
 import InfoDisclosure from '@/components/hr/InfoDisclosure.vue';
-import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
-import PolicyFacts from '@/components/hr/policies/PolicyFacts.vue';
-import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
+import PolicyLine from '@/components/hr/policies/PolicyLine.vue';
+import PolicyTile from '@/components/hr/policies/PolicyTile.vue';
 import type { VersionsView } from '@/components/hr/policies/PolicyVersionsDialog.vue';
 import PolicyVersionsDialog from '@/components/hr/policies/PolicyVersionsDialog.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
@@ -34,7 +33,7 @@ import { Textarea } from '@/components/ui/textarea';
 
 import { useClaimsPage } from '@/composables/hr/useClaimsPage';
 import type { ClaimsPageProps } from '@/composables/hr/useClaimsPage';
-import { HR_NOTE, HR_ROW } from '@/lib/hr-ui';
+import { dots, HR_CARD, HR_CHIP, HR_H2, HR_LINK, HR_ROW } from '@/lib/hr-ui';
 import { myr } from '@/types/billing';
 
 const props = defineProps<ClaimsPageProps>();
@@ -132,25 +131,6 @@ const hero = computed(() => {
         };
     }
 
-    if (c.tab === 'settings' && c.settings) {
-        const active = c.settings.categories.filter((k) => k.isActive).length;
-
-        tiles.push({
-            label: 'Director level',
-            value:
-                c.settings.directorLevelSen === null
-                    ? 'Not set'
-                    : myr(c.settings.directorLevelSen),
-        });
-
-        return {
-            label: 'Claim categories in use',
-            value: String(active),
-            sub: `${c.settings.categories.length - active} stopped`,
-            tiles,
-        };
-    }
-
     const mine = c.my ?? [];
     const waiting = mine.filter((r) => r.status === 'waiting');
 
@@ -169,6 +149,40 @@ const hero = computed(() => {
         sub: claimWords(waiting.length),
         tiles,
     };
+});
+// Staff claims on HR Policies: one line for the rules, one card for each category (owner pick 3B, 28 Dec 2026).
+const rulesLine = computed(() => {
+    const s = props.claims.settings;
+
+    return s
+        ? dots(
+              s.directorLevelSen === null
+                  ? 'HR Manager or Director approves any amount'
+                  : `Director approves above ${myr(s.directorLevelSen)}`,
+              s.daysBack
+                  ? `claims up to ${s.daysBack} days back`
+                  : 'no limit on how far back',
+          )
+        : '';
+});
+type Category = NonNullable<typeof props.claims.settings>['categories'][number];
+const categoryTile = (c: Category) => ({
+    value: c.perClaimLimitSen
+        ? myr(c.perClaimLimitSen)
+        : c.monthlyLimitSen
+          ? myr(c.monthlyLimitSen)
+          : 'No limit',
+    unit: c.perClaimLimitSen
+        ? 'a claim'
+        : c.monthlyLimitSen
+          ? 'a month'
+          : undefined,
+    detail: dots(
+        c.needsReceipt ? 'Receipt needed' : 'Receipt optional',
+        !!c.perClaimLimitSen &&
+            !!c.monthlyLimitSen &&
+            `${myr(c.monthlyLimitSen)} a month`,
+    ),
 });
 // The right column shows only when it has something to show.
 const hasDetail = computed(
@@ -1169,78 +1183,60 @@ const categoryChips = computed(() => {
 
         <!-- Settings, a page of HR Policies -->
         <template v-else-if="claims.settings">
-            <PolicyCard title="Claim categories in use" :sub="hero.sub">
-                <p
-                    class="rounded-[10px] bg-info-wash px-3.5 py-2 text-[26px] leading-tight font-bold text-primary tabular-nums"
-                >
-                    {{ hero.value }}
-                </p>
-                <PolicyFacts :facts="hero.tiles" />
-            </PolicyCard>
-            <PolicyCard title="Categories" data-test="claim-settings">
-                <template #actions
-                    ><Button
+            <section :class="HR_CARD" class="px-4 py-1">
+                <PolicyLine title="Approval and dates" :value="rulesLine">
+                    <Button
+                        variant="outline"
+                        :class="HR_ROW"
+                        aria-label="Change approval and dates"
+                        @click="settingsOpen = true"
+                        >Change</Button
+                    >
+                </PolicyLine>
+            </section>
+            <section class="flex flex-col gap-3" data-test="claim-settings">
+                <div class="flex flex-wrap items-center gap-2 px-1">
+                    <h2 :class="HR_H2" class="flex-1">Claim categories</h2>
+                    <Button
                         class="min-h-11 sm:min-h-9"
                         data-test="category-add"
                         @click="editCategory(null)"
                         >Add a category</Button
-                    ></template
-                >
+                    >
+                </div>
                 <EmptyState
                     v-if="!claims.settings.categories.length"
                     title="No categories yet."
-                    description="KPJaya ships none. Add the categories staff may claim; each can need a receipt and have limits that warn."
+                    description="Add what staff may claim, such as parking or mileage."
                 />
-                <PolicyTable
-                    v-else
-                    caption="Claim categories"
-                    :heads="['Category', 'Rules', '']"
-                    :widths="['w-[28%]', '', 'w-[11.5rem] max-sm:w-28']"
-                >
-                    <tr
+                <div v-else class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <PolicyTile
                         v-for="c in claims.settings.categories"
                         :key="c.id"
+                        :title="c.name"
+                        v-bind="categoryTile(c)"
+                        :quiet="!c.isActive"
                         data-test="claim-category"
                     >
-                        <th scope="row">
-                            {{ c.name
-                            }}<span
-                                v-if="!c.isActive"
-                                class="block text-[12px] font-normal text-muted-foreground"
+                        <template v-if="!c.isActive" #chip
+                            ><span :class="HR_CHIP.grey"
                                 >Not used</span
-                            >
-                        </th>
-                        <td class="tabular-nums">
-                            {{
-                                c.needsReceipt
-                                    ? 'Needs a receipt'
-                                    : 'Receipt optional'
-                            }}
-                            · {{ limitWords(c) }}
-                        </td>
-                        <td>
-                            <button
-                                type="button"
-                                :class="HR_ROW.blue"
-                                :aria-label="`Versions of ${c.name}`"
-                                @click="showVersions(c)"
-                            >
-                                Versions ({{ c.versions.length }})
-                            </button>
-                            <button
-                                type="button"
-                                :class="HR_ROW.blue"
-                                :aria-label="`Change ${c.name}`"
-                                @click="editCategory(c)"
-                            >
-                                Change
-                            </button>
-                        </td>
-                    </tr>
-                </PolicyTable>
+                            ></template
+                        >
+                        <Button
+                            type="button"
+                            variant="outline"
+                            :class="HR_ROW"
+                            :aria-label="`Change ${c.name}`"
+                            @click="editCategory(c)"
+                        >
+                            Change
+                        </Button>
+                    </PolicyTile>
+                </div>
                 <div
                     v-if="unusedSuggestions.length"
-                    class="flex flex-wrap items-center gap-2"
+                    class="flex flex-wrap items-center gap-2 px-1"
                 >
                     <span class="text-[13px] text-muted-foreground"
                         >Suggested:</span
@@ -1255,40 +1251,7 @@ const categoryChips = computed(() => {
                         >{{ s }}</Button
                     >
                 </div>
-            </PolicyCard>
-            <PolicyCard
-                title="Approval and dates"
-                sub="KPJaya ships no number. Nothing counts until you save. Each save is a new version."
-            >
-                <template #actions
-                    ><Button
-                        variant="outline"
-                        class="min-h-11 sm:min-h-9"
-                        aria-label="Change approval and dates"
-                        @click="settingsOpen = true"
-                        >Change</Button
-                    ></template
-                >
-                <PolicyFacts
-                    :facts="[
-                        {
-                            label: 'Director approves claims above',
-                            value: hero.tiles[0]?.value ?? 'Not set',
-                        },
-                        {
-                            label: 'How far back a claim may go (days)',
-                            value: claims.settings.daysBack ?? 'No limit',
-                        },
-                    ]"
-                />
-                <p :class="HR_NOTE">
-                    {{
-                        claims.settings.version
-                            ? `Version ${claims.settings.version} saved.`
-                            : 'Not saved yet.'
-                    }}
-                </p>
-            </PolicyCard>
+            </section>
             <HrFormDialog
                 v-model:open="settingsOpen"
                 title="Change approval and dates"
@@ -1717,6 +1680,18 @@ const categoryChips = computed(() => {
                     </p>
                 </section>
             </form>
+            <template v-if="categoryForm.category" #more>
+                <button
+                    type="button"
+                    :class="HR_LINK.blue"
+                    @click="
+                        showVersions(categoryForm.category);
+                        categoryForm.open = false;
+                    "
+                >
+                    Saved versions ({{ categoryForm.category.versions.length }})
+                </button>
+            </template>
             <template #foot>
                 <Button
                     type="button"

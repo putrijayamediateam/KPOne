@@ -31,7 +31,7 @@ import { EmptyState, ErrorState } from '@/components/ui/state';
 import { useLettersPage } from '@/composables/hr/useLettersPage';
 import type { LettersPageProps } from '@/composables/hr/useLettersPage';
 import { openRow } from '@/composables/useRowLink';
-import { HR_ROW } from '@/lib/hr-ui';
+import { HR_LINK, HR_ROW } from '@/lib/hr-ui';
 
 const props = defineProps<LettersPageProps>();
 
@@ -122,6 +122,9 @@ const pillBadge =
     'rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold tabular-nums text-primary-foreground';
 const blueCard =
     'rounded-[26px] bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]';
+const editingTemplate = computed(() =>
+    props.letters.templates.find((t) => t.id === tpl.id),
+);
 const chip =
     'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-xs font-semibold';
 const TONE = {
@@ -179,7 +182,7 @@ const tplLangHasError = (l: 'en' | 'bm') =>
             />
             <PolicyCard
                 title="Templates"
-                sub="KPJaya ships no letter wording. Have the clinic's adviser approve each template before real use."
+                sub="Have the clinic's adviser approve each template before real use."
             >
                 <template #actions
                     ><Button
@@ -197,8 +200,9 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                 <PolicyTable
                     v-else
                     caption="Letter templates"
-                    :heads="['Template', 'Kind of letter', '']"
-                    :widths="['w-[42%]', '', 'w-36']"
+                    stack
+                    :heads="['Template', 'Kind of letter', 'Version', '']"
+                    :widths="['w-[42%]', '', '', 'w-24']"
                 >
                     <tr
                         v-for="template in letters.templates"
@@ -220,7 +224,9 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                     >
                         <th scope="row">{{ template.title }}</th>
                         <td>
-                            {{ template.typeLabel }} · version
+                            {{ template.typeLabel }}
+                        </td>
+                        <td data-label="Version" class="tabular-nums">
                             {{ template.version }}
                         </td>
                         <td>
@@ -229,24 +235,16 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                                 :class="[chip, TONE.mute]"
                                 >Retired</span
                             >
-                            <template v-else>
-                                <button
-                                    type="button"
-                                    :class="HR_ROW.blue"
-                                    :aria-label="`Edit ${template.title}`"
-                                    @click="startTemplate(template)"
-                                >
-                                    Edit
-                                </button>
-                                <button
-                                    type="button"
-                                    :class="HR_ROW.red"
-                                    :aria-label="`Retire ${template.title}`"
-                                    @click="askRetire(template)"
-                                >
-                                    Retire
-                                </button>
-                            </template>
+                            <Button
+                                v-else
+                                type="button"
+                                variant="outline"
+                                :class="HR_ROW"
+                                :aria-label="`Edit ${template.title}`"
+                                @click="startTemplate(template)"
+                            >
+                                Edit
+                            </Button>
                         </td>
                     </tr>
                 </PolicyTable>
@@ -421,6 +419,18 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                     </p>
                 </section>
             </form>
+            <template v-if="editingTemplate" #more>
+                <button
+                    type="button"
+                    :class="HR_LINK.red"
+                    @click="
+                        askRetire(editingTemplate);
+                        tpl.open = false;
+                    "
+                >
+                    Retire this template
+                </button>
+            </template>
             <template #foot>
                 <Button
                     type="button"
