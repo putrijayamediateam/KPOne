@@ -192,3 +192,32 @@ test('Receipt and Invoice detail keep every server figure, and local times are n
     assert.equal(localTime('2026-12-28 12:30:59'), '12:30 PM');
     assert.equal(localTime('2026-12-28 17:36:02'), '5:36 PM');
 });
+
+test('Panel summary and Stock movement keep every server figure and right-align their numbers', () => {
+    for (const [service, component, count] of [
+        ['PanelSummaryReportService', 'PanelSummaryFigures', 24],
+        ['StockMovementReportService', 'StockMovementTable', 10],
+    ]) {
+        const columns = [
+            ...read(`../../../app/Domain/Shared/Services/${service}.php`)
+                .match(/(?:\$columns = |'columns' => )\[(.*?)\]/)[1]
+                .matchAll(/'([^']+)'/g),
+        ]
+            .map((match) => match[1])
+            .filter((name) => name !== 'Panel');
+        const source = read(`../components/reports/${component}.vue`);
+        assert.equal(columns.length, count);
+
+        for (const column of columns) {
+            assert.ok(source.includes(`'${column}'`), column);
+        }
+
+        assert.match(source, /class="text-right whitespace-nowrap"/);
+    }
+
+    // A ref would wrap the chosen kind, so no pill would ever read as chosen.
+    assert.match(
+        read('../components/reports/PanelSummaryFigures.vue'),
+        /const kind = shallowRef\(KINDS\[0\]\)/,
+    );
+});
