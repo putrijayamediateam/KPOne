@@ -20,7 +20,7 @@ final class SkuEditDirectoryService
     public function page(User $actor, array $input): array
     {
         $actor = $actor->fresh()?->load(['roles.permissions', 'permissions']);
-        abort_unless($actor && $actor->is_active && $actor->can('inventory.view.branch'), 403);
+        abort_unless($actor && $actor->is_active && ($actor->can('inventory.view.branch') || $actor->can(InventoryReferenceAdministrationService::EDIT_SKU)), 403);
         $branches = app(BranchAccessService::class);
         $branch = $branches->activeBranch($actor);
         abort_unless($branch && $branches->hasEffectiveAssignment($actor, $branch), 403);
@@ -66,7 +66,7 @@ final class SkuEditDirectoryService
 
         return [
             'branchName' => $branch->name,
-            'canManage' => $actor->can(InventoryReferenceAdministrationService::PERMISSION),
+            'canManage' => $actor->can(InventoryReferenceAdministrationService::EDIT_SKU),
             'counts' => ['active' => (int) ($counts->active ?? 0), 'inactive' => (int) ($counts->inactive ?? 0), 'all' => (int) ($counts->every ?? 0), 'no_barcode' => (int) ($counts->no_barcode ?? 0)],
             'filters' => ['q' => $data['q'] ?? '', 'status' => $status],
             'rows' => array_map(fn (\stdClass $row): array => [

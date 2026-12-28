@@ -67,7 +67,7 @@ final class PostgresDispensaryPackTest extends ClinicalTestCase
             app(InventoryReadinessService::class)->verify($director, 'unit', $f['sku']->public_id, ['expected_branch_id' => $f['visit']->branch_id, 'lock_version' => 0, 'retry_key' => (string) Str::uuid(), 'base_unit' => 'unit']);
             $conversions = app(PackConversionService::class);
             // Roles review (owner, 30 Nov 2026): only the Director checks, so a CA Supervisor proposes.
-            $proposer = $this->actor('ca_supervisor');
+            $proposer = $this->actor('administrator');
             $v1 = $this->propose($proposer, $f, 5);
             $conversions->check($director, $v1, ['idempotency_key' => (string) Str::uuid(), 'checked_base_per_pack' => 5]);
             $this->selectBranch($f['ca'], $f['visit']->branch);

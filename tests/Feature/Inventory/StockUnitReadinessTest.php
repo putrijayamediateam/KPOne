@@ -121,7 +121,7 @@ class StockUnitReadinessTest extends ClinicalTestCase
         $copy->save();
         $this->unit($opener, $copy);
         try {
-            app(InventoryReferenceAdministrationService::class)->updateSku($opener, $copy, ['stock_unit' => 'pack']);
+            app(InventoryReferenceAdministrationService::class)->updateSku($this->actor('director'), $copy, ['stock_unit' => 'pack']);
             $this->fail('Domain allowed changing a verified unit without other stock evidence');
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('sku', $e->errors());

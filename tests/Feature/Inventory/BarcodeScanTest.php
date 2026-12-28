@@ -117,20 +117,20 @@ final class BarcodeScanTest extends VisitTestCase
             ->where('readiness.sharedBarcodes.rows.0.skus.1.sku_code', 'SYN-SCAN-B')->where('readiness.canFixBarcodes', false));
         // The fix: a reference manager gives one SKU its own code through the governed SKU update.
         $this->actingAs($ca)->post(route('inventory.readiness.barcode', ['sku' => $b->public_id]), ['barcode' => '3333333333334'])->assertForbidden();
-        $supervisor = $this->staff('ca_supervisor');
-        $this->actingAs($supervisor)->get(route('inventory.readiness'))->assertInertia(fn ($page) => $page->where('readiness.canFixBarcodes', true));
+        $editor = $this->staff('finance_officer');
+        $this->actingAs($editor)->get(route('inventory.readiness'))->assertInertia(fn ($page) => $page->where('readiness.canFixBarcodes', true));
         $this->sku($director, 'SYN-SCAN-C', '7777777777777');
-        $this->actingAs($supervisor)->post(route('inventory.readiness.barcode', ['sku' => $b->public_id]), ['barcode' => ' 7777777777777 '])
+        $this->actingAs($editor)->post(route('inventory.readiness.barcode', ['sku' => $b->public_id]), ['barcode' => ' 7777777777777 '])
             ->assertRedirect(route('inventory.readiness'))->assertSessionHasErrors('barcode');
         $this->assertSame('3333333333333', $b->refresh()->barcode);
         $auditMax = (int) DB::table('audit_logs')->max('id');
-        $this->actingAs($supervisor)->post(route('inventory.readiness.barcode', ['sku' => $b->public_id]), ['barcode' => ''])
+        $this->actingAs($editor)->post(route('inventory.readiness.barcode', ['sku' => $b->public_id]), ['barcode' => ''])
             ->assertRedirect(route('inventory.readiness'))->assertSessionHasNoErrors();
         $this->assertNull($b->refresh()->barcode);
         $this->assertSame(1, DB::table('audit_logs')->where('id', '>', $auditMax)->where('event', 'inventory_sku.updated')->count());
         $this->assertSame(['rows' => [], 'more' => false], app(InventoryCodeLookupService::class)->sharedCodes($this->organisation->id));
         $this->assertSame('found', app(InventoryCodeLookupService::class)->find($ca, ['code' => '3333333333333'])['status']);
-        $this->actingAs($supervisor)->post(route('inventory.readiness.barcode', ['sku' => (string) Str::uuid()]), ['barcode' => 'x'])->assertNotFound();
+        $this->actingAs($editor)->post(route('inventory.readiness.barcode', ['sku' => (string) Str::uuid()]), ['barcode' => 'x'])->assertNotFound();
     }
 
     public function test_lookup_route_permissions_branch_scope_and_no_changes(): void
