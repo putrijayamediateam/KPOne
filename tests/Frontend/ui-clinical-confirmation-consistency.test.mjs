@@ -206,7 +206,6 @@ const actionButton = (mounted, action) =>
 
 test('every Clinical safety dialog cancels without mutation', async () => {
     for (const kind of [
-        'declare-no-known',
         'allergy-entered-in-error',
         'problem-resolve',
         'problem-entered-in-error',
@@ -217,25 +216,6 @@ test('every Clinical safety dialog cancels without mutation', async () => {
         assert.deepEqual(harness.calls, []);
         assert.deepEqual(harness.updates, [false]);
     }
-});
-
-test('No Known Allergies custom dialog confirms its existing mutation once', async () => {
-    const confirmed = mountDialog('declare-no-known');
-    await nextTick();
-    const confirm = actionButton(confirmed.mounted, 'confirm');
-    confirm.props.onClick();
-    confirm.props.onClick();
-
-    assert.equal(confirmed.calls.length, 1);
-    assert.deepEqual(confirmed.calls[0].slice(0, 3), [
-        'post',
-        '/visits/KPV-SYNTHETIC/encounter/allergies/no-known',
-        { expected_branch_id: 12, profile_lock_version: 7 },
-    ]);
-    assert.match(
-        renderedText(confirmed.mounted.root),
-        /Declare no known allergies/,
-    );
 });
 
 test('Allergy entered-in-error uses destructive context and preserves its PATCH', async () => {
@@ -385,24 +365,6 @@ test('Clinical action triggers open the custom dialog with the matching action c
         .createApp(Panel, {
             visitNumber: 'KPV-SYNTHETIC',
             branchId: 12,
-            timeZone: 'Asia/Kuala_Lumpur',
-            allergies: {
-                status: 'unknown',
-                profileLockVersion: 7,
-                canReview: false,
-                canUpdate: true,
-                records: [
-                    {
-                        publicId: 'allergy-1',
-                        allergen: 'Synthetic allergen',
-                        category: null,
-                        reaction: null,
-                        severity: null,
-                    },
-                ],
-                encounterReview: { isCurrent: false },
-                reviewedAt: null,
-            },
             problems: {
                 canUpdate: true,
                 active: [
@@ -432,21 +394,10 @@ test('Clinical action triggers open the custom dialog with the matching action c
         return descendants(mounted.root, 'aside')[0].props;
     };
 
-    assert.equal(
-        (await click('Declare no known allergies'))['data-kind'],
-        'declare-no-known',
-    );
-    assert.deepEqual(
-        {
-            kind: (await click('Entered in error', 0))['data-kind'],
-            record: descendants(mounted.root, 'aside')[0].props['data-record'],
-        },
-        { kind: 'allergy-entered-in-error', record: 'allergy-1' },
-    );
     assert.equal((await click('Resolve'))['data-kind'], 'problem-resolve');
     assert.deepEqual(
         {
-            kind: (await click('Entered in error', 1))['data-kind'],
+            kind: (await click('Entered in error', 0))['data-kind'],
             record: descendants(mounted.root, 'aside')[0].props['data-record'],
         },
         { kind: 'problem-entered-in-error', record: 'problem-1' },

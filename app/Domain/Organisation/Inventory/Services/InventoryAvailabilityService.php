@@ -5,6 +5,7 @@ namespace App\Domain\Organisation\Inventory\Services;
 use App\Domain\Organisation\Inventory\Models\InventoryLocation;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 class InventoryAvailabilityService
@@ -29,5 +30,21 @@ class InventoryAvailabilityService
             ->map(fn (object $row): array => ['locationPublicId' => $row->location_public_id, 'locationName' => $row->location_name, 'locationType' => $row->location_type, 'batchPublicId' => $row->batch_public_id, 'batchNumber' => $row->batch_number, 'expiryDate' => (string) $row->expiry_date, 'quantity' => (string) $row->quantity, ...($row->hold_reason !== null ? ['held' => true, 'holdReason' => $row->hold_reason] : [])])->all();
 
         return array_values($rows);
+    }
+
+    /**
+     * Per SKU: how much a branch's dispensary can dispense today and the earliest expiry among it. Expired, held and
+     * recalled batches, other branches and stores never count, so this agrees with the batch Dispensary will pick.
+     */
+    public function dispensaryTotals(int $organisationId, Branch $branch): Builder
+    {
+        return DB::table('inventory_stock_balances as balance')
+            ->join('inventory_locations as location', 'location.id', '=', 'balance.inventory_location_id')
+            ->joinSub(app(InventoryBatchEligibility::class)->query($organisationId, $branch), 'batch', 'batch.id', '=', 'balance.inventory_batch_id')
+            ->where('balance.organisation_id', $organisationId)->where('balance.quantity', '>', 0)
+            ->where('location.branch_id', $branch->id)->where('location.is_active', true)->where('location.type', InventoryLocation::TYPE_DISPENSARY)
+            ->whereNull('batch.eligibility_reason')
+            ->groupBy('balance.inventory_sku_id')
+            ->select('balance.inventory_sku_id')->selectRaw('SUM(balance.quantity) as in_stock')->selectRaw('MIN(batch.expiry_date) as first_expiry');
     }
 }

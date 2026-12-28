@@ -6,6 +6,7 @@ use App\Domain\Access\TransactionalActorAuthority;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\Clinical\Models\ClinicalEncounter;
 use App\Domain\Clinical\Services\ConsultationLocks;
+use App\Domain\Clinical\VitalRanges;
 use App\Domain\Patient\Models\Patient;
 use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Visit\Models\Visit;
@@ -203,13 +204,13 @@ class TriageService
             'queue_lock_version' => ['required', 'integer', 'min:1'],
             'expected_latest_triage_id' => ['present', 'nullable', 'integer', 'min:1'],
             'expected_guideline_version_id' => ['present', 'nullable', 'integer', 'min:1'],
-            'systolic_bp' => ['nullable', 'integer', 'between:1,32767', 'required_with:diastolic_bp'],
-            'diastolic_bp' => ['nullable', 'integer', 'between:1,32767', 'required_with:systolic_bp'],
-            'pulse_bpm' => ['nullable', 'integer', 'between:1,32767'],
-            'temperature_celsius' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:999.99'],
-            'spo2_percent' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,100'],
-            'weight_kg' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999.99'],
-            'height_cm' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999.99'],
+            'systolic_bp' => ['nullable', 'integer', VitalRanges::rule('systolic_bp'), 'required_with:diastolic_bp'],
+            'diastolic_bp' => ['nullable', 'integer', VitalRanges::rule('diastolic_bp'), 'lt:systolic_bp', 'required_with:systolic_bp'],
+            'pulse_bpm' => ['nullable', 'integer', VitalRanges::rule('pulse_bpm')],
+            'temperature_celsius' => ['nullable', 'numeric', 'decimal:0,2', VitalRanges::rule('temperature_celsius')],
+            'spo2_percent' => ['nullable', 'numeric', 'decimal:0,2', VitalRanges::rule('spo2_percent')],
+            'weight_kg' => ['nullable', 'numeric', 'decimal:0,2', VitalRanges::rule('weight_kg')],
+            'height_cm' => ['nullable', 'numeric', 'decimal:0,2', VitalRanges::rule('height_cm')],
             'red_flag_codes' => ['present', 'array', 'max:12'],
             'red_flag_codes.*' => $code,
             'yellow_sign_codes' => ['present', 'array', 'max:12'],
@@ -219,6 +220,7 @@ class TriageService
             'tell_doctor' => ['sometimes', 'boolean'],
             'idempotency_key' => ['required', 'uuid'],
         ], [
+            ...VitalRanges::messages(),
             'systolic_bp.required_with' => 'Enter both systolic and diastolic blood pressure, or leave both blank.',
             'diastolic_bp.required_with' => 'Enter both systolic and diastolic blood pressure, or leave both blank.',
         ])->validate();

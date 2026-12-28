@@ -11,6 +11,7 @@ use App\Domain\Clinical\Models\PatientAllergyProfile;
 use App\Domain\Clinical\Models\TreatmentPlan;
 use App\Domain\Clinical\Models\TreatmentPlanMedicineOrder;
 use App\Domain\Clinical\Models\TreatmentPlanServiceOrder;
+use App\Domain\Organisation\Inventory\Services\InventoryAvailabilityService;
 use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineWarnings;
 use App\Domain\Visit\Models\Visit;
 use App\Models\User;
@@ -70,19 +71,31 @@ class TreatmentPlanDirectoryService
             $this->currentCare->lock($actor, $visit, $branch, 'treatment_plans.view.own', allowHeld: true);
             $term = '%'.$this->escapeLike(Str::lower(trim($attributes['query']))).'%';
 
+            // Owner, 28 Dec 2026: what this branch's dispensary can give now, and the expiry that goes out first. In-stock
+            // medicines come first; a medicine with no stock link has null for both.
+            $totals = app(InventoryAvailabilityService::class)->dispensaryTotals((int) $actor->organisation_id, $branch);
+
             return array_values(MedicineCatalogueItem::query()
-                ->where('organisation_id', $actor->organisation_id)
-                ->where('is_active', true)
+                ->leftJoin('medicine_catalogue_inventory_skus as sku_link', fn ($join) => $join
+                    ->on('sku_link.medicine_catalogue_item_id', '=', 'medicine_catalogue_items.id')
+                    ->on('sku_link.organisation_id', '=', 'medicine_catalogue_items.organisation_id')
+                    ->where('sku_link.is_active', true))
+                ->leftJoinSub($totals, 'totals', 'totals.inventory_sku_id', '=', 'sku_link.inventory_sku_id')
+                ->where('medicine_catalogue_items.organisation_id', $actor->organisation_id)
+                ->where('medicine_catalogue_items.is_active', true)
                 ->where(fn ($query) => $query
                     ->whereRaw("LOWER(display_name) LIKE ? ESCAPE '\\'", [$term])
                     ->orWhereRaw("LOWER(code) LIKE ? ESCAPE '\\'", [$term]))
-                ->orderBy('display_name')->orderBy('id')->limit(20)
-                ->get([
-                    'public_id', 'code', 'display_name', 'strength_text', 'dosage_form', 'order_unit',
-                    'default_dosage_amount', 'default_dosage_unit', 'default_frequency', 'default_duration',
-                    'default_instruction', 'default_precaution', 'default_indication', 'usual_quantity',
-                ])
-                ->map(fn (MedicineCatalogueItem $item): array => self::presentMedicine($item))->all());
+                ->orderByRaw('CASE WHEN totals.in_stock > 0 THEN 0 ELSE 1 END')
+                ->orderBy('display_name')->orderBy('medicine_catalogue_items.id')->limit(20)
+                ->select('medicine_catalogue_items.*')
+                ->addSelect(['sku_link.inventory_sku_id as linked_sku_id', 'totals.in_stock', 'totals.first_expiry'])
+                ->get()
+                ->map(fn (MedicineCatalogueItem $item): array => [
+                    ...self::presentMedicine($item),
+                    'inStock' => $item->getAttribute('linked_sku_id') === null ? null : (float) $item->getAttribute('in_stock'),
+                    'firstExpiry' => $item->getAttribute('first_expiry') === null ? null : substr((string) $item->getAttribute('first_expiry'), 0, 10),
+                ])->all());
         });
     }
 
