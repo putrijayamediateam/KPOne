@@ -28,7 +28,8 @@ test('Panel claim page wraps long references, document names and notes', () => {
     };
 
     for (const classes of [
-        classesBefore(/<span class="([^"]*)">\{\{\s*payment\.reference/),
+        // Billing and Panel page 7 design C: deeper nesting wraps the tag; whitespace allowed.
+        classesBefore(/<span\s+class="([^"]*)"\s*>\{\{\s*payment\.reference/),
         classesBefore(/class="([^"]*)"\s*>\s*\{\{ document\.name \}\}/),
     ]) {
         assert.match(classes, /\bmin-w-0\b/);
@@ -46,7 +47,7 @@ test('Panel claim page wraps long references, document names and notes', () => {
     // Billing and Panel page 7 (owner, 24 Dec 2026): the member reference is its own tile.
     assert.match(
         claimShow,
-        /class="[^"]*\bwrap-anywhere\b[^"]*"\s*>\s*\{\{ claim\.memberReference/,
+        /class="[^"]*\bwrap-anywhere\b[^"]*"\s*>\s*\{\{\s*claim\.memberReference/,
     );
 });
 

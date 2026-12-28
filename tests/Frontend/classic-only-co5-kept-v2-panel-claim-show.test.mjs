@@ -48,7 +48,7 @@ test('Classic claim page keeps its requests, payload keys and rules', () => {
 
 test('Classic claim page keeps its wording', () => {
     const strings = [
-        'Summary',
+        // Billing and Panel page 7 design C (owner, 28 Dec 2026): the patient row heads the details card; no Summary title; the claim and invoice numbers sit in the title line.
         'Invoice items',
         'Documents',
         'Payments',
@@ -58,8 +58,6 @@ test('Classic claim page keeps its wording', () => {
         'Patient',
         // Billing and Panel page 7 (owner, 24 Dec 2026): the member reference is its own tile.
         'Member reference',
-        'Panel claim number',
-        'Invoice number',
         'Created date',
         'Panel claim submission due date',
         'Received date',

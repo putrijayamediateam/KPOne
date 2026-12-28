@@ -325,10 +325,22 @@ const packUrl = computed(
 type FormKey =
     'submit' | 'query' | 'decision' | 'remit' | 'amount' | 'remarks' | 'note';
 const openForm = ref<FormKey | null>(null);
+const initials = computed(() =>
+    props.claim.patientName
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((word) => word[0]?.toUpperCase())
+        .join(''),
+);
 const steps = computed(() =>
     (
         [
-            [props.claim.canSubmit, 'submit', 'Submit claim'],
+            [
+                props.claim.canSubmit,
+                'submit',
+                queried.value ? 'Submit again' : 'Submit claim',
+            ],
             [props.claim.canRecordQuery, 'query', 'Record a Panel query'],
             [
                 props.claim.canRecordDecision,
@@ -340,17 +352,26 @@ const steps = computed(() =>
         ] as [boolean, FormKey, string][]
     )
         .filter(([shown]) => shown)
-        .map(([, key, label]) => ({ key, label })),
+        .map(([, key, label]) => ({ key, label }))
+        .sort(
+            (a, b) =>
+                Number(b.key === primaryStep.value) -
+                Number(a.key === primaryStep.value),
+        ),
 );
 const closeForm = () => (openForm.value = null);
+// After a Panel query the decision comes first; sending the claim again is the second choice (design C).
+const queried = computed(() => props.claim.statusKey === 'queried');
 const primaryStep = computed<FormKey | null>(() =>
-    props.claim.canSubmit
-        ? 'submit'
-        : props.claim.canRecordDecision
-          ? 'decision'
-          : props.claim.canRecordPayment
-            ? 'remit'
-            : null,
+    queried.value && props.claim.canRecordDecision
+        ? 'decision'
+        : props.claim.canSubmit
+          ? 'submit'
+          : props.claim.canRecordDecision
+            ? 'decision'
+            : props.claim.canRecordPayment
+              ? 'remit'
+              : null,
 );
 // PNL-MED-4 (design C, picked 16 Dec 2026): the Panel's own code beside each medicine line, copied with one click
 // for typing into the Panel portal.
@@ -483,8 +504,7 @@ const eventTitle = (type: string) =>
         >
             <div class="min-w-0 flex-1">
                 <h1 class="text-[22px] font-bold tracking-[-0.01em]">
-                    Panel claim {{ claim.claimNo }} ·
-                    <span class="wrap-anywhere">{{ claim.patientName }}</span>
+                    Panel claim {{ claim.claimNo }}
                 </h1>
                 <p class="text-[13.5px] text-muted-foreground">
                     <template v-if="claim.adjustmentClaim?.cancelledNote">
@@ -525,113 +545,42 @@ const eventTitle = (type: string) =>
                 {{ error || uploadRecoveryError }}
             </p>
 
+            <!-- Design C (owner, 28 Dec 2026), the Patient Billing Gaya 2 look: the patient, the claim details and the
+                 invoice items on the left; the blue Amount due card, the next steps and the logs on the right. -->
             <div
-                class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]"
+                class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]"
             >
                 <div class="min-w-0 space-y-4">
                     <section
-                        aria-labelledby="h-claim-stages"
-                        data-testid="claim-hero"
-                        class="space-y-3 rounded-[20px] bg-card p-5 print:p-0"
+                        class="space-y-4 rounded-[20px] bg-card p-5 print:p-0"
                     >
-                        <div>
-                            <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center gap-3">
+                            <span
+                                aria-hidden="true"
+                                class="grid size-11 shrink-0 place-items-center rounded-full bg-[#e8f1ff] font-bold text-[#0a66e4] dark:bg-primary/15"
+                                >{{ initials }}</span
+                            >
+                            <div class="min-w-0 flex-1">
                                 <h2
-                                    id="h-claim-stages"
-                                    class="text-[16px] font-semibold"
+                                    class="text-[16px] font-semibold wrap-anywhere"
                                 >
-                                    Claim stages
+                                    {{ claim.patientName }}
                                 </h2>
-                                <StatusBadge :status="claim.status" />
-                            </div>
-                            <ClaimJourney
-                                :status="claim.status"
-                                class="pt-1.5 print:hidden"
-                            />
-                        </div>
-                        <dl
-                            aria-label="Claim amounts"
-                            class="grid grid-cols-2 gap-2.5 sm:grid-cols-4"
-                        >
-                            <div
-                                v-for="[label, value] in [
-                                    ['Claimed', myr(claim.claimAmountSen)],
-                                    [
-                                        'Panel accepted',
-                                        claim.acceptedAmountSen === null
-                                            ? 'Not decided'
-                                            : myr(claim.acceptedAmountSen),
-                                    ],
-                                    ['Paid', myr(claim.paidAmountSen)],
-                                    ['Amount due', myr(claim.amountDueSen)],
-                                ]"
-                                :key="label"
-                                class="flex min-w-0 flex-col gap-0.5 rounded-[14px] bg-[#f5f6f8] px-3.5 py-3 dark:bg-white/5"
-                            >
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    {{ label }}
-                                </dt>
-                                <dd
-                                    class="text-[15px] font-semibold whitespace-nowrap tabular-nums"
+                                <p
+                                    class="text-[12.5px] wrap-anywhere text-muted-foreground"
                                 >
-                                    {{ value }}
-                                </dd>
+                                    <template v-if="claim.patientIdentifier"
+                                        >{{ claim.patientIdentifier }} ·
+                                    </template>
+                                    <template v-if="claim.patientPhone"
+                                        >{{ claim.patientPhone }} ·
+                                    </template>
+                                    Member reference
+                                    <span class="wrap-anywhere">{{
+                                        claim.memberReference || 'N/A'
+                                    }}</span>
+                                </p>
                             </div>
-                        </dl>
-                    </section>
-
-                    <section
-                        aria-label="Next step"
-                        data-testid="claim-next-step"
-                        class="space-y-3 rounded-[20px] bg-card p-5 print:hidden"
-                    >
-                        <h2 class="text-[16px] font-semibold">Next step</h2>
-                        <p
-                            class="rounded-[12px] bg-[#f5f6f8] px-3.5 py-2.5 text-muted-foreground dark:bg-white/5"
-                        >
-                            Submit this claim through the Panel’s portal; KPJaya
-                            does not connect to Panel systems. Clinical notes
-                            and diagnoses are not part of the claim.
-                        </p>
-                        <div class="flex flex-wrap gap-2">
-                            <button
-                                v-for="step in steps"
-                                :key="step.key"
-                                type="button"
-                                class="inline-flex h-10 items-center rounded-full px-4 font-semibold whitespace-nowrap"
-                                :class="
-                                    step.key === primaryStep
-                                        ? 'bg-[#0a66e4] text-white hover:bg-[#0a66e4]/90'
-                                        : 'border bg-card hover:bg-muted'
-                                "
-                                :disabled="busy"
-                                @click="openForm = step.key"
-                            >
-                                {{ step.label }}
-                            </button>
-                        </div>
-                    </section>
-
-                    <PanelClaimVersions
-                        v-if="claim.adjustmentClaim"
-                        :claim="claim.adjustmentClaim"
-                        :public-id="claim.publicId"
-                        class="print:hidden"
-                    />
-                    <PanelAdjustmentPanel
-                        v-if="panelAdjustment"
-                        :adjustment="panelAdjustment"
-                        :claim="claim.adjustmentClaim"
-                        :can-claim-only="claim.canEditAmount"
-                        class="print:hidden"
-                        @claim-only="openForm = 'amount'"
-                    />
-
-                    <section
-                        class="space-y-3 rounded-[20px] bg-card p-5 print:p-0"
-                    >
-                        <div class="flex items-center justify-between gap-2">
-                            <h2 class="text-[16px] font-semibold">Summary</h2>
                             <WhatsAppLink
                                 v-if="claim.patientPhone"
                                 :can-whatsapp="claim.canWhatsapp"
@@ -641,13 +590,9 @@ const eventTitle = (type: string) =>
                                 class="print:hidden"
                             />
                         </div>
-                        <dl class="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+                        <dl class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                             <div
                                 v-for="[label, value] in [
-                                    ['Patient', claim.patientName],
-                                    ['Panel claim number', claim.claimNo],
-                                    ['Invoice number', claim.invoiceNumber],
-                                    ['Panel', claim.panelName],
                                     [
                                         'Visit',
                                         `${claim.visitNumber} · ${claim.visitDate}`,
@@ -661,11 +606,12 @@ const eventTitle = (type: string) =>
                                         'Received date',
                                         claim.receivedOn || 'N/A',
                                     ],
+                                    ['Panel', claim.panelName],
                                 ]"
                                 :key="label"
                                 class="min-w-0 rounded-[14px] bg-[#f5f6f8] px-3.5 py-3 dark:bg-white/5"
                             >
-                                <dt class="text-[12.5px] text-muted-foreground">
+                                <dt class="text-[12px] text-muted-foreground">
                                     {{ label }}
                                 </dt>
                                 <dd
@@ -677,7 +623,7 @@ const eventTitle = (type: string) =>
                             <div
                                 class="min-w-0 rounded-[14px] bg-[#f5f6f8] px-3.5 py-3 dark:bg-white/5"
                             >
-                                <dt class="text-[12.5px] text-muted-foreground">
+                                <dt class="text-[12px] text-muted-foreground">
                                     Verification link
                                 </dt>
                                 <dd class="mt-0.5 text-[14px] font-semibold">
@@ -694,69 +640,26 @@ const eventTitle = (type: string) =>
                                     <span v-else>N/A</span>
                                 </dd>
                             </div>
-                            <div
-                                class="min-w-0 rounded-[14px] bg-[#f5f6f8] px-3.5 py-3 dark:bg-white/5"
-                            >
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    Member reference
-                                </dt>
-                                <dd
-                                    class="mt-0.5 text-[14px] font-semibold wrap-anywhere"
-                                >
-                                    {{ claim.memberReference || 'N/A' }}
-                                </dd>
-                            </div>
-                            <div
-                                v-if="claim.patientPhone"
-                                class="min-w-0 rounded-[14px] bg-[#f5f6f8] px-3.5 py-3 dark:bg-white/5"
-                            >
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    Phone
-                                </dt>
-                                <dd
-                                    class="mt-0.5 text-[14px] font-semibold tabular-nums"
-                                >
-                                    {{ claim.patientPhone }}
-                                </dd>
-                            </div>
-                            <div
-                                v-if="claim.patientIdentifier"
-                                class="min-w-0 rounded-[14px] bg-[#f5f6f8] px-3.5 py-3 dark:bg-white/5"
-                            >
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    NRIC / passport
-                                </dt>
-                                <dd
-                                    class="mt-0.5 text-[14px] font-semibold wrap-anywhere"
-                                >
-                                    {{ claim.patientIdentifier }}
-                                </dd>
-                            </div>
                         </dl>
                         <p
                             v-if="claim.identityVisible"
-                            class="rounded-[12px] bg-[#f5f6f8] px-3.5 py-2.5 text-muted-foreground dark:bg-white/5 print:hidden"
+                            class="text-[12.5px] text-muted-foreground print:hidden"
                         >
                             Each view of the phone and identity number is
                             recorded (values are not stored in the record).
                         </p>
-                    </section>
 
-                    <section
-                        class="space-y-3 rounded-[20px] bg-card p-5 print:p-0"
-                    >
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <h2 class="text-[16px] font-semibold">
-                                    Invoice items
-                                </h2>
-                                <p class="text-muted-foreground tabular-nums">
-                                    {{ claim.invoiceNumber }}
-                                </p>
-                            </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 class="text-[16px] font-semibold">
+                                Invoice items
+                                <span
+                                    class="ml-1 text-[13px] font-normal text-muted-foreground tabular-nums"
+                                    >{{ claim.invoiceNumber }}</span
+                                >
+                            </h2>
                             <Link
                                 :href="claim.invoiceUrl"
-                                class="inline-flex h-10 items-center rounded-full border bg-card px-4 font-semibold whitespace-nowrap hover:bg-muted print:hidden"
+                                class="inline-flex h-9 items-center rounded-full border bg-card px-4 font-semibold whitespace-nowrap hover:bg-muted print:hidden"
                                 >View invoice</Link
                             >
                         </div>
@@ -770,6 +673,50 @@ const eventTitle = (type: string) =>
                             adjustment. The invoice items are on the original
                             claim.
                         </p>
+                        <ul
+                            class="divide-y rounded-[14px] bg-[#f8f9fc] px-3.5 dark:bg-white/5"
+                            aria-label="Panel claim invoice items"
+                        >
+                            <li
+                                v-for="line in claim.lines"
+                                :key="line.number"
+                                class="flex items-center justify-between gap-3 py-3"
+                            >
+                                <div class="min-w-0">
+                                    <p class="font-semibold">
+                                        {{ line.name }}
+                                        <button
+                                            v-if="line.panelCode"
+                                            type="button"
+                                            class="ml-2 inline-flex items-center gap-1.5 rounded-full bg-[#1c1c1e] px-2.5 py-0.5 align-middle font-mono text-xs font-semibold text-white hover:bg-[#2c2c2e] dark:bg-white/10 print:bg-transparent print:text-inherit"
+                                            :title="`Copy ${line.panelCode}`"
+                                            data-testid="panel-code-chip"
+                                            @click="copyPanelCode(line)"
+                                        >
+                                            {{ line.panelCode }}
+                                            <span
+                                                class="font-sans font-normal text-[#64b5ff] print:hidden"
+                                                >{{
+                                                    copiedCode === line.number
+                                                        ? 'Copied'
+                                                        : 'Copy'
+                                                }}</span
+                                            >
+                                        </button>
+                                    </p>
+                                    <p
+                                        class="text-[12.5px] text-muted-foreground tabular-nums"
+                                    >
+                                        {{ Number(line.quantity) }} ×
+                                        {{ myr(line.unitPriceSen) }}
+                                    </p>
+                                </div>
+                                <span
+                                    class="font-semibold whitespace-nowrap tabular-nums"
+                                    >{{ myr(line.totalSen) }}</span
+                                >
+                            </li>
+                        </ul>
                         <dl class="divide-y divide-border/70 border-t">
                             <template
                                 v-if="
@@ -854,183 +801,242 @@ const eventTitle = (type: string) =>
                                 </dd>
                             </div>
                         </dl>
-                        <table
-                            class="w-full text-[13.5px]"
-                            aria-label="Panel claim invoice items"
-                        >
-                            <thead>
-                                <tr
-                                    class="border-b text-left text-[12.5px] text-muted-foreground"
+
+                        <div class="grid gap-2.5 sm:grid-cols-3">
+                            <div
+                                class="rounded-[14px] bg-[#f8f9fc] px-3.5 py-3 dark:bg-white/5 print:hidden"
+                            >
+                                <div
+                                    class="flex items-center justify-between gap-2"
                                 >
-                                    <th class="py-2.5 pr-3 font-medium">
-                                        Item name
-                                    </th>
-                                    <th class="py-2.5 pr-3 font-medium">
-                                        Rate
-                                    </th>
-                                    <th class="py-2.5 pr-3 font-medium">Qty</th>
-                                    <th class="py-2.5 font-medium">Total</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y">
-                                <tr
-                                    v-for="line in claim.lines"
-                                    :key="line.number"
-                                    class="align-middle"
+                                    <h2 class="font-semibold">Documents</h2>
+                                    <button
+                                        type="button"
+                                        class="font-semibold text-primary hover:text-primary/80"
+                                        :disabled="busy"
+                                        @click="fileInput?.click()"
+                                    >
+                                        + Add
+                                    </button>
+                                    <input
+                                        ref="fileInput"
+                                        type="file"
+                                        accept="image/jpeg,image/png"
+                                        class="sr-only"
+                                        aria-label="Upload a JPG or PNG photo"
+                                        @change="uploadDocument"
+                                    />
+                                </div>
+                                <p
+                                    v-if="claim.documents.length === 0"
+                                    class="mt-1 text-[12.5px] text-muted-foreground"
                                 >
-                                    <td class="py-3 pr-3">
-                                        {{ line.name }}
-                                        <button
-                                            v-if="line.panelCode"
-                                            type="button"
-                                            class="ml-2 inline-flex items-center gap-1.5 rounded-full bg-[#1c1c1e] px-2.5 py-0.5 align-middle font-mono text-xs font-semibold text-white hover:bg-[#2c2c2e] dark:bg-white/10 print:bg-transparent print:text-inherit"
-                                            :title="`Copy ${line.panelCode}`"
-                                            data-testid="panel-code-chip"
-                                            @click="copyPanelCode(line)"
+                                    No document added. JPG or PNG, up to 5 MB
+                                    each.
+                                </p>
+                                <ul v-else class="divide-y divide-border/60">
+                                    <li
+                                        v-for="document in claim.documents"
+                                        :key="document.publicId"
+                                        class="flex cursor-pointer flex-col gap-0.5 py-2 hover:bg-muted/40"
+                                        @click="
+                                            openRow($event, document.url, true)
+                                        "
+                                    >
+                                        <a
+                                            :href="document.url"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="min-w-0 font-medium wrap-anywhere text-primary"
                                         >
-                                            {{ line.panelCode }}
+                                            {{ document.name }}
+                                        </a>
+                                        <span
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            {{ sizeLabel(document.sizeBytes) }}
+                                            ·
+                                            {{ document.uploadedAt }}
+                                        </span>
+                                    </li>
+                                </ul>
+                            </div>
+                            <div
+                                class="rounded-[14px] bg-[#f8f9fc] px-3.5 py-3 dark:bg-white/5"
+                            >
+                                <h2 class="font-semibold">Payments</h2>
+                                <p
+                                    v-if="claim.payments.length === 0"
+                                    class="mt-1 text-[12.5px] text-muted-foreground"
+                                >
+                                    No payment added. Payments are recorded
+                                    after the Panel accepts the claim.
+                                </p>
+                                <ul v-else class="divide-y divide-border/60">
+                                    <li
+                                        v-for="(
+                                            payment, index
+                                        ) in claim.payments"
+                                        :key="`${payment.receivedAt}-${index}`"
+                                        class="flex flex-wrap justify-between gap-x-2 gap-y-0.5 py-2"
+                                    >
+                                        <span class="text-muted-foreground">{{
+                                            payment.receivedAt
+                                        }}</span>
+                                        <strong
+                                            class="font-semibold tabular-nums"
+                                            :class="{
+                                                'text-muted-foreground line-through':
+                                                    payment.reversed,
+                                            }"
+                                            >{{
+                                                myr(payment.amountSen)
+                                            }}</strong
+                                        >
+                                        <p
+                                            class="w-full text-xs text-muted-foreground"
+                                        >
                                             <span
-                                                class="font-sans font-normal text-[#64b5ff] print:hidden"
+                                                class="min-w-0 wrap-anywhere"
                                                 >{{
-                                                    copiedCode === line.number
-                                                        ? 'Copied'
-                                                        : 'Copy'
+                                                    payment.reference ||
+                                                    'No reference'
                                                 }}</span
                                             >
-                                        </button>
-                                    </td>
-                                    <td
-                                        class="py-3 pr-3 whitespace-nowrap tabular-nums"
+                                            <template v-if="payment.reversed">
+                                                <br />Reversed on
+                                                {{ payment.reversedOn }}:
+                                                {{ reversedNote }}
+                                            </template>
+                                        </p>
+                                    </li>
+                                </ul>
+                            </div>
+                            <div
+                                class="rounded-[14px] bg-[#f8f9fc] px-3.5 py-3 dark:bg-white/5"
+                            >
+                                <div
+                                    class="flex items-center justify-between gap-2"
+                                >
+                                    <h2 class="font-semibold">Remarks</h2>
+                                    <button
+                                        v-if="claim.canEditRemarks"
+                                        type="button"
+                                        class="font-semibold text-primary hover:text-primary/80 print:hidden"
+                                        @click="openForm = 'remarks'"
                                     >
-                                        {{ myr(line.unitPriceSen) }}
-                                    </td>
-                                    <td class="py-3 pr-3 tabular-nums">
-                                        {{ Number(line.quantity) }}
-                                    </td>
-                                    <td
-                                        class="py-3 font-semibold whitespace-nowrap tabular-nums"
-                                    >
-                                        {{ myr(line.totalSen) }}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
+                                        Edit
+                                    </button>
+                                </div>
+                                <p
+                                    class="mt-1 text-[12.5px] wrap-anywhere"
+                                    :class="
+                                        claim.remarks
+                                            ? ''
+                                            : 'text-muted-foreground'
+                                    "
+                                >
+                                    {{ claim.remarks || 'No remarks.' }}
+                                </p>
+                            </div>
+                        </div>
                     </section>
+                    <PanelClaimVersions
+                        v-if="claim.adjustmentClaim"
+                        :claim="claim.adjustmentClaim"
+                        :public-id="claim.publicId"
+                        class="print:hidden"
+                    />
+                    <PanelAdjustmentPanel
+                        v-if="panelAdjustment"
+                        :adjustment="panelAdjustment"
+                        :claim="claim.adjustmentClaim"
+                        :can-claim-only="claim.canEditAmount"
+                        class="print:hidden"
+                        @claim-only="openForm = 'amount'"
+                    />
                 </div>
 
                 <div class="min-w-0 space-y-4">
                     <section
-                        class="space-y-2 rounded-[20px] bg-card p-5 print:hidden"
+                        aria-labelledby="h-claim-due"
+                        data-testid="claim-hero"
+                        class="space-y-3 rounded-[20px] bg-[linear-gradient(150deg,#0a66e4,#4b94ff)] p-5 text-white print:bg-none print:p-0 print:text-inherit"
                     >
-                        <h2 class="text-[16px] font-semibold">Documents</h2>
-                        <p
-                            v-if="claim.documents.length === 0"
-                            class="text-muted-foreground"
-                        >
-                            No document added. JPG or PNG, up to 5 MB each.
-                        </p>
-                        <ul v-else class="divide-y divide-border/60">
-                            <li
-                                v-for="document in claim.documents"
-                                :key="document.publicId"
-                                class="flex cursor-pointer flex-col gap-0.5 py-2 hover:bg-muted/40"
-                                @click="openRow($event, document.url, true)"
+                        <div class="flex items-center justify-between gap-2">
+                            <h2
+                                id="h-claim-due"
+                                class="text-[13px] text-white/85 print:text-inherit"
                             >
-                                <a
-                                    :href="document.url"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    class="min-w-0 font-medium wrap-anywhere text-primary"
-                                >
-                                    {{ document.name }}
-                                </a>
-                                <span class="text-xs text-muted-foreground">
-                                    {{ sizeLabel(document.sizeBytes) }} ·
-                                    {{ document.uploadedAt }}
-                                </span>
-                            </li>
-                        </ul>
-                        <button
-                            type="button"
-                            class="inline-flex h-10 items-center rounded-full border bg-card px-4 font-semibold hover:bg-muted"
-                            :disabled="busy"
-                            @click="fileInput?.click()"
+                                Amount due from Panel
+                            </h2>
+                            <StatusBadge :status="claim.status" />
+                        </div>
+                        <p
+                            class="text-[30px] leading-none font-bold tabular-nums"
                         >
-                            Add
-                        </button>
-                        <input
-                            ref="fileInput"
-                            type="file"
-                            accept="image/jpeg,image/png"
-                            class="sr-only"
-                            aria-label="Upload a JPG or PNG photo"
-                            @change="uploadDocument"
+                            {{ myr(claim.amountDueSen) }}
+                        </p>
+                        <dl
+                            aria-label="Claim amounts"
+                            class="grid grid-cols-3 gap-1.5"
+                        >
+                            <div
+                                v-for="[label, value] in [
+                                    ['Claimed', myr(claim.claimAmountSen)],
+                                    [
+                                        'Accepted',
+                                        claim.acceptedAmountSen === null
+                                            ? '—'
+                                            : myr(claim.acceptedAmountSen),
+                                    ],
+                                    ['Paid', myr(claim.paidAmountSen)],
+                                ]"
+                                :key="label"
+                                class="min-w-0 rounded-[12px] bg-white/15 px-2.5 py-2"
+                            >
+                                <dt class="text-[12px] text-white/85">
+                                    {{ label }}
+                                </dt>
+                                <dd
+                                    class="text-[14px] font-semibold whitespace-nowrap tabular-nums"
+                                >
+                                    {{ value }}
+                                </dd>
+                            </div>
+                        </dl>
+                        <ClaimJourney
+                            :status="claim.status"
+                            inverse
+                            class="print:hidden"
                         />
                     </section>
 
                     <section
-                        class="space-y-2 rounded-[20px] bg-card p-5 print:p-0"
+                        v-if="steps.length > 0"
+                        aria-label="Next step"
+                        data-testid="claim-next-step"
+                        class="grid gap-2 rounded-[20px] bg-card p-5 print:hidden"
                     >
-                        <h2 class="text-[16px] font-semibold">Payments</h2>
-                        <p
-                            v-if="claim.payments.length === 0"
-                            class="text-muted-foreground"
-                        >
-                            No payment added. Payments are recorded after the
-                            Panel accepts the claim.
-                        </p>
-                        <ul v-else class="divide-y divide-border/60">
-                            <li
-                                v-for="(payment, index) in claim.payments"
-                                :key="`${payment.receivedAt}-${index}`"
-                                class="flex flex-wrap justify-between gap-x-2 gap-y-0.5 py-2"
-                            >
-                                <span class="text-muted-foreground">{{
-                                    payment.receivedAt
-                                }}</span>
-                                <strong
-                                    class="font-semibold tabular-nums"
-                                    :class="{
-                                        'text-muted-foreground line-through':
-                                            payment.reversed,
-                                    }"
-                                    >{{ myr(payment.amountSen) }}</strong
-                                >
-                                <p class="w-full text-xs text-muted-foreground">
-                                    <span class="min-w-0 wrap-anywhere">{{
-                                        payment.reference || 'No reference'
-                                    }}</span>
-                                    <template v-if="payment.reversed">
-                                        <br />Reversed on
-                                        {{ payment.reversedOn }}:
-                                        {{ reversedNote }}
-                                    </template>
-                                </p>
-                            </li>
-                        </ul>
-                    </section>
-
-                    <section
-                        class="space-y-1 rounded-[20px] bg-card p-5 print:p-0"
-                    >
-                        <div class="flex items-center justify-between gap-2">
-                            <h2 class="text-[16px] font-semibold">Remarks</h2>
-                            <button
-                                v-if="claim.canEditRemarks"
-                                type="button"
-                                class="inline-flex h-10 items-center rounded-full border bg-card px-4 font-semibold hover:bg-muted print:hidden"
-                                @click="openForm = 'remarks'"
-                            >
-                                Edit
-                            </button>
-                        </div>
-                        <p
-                            class="wrap-anywhere"
+                        <button
+                            v-for="step in steps"
+                            :key="step.key"
+                            type="button"
+                            class="inline-flex h-11 w-full items-center justify-center rounded-full font-semibold whitespace-nowrap"
                             :class="
-                                claim.remarks ? '' : 'text-muted-foreground'
+                                step.key === primaryStep
+                                    ? 'bg-[#0a66e4] text-white hover:bg-[#0a66e4]/90'
+                                    : 'border bg-card hover:bg-muted'
                             "
+                            :disabled="busy"
+                            @click="openForm = step.key"
                         >
-                            {{ claim.remarks || 'No remarks.' }}
+                            {{ step.label }}
+                        </button>
+                        <p class="pt-1 text-[12px] text-muted-foreground">
+                            Submit this claim through the Panel’s portal; KPJaya
+                            does not connect to Panel systems. Clinical notes
+                            and diagnoses are not part of the claim.
                         </p>
                     </section>
 
@@ -1041,19 +1047,19 @@ const eventTitle = (type: string) =>
                             <h2 class="text-[16px] font-semibold">Logs</h2>
                             <button
                                 type="button"
-                                class="inline-flex h-10 items-center rounded-full border bg-card px-4 font-semibold hover:bg-muted print:hidden"
+                                class="font-semibold text-primary hover:text-primary/80 print:hidden"
                                 @click="openForm = 'note'"
                             >
-                                Add note
+                                + Add note
                             </button>
                         </div>
-                        <ol data-testid="claim-logs" class="divide-y border-t">
+                        <ol data-testid="claim-logs">
                             <li
                                 v-for="(event, index) in [
                                     ...claim.events,
                                 ].reverse()"
                                 :key="`${event.type}-${index}`"
-                                class="py-2.5"
+                                class="relative ml-1.5 border-l-2 border-[#e8e8ec] pb-3 pl-4 before:absolute before:top-1 before:-left-[7px] before:size-3 before:rounded-full before:border-2 before:border-[#0a66e4] before:bg-card last:pb-0 dark:border-white/10"
                             >
                                 <p class="font-medium">
                                     {{
@@ -1104,7 +1110,7 @@ const eventTitle = (type: string) =>
                             <h2 class="text-[16px] font-semibold">
                                 Issued packs
                             </h2>
-                            <p class="mt-2 border-t pt-2.5">
+                            <p class="mt-1 text-muted-foreground">
                                 No packs issued yet.
                             </p>
                         </template>
@@ -1116,11 +1122,21 @@ const eventTitle = (type: string) =>
         <footer
             class="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 border-t bg-card px-6 py-4 print:hidden"
         >
-            <Link
-                href="/panel-claims"
+            <button
+                v-if="claim.message"
+                type="button"
                 class="inline-flex h-10 items-center rounded-full border bg-card px-4 font-semibold hover:bg-muted"
-                >Close</Link
+                @click="copyMessage"
             >
+                {{ messageCopied ? 'Message copied' : 'Copy message' }}
+            </button>
+            <button
+                type="button"
+                class="inline-flex h-10 items-center rounded-full border bg-card px-4 font-semibold hover:bg-muted"
+                @click="copyLink"
+            >
+                {{ copied ? 'Link copied' : 'Copy link' }}
+            </button>
             <button
                 type="button"
                 class="inline-flex h-10 items-center rounded-full border bg-card px-4 font-semibold hover:bg-muted"
@@ -1130,27 +1146,11 @@ const eventTitle = (type: string) =>
             </button>
             <Button
                 as-child
-                variant="outline"
                 class="h-10 rounded-full px-4 font-semibold"
                 data-testid="print-claim-pack"
             >
                 <Link :href="packUrl">Print claim pack</Link>
             </Button>
-            <button
-                type="button"
-                class="inline-flex h-10 items-center rounded-full border bg-card px-4 font-semibold hover:bg-muted"
-                @click="copyLink"
-            >
-                {{ copied ? 'Link copied' : 'Copy link' }}
-            </button>
-            <button
-                v-if="claim.message"
-                type="button"
-                class="inline-flex h-10 items-center rounded-full border bg-card px-4 font-semibold hover:bg-muted"
-                @click="copyMessage"
-            >
-                {{ messageCopied ? 'Message copied' : 'Copy message' }}
-            </button>
         </footer>
     </main>
 

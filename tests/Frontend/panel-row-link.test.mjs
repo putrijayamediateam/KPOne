@@ -63,5 +63,9 @@ test('Panel claims: phone and desktop rows open the record; the tick box only ti
 
 test('claim documents open in a new tab from anywhere in the row', () => {
     const page = read('pages/PanelClaims/Show.vue');
-    assert.match(page, /@click="openRow\(\$event, document\.url, true\)"/);
+    // Billing and Panel page 7 design C: deeper nesting wraps the handler; whitespace allowed.
+    assert.match(
+        page,
+        /@click="\s*openRow\(\$event, document\.url, true\)\s*"/,
+    );
 });

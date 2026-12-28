@@ -28,13 +28,15 @@ test('the claim opens as a pop-up over the Claims list, with a close button and 
     assert.equal(show.match(/bg-destructive\/10/g)?.length, 3);
 });
 
-test('the Claim stages card holds the status, the stages and the four amounts', () => {
+test('the blue Amount due card holds the status, the stages and the four amounts', () => {
     const hero = between(
         'data-testid="claim-hero"',
         'data-testid="claim-next-step"',
     );
 
-    assert.match(hero, /Claim stages/);
+    // Design C (owner, 28 Dec 2026): the blue Amount due card on the right.
+    assert.match(hero, /Amount due from Panel/);
+    assert.match(hero, /<ClaimJourney[^>]*\binverse\b/);
     assert.match(hero, /<StatusBadge :status="claim\.status" \/>/);
     assert.match(hero, /<ClaimJourney\s+:status="claim\.status"/);
 
