@@ -280,6 +280,17 @@ class StockUnitReadinessTest extends ClinicalTestCase
         InventoryReadinessService::assertUnambiguous($opener->organisation_id, $medicine->id, $second->id);
     }
 
+    public function test_the_sku_list_is_searched_by_medicine_name_and_shows_it(): void
+    {
+        $actor = $this->actor('ca_supervisor');
+        [$sku] = $this->opening($actor);
+        $page = app(InventoryReadinessService::class)->page($actor, ['q' => 'synthetic UNIT']);
+
+        $this->assertSame([$sku->sku_code], array_column($page['rows'], 'sku_code'));
+        $this->assertSame(['Synthetic unit item'], array_column($page['rows'], 'item_name'));
+        $this->assertSame([], app(InventoryReadinessService::class)->page($actor, ['q' => 'no such medicine'])['rows']);
+    }
+
     public function test_signoff_changes_only_new_evidence_and_audit_and_postgresql_protects_it(): void
     {
         $opener = $this->actor('ca_supervisor');

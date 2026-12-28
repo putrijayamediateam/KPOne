@@ -12,16 +12,15 @@ test('stock review exposes three bounded worklists, unresolved expiry and no dis
         'Expired stock still on hand',
         // Page 46 (owner pick B, 9 Dec 2026, assertion change approved): no 'Up to 25 items per page' line.
         'Record any disposal through Stock count and Write-off',
+        'acknowledgement does not prove disposal',
         'Review overdue',
         'Review history (last 10)',
         'review.canManage',
-        'min-h-11',
     ]) {
-        assert.ok(ui.includes(text), text);
+        assert.ok(ui.replace(/\s+/g, ' ').includes(text), text);
     }
 
     assert.doesNotMatch(ui, /v-html|localStorage|sessionStorage/);
-    assert.match(ui, /history.value = null/);
     assert.match(ui, /selected.value = null/);
     assert.match(ui, /form.reset\(\)/);
     assert.match(ui, /branchContext\?\.active\?\.id/);

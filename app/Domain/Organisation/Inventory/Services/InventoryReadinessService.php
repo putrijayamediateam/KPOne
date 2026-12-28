@@ -96,9 +96,10 @@ final class InventoryReadinessService
         abort_unless($branch && $branch->organisation_id === $actor->organisation_id && $branches->hasEffectiveAssignment($actor, $branch), 403);
         $data = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'page' => ['sometimes', 'integer', 'min:1', 'max:10000'], 'opening_page' => ['sometimes', 'integer', 'min:1', 'max:10000']])->validate();
         $query = DB::table('inventory_skus as sku')->where('sku.organisation_id', $actor->organisation_id)->where('sku.is_active', true)
+            ->join('inventory_items as item', 'item.id', '=', 'sku.inventory_item_id')
             ->leftJoin('inventory_unit_contracts as unit', 'unit.inventory_sku_id', '=', 'sku.id')
-            ->select(['sku.id', 'sku.public_id', 'sku.sku_code', 'sku.stock_unit', 'sku.purchase_unit', 'sku.dispensing_unit', 'unit.id as unit_verification_id'])
-            ->when(filled($data['q'] ?? null), fn ($q) => $q->where('sku.sku_code', 'ilike', '%'.addcslashes($data['q'], '%_\\').'%'))->orderBy('sku.sku_code')->orderBy('sku.id');
+            ->select(['sku.id', 'sku.public_id', 'sku.sku_code', 'item.generic_name as item_name', 'sku.stock_unit', 'sku.purchase_unit', 'sku.dispensing_unit', 'unit.id as unit_verification_id'])
+            ->when(filled($data['q'] ?? null), fn ($q) => $q->where(fn ($match) => $match->where('sku.sku_code', 'ilike', $needle = '%'.addcslashes($data['q'], '%_\\').'%')->orWhere('item.generic_name', 'ilike', $needle)->orWhere('item.brand_name', 'ilike', $needle)))->orderBy('sku.sku_code')->orderBy('sku.id');
         $page = $query->paginate(25, ['*'], 'page', (int) ($data['page'] ?? 1));
         $ids = collect($page->items())->pluck('id');
         $maps = DB::table('medicine_catalogue_inventory_skus as m')->join('inventory_skus as s', 's.id', '=', 'm.inventory_sku_id')->join('inventory_items as i', 'i.id', '=', 's.inventory_item_id')->where('m.organisation_id', $actor->organisation_id)->where('m.is_active', true)->where('s.is_active', true)->where('i.is_active', true);

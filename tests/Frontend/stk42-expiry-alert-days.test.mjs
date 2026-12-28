@@ -36,12 +36,12 @@ test('STK-42: Stock review rewords the expiring sentence and adds a read-only at
 
     assert.match(ui, /v-if="atRisk\.banner"/);
     assert.match(ui, /v-if="atRisk\.sortedBy === 'value'"/);
-    assert.match(ui, /search\('at_risk', atRisk\.page \+ 1\)/);
+    assert.match(ui, /search\('at_risk', next\)/);
     assert.match(ui, /parameters\.at_risk_page/);
     // The section has no acknowledge button.
     const section = ui.slice(
         ui.indexOf('data-testid="at-risk"'),
-        ui.indexOf('<Dialog v-model:open="dialog"'),
+        ui.indexOf('<ReportDifferenceSheet\n'),
     );
     assert.doesNotMatch(section, /Acknowledge|show\(/);
     assert.doesNotMatch(ui, /v-html|localStorage|sessionStorage/);
@@ -73,7 +73,7 @@ test("STK-42: Daniel's review — legend, whole quantities, batch count, urgency
         ui.includes("estimate: cost taken from the purchase order's estimate"),
     );
     assert.match(ui, /:aria-label="`Value: \$\{valueLabel\(row\)\}`"/);
-    assert.match(ui, /trimQuantity\(row\.quantity\)/);
+    assert.match(ui, /quantityWithUnit\(\s*row\.quantity,\s*row\.stock_unit/);
     assert.match(ui, /v-if="row\.skuBatches > 1"/);
     assert.match(
         ui,
