@@ -5,7 +5,7 @@ import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 /**
  * HR page hubs (owner, 28 Dec 2026, from the prototype): the side panel has three HR menus (Time and Attendance, Payroll
- * and Claims, Employee Management) and My HR under Home. Each menu's pages are sliding pills under the page title; a pill
+ * and Claims, Employee Management) and My Employment under Home. Each menu's pages are sliding pills under the page title; a pill
  * that holds several pages lists them as underlined tabs below it. A tab shows only for a person who may open that page
  * (the same permissions the routes check); each page keeps its own address, forms, data and server calls.
  */
@@ -219,7 +219,7 @@ const HUBS: Record<Hub, { label: string; tabs: Tab[] }> = {
     },
 };
 
-// My HR: a person's own pages, for someone who does not manage that page. The labels are the prototype's.
+// My Employment: a person's own pages, for someone who does not manage that page. The labels are the prototype's.
 const MY_CLINICIAN: Tab = {
     key: 'clinician-credentials',
     label: 'My clinician credentials',
@@ -266,7 +266,7 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
         ].filter((tab) => holds(tab.any) && !manages(tab));
 
         return {
-            label: 'My HR',
+            label: 'My Employment',
             pills: MY.map((pill) => ({
                 key: pill.key,
                 label: pill.label,

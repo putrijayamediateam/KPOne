@@ -21,7 +21,7 @@ final class ShellMenu
         'today' => ['Home', 'home', [
             ['My day', ['/my-day']],
             ['Approvals', ['/approvals']],
-            ['My HR', ['/clinician-credentials/me']],
+            ['My Employment', ['/clinician-credentials/me']],
         ]],
         // Clinic operation build (owner, 19-20 Dec 2026, from the prototype): Front desk and Consultation are one side-panel row
         // each; Front desk's pages are pill tabs on the pages themselves (FrontDeskTabs). The Dispensary board was the
@@ -48,7 +48,7 @@ final class ShellMenu
             ['Inventory', ['/inventory', '/inventory/update-stock', '/inventory/reorder-suggestions', '/inventory/purchase-requests', '/inventory/transfers', '/inventory/receiving', '/inventory/counts', '/inventory/setup', '/inventory/opening-import', '/inventory/readiness', '/inventory-services-settings/suppliers']],
             ['Reports', ['/inventory/dashboard', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health', '/inventory/activity']],
         ]],
-        // Owner, 28 Dec 2026 (from the HR prototype): three HR menus; a person's own HR pages are My HR, under Home.
+        // Owner, 28 Dec 2026 (from the HR prototype): three HR menus; a person's own HR pages are My Employment, under Home.
         'hr' => ['HR', 'users', [
             ['Time and Attendance', ['/hr/dashboard', '/hr/roster', '/hr/open-shifts', '/hr/leave', '/hr/attendance']],
             ['Payroll and Claims', ['/hr/payroll', '/hr/locum-pay', '/hr/labour-cost', '/hr/claims']],
@@ -141,7 +141,7 @@ final class ShellMenu
         foreach ($links as $link) {
             [$key, $hub] = $this->hubOf($link['href']) ?? ['settings', $link['title']];
             if ($key === 'hr' && ! $this->managesHrPage($actor, $link['href'])) {
-                [$key, $hub] = ['today', 'My HR'];
+                [$key, $hub] = ['today', 'My Employment'];
             }
             if (! in_array($link['href'], array_column($placed[$key][$hub] ?? [], 'href'), true)) {
                 $placed[$key][$hub][] = $link;

@@ -90,7 +90,7 @@ class ShellMenuTest extends VisitTestCase
     public function test_every_menu_page_sits_in_a_named_hub_and_a_hub_opens_its_first_page(): void
     {
         $roles = ['director', 'resident_doctor', 'ca', 'ca_supervisor', 'medical_assistant', 'panel_officer', 'finance_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin', 'administrator', 'branch_manager', 'account_assistant', 'store_admin', 'locum', 'queue_display'];
-        $named = ['My day', 'Approvals', 'Registration board', 'Check-in requests', 'Patients', 'Consultation queue', 'Dispensary board', 'Dispensary settings', 'Waiting-room display', 'Display settings', 'Billing desk', 'Awaiting billing', 'Collect and close', 'Panel claims', 'Panel setup', 'Product & service', 'Inventory', 'Reports', 'My HR', 'Time and Attendance', 'Payroll and Claims', 'Employee Management', 'Insights', 'Management overview', 'Sales targets', 'Branch reports', 'AI agents', 'Clinic settings', 'Staff and access', 'Money setup', 'Compliance', 'Check-in QR links', 'Website drafts'];
+        $named = ['My day', 'Approvals', 'Registration board', 'Check-in requests', 'Patients', 'Consultation queue', 'Dispensary board', 'Dispensary settings', 'Waiting-room display', 'Display settings', 'Billing desk', 'Awaiting billing', 'Collect and close', 'Panel claims', 'Panel setup', 'Product & service', 'Inventory', 'Reports', 'My Employment', 'Time and Attendance', 'Payroll and Claims', 'Employee Management', 'Insights', 'Management overview', 'Sales targets', 'Branch reports', 'AI agents', 'Clinic settings', 'Staff and access', 'Money setup', 'Compliance', 'Check-in QR links', 'Website drafts'];
         foreach ($roles as $role) {
             $actor = $this->actor($role);
             $this->selectBranch($actor);
@@ -157,14 +157,14 @@ class ShellMenuTest extends VisitTestCase
         $ca = $hrefs($actor);
         $this->assertArrayNotHasKey('hr', $ca);
         foreach (['/hr/roster', '/hr/leave', '/hr/attendance', '/hr/claims', '/hr/records'] as $href) {
-            $this->assertContains($href, $ca['today']['My HR']);
+            $this->assertContains($href, $ca['today']['My Employment']);
         }
 
         // The Finance Officer pays claims for the clinic, but their roster and leave are their own.
         $finance = $hrefs($this->actor('finance_officer'));
         $this->assertSame(['Payroll and Claims'], array_keys($finance['hr']));
         $this->assertContains('/hr/claims', $finance['hr']['Payroll and Claims']);
-        $this->assertContains('/hr/roster', $finance['today']['My HR']);
-        $this->assertNotContains('/hr/claims', $finance['today']['My HR']);
+        $this->assertContains('/hr/roster', $finance['today']['My Employment']);
+        $this->assertNotContains('/hr/claims', $finance['today']['My Employment']);
     }
 }
