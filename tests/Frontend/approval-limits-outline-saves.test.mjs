@@ -12,17 +12,12 @@ const threshold = read(
     'resources/js/components/billing/InvoiceAdjustmentThreshold.vue',
 );
 
-test('approval limit row Saves are outline buttons', () => {
-    for (const kind of ['panel', 'deferment']) {
-        assert.match(
-            page,
-            new RegExp(
-                // DD-103/DD-104 (owner approved 2026-11-17): other settings may sit before the click.
-                `<Button\\s+size="sm"\\s+variant="outline"[^>]*@click="saveLimit\\(row, '${kind}'\\)"`,
-            ),
-            kind,
-        );
-    }
+// Page 10 (owner, 28 Dec 2026): each row has one quiet Change button; saving and clearing are in its pop-up.
+test('approval limit rows have one outline button', () => {
+    assert.match(
+        page,
+        /<Button\s+type="button"\s+variant="outline"[^>]*@click="openEdit\(row\)"/,
+    );
 });
 
 test('Save threshold stays the one filled action', () => {

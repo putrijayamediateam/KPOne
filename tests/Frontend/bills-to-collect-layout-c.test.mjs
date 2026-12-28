@@ -12,24 +12,19 @@ const page = readFileSync(
     'utf8',
 );
 
-test('the totals sit in the blue card with sliding All / Past due pills', () => {
+// Billing and Panel build, page 3 (prototype, owner 23 Dec 2026): one "Still owed" card with five filter buttons and
+// an amber total; no help card (owner, 22 Dec 2026).
+test('the totals sit in the Still owed card with the filter buttons and an amber total', () => {
     const hero = page
         .split('data-testid="pay-later-totals"')[1]
         .split('</section>')[0];
-    assert.match(page, /rgba\(0,122,255,0\.16\)/);
-    assert.ok(hero.includes('<SlidingPill />'));
-    assert.match(
-        hero,
-        /:aria-pressed="\s*collections\.overdueOnly === choice\.overdue\s*"/,
-    );
+    assert.ok(hero.includes('v-for="choice in WHICH"'));
+    assert.match(hero, /:aria-pressed="which === choice\.key"/);
+    assert.ok(hero.includes('bg-warning-wash'));
 });
 
-test('the help text is shown once, folded, and the repeated summary is gone', () => {
-    assert.match(page, /<HelpfulInfo/);
-    assert.equal(
-        page.split('This list does not record anything.').length - 1,
-        1,
-    );
+test('there is no help card and the repeated summary is gone', () => {
+    assert.doesNotMatch(page, /<HelpfulInfo/);
     assert.doesNotMatch(
         page,
         /Today at a glance|Return to Workspace|showPanel/,
@@ -38,7 +33,8 @@ test('the help text is shown once, folded, and the repeated summary is gone', ()
 
 test('cards and rows are soft, with no outlines', () => {
     assert.doesNotMatch(page, /rounded-xl border bg-card|border-warning\/25/);
-    assert.equal(page.split('rounded-2xl bg-card').length - 1, 2);
+    assert.equal(page.split('rounded-2xl bg-card').length - 1, 1);
+    assert.equal(page.split('rounded-[18px] bg-card').length - 1, 2);
 });
 
 // Page 39 (owner 2026-12-08): many patients stay tidy: one line per bill, grouped by urgency, details on a click.
@@ -69,12 +65,12 @@ test('the day maths reads the server dates as calendar days', () => {
     assert.ok(Number.isNaN(dayNumber('Now')));
 });
 
-test('a row opens its details with a labelled button; Open billing does not toggle it', () => {
-    assert.match(page, /:aria-expanded="isOpen\(row\.invoiceNumber\)"/);
-    assert.match(page, /@click\.stop="toggle\(row\.invoiceNumber\)"/);
+// Billing and Panel build, page 3: a table row opens the bill; Open billing and Take do not open it twice.
+test('a row opens the bill; its buttons stop the row click', () => {
+    assert.match(page, /@click="openRow\(\$event, row\.url\)"/);
     assert.match(
         page,
         /:aria-label="`Open billing for \$\{row\.visitNumber\}`"\s+@click\.stop/,
     );
-    assert.match(page, /v-if="isOpen\(row\.invoiceNumber\)"/);
+    assert.match(page, /@click\.stop="startTake\(row\)"/);
 });

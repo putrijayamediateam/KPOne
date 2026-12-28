@@ -113,7 +113,13 @@ final class InvoiceActivityService
                 $rank = $table === 'coverage_allocations' ? 7 : 9;
                 $base = $tenant($table)->where('invoice_id', $invoice->id);
                 $queries[] = $this->rows(clone $base, $rank, $name.' proposed', 'created_at', 'requested_by_user_id', 'amount_sen');
-                $queries[] = $this->rows((clone $base)->whereNotNull('approved_at'), $rank + 1, $name.' approved', 'approved_at', 'approved_by_user_id', 'amount_sen');
+                if ($table === 'coverage_allocations') {
+                    // Billing page 5 (owner, 24 Dec 2026): a share approved by the system when the bill was confirmed after dispensing.
+                    $queries[] = $this->rows((clone $base)->whereNotNull('approved_at')->where('approved_automatically', false), $rank + 1, $name.' approved', 'approved_at', 'approved_by_user_id', 'amount_sen');
+                    $queries[] = $this->rows((clone $base)->whereNotNull('approved_at')->where('approved_automatically', true), $rank + 1, $name.' approved automatically', 'approved_at', 'approved_by_user_id', 'amount_sen');
+                } else {
+                    $queries[] = $this->rows((clone $base)->whereNotNull('approved_at'), $rank + 1, $name.' approved', 'approved_at', 'approved_by_user_id', 'amount_sen');
+                }
             }
             // PCA-2: Panel claim adjustments (figures and people only; the reason stays private, like invoice adjustments).
             if ($panel) {

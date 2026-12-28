@@ -26,8 +26,8 @@ class BillingWorkController extends Controller
 
     private function render(Request $request, BillingWorkDirectoryService $directory, bool $panel): Response
     {
-        $data = $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:10000']]);
+        $data = $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:10000'], 'view' => ['sometimes', 'string', 'in:waiting,approved,all']]);
 
-        return Inertia::render('FinancialWork/Index', ['work' => $directory->search($request->user(), $panel, (int) ($data['page'] ?? 1))]);
+        return Inertia::render('FinancialWork/Index', ['work' => $directory->search($request->user(), $panel, (int) ($data['page'] ?? 1), (string) ($data['view'] ?? 'waiting'))]);
     }
 }

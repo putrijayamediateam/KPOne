@@ -35,6 +35,8 @@ const stub = {
         return h('div', this.$slots.default?.());
     },
 };
+// A closed pop-up draws nothing.
+const hidden = { render: () => null };
 runInNewContext(transpile(compile), {
     exports: module.exports,
     require: (name) => {
@@ -58,7 +60,10 @@ runInNewContext(transpile(compile), {
             return {
                 default: stub,
                 Button: stub,
-                Input: stub,
+                Dialog: hidden,
+                DialogContent: hidden,
+                DialogDescription: hidden,
+                DialogTitle: hidden,
                 PageHeader: stub,
             };
         }
@@ -86,66 +91,69 @@ const render = (props) =>
         createSSRApp({ render: () => h(module.exports.default, props) }),
     );
 
+// Page 10 (owner, 28 Dec 2026): limits are shown and typed in ringgit like the prototype; the server still gets sen.
 for (const [label, value, expected] of [
-    ['ordinary sen', 5000, '= RM 50.00'],
-    ['zero', 0, '= RM 0.00'],
-    ['one sen', 1, '= RM 0.01'],
-    ['large maximum', 999999999999, '= RM 9,999,999,999.99'],
+    ['ordinary limit', 5000, 'RM 50.00 per invoice'],
+    ['zero', 0, 'RM 0.00 per invoice'],
+    ['one sen', 1, 'RM 0.01 per invoice'],
+    ['large maximum', 999999999999, 'RM 9,999,999,999.99 per invoice'],
 ]) {
-    test(`D002 both sen inputs echo ${label} without modifying props or posting`, async () => {
+    test(`D002 both limits show ${label} in ringgit without modifying props or posting`, async () => {
         const props = propsFor(value);
         const before = structuredClone(props);
         const html = await render(props);
-        // Demo port: the table also shows the ringgit line under each saved sen value (2 inputs + 2 table cells).
-        assert.equal(html.split(expected).length - 1, 4);
+        assert.equal(html.split(expected).length - 1, 2);
+        assert.doesNotMatch(html, /\bsen\b/);
         assert.deepEqual(props, before);
         assert.equal(posts.length, 0);
-
-        for (const capability of ['panel', 'deferment']) {
-            assert.ok(
-                html.includes(`aria-describedby="limit-echo-17-${capability}"`),
-            );
-            assert.ok(html.includes(`id="limit-echo-17-${capability}"`));
-        }
     });
 }
 
-test('D002 empty and invalid sen have no misleading RM helper', async () => {
-    for (const value of [
-        null,
-        '',
-        ' ',
-        '-1',
-        '1.5',
-        '1e3',
-        'NaN',
-        'Infinity',
-        'abc',
-        '5,000',
-        '1000000000000',
-        '9007199254740993',
-    ]) {
-        const html = await render(propsFor(value));
-        assert.doesNotMatch(html, /= RM|RM NaN|RM Infinity/);
+test('D002 an empty limit reads No limit set and an invalid value never shows a misleading amount', async () => {
+    assert.match(await render(propsFor(null)), /No limit set/);
+
+    for (const value of ['', ' ', '-1', '1.5', '1e3', 'NaN', 'abc', '5,000']) {
+        assert.doesNotMatch(await render(propsFor(value)), /RM/);
     }
 });
 
-test('D002 saved sen, routes, numeric constraints and permission visibility stay pinned', async () => {
-    assert.match(source, /limit_sen: formValues\[key\]/);
+test('D002 ringgit typed becomes whole sen, up to the same maximum as before', () => {
+    const { toSen } = money.exports;
+
+    for (const [typed, sen] of [
+        ['50', '5000'],
+        ['50.5', '5050'],
+        ['0.01', '1'],
+        ['0', '0'],
+        ['9999999999.99', '999999999999'],
+    ]) {
+        assert.equal(toSen(typed), sen);
+    }
+
+    for (const typed of [
+        '',
+        '-1',
+        '1.555',
+        '1e3',
+        'abc',
+        '5,000',
+        '10000000000',
+    ]) {
+        assert.equal(toSen(typed), null, typed);
+    }
+});
+
+test('D002 saved sen, routes and permission visibility stay pinned', async () => {
+    assert.match(source, /limit_sen: toSen\(amounts\[capability\]\)/);
     assert.match(source, /capability,\s*limit_sen:/);
     assert.match(source, /'\/billing-approval-limits',/);
     assert.match(source, /'\/billing-approval-limits\/clear',/);
-    assert.equal(
-        (source.match(/type="number"\s+min="0"\s+max="999999999999"/g) ?? [])
-            .length,
-        2,
-    );
-    assert.equal((source.match(/v-model="\s*formValues\[/g) ?? []).length, 2);
     const props = propsFor(5000);
     props.approvers[0].canPanelApprove = false;
     props.approvers[0].canDefermentApprove = false;
     const html = await render(props);
-    assert.doesNotMatch(html, /= RM/);
-    assert.match(html, /No Panel approval permission/);
-    assert.match(html, /No Pay later approval permission/);
+    assert.doesNotMatch(html, /per invoice/);
+    assert.equal(html.split('No permission').length - 1, 2);
+    assert.match(source, /No Panel approval permission/);
+    assert.match(source, /No Pay later approval permission/);
 });

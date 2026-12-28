@@ -21,7 +21,12 @@ test('visit Billing at 390: the blue card first, then the invoice lines, then th
             visit.indexOf('data-testid="billing-pay-with"') > hero,
     );
     assert.match(visit, /max-lg:order-2[^"]*max-lg:flex-col/);
-    assert.match(visit, /gap-3 max-lg:order-3/);
+    // Design A (owner, 24 Dec 2026): Bill to, the notes and other bills open from the ⋯ button; the pay bar is last.
+    assert.match(visit, /data-testid="billing-more-button"/);
+    assert.ok(
+        visit.indexOf('data-testid="billing-pay-bar"') >
+            visit.indexOf('data-testid="billing-financial"'),
+    );
 });
 
 // Clinic operation (owner, 20 Dec 2026): the chosen tile is light blue with a blue border and keeps the method handler.

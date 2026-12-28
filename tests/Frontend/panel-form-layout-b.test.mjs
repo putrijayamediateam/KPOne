@@ -4,43 +4,43 @@ import test from 'node:test';
 
 // Page review 9 Dec 2026, page 116 Panel form, layout B (owner pick): the standard back button, who the Panel is on
 // the left, how its claims work on the right, choice pills on native radios and one Cancel · Save bar.
+// Billing and Panel page 9 (owner, 28 Dec 2026): the form is the prototype's pop-up over the Panels list, one grid of
+// boxes with select boxes for the three choices.
 const form = readFileSync(
     new URL('../../resources/js/pages/PanelSettings/Form.vue', import.meta.url),
     'utf8',
 );
 
-test('the form uses the standard back button and its own title, not PageHeader', () => {
+test('the form is a pop-up over the Panels list with its own title, not PageHeader', () => {
     assert.match(
         form,
-        /<BackLink href="\/checkout-settings" label="Panel setup" \/>/,
+        /<BoardDialogFrame close-href="\/checkout-settings" width="820px">/,
     );
+    assert.match(form, /<PanelsList v-bind="list" backdrop \/>/);
+    assert.match(form, /editing \? 'Edit panel' : 'Add panel'/);
     assert.doesNotMatch(form, /PageHeader/);
-    assert.doesNotMatch(form, /aria-label="Back">←/);
-    assert.match(form, /\$\{props\.panel\.name\} · \$\{props\.panel\.code\}/);
 });
 
-test('two columns: Panel and contact on the left, verification and claim rules on the right', () => {
-    assert.match(form, /grid items-start gap-4 lg:grid-cols-2/);
-    assert.match(form, /Claim rules<\/h2>/);
-    assert.doesNotMatch(form, /lg:grid-cols-\[1fr_1fr_1fr\]/);
+test('one grid of boxes, three to a line on a computer', () => {
+    assert.match(
+        form,
+        /grid items-start gap-x-3 gap-y-3\.5 sm:grid-cols-2 lg:grid-cols-3/,
+    );
     assert.doesNotMatch(form, /rounded-\[26px\]/);
 });
 
-test('the three choices are pills on native radios with a shared name', () => {
-    for (const name of ['panel_type', 'verification_mode', 'claim_due_mode']) {
-        assert.equal(
-            form.match(new RegExp(`name="${name}"`, 'g'))?.length,
-            2,
-            `${name} has two options`,
-        );
+test('the three choices are select boxes with an accessible name', () => {
+    for (const label of [
+        'Panel type',
+        'How to verify',
+        'Claim submission due date',
+    ]) {
+        assert.match(form, new RegExp(`<select[^<]*aria-label="${label}"`));
     }
-
-    assert.match(form, /has-checked:bg-card/);
-    assert.equal(form.match(/:class="choiceTrack"/g)?.length, 3);
 });
 
 test('one Save, in a bar that stays in view, with Cancel beside it', () => {
     assert.equal(form.match(/type="submit"/g)?.length, 1);
-    assert.match(form, /sticky bottom-3/);
+    assert.match(form, /sticky bottom-0/);
     assert.match(form, /<Link href="\/checkout-settings">Cancel<\/Link>/);
 });

@@ -24,7 +24,9 @@ class PanelPaymentCorrectionsController extends Controller
     public function store(Request $request, PanelPaymentCorrectionService $corrections): RedirectResponse
     {
         $page = max(1, min(10000, (int) $request->input('page', 1)));
-        $back = route('panel-payment-corrections.index', $page > 1 ? ['page' => $page] : []);
+        // Page 8 (owner, 28 Dec 2026): a Finance Officer can also reverse a whole Panel payment from Panel payments.
+        $back = $request->input('from') === 'payments' ? route('panel-remittances.index')
+            : route('panel-payment-corrections.index', $page > 1 ? ['page' => $page] : []);
         try {
             $corrections->reverse($this->actor($request), $request->only(['expected_branch_id', 'idempotency_key', 'kind', 'target', 'reason_code', 'note', 'recording_error_only']));
         } catch (ValidationException $e) {

@@ -36,7 +36,8 @@ class ShellMenuTest extends VisitTestCase
         // Clinic operation build (owner, 19-20 Dec 2026): the Dispensary board is the Registration board's Dispensing tab, so
         // Consultation keeps only its queue.
         $this->assertSame(['/queue'], $byArea['consultation']);
-        $this->assertContains('/registration?tab=billing', $byArea['billing']);
+        // Billing and Panel build (owner, 22 Dec 2026, card A): Awaiting billing is a Registration board tab only.
+        $this->assertContains('/registration?tab=billing', $byArea['front_desk']);
         $this->assertArrayNotHasKey('hr_admin', $byArea);
         $this->assertNotContains('/hr/payroll', array_merge(...array_values($byArea)));
     }
@@ -90,7 +91,7 @@ class ShellMenuTest extends VisitTestCase
     public function test_every_menu_page_sits_in_a_named_hub_and_a_hub_opens_its_first_page(): void
     {
         $roles = ['director', 'resident_doctor', 'ca', 'ca_supervisor', 'medical_assistant', 'panel_officer', 'finance_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin', 'administrator', 'branch_manager', 'account_assistant', 'store_admin', 'locum', 'queue_display'];
-        $named = ['My day', 'Approvals', 'Registration board', 'Check-in requests', 'Patients', 'Consultation queue', 'Dispensary board', 'Dispensary settings', 'Waiting-room display', 'Display settings', 'Billing desk', 'Awaiting billing', 'Collect and close', 'Panel claims', 'Panel setup', 'Product & service', 'Inventory', 'Reports', 'Dashboard', 'Time', 'Pay', 'People', 'Notices', 'Conduct', 'Insights', 'Management overview', 'Sales targets', 'Branch reports', 'AI agents', 'Clinic settings', 'Staff and access', 'Money setup', 'Compliance', 'Check-in QR links', 'Website drafts'];
+        $named = ['My day', 'Approvals', 'Registration board', 'Check-in requests', 'Patients', 'Consultation queue', 'Dispensary board', 'Dispensary settings', 'Waiting-room display', 'Display settings', 'Billing', 'Panel', 'Product & service', 'Inventory', 'Reports', 'Dashboard', 'Time', 'Pay', 'People', 'Notices', 'Conduct', 'Insights', 'Management overview', 'Sales targets', 'Branch reports', 'AI agents', 'Clinic settings', 'Staff and access', 'Money setup', 'Compliance', 'Check-in QR links', 'Website drafts'];
         foreach ($roles as $role) {
             $actor = $this->actor($role);
             $this->selectBranch($actor);

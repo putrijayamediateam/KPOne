@@ -116,3 +116,10 @@ export function patientSearchType(
 
     return /\d/.test(text) ? null : 'name';
 }
+
+// Bills and claims are searched from 3 characters, or from the first digit (a claim number can be short).
+export function billingSearchable(query: string): boolean {
+    const text = query.trim();
+
+    return text.length >= 3 || /^\d+$/.test(text);
+}

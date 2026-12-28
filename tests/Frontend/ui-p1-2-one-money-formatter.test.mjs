@@ -35,7 +35,7 @@ test('the five copies are gone and use the shared myr', () => {
         'resources/js/components/spaces/RoleHome.vue',
         'resources/js/pages/Agents/DailySummary.vue',
         'resources/js/pages/PanelInvoices/Index.vue',
-        'resources/js/pages/PaymentReconciliations/Index.vue',
+        'resources/js/components/billing/TerminalCheck.vue',
     ]) {
         const source = read(path);
         assert.match(

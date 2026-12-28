@@ -2,40 +2,33 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-// Page 121 layout B (owner, 8 Dec 2026): the day's methods on the left, the chosen method in the blue card.
+// Billing and Panel build, page 4 (owner, 24 Dec 2026): the card terminal check is one shared component, shown on
+// End of day and on the standalone page. It replaces page 121 layout B (methods list and blue card, 8 Dec 2026).
 const page = readFileSync(
     new URL(
-        '../../resources/js/pages/PaymentReconciliations/Index.vue',
+        '../../resources/js/components/billing/TerminalCheck.vue',
         import.meta.url,
     ),
     'utf8',
 );
 const flat = page.replace(/\s+/g, ' ');
 
-test('the method list chooses the method shown in the blue card', () => {
+test('the day card lists the latest close per method in a table', () => {
+    assert.match(flat, /data-testid="terminal-methods"/);
     assert.match(flat, /data-testid="terminal-method-row"/);
-    assert.match(flat, /:aria-pressed="row\.id === methodId"/);
-    assert.match(flat, /@click="choose\(row\)"/);
-    assert.match(flat, /<aside id="terminal-chosen"/);
-    assert.match(flat, /rgba\(0,122,255,0\.16\)/);
-    assert.doesNotMatch(page, /<table/);
+    assert.match(flat, /<OperationalTable/);
+    assert.match(flat, /data-testid="terminal-strip"/);
+    assert.match(flat, /data-testid="terminal-history"/);
 });
 
-test('a recorded method shows its result; a correction or an unrecorded method shows the form', () => {
-    assert.match(flat, /v-if="!showForm && chosen\?\.close"/);
-    assert.match(flat, /data-testid="terminal-result"/);
-    assert.match(flat, /@click="correcting = true" >Record a correction</);
-    assert.match(
-        page,
-        /const showForm = computed\(\s*\(\) => correcting\.value \|\| chosen\.value\?\.close == null,?\s*\);/,
-    );
-    assert.match(flat, /<form v-else id="terminal-record"/);
-    assert.match(flat, /@submit\.prevent="recordClose"/);
+test('a close or a correction is recorded in a pop-up', () => {
+    assert.match(flat, /data-testid="terminal-record-open"/);
+    assert.match(flat, /id="terminal-record"/);
+    assert.match(flat, /Record a correction/);
 });
 
 test('one day chooser, the form fields unchanged, no duplicate shortcuts', () => {
     assert.equal([...page.matchAll(/<DateField/g)].length, 1);
-    assert.match(flat, /@change="pickDate"/);
 
     for (const id of [
         'payment-method',

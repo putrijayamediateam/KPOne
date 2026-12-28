@@ -53,7 +53,11 @@ class BillingController extends Controller
 
     public function payments(Request $request, Visit $visit, BillingDirectoryService $directory): Response
     {
-        return Inertia::render('Billing/Payments', ['billing' => $directory->detail($request->user(), $visit)]);
+        // Billing page 5 (owner pick A, 24 Dec 2026): the old Payments address opens the same one bill pop-up.
+        return Inertia::render('Billing/Payments', ['billing' => $directory->detail($request->user(), $visit) + [
+            'waitingToPay' => $directory->waitingToPay($request->user(), $visit),
+            'payFacts' => app(DispensaryDirectoryService::class)->billingFacts($request->user(), $visit),
+        ], 'board' => Inertia::defer(fn () => app(VisitDirectoryService::class)->backdropBoard($request->user())), ]);
     }
 
     public function family(Request $request, Visit $visit, FamilyBillService $service): Response
@@ -192,6 +196,7 @@ class BillingController extends Controller
             'payments' => [route('billing.payments', $visit, absolute: false), 'Back to payments'],
             'invoice' => [route('visits.invoice', $visit, absolute: false), 'Back to invoice'],
             'history' => [route('visits.history', $visit, absolute: false), 'Back to visit'],
+            'bills' => [route('billing.pay-later-collections', absolute: false), 'Back to bills to collect'],
             default => [route('billing.show', $visit, absolute: false), 'Back to billing'],
         };
         // Page review 36: the document tabs keep the same way back.
@@ -203,11 +208,12 @@ class BillingController extends Controller
     /** @param \Closure(): IssuedBillingDocumentPrint $action */
     private function issued(Request $request, Visit $visit, \Closure $action): RedirectResponse
     {
-        $from = in_array($request->input('return_to'), ['billing', 'payments', 'invoice', 'history'], true) ? (string) $request->input('return_to') : 'billing';
+        $from = in_array($request->input('return_to'), ['billing', 'payments', 'invoice', 'history', 'bills'], true) ? (string) $request->input('return_to') : 'billing';
         $back = match ($from) {
             'payments' => route('billing.payments', $visit),
             'invoice' => route('visits.invoice', $visit),
             'history' => route('visits.history', $visit),
+            'bills' => route('billing.pay-later-collections'),
             default => route('billing.show', $visit),
         };
         try {
@@ -290,13 +296,19 @@ class BillingController extends Controller
 
     private function settlementDestination(Request $request, Visit $visit): string
     {
-        return route($request->input('return_to') === 'payments' ? 'billing.payments' : 'billing.show', $visit);
+        // Billing page 2: Approve from the Panel responsibility list returns to that list.
+        return match ($request->input('return_to')) {
+            'payments' => route('billing.payments', $visit),
+            'panel-responsibility' => route('clinic.panel-responsibility'),
+            'bills' => route('billing.pay-later-collections'),
+            default => route('billing.show', $visit),
+        };
     }
 
     private function stayOnSettlement(Request $request, Visit $visit, \Closure $action): void
     {
         try {
-            $request->validate(['return_to' => ['sometimes', 'string', 'in:billing,payments']]);
+            $request->validate(['return_to' => ['sometimes', 'string', 'in:billing,payments,panel-responsibility,bills']]);
             $action();
         } catch (ValidationException $exception) {
             throw $exception->redirectTo($this->settlementDestination($request, $visit));

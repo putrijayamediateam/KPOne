@@ -138,3 +138,25 @@ test('patients come from POST /patients/search only for people who may search, a
     assert.match(search, /row\.identifier\.maskedValue/);
     assert.doesNotMatch(search, /mobile_phone|normalized_value/);
 });
+
+// Billing page 11 (owner, 28 Dec 2026)
+test('bills and claims join the same box from POST /billing-search, only for people who may open them', () => {
+    const rail = read('resources/js/components/shell/WorkspaceRail.vue');
+    const search = read('resources/js/components/shell/QuickSearch.vue');
+
+    assert.equal(lib.billingSearchable('ab'), false);
+    assert.equal(lib.billingSearchable('7'), true);
+    assert.equal(lib.billingSearchable(' KPI-1 '), true);
+    assert.match(
+        rail,
+        /:billing-search="workspace\?\.navigation\?\.billingSearch === true"/,
+    );
+    assert.match(
+        search,
+        /if \(!props\.billingSearch \|\| !billingSearchable\(text\)\)/,
+    );
+    assert.match(
+        search,
+        /fetch\('\/billing-search', \{\s+method: 'POST'[\s\S]{0,400}body: JSON\.stringify\(\{ query: text\.trim\(\) \}\)/,
+    );
+});

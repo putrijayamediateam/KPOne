@@ -43,7 +43,7 @@ class PanelClaimsController extends Controller
         return [
             'allocations_page' => ['sometimes', 'integer', 'min:1', 'max:10000'],
             'claims_page' => ['sometimes', 'integer', 'min:1', 'max:10000'],
-            'tab' => ['sometimes', 'string', 'in:all,pending,overdue,submitted,approved,rejected,received'],
+            'tab' => ['sometimes', 'string', 'in:all,todo,waiting,to_be_paid,done,invoices,pending,overdue,submitted,approved,rejected,received'],
             'range' => ['sometimes', 'string', 'in:all,yesterday,last_7_days,last_30_days,last_90_days,this_week,this_month,this_year,last_week,last_month,custom'],
             'from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'to' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
@@ -207,7 +207,11 @@ class PanelClaimsController extends Controller
         abort_unless($actor instanceof User, 403);
 
         // PNL-25: the frozen packs that include this claim (null for someone without the claims permission here).
-        return Inertia::render('PanelClaims/Show', $directory->show($actor, $claim) + ['issuedPacks' => $issued->forClaim($actor, $claim)]);
+        // Billing and Panel rebuild page 7 (owner, 24 Dec 2026): the claim opens as a pop-up over the Claims list (deferred).
+        return Inertia::render('PanelClaims/Show', $directory->show($actor, $claim) + [
+            'issuedPacks' => $issued->forClaim($actor, $claim),
+            'list' => Inertia::defer(fn () => ['work' => $directory->search($actor, 1, 1)]),
+        ]);
     }
 
     public function adjustAmount(Request $request, PanelClaim $claim, PanelClaimService $claims): RedirectResponse

@@ -13,8 +13,9 @@ const claimShow = read('resources/js/pages/PanelClaims/Show.vue');
 const invoices = read('resources/js/pages/PanelInvoices/Index.vue');
 
 test('Panel Claims list has no table header whose hidden Actions label can escape a scroll box', () => {
-    // Port 1:1: the list is a two-line row list from lg, so there is no table scroll box and no sr-only Actions header.
-    assert.doesNotMatch(claimsIndex, /<th[\s>]/);
+    // Billing and Panel rebuild page 6 (owner, 24 Dec 2026): the prototype's table is back from lg, with no scroll box
+    // and no sr-only Actions header.
+    assert.doesNotMatch(claimsIndex, /overflow-x-auto/);
     assert.doesNotMatch(claimsIndex, /<span class="sr-only">Actions<\/span>/);
 });
 
@@ -27,7 +28,8 @@ test('Panel claim page wraps long references, document names and notes', () => {
     };
 
     for (const classes of [
-        classesBefore(/<span class="([^"]*)">\{\{\s*payment\.reference/),
+        // Billing and Panel page 7 design C: deeper nesting wraps the tag; whitespace allowed.
+        classesBefore(/<span\s+class="([^"]*)"\s*>\{\{\s*payment\.reference/),
         classesBefore(/class="([^"]*)"\s*>\s*\{\{ document\.name \}\}/),
     ]) {
         assert.match(classes, /\bmin-w-0\b/);
@@ -38,10 +40,14 @@ test('Panel claim page wraps long references, document names and notes', () => {
         claimShow,
         /v-if="event\.externalReference"\s*class="[^"]*\bwrap-anywhere\b/,
     );
-    assert.match(claimShow, /v-if="event\.note" class="[^"]*\bwrap-anywhere\b/);
     assert.match(
         claimShow,
-        /class="[^"]*\bwrap-anywhere\b[^"]*"\s*>\s*Member reference:/,
+        /v-if="event\.note"\s*class="[^"]*\bwrap-anywhere\b/,
+    );
+    // Billing and Panel page 7 (owner, 24 Dec 2026): the member reference is its own tile.
+    assert.match(
+        claimShow,
+        /class="[^"]*\bwrap-anywhere\b[^"]*"\s*>\s*\{\{\s*claim\.memberReference/,
     );
 });
 
