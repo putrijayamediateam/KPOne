@@ -13,10 +13,11 @@ const flatPage = page
     .replace(/\(\s+/g, '(')
     .replace(/,?\s+\)/g, ')')
     .replace(/\s+/g, ' ');
+const table = read('resources/js/components/reports/InvoiceDetailTable.vue');
 const chip = read('resources/js/components/reports/MultiSelectFilterChip.vue');
 
-test('dedicated patient report compiles with explicit run, current generation, bounded mobile table and no clinical links', () => {
-    for (const source of [page, chip]) {
+test('dedicated patient report compiles, opens with its rows, current generation, bounded mobile table and no clinical links', () => {
+    for (const source of [page, table, chip]) {
         const { descriptor } = parse(source);
         assert.deepEqual(
             compileTemplate({
@@ -31,18 +32,18 @@ test('dedicated patient report compiles with explicit run, current generation, b
 
     assert.match(page, /v-if="canExport"/);
     assert.match(page, /busy \|\| !data \|\| dirty/);
-    assert.match(flatPage, /Patient rows are not loaded\s+automatically/);
-    assert.match(page, /data\.generatedAt/);
+    // Changed 2026-12-28 (Reports ideas 6, 9 and 12): the rows load on opening, and the table is the shared one.
+    assert.match(page, /void perform\(\);\s*\},\s*\{ immediate: true \}/);
+    assert.match(page, /data\.value\.generatedAt/);
     assert.match(page, /later download can\s+differ/);
-    assert.match(page, /max-w-full overflow-x-auto/);
-    assert.match(page, /min-w-\[1000px\]/);
+    assert.match(table, /<OperationalTable[\s\S]*?\sfit\s/);
     assert.match(page, /flex flex-wrap/);
-    assert.match(page, /watch\(\(\) => props\.branch\.id, clear\)/);
+    assert.match(flatPage, /watch\(\[\(\) => props\.branch\.id,/);
     assert.match(page, /request\?\.abort\(\)/);
     assert.match(page, /branchContext\?\.active\?\.id/);
     assert.match(page, /onBeforeUnmount/);
     assert.doesNotMatch(
-        page,
+        page + table,
         /href=.*patients|diagnosis|treatment|NRIC|passport|Cash \/ Non-cash/,
     );
     assert.match(chip, /PopoverContent/);
@@ -161,11 +162,9 @@ test('generation is presented in the branch timezone and method codes remain CSV
     );
     assert.match(
         flatPage,
-        /formatDateTime\(data\.generatedAt, branch\.timezone\)/,
+        /formatDateTime\(data\.value\.generatedAt, props\.branch\.timezone\)\} \(\$\{props\.branch\.timezone\}\)/,
     );
-    assert.match(page, /:datetime="data\.generatedAt"/);
-    assert.match(page, /\(\{\{ branch\.timezone \}\}\)/);
-    assert.doesNotMatch(page, /method\.code|\(UTC\)/);
+    assert.doesNotMatch(page + table, /method\.code|\(UTC\)/);
     const service = read(
         'app/Domain/Visit/Billing/Services/PatientBillingReportService.php',
     );

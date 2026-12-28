@@ -27,13 +27,17 @@ test('PCA-3: Insights shows Panel claim adjustments as their own signed row, dat
 });
 
 test('PCA-3: Invoice Detail Report and Panel invoices say the Panel adjustment is already inside the Panel figure', () => {
-    const detail = flat(read('resources/js/pages/Reports/BillingDetail.vue'));
-    assert.ok(
-        detail.includes(
-            "label: 'Panel adjustment (included in Approved Panel)'",
-        ),
+    // Changed 2026-12-28 (Reports idea 9): the adjustment reads "includes +RM 2.00 adjusted" under the Panel figure.
+    const detail = flat(
+        read('resources/js/components/reports/InvoiceDetailTable.vue'),
     );
-    assert.ok(detail.includes("sen > 0 ? '+' : '−'"));
+    assert.match(
+        detail,
+        /includes \{\{ adjusted\(row\.panelAdjustmentSen\) \}\} adjusted/,
+    );
+    assert.ok(
+        detail.includes('sen > 0 ? `+${myrNoBreak(sen)}` : myrNoBreak(sen)'),
+    );
     const invoices = flat(read('resources/js/pages/PanelInvoices/Index.vue'));
     assert.ok(invoices.includes('Panel adjustment (included in Panel amount)'));
     assert.ok(invoices.includes("row.panelAdjustmentSen > 0 ? '+' : '−'"));

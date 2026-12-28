@@ -6,6 +6,7 @@ import CountNotes from '@/components/insights/CountNotes.vue';
 import PeriodBar from '@/components/insights/PeriodBar.vue';
 import DailySummaryFigures from '@/components/reports/DailySummaryFigures.vue';
 import MultiSelectFilterChip from '@/components/reports/MultiSelectFilterChip.vue';
+import ReceiptDetailTable from '@/components/reports/ReceiptDetailTable.vue';
 import ReportNav from '@/components/reports/ReportNav.vue';
 import ScrollFade from '@/components/reports/ScrollFade.vue';
 import { Button } from '@/components/ui/button';
@@ -70,10 +71,6 @@ const cells = computed(
 );
 // Clean Look Stage 3: the table's Total row shows the report's own totals, computed on the server across every page
 // (the same figures as the cards above). A column with no matching total stays empty; nothing is summed here.
-const TOTAL_ALIASES: Record<string, string> = {
-    'Original receipt (MYR)': 'Original receipts (MYR)',
-    'Reversed (MYR)': 'Reversed receipts (MYR)',
-};
 const totalCells = computed<string[] | null>(() => {
     const result = data.value;
 
@@ -86,10 +83,7 @@ const totalCells = computed<string[] | null>(() => {
             return '';
         }
 
-        const key = column in result.totals ? column : TOTAL_ALIASES[column];
-        const value = key === undefined ? undefined : result.totals[key];
-
-        return value ?? '';
+        return result.totals[column] ?? '';
     });
 
     return found.some((value) => value !== '') ? found : null;
@@ -197,9 +191,8 @@ const panelTiles = computed(() => [
         hot: false,
     },
 ]);
-// Table rule (30 Nov): no sideways scroll at 1366 px. Receipt detail has too many columns for one
-// row each, so related server columns share a cell: "id" = two lines (name over detail), "one" =
-// a single right-aligned figure. Every figure is the server's own; nothing is added, summed or hidden.
+// Table rule (30 Nov): no sideways scroll at 1366 px. "id" = two lines (name over detail), "one" = a single
+// right-aligned figure. Every figure is the server's own; nothing is added, summed or hidden.
 type Group = {
     head: string;
     kind: 'id' | 'one';
@@ -207,56 +200,6 @@ type Group = {
     numeric?: boolean;
 };
 const GROUPS: Record<string, Group[]> = {
-    '/reports/transactions': [
-        {
-            head: 'Receipt',
-            kind: 'id',
-            cols: [['Local receipt date/time'], ['Row', 'Row']],
-        },
-        {
-            head: 'Patient',
-            kind: 'id',
-            cols: [['Patient name (current)'], ['KPJaya patient number']],
-        },
-        {
-            head: 'Visit / Invoice',
-            kind: 'id',
-            cols: [['Visit number(s)'], ['Invoice number(s)']],
-        },
-        {
-            head: 'Method',
-            kind: 'id',
-            cols: [
-                ['Payment method (receipt snapshot)'],
-                ['Classification (current)'],
-            ],
-        },
-        {
-            head: 'Original (MYR)',
-            kind: 'one',
-            numeric: true,
-            cols: [['Original receipt (MYR)']],
-        },
-        {
-            head: 'Reversed (MYR)',
-            kind: 'one',
-            numeric: true,
-            cols: [['Reversed (MYR)']],
-        },
-        {
-            head: 'Net received (MYR)',
-            kind: 'one',
-            numeric: true,
-            cols: [['Net received (MYR)']],
-        },
-        { head: 'Status', kind: 'one', cols: [['Status']] },
-        {
-            head: 'Refunded after completion (MYR)',
-            kind: 'one',
-            numeric: true,
-            cols: [['Refunded after completion (MYR)']],
-        },
-    ],
     '/reports/stock-movement': [
         { head: 'Item', kind: 'id', cols: [['Item'], ['SKU']] },
         { head: 'Stock unit', kind: 'one', cols: [['Stock unit']] },
@@ -324,7 +267,14 @@ const groupTotal = (name: string): string => {
 
     return at < 0 ? '' : (totalCells.value?.[at] ?? '');
 };
-const daily = computed(() => props.endpoint === '/reports/daily-summary');
+// Reports with a page part of their own (ideas 7 to 9); the others follow.
+const figures = computed(
+    () =>
+        ({
+            '/reports/daily-summary': DailySummaryFigures,
+            '/reports/transactions': ReceiptDetailTable,
+        })[props.endpoint],
+);
 // Every explanation in one closed row (idea 12).
 const notes = computed(() => [
     ...(props.basisLines?.length
@@ -353,7 +303,7 @@ const notes = computed(() => [
         label: 'Limits',
         text: 'One branch and up to 31 days at a time. A download over 5,000 rows is refused, never cut.',
     },
-    ...(daily.value && data.value
+    ...(figures.value && data.value
         ? [
               {
                   label: 'Prepared',
@@ -594,12 +544,13 @@ function applyPeriod(period: Period) {
                 >
             </p>
             <div
-                v-if="daily && data"
+                v-if="figures && data"
                 class="flex min-w-0 flex-col gap-4 transition-opacity"
                 :class="busy ? 'opacity-60' : ''"
                 :aria-busy="busy"
             >
-                <DailySummaryFigures
+                <component
+                    :is="figures"
                     :result="data"
                     :busy="busy || dirty"
                     @page="perform(false, $event)"

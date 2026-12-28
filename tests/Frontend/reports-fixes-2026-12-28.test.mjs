@@ -146,3 +146,49 @@ test('Daily summary keeps every server figure: each column is on the page', () =
         assert.ok(figures.includes(column), column);
     }
 });
+
+test('Receipt and Invoice detail keep every server figure, and local times are not shifted', () => {
+    const service = read(
+        '../../../app/Domain/Shared/Services/TransactionReportService.php',
+    );
+    const receipts = read('../components/reports/ReceiptDetailTable.vue');
+
+    for (const [, list] of service.matchAll(
+        /(?:\$columns = \[|\$sums = \[)(.*?)\];/g,
+    )) {
+        for (const [, name] of list.matchAll(/'([^']+)'/g)) {
+            assert.ok(receipts.includes(`'${name}'`), name);
+        }
+    }
+
+    const invoices = read('../components/reports/InvoiceDetailTable.vue');
+
+    for (const key of [
+        'netSen',
+        'receivedSen',
+        'panelSen',
+        'panelAdjustmentSen',
+        'deferredSen',
+        'dueSen',
+    ]) {
+        assert.match(invoices, new RegExp(`\\.${key}\\b`), key);
+    }
+
+    const source = ts
+        .transpileModule(
+            readFileSync(
+                new URL(
+                    '../../resources/js/lib/report-cells.ts',
+                    import.meta.url,
+                ),
+                'utf8',
+            ),
+            { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
+        )
+        .outputText.replace(/^import .*$/gm, '')
+        .replaceAll('export ', '');
+    const localTime = new Function(`${source}\nreturn localTime;`)();
+    assert.equal(localTime('2026-12-28 00:05:00'), '12:05 AM');
+    assert.equal(localTime('2026-12-28 12:30:59'), '12:30 PM');
+    assert.equal(localTime('2026-12-28 17:36:02'), '5:36 PM');
+});

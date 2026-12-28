@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
-import { Button } from '@/components/ui/button';
+import ReportPages from '@/components/reports/ReportPages.vue';
 import { OperationalTable } from '@/components/ui/table';
 import { formatDate } from '@/lib/presentation';
 import { myr } from '@/types/billing';
@@ -408,26 +408,11 @@ const PILL =
                 </tr>
             </template>
         </OperationalTable>
-        <nav
-            v-if="result.pages > 1"
-            class="mt-3 flex items-center justify-between gap-3 text-[13px] text-muted-foreground tabular-nums"
-            aria-label="Report pages"
-        >
-            <Button
-                variant="outline"
-                class="rounded-full"
-                :disabled="busy || result.page <= 1"
-                @click="emit('page', result.page - 1)"
-                >Previous</Button
-            >
-            Page {{ result.page }} of {{ result.pages }}
-            <Button
-                variant="outline"
-                class="rounded-full"
-                :disabled="busy || result.page >= result.pages"
-                @click="emit('page', result.page + 1)"
-                >Next</Button
-            >
-        </nav>
+        <ReportPages
+            :page="result.page"
+            :pages="result.pages"
+            :busy="busy"
+            @page="emit('page', $event)"
+        />
     </section>
 </template>

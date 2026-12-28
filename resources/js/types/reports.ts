@@ -13,3 +13,36 @@ export type ReportResult = {
         due?: { label: string; bills: number; amount: string }[];
     };
 };
+
+// One page of Invoice detail. Money is in sen.
+export type InvoiceMethod = {
+    id: number;
+    code: string;
+    name: string;
+    amountSen: number;
+};
+type InvoiceMoney = {
+    netSen: number;
+    receivedSen: number;
+    panelSen: number;
+    panelAdjustmentSen: number;
+    deferredSen: number;
+    dueSen: number;
+};
+export type InvoiceReportResult = {
+    generatedAt: string;
+    count: number;
+    page: number;
+    pages: number;
+    totals: InvoiceMoney;
+    methods: InvoiceMethod[];
+    rows: (InvoiceMoney & {
+        number: number;
+        finalizedAt: string;
+        patientNumber: string;
+        patientName: string;
+        visitNumber: string;
+        invoiceNumber: string;
+        methods: InvoiceMethod[];
+    })[];
+};
