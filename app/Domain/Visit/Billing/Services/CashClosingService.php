@@ -377,6 +377,8 @@ final class CashClosingService
         $month = $this->month($actor, substr($date, 0, 7));
         $rows = array_map(fn (array $row): array => [
             'date' => $row['date'], 'status' => $row['status'], 'differenceSen' => $row['differenceSen'],
+            // Billing page 4 (prototype day table): Expected and Counted of the count shown (none on an uncounted day).
+            'expectedSen' => $row['expectedCashSen'], 'countedSen' => $row['countedCashSen'],
             'changed' => in_array('changed_after_approval', $row['flags'], true),
         ], array_reverse($month['rows']));
 

@@ -33,11 +33,12 @@ class WaitingToPayTest extends BillingTestCase
         }
     }
 
-    public function test_the_manage_payments_page_carries_no_waiting_to_pay_list(): void
+    public function test_the_old_payments_address_opens_the_same_bill_with_its_waiting_to_pay_list(): void
     {
+        // Owner, 24 Dec 2026 (pick A): one bill pop-up, so both addresses carry the same bill.
         [, , $visit] = $this->finalizedFixture();
         $this->get(route('billing.payments', $visit))->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->missing('billing.waitingToPay'));
+            ->assertInertia(fn (Assert $page) => $page->has('billing.waitingToPay'));
     }
 
     public function test_another_branch_never_sees_this_branchs_visits_in_the_list(): void

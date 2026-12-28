@@ -29,7 +29,10 @@ test('the bulk controls are for approvers only and every row checkbox has a name
         page,
         /v-if="tab === 'waiting' && canApprove && selectable\.length > 0"/,
     );
-    assert.match(page, /v-if="tab === 'waiting' && canApprove && !row\.mine"/);
+    assert.match(
+        flat(page),
+        /v-if=" ?tab === 'waiting' && canApprove && !row\.mine ?"/,
+    );
     assert.match(
         flat(page),
         /:aria-label="`Select \$\{row\.panelName\} \$\{row\.chargeName\}`"/,
@@ -48,7 +51,7 @@ test('the page says when more are waiting than are shown and nothing is sent twi
 test("the bulk panel sits before the empty state, so it never takes the list's v-else", () => {
     const bulk = page.indexOf('data-testid="bulk-approve"');
     const empty = page.indexOf('<EmptyState\n                v-if="(tab ===');
-    const list = page.indexOf('<ul\n                v-else');
+    const list = page.indexOf('<!-- Phones:', empty);
     assert.ok(bulk > 0 && empty > bulk && list > empty);
     // The only thing between the empty state and the list is the empty state itself.
     const between = page.slice(empty, list);

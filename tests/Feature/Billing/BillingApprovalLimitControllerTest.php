@@ -37,7 +37,8 @@ class BillingApprovalLimitControllerTest extends ClinicalTestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('BillingApprovalLimits/Index')
                 ->where('branch.id', $this->branch->id)
-                ->has('approvers', 3));
+                ->has('approvers', 3)
+                ->where('approvers', fn ($rows): bool => collect($rows)->firstWhere('id', $supervisor->id)['role'] === 'CA Supervisor'));
 
         $this->post(route('billing-approval-limits.store'), [
             'expected_branch_id' => $this->branch->id,

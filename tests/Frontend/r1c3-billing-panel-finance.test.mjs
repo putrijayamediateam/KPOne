@@ -25,14 +25,16 @@ const assertTemplateCompiles = (path, source) => {
 test('Panel and Finance work queues compile with operational table and action semantics', () => {
     assertTemplateCompiles(workPath, work);
     assert.match(work, /<OperationalTable/);
-    assert.match(work, /<StatusBadge :status="row\.status"/);
+    // Billing and Panel build, page 2 (prototype): Panel rows say "Over your limit", "Approved" or who proposed it.
+    assert.match(work, /Over your limit/);
     assert.match(work, /<ActionLink[\s\S]*?>\s*Review\s*<\/ActionLink>/);
     assert.match(work, /variant="secondary"/);
     assert.doesNotMatch(work, /<a[\s>]/);
     assert.doesNotMatch(work, /underline/);
     // Page 117 layout A (owner, 10 Dec 2026): the table has a column per invoice part, counted from PARTS.
     assert.match(work, /:columns="columnCount"/);
-    assert.match(work, /text-right[^\n]*tabular-nums/);
+    // Billing and Panel build, page 1 (prototype): amounts sit left in their columns, like the prototype's table.
+    assert.match(work, /class="whitespace-nowrap tabular-nums"/);
 });
 
 test('Billing and Completed Visit compile with distinct read-only and governed settlement presentation', () => {
@@ -54,7 +56,8 @@ test('Billing hierarchy uses shared controls without raw underlined operational 
         billing,
         /<BackLink\s+v-else-if="billing\.backLink"\s+:href="billing\.backLink\.href"/,
     );
-    assert.match(billing, /<OperationalTabs/);
+    // Gaya 2 (owner, 24 Dec 2026): one item list, no invoice tabs; issued copies sit in More about this bill.
+    assert.doesNotMatch(billing, /<OperationalTabs/);
     assert.match(billing, /<BillingChargeRows v-else :lines="lines"/);
     assert.match(billing, /<OperationalSelect[\s\S]*label="Payment method"/);
     assert.match(billing, /<OperationalSelect[\s\S]*label="Verified Panel"/);

@@ -607,5 +607,6 @@ const closeDrawer = () => {
         :areas="areas"
         :account-links="workspace?.accountMenu?.links ?? []"
         :patient-search="workspace?.navigation?.patientRecords === true"
+        :billing-search="workspace?.navigation?.billingSearch === true"
     />
 </template>

@@ -2,7 +2,8 @@
 import { computed } from 'vue';
 
 // The claim's stages: Prepared, Submitted, the Panel's decision, then paid (page review 106 and 109, owner, 8 Dec 2026).
-const props = defineProps<{ status: string }>();
+// inverse: white marks on the blue Amount due card of the claim pop-up (Billing and Panel page 7, design C).
+const props = defineProps<{ status: string; inverse?: boolean }>();
 
 // Rejected and Cancelled stop at the decision; part paid stays at the decision.
 const journeyStages = ['Prepared', 'Submitted', 'Decision', 'Paid'] as const;
@@ -32,12 +33,24 @@ const step = computed(() => journeyStep(props.status));
                 v-if="index > 0"
                 aria-hidden="true"
                 class="h-0.5 min-w-3 flex-1 rounded-full"
-                :class="index <= step ? 'bg-primary' : 'bg-muted'"
+                :class="
+                    index <= step
+                        ? inverse
+                            ? 'bg-white'
+                            : 'bg-primary'
+                        : inverse
+                          ? 'bg-white/35'
+                          : 'bg-muted'
+                "
             />
             <li
                 class="flex items-center gap-1 whitespace-nowrap"
                 :class="
-                    index <= step ? 'text-foreground' : 'text-muted-foreground'
+                    inverse
+                        ? 'text-white'
+                        : index <= step
+                          ? 'text-foreground'
+                          : 'text-muted-foreground'
                 "
                 :aria-current="index === step ? 'step' : undefined"
             >
@@ -46,8 +59,12 @@ const step = computed(() => journeyStep(props.status));
                     class="size-2.5 rounded-full"
                     :class="
                         index <= step
-                            ? 'bg-primary'
-                            : 'ring-[1.5px] ring-muted-foreground/50'
+                            ? inverse
+                                ? 'bg-white'
+                                : 'bg-primary'
+                            : inverse
+                              ? 'ring-[1.5px] ring-white'
+                              : 'ring-[1.5px] ring-muted-foreground/50'
                     "
                 />
                 {{ stage }}

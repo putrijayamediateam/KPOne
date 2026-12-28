@@ -32,7 +32,7 @@ test('the print page shows the issued label or a PREVIEW line', () => {
 test('Billing print buttons record the print instead of opening the live page', () => {
     assert.doesNotMatch(workspace, /\/print`"\s*\n?\s*target="_blank"/);
     assert.doesNotMatch(workspace, /receipts\/\$\{receipt\.publicId\}\/print`/);
-    assert.equal((workspace.match(/<IssuePrintButton/g) ?? []).length, 4);
+    assert.equal((workspace.match(/<IssuePrintButton/g) ?? []).length, 3);
     assert.ok(workspace.includes('`${invoiceBase}/issue`'));
     assert.ok(workspace.includes('<IssuedCopies'));
     assert.ok(invoicePage.includes("url.replace(/\\/print$/, '/issue')"));

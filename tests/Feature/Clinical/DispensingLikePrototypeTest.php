@@ -90,8 +90,11 @@ class DispensingLikePrototypeTest extends ClinicalTestCase
 
         $finance = $this->actor('finance_officer', $f['visit']->branch);
         $this->selectBranch($finance, $f['visit']->branch);
+        // Owner (24 Dec 2026): the Finance Officer takes payments, so sees the patient panel too, but not the doctor's note.
         $this->actingAs($finance)->get(route('billing.show', $f['visit']))->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('billing.payFacts', null));
+            ->has('billing.payFacts.allergies')
+            ->where('billing.payFacts.doctorNote', null)
+            ->where('billing.payFacts.diagnosis', null));
     }
 
     public function test_staff_change_who_pays_on_a_panel_visit_with_a_reason_and_it_is_logged(): void

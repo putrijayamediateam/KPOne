@@ -69,13 +69,16 @@ final class PanelSettingsService
                 'verificationUrl' => $panel->verification_url,
                 'verificationRemark' => $panel->verification_remark,
                 'priceTiers' => array_values(array_merge(['PANEL'], ($ownTiers[$panel->id] ?? collect())->pluck('name')->map(fn ($n): string => (string) $n)->all())),
+                // Page 9 (owner, 28 Dec 2026): the list shows each Panel's type and claim terms like the prototype.
+                'type' => ['tpa' => 'Third Party Administrator', 'direct_company' => 'Direct company'][$panel->panel_type] ?? null,
+                'dueRule' => ucfirst(preg_replace('/\ASubmit /', '', PanelClaimDueRule::describe($panel)) ?? ''),
+                'followUpDays' => $panel->claim_follow_up_days,
+                'visitLimitSen' => $panel->visit_limit_sen,
                 'isActive' => $panel->is_active,
                 'lockVersion' => $panel->lock_version,
                 'editUrl' => route('panel-settings.edit', $panel->id),
             ])->all(),
             'pagination' => ['currentPage' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total()],
-            'selfPayMethods' => DB::table('payment_methods')->where('organisation_id', $actor->organisation_id)
-                ->where('is_active', true)->orderBy('sort_order')->orderBy('name')->pluck('name')->map(fn ($n): string => (string) $n)->all(),
             'claimMessage' => $this->messages->forSettings($actor),
             'can' => ['managePaymentMethods' => $actor->can('payment_methods.manage.organisation')],
         ];

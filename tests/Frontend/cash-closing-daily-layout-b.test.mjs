@@ -12,8 +12,10 @@ const page = readFileSync(
     'utf8',
 ).replace(/\s+/g, ' ');
 
-test('two panes: a filtered day list beside the chosen day', () => {
-    assert.match(page, /lg:grid-cols-\[21rem_minmax\(0,1fr\)\]/);
+// Owner pick A (24 Dec 2026): one checklist card for the chosen day, then the recent days with the same filters.
+test('a checklist card for the chosen day, then a filtered list of days', () => {
+    assert.match(page, /data-testid="cash-step"/);
+    assert.match(page, /data-testid="terminal-step"/);
     assert.match(page, /<SlidingPill \/>/);
     assert.match(page, /:aria-pressed="filter === option\.key"/);
     assert.match(
@@ -22,8 +24,9 @@ test('two panes: a filtered day list beside the chosen day', () => {
     );
     assert.match(page, /data-testid="cash-day-row"/);
     assert.match(page, /data-testid="cash-day-card"/);
-    assert.match(page, /rgba\(0,122,255,0\.16\)/);
-    assert.match(page, /<HelpfulInfo :about="helpAbout" :tips="helpTips" \/>/);
+    // Billing and Panel build, page 4: a white card, and no helpful info (owner, 22 Dec 2026).
+    assert.match(page, /<OperationalTable label="Cash days"/);
+    assert.doesNotMatch(page, /HelpfulInfo|rgba\(0,122,255,0\.16\)/);
 });
 
 test('one day chooser and no repeated filler', () => {

@@ -94,7 +94,21 @@ const hubs = {
     },
 } as const;
 
-const tabs = computed(() => hubs[props.hub].tabs().filter((tab) => tab.show));
+// Billing and Panel page 9 (owner, 28 Dec 2026, from the prototype): one pill bar for the whole Panel menu. Panel setup is
+// its last pill; its three pages are an underlined row below.
+const setupTabs = computed(() => hubs.setup.tabs().filter((tab) => tab.show));
+const pill = computed(() => (props.hub === 'setup' ? 'setup' : props.current));
+const tabs = computed(() =>
+    [
+        ...hubs.claims.tabs(),
+        {
+            key: 'setup',
+            label: 'Panel setup',
+            href: setupTabs.value[0]?.href ?? '/checkout-settings',
+            show: setupTabs.value.length > 0,
+        },
+    ].filter((tab) => tab.show),
+);
 
 // One row that scrolls sideways on a phone; the right edge fades while more tabs are hidden there.
 const nav = ref<HTMLElement | null>(null);
@@ -139,7 +153,7 @@ onBeforeUnmount(() => {
     <nav
         v-if="tabs.length > 1"
         ref="nav"
-        :aria-label="hubs[hub].label"
+        aria-label="Panel"
         class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"
         :class="
             moreRight &&
@@ -153,12 +167,32 @@ onBeforeUnmount(() => {
             :key="tab.key"
             :href="tab.href"
             prefetch
-            :aria-current="tab.key === current ? 'page' : undefined"
+            :aria-current="tab.key === pill ? 'page' : undefined"
             class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
             :class="
-                tab.key === current
+                tab.key === pill
                     ? 'bg-card text-foreground shadow-card'
                     : 'text-muted-foreground hover:text-foreground'
+            "
+            >{{ tab.label }}</Link
+        >
+    </nav>
+    <nav
+        v-if="hub === 'setup' && setupTabs.length > 1"
+        :aria-label="hubs.setup.label"
+        class="flex max-w-full gap-[22px] overflow-x-auto border-b"
+    >
+        <Link
+            v-for="tab in setupTabs"
+            :key="tab.key"
+            :href="tab.href"
+            prefetch
+            :aria-current="tab.key === current ? 'page' : undefined"
+            class="-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 text-[14.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+            :class="
+                tab.key === current
+                    ? 'border-primary font-semibold text-primary'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
             "
             >{{ tab.label }}</Link
         >

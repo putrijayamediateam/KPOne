@@ -15,7 +15,9 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+import StatusBadge from '@/components/ui/status/StatusBadge.vue';
 import {
+    billingSearchable,
     buildEntries,
     patientSearchType,
     rankEntries,
@@ -25,10 +27,13 @@ import type { QuickSearchArea } from '@/lib/quickSearch';
 // Ctrl+K / ⌘K quick search (owner, 9 Dec 2026): type a few letters and open any page from the side menu, or (with
 // patients.search.organisation) a patient. Patients come from the existing POST /patients/search, so the same
 // permission, throttle, organisation scope and masking apply, and the typed text never goes into a URL.
+// Billing page 11 (owner, 28 Dec 2026): bills and Panel claims of the active branch join the same box, from
+// POST /billing-search, for people who may open them.
 const props = defineProps<{
     areas: QuickSearchArea[];
     accountLinks?: Array<{ title: string; href: string }>;
     patientSearch?: boolean;
+    billingSearch?: boolean;
 }>();
 const open = defineModel<boolean>('open', { default: false });
 
@@ -37,29 +42,82 @@ const chosen = ref(0);
 const input = ref<HTMLInputElement | null>(null);
 const list = ref<HTMLElement | null>(null);
 
-type Item = { title: string; href: string; group: string; patient: boolean };
+type Section = 'Pages' | 'Patients' | 'Bills' | 'Claims';
+type Item = {
+    title: string;
+    href: string;
+    group: string;
+    section: Section;
+    detail?: string;
+    status?: string;
+};
 type PatientRow = {
     patientNumber: string;
     fullName: string;
     identifier: { maskedValue: string } | null;
+};
+type BillingRows = {
+    bills: Array<{
+        patientName: string;
+        invoiceNumber: string;
+        visitNumber: string;
+        coverage: string;
+        status: string;
+        href: string;
+    }>;
+    claims: Array<{
+        patientName: string;
+        claimNo: string;
+        invoiceNumber: string;
+        panelName: string;
+        status: string;
+        href: string;
+    }>;
 };
 
 const entries = computed(() => buildEntries(props.areas, props.accountLinks));
 const pages = computed<Item[]>(() =>
     rankEntries(entries.value, query.value).map((entry) => ({
         ...entry,
-        patient: false,
+        section: 'Pages' as const,
     })),
 );
 const patients = ref<Item[]>([]);
 const patientState = ref<'idle' | 'searching' | 'failed'>('idle');
-const results = computed<Item[]>(() => [...pages.value, ...patients.value]);
+const billing = ref<Item[]>([]);
+const billingState = ref<'idle' | 'searching' | 'failed'>('idle');
+const results = computed<Item[]>(() => [
+    ...pages.value,
+    ...patients.value,
+    ...billing.value,
+]);
+const searching = computed(
+    () =>
+        patientState.value === 'searching' ||
+        billingState.value === 'searching',
+);
+const failed = computed(() =>
+    [
+        patientState.value === 'failed' ? 'Patient search' : '',
+        billingState.value === 'failed' ? 'Bill and claim search' : '',
+    ].filter(Boolean),
+);
+const placeholder = computed(() => {
+    if (props.billingSearch) {
+        return 'Search pages, name, IC, invoice number or claim number';
+    }
+
+    return props.patientSearch
+        ? 'Search pages, or a patient by name, KP number, IC or phone'
+        : 'Search pages, for example stock or payroll';
+});
 
 const csrf = () =>
     document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
         ?.content ?? '';
 let patientTimer: ReturnType<typeof setTimeout> | undefined;
 let patientRequest: AbortController | undefined;
+let billingRequest: AbortController | undefined;
 
 const searchPatients = async (text: string) => {
     const type = patientSearchType(text);
@@ -107,7 +165,7 @@ const searchPatients = async (text: string) => {
             group: row.identifier
                 ? `${row.patientNumber} · ${row.identifier.maskedValue}`
                 : row.patientNumber,
-            patient: true,
+            section: 'Patients' as const,
         }));
         patientState.value = 'idle';
     } catch (error) {
@@ -118,11 +176,78 @@ const searchPatients = async (text: string) => {
     }
 };
 
+const searchBilling = async (text: string) => {
+    billingRequest?.abort();
+
+    if (!props.billingSearch || !billingSearchable(text)) {
+        billing.value = [];
+        billingState.value = 'idle';
+
+        return;
+    }
+
+    const controller = new AbortController();
+    billingRequest = controller;
+    billingState.value = 'searching';
+
+    try {
+        const response = await fetch('/billing-search', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrf(),
+            },
+            signal: controller.signal,
+            body: JSON.stringify({ query: text.trim() }),
+        });
+
+        if (!response.ok) {
+            throw new Error('billing search failed');
+        }
+
+        const rows = (await response.json()) as BillingRows;
+
+        if (controller !== billingRequest) {
+            return;
+        }
+
+        billing.value = [
+            ...rows.bills.map((row) => ({
+                title: row.patientName,
+                href: row.href,
+                group: row.coverage,
+                section: 'Bills' as const,
+                detail: `${row.invoiceNumber} · ${row.visitNumber}`,
+                status: row.status,
+            })),
+            ...rows.claims.map((row) => ({
+                title: row.patientName,
+                href: row.href,
+                group: row.panelName,
+                section: 'Claims' as const,
+                detail: `Claim ${row.claimNo} · ${row.invoiceNumber}`,
+                status: row.status,
+            })),
+        ];
+        billingState.value = 'idle';
+    } catch {
+        if (controller === billingRequest && !controller.signal.aborted) {
+            billing.value = [];
+            billingState.value = 'failed';
+        }
+    }
+};
+
 watch(query, (text) => {
     chosen.value = 0;
     clearTimeout(patientTimer);
     // one request after typing pauses (the endpoint allows 60 a minute)
-    patientTimer = setTimeout(() => searchPatients(text), 300);
+    patientTimer = setTimeout(() => {
+        searchPatients(text);
+        searchBilling(text);
+    }, 300);
 });
 watch(open, (isOpen) => {
     if (isOpen) {
@@ -133,6 +258,9 @@ watch(open, (isOpen) => {
         patientRequest?.abort();
         patients.value = [];
         patientState.value = 'idle';
+        billingRequest?.abort();
+        billing.value = [];
+        billingState.value = 'idle';
     }
 });
 
@@ -198,14 +326,17 @@ const onOpenAutoFocus = (event: Event) => {
         >
             <DialogTitle class="sr-only">Quick search</DialogTitle>
             <DialogDescription class="sr-only">
-                Type to find a page or a patient, then press Enter to open it.
+                Type to find a page, a patient, a bill or a claim, then press
+                Enter to open it.
             </DialogDescription>
             <div class="p-3">
                 <label class="relative block">
                     <span class="sr-only">{{
-                        patientSearch
-                            ? 'Search pages and patients'
-                            : 'Search pages'
+                        billingSearch
+                            ? 'Search pages, bills and claims'
+                            : patientSearch
+                              ? 'Search pages and patients'
+                              : 'Search pages'
                     }}</span>
                     <Search
                         class="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
@@ -217,11 +348,7 @@ const onOpenAutoFocus = (event: Event) => {
                         type="search"
                         autocomplete="off"
                         spellcheck="false"
-                        :placeholder="
-                            patientSearch
-                                ? 'Search pages, or a patient by name, KP number, IC or phone'
-                                : 'Search pages, for example stock or payroll'
-                        "
+                        :placeholder="placeholder"
                         class="h-12 w-full rounded-full border bg-background pr-4 pl-11 text-[15px] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                         role="combobox"
                         aria-autocomplete="list"
@@ -247,20 +374,20 @@ const onOpenAutoFocus = (event: Event) => {
                 <template v-for="(entry, index) in results" :key="entry.href">
                     <li
                         v-if="
-                            patients.length &&
-                            (index === 0 || index === pages.length)
+                            results.length > pages.length &&
+                            entry.section !== results[index - 1]?.section
                         "
                         role="presentation"
                         class="px-3 pt-2 pb-1 text-[13px] font-medium text-muted-foreground"
                     >
-                        {{ entry.patient ? 'Patients' : 'Pages' }}
+                        {{ entry.section }}
                     </li>
                     <li
                         :id="`quick-search-${index}`"
                         :data-index="index"
                         role="option"
                         :aria-selected="index === chosen"
-                        class="flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] px-3 text-sm"
+                        class="flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] px-3 py-1 text-sm"
                         :class="
                             index === chosen
                                 ? 'row-chosen font-semibold'
@@ -269,32 +396,48 @@ const onOpenAutoFocus = (event: Event) => {
                         @mousemove="chosen = index"
                         @click="go(entry.href)"
                     >
-                        <span class="min-w-0 flex-1 truncate">{{
-                            entry.title
-                        }}</span>
+                        <span class="min-w-0 flex-1"
+                            ><span class="block truncate">{{
+                                entry.title
+                            }}</span
+                            ><span
+                                v-if="entry.detail"
+                                class="block truncate text-[13px] font-normal text-muted-foreground"
+                                >{{ entry.detail }}</span
+                            ><span
+                                v-if="entry.detail"
+                                class="block truncate text-[13px] font-normal text-muted-foreground sm:hidden"
+                                >{{ entry.group }}</span
+                            ></span
+                        >
                         <span
-                            class="shrink-0 text-[13px] font-normal text-muted-foreground"
+                            class="max-w-[45%] shrink-0 truncate text-[13px] font-normal text-muted-foreground"
+                            :class="entry.detail ? 'max-sm:hidden' : ''"
                             >{{ entry.group }}</span
                         >
+                        <StatusBadge
+                            v-if="entry.status"
+                            :status="entry.status"
+                        />
                     </li>
                 </template>
             </ul>
             <p
-                v-else-if="patientState !== 'searching'"
+                v-else-if="!searching && !failed.length"
                 class="px-5 pt-1 pb-5 text-sm text-muted-foreground"
                 role="status"
             >
                 Nothing matches "{{ query.trim() }}". Try another word.
             </p>
             <p
-                v-if="patientState !== 'idle'"
+                v-if="searching || failed.length"
                 class="px-5 pb-3 text-[13px] text-muted-foreground"
                 role="status"
             >
                 {{
-                    patientState === 'searching'
-                        ? 'Searching patients…'
-                        : 'Patient search could not be completed. Try again.'
+                    searching
+                        ? 'Searching…'
+                        : `${failed.join(' and ')} could not be completed. Try again.`
                 }}
             </p>
             <p
