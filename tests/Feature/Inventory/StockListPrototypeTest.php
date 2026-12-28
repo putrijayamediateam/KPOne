@@ -134,11 +134,11 @@ final class StockListPrototypeTest extends VisitTestCase
         $there = $this->list($director, ['branch' => 'b'.$this->other->id]);
         $this->assertSame([], $there['products']);
         $row = collect($there['noStock'])->firstWhere('code', $code);
-        $this->assertSame([true, 0, []], [$row['controlled'], $row['onHand'], $row['batches']]);
+        $this->assertSame(['code', 'name', 'controlled', 'perDay'], array_keys($row));
+        $this->assertTrue($row['controlled']);
 
         DB::table('inventory_skus')->where('id', $this->f['sku']->id)->update(['is_active' => false]);
         $this->assertNotContains($code, array_column($this->list($director, ['branch' => 'b'.$this->other->id])['noStock'], 'code'));
-        $this->assertArrayNotHasKey('valueSen', $this->list($this->staff('ca'))['noStock'][0] ?? []);
     }
 
     public function test_a_branch_hold_and_a_recall_mark_the_batch_held_and_never_dispense_first(): void

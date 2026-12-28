@@ -57,7 +57,9 @@ export type StockList = {
     };
     products: StockListProduct[];
     // Active items with nothing in the chosen place.
-    noStock: StockListProduct[];
+    noStock: Array<
+        Pick<StockListProduct, 'code' | 'name' | 'controlled' | 'perDay'>
+    >;
 };
 
 const props = defineProps<{
@@ -187,9 +189,17 @@ const tests = {
     held: (p: StockListProduct) => p.batches.some((b) => b.held),
     controlled: (p: StockListProduct) => p.controlled,
 };
-const everything = computed(() => [
+const everything = computed<StockListProduct[]>(() => [
     ...props.list.products,
-    ...props.list.noStock,
+    ...props.list.noStock.map((p) => ({
+        ...p,
+        form: '',
+        unit: '',
+        onHand: 0,
+        daysLeft: p.perDay > 0 ? 0 : null,
+        firstExpiry: null,
+        batches: [],
+    })),
 ]);
 const pills = computed(() =>
     (
@@ -455,7 +465,7 @@ function unitLabel(product: StockListProduct): string {
                         : 'No matches. Try another name or code.'
                 }}
             </p>
-            <div v-else class="overflow-x-auto">
+            <div v-else class="relative overflow-x-auto">
                 <table class="w-full min-w-[820px] border-collapse text-[13px]">
                     <thead>
                         <tr class="text-left text-muted-foreground">

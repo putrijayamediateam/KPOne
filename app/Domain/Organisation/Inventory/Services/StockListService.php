@@ -60,7 +60,7 @@ final class StockListService
         $empty = DB::table('inventory_skus as s')->join('inventory_items as i', fn ($join) => $join->on('i.id', '=', 's.inventory_item_id')->on('i.organisation_id', '=', 's.organisation_id'))
             ->where('s.organisation_id', $organisationId)->where('s.is_active', true)->where('i.is_active', true)->whereNotIn('s.id', $skuIds)
             ->orderBy('i.generic_name')->orderBy('s.sku_code')->limit(self::LIMIT)
-            ->get(['s.id', 's.sku_code', 's.stock_unit', 'i.generic_name', 'i.strength', 'i.dosage_form']);
+            ->get(['s.id', 's.sku_code', 'i.generic_name', 'i.strength']);
         $controlled = DB::table('medicine_catalogue_inventory_skus as map')->join('medicine_catalogue_items as m', fn ($join) => $join->on('m.id', '=', 'map.medicine_catalogue_item_id')->on('m.organisation_id', '=', 'map.organisation_id'))
             ->where('map.organisation_id', $organisationId)->where('map.is_active', true)->where('m.is_controlled', true)
             ->pluck('map.inventory_sku_id')->mapWithKeys(fn (mixed $id): array => [(int) $id => true])->all();
@@ -166,23 +166,13 @@ final class StockListService
                 ...($canCost ? ['valueSen' => array_sum($valueSen)] : []),
             ],
             'products' => $products,
-            'noStock' => $empty->map(function (object $sku) use ($usedPerDay, $controlled, $canCost): array {
-                $perDay = $usedPerDay[(int) $sku->id] ?? 0.0;
-
-                return [
-                    'code' => (string) $sku->sku_code,
-                    'name' => trim($sku->generic_name.' '.($sku->strength ?? '')),
-                    'form' => (string) ($sku->dosage_form ?? ''),
-                    'unit' => (string) $sku->stock_unit,
-                    'controlled' => isset($controlled[(int) $sku->id]),
-                    'onHand' => 0,
-                    'perDay' => round($perDay, 1),
-                    'daysLeft' => $perDay > 0 ? 0 : null,
-                    'firstExpiry' => null,
-                    'batches' => [],
-                    ...($canCost ? ['valueSen' => null] : []),
-                ];
-            })->values()->all(),
+            // Only what the row shows: the page has a payload limit, and this list can be long.
+            'noStock' => $empty->map(fn (object $sku): array => [
+                'code' => (string) $sku->sku_code,
+                'name' => trim($sku->generic_name.' '.($sku->strength ?? '')),
+                'controlled' => isset($controlled[(int) $sku->id]),
+                'perDay' => round($usedPerDay[(int) $sku->id] ?? 0.0, 1),
+            ])->values()->all(),
         ];
     }
 

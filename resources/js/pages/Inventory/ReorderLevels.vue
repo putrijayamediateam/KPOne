@@ -298,7 +298,10 @@ function save(row: Row): void {
                         : 'No matches. Try another name or code.'
                 "
             />
-            <div v-else-if="levels.rows.length > 0" class="overflow-x-auto">
+            <div
+                v-else-if="levels.rows.length > 0"
+                class="relative overflow-x-auto"
+            >
                 <table class="w-full min-w-[760px] border-collapse text-[13px]">
                     <thead>
                         <tr class="text-left text-muted-foreground">
