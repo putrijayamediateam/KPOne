@@ -502,11 +502,12 @@ const confirmToggle = () => {
 
         <!-- Owner, 21 Dec 2026: the same page as Medicine and Service, only another tab: the list on the left (search,
              tabs, status, + New) and the chosen package on the right. -->
+        <!-- Owner, 28 Dec 2026 (card A): from 1024px the page itself does not scroll; the list scrolls inside its card. -->
         <div
-            class="grid min-w-0 gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start"
+            class="grid min-w-0 gap-4 lg:h-[calc(100dvh-7.375rem)] lg:min-h-[480px] lg:grid-cols-[340px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]"
         >
             <section
-                class="grid min-w-0 content-start gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                class="grid min-w-0 content-start gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] lg:flex lg:min-h-0 lg:flex-col"
                 aria-label="Packages"
                 data-testid="package-list"
             >
@@ -567,7 +568,10 @@ const confirmToggle = () => {
                     title="No packages match this filter."
                     description="Change the search or status."
                 />
-                <div v-else class="grid min-w-0 gap-0.5">
+                <div
+                    v-else
+                    class="grid min-w-0 gap-0.5 lg:min-h-0 lg:flex-1 lg:content-start lg:overflow-y-auto lg:overscroll-contain"
+                >
                     <button
                         v-for="row in shown"
                         :key="row.publicId"
@@ -622,7 +626,10 @@ const confirmToggle = () => {
                 </div>
             </section>
 
-            <div v-if="selected" class="grid min-w-0 gap-4">
+            <div
+                v-if="selected"
+                class="grid min-w-0 gap-4 lg:content-start lg:overflow-y-auto lg:overscroll-contain"
+            >
                 <section
                     class="grid gap-3 rounded-[18px] bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-[18px] dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
                     aria-label="Selected package"

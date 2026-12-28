@@ -34,16 +34,19 @@ final class SupplierAccountService
         abort_unless($branch && $branches->hasEffectiveAssignment($actor, $branch), 403);
         $data = Validator::make($query, [
             'q' => ['nullable', 'string', 'max:100'],
-            'show' => ['nullable', 'in:active,all'],
+            'show' => ['nullable', 'in:active,unset,inactive'],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
         ])->validate();
         $cost = $actor->can(SupplierTermsService::COST_PERMISSION);
         $organisationId = (int) $actor->organisation_id;
         $show = $data['show'] ?? 'active';
 
-        $suppliers = DB::table('inventory_suppliers')->where('organisation_id', $organisationId)
-            ->when($show === 'active', fn ($q) => $q->where('is_active', true))
-            ->when(filled($data['q'] ?? null), fn ($q) => $q->where('name', 'ilike', '%'.addcslashes((string) $data['q'], '%_\\').'%'))
+        $matching = DB::table('inventory_suppliers')->where('organisation_id', $organisationId)
+            ->when(filled($data['q'] ?? null), fn ($q) => $q->where('name', 'ilike', '%'.addcslashes((string) $data['q'], '%_\\').'%'));
+        $counts = (clone $matching)->selectRaw('COUNT(*) FILTER (WHERE is_active) AS active,
+            COUNT(*) FILTER (WHERE is_active AND payment_terms_days IS NULL) AS unset, COUNT(*) FILTER (WHERE NOT is_active) AS inactive')->first();
+        $suppliers = $matching->where('is_active', $show !== 'inactive')
+            ->when($show === 'unset', fn ($q) => $q->whereNull('payment_terms_days'))
             ->orderBy('name')->orderBy('id')
             ->paginate(self::PER_PAGE, ['id', 'public_id', 'code', 'name', 'is_active', 'lock_version', 'payment_terms_days', 'credit_limit_sen'], 'page', (int) ($data['page'] ?? 1));
         /** @var list<stdClass> $rows */
@@ -63,6 +66,7 @@ final class SupplierAccountService
             'canEditTerms' => $actor->can(SupplierAdministrationService::PERMISSION) && $actor->can(SupplierSettingsService::PERMISSION),
             'month' => CarbonImmutable::now($branch->timezone)->format('M Y'),
             'filters' => ['q' => $data['q'] ?? '', 'show' => $show],
+            'counts' => ['active' => (int) $counts?->active, 'unset' => (int) $counts?->unset, 'inactive' => (int) $counts?->inactive],
             'rows' => array_map(function (stdClass $row) use ($items, $money, $cost): array {
                 $base = [
                     'publicId' => $row->public_id,

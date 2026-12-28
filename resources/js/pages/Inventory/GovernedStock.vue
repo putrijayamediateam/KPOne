@@ -6,6 +6,7 @@ import InputError from '@/components/InputError.vue';
 import BackToUpdateStock from '@/components/inventory/BackToUpdateStock.vue';
 import CaseReturnLine from '@/components/inventory/CaseReturnLine.vue';
 import CsvDownloadButton from '@/components/inventory/CsvDownloadButton.vue';
+import InventoryEmpty from '@/components/inventory/InventoryEmpty.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ReturnCaseDialog from '@/components/inventory/ReturnCaseDialog.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
@@ -279,6 +280,10 @@ const historyTitle = (entry: Action) => {
 };
 const endpoint = ref('');
 const operation = ref('');
+// Owner, 28 Dec 2026 (upgrade 4): the A, B, C table only shows once this branch holds stock to count.
+const hasClassItems = computed(() =>
+    (props.stock.cycle?.classes ?? []).some((line) => line.items > 0),
+);
 const isCountEntry = computed(() =>
     ['counted', 'recounted'].includes(operation.value),
 );
@@ -987,7 +992,15 @@ const targetColumns =
             >
                 <div>
                     <h2 class="text-base font-bold">Cycle counts (ABC)</h2>
-                    <p class="text-xs text-muted-foreground">
+                    <p
+                        v-if="!hasClassItems"
+                        class="text-xs text-muted-foreground"
+                        data-testid="cycle-classes-empty"
+                    >
+                        No stock at this branch yet, so there is nothing to
+                        count by class.
+                    </p>
+                    <p v-else class="text-xs text-muted-foreground">
                         Besides the full stock take: A items (most dispensed)
                         are counted every {{ stock.cycle.intervals.A }} days, B
                         every {{ stock.cycle.intervals.B }} days, C every
@@ -995,7 +1008,10 @@ const targetColumns =
                         the full stock take.
                     </p>
                 </div>
-                <table class="w-full border-collapse text-[13px]">
+                <table
+                    v-if="hasClassItems"
+                    class="w-full border-collapse text-[13px]"
+                >
                     <thead>
                         <tr>
                             <th
@@ -1226,12 +1242,10 @@ const targetColumns =
                 data-testid="past-stock-takes"
             >
                 <h2 class="text-base font-bold">Past stock takes</h2>
-                <p
+                <InventoryEmpty
                     v-if="stock.takes.past.length === 0"
-                    class="text-sm text-muted-foreground"
-                >
-                    No finished stock take yet.
-                </p>
+                    title="No finished stock take yet."
+                />
                 <div v-else class="overflow-x-auto">
                     <table class="w-full border-collapse text-[13px]">
                         <thead>

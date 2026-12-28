@@ -3,6 +3,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { Search } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import InventoryEmpty from '@/components/inventory/InventoryEmpty.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import Recalls from '@/components/inventory/RecallsCard.vue';
 import {
@@ -168,7 +169,7 @@ watch(
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <button
-                        v-if="canPlaceAny"
+                        v-if="canPlaceAny && heldRows.length > 0"
                         type="button"
                         class="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                         data-testid="hold-place"
@@ -186,12 +187,21 @@ watch(
                     </button>
                 </div>
             </div>
-            <p
+            <InventoryEmpty
                 v-if="heldRows.length === 0"
-                class="py-3 text-[13px] text-muted-foreground"
+                good
+                :title="`No batch is on a safety hold at ${holds.branchName}.`"
             >
-                No batch is on a safety hold at {{ holds.branchName }}.
-            </p>
+                <button
+                    v-if="canPlaceAny"
+                    type="button"
+                    class="inline-flex min-h-11 items-center rounded-full border border-primary/35 bg-card px-4 text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    data-testid="hold-place"
+                    @click="pickOpen = true"
+                >
+                    Place safety hold
+                </button>
+            </InventoryEmpty>
             <div v-else class="overflow-x-auto">
                 <table
                     class="w-full min-w-[680px] border-collapse text-[13px]"
