@@ -125,6 +125,13 @@ const {
         :open="pending !== null"
         :title="pending?.item.aboutAccount ? 'Mark as asked?' : 'Mark as done?'"
         :description="confirmText"
+        :hero="{
+            label: 'Checklist item',
+            value: pending?.item.label,
+            detail: pending
+                ? `${pending.period.typeLabel} from ${dateLabel(pending.period.startsOn)}`
+                : '',
+        }"
         :confirm-label="
             pending?.item.aboutAccount ? 'Mark as asked' : 'Mark done'
         "

@@ -156,8 +156,13 @@ const disconnect = () => {
 
         <OperationalConfirmDialog
             :open="confirming !== null"
-            :title="`Disconnect ${confirming?.name ?? 'this app'}?`"
-            :description="`${confirming?.name ?? 'The app'} will stop being able to ask KPJaya questions at once. You can connect again later from the app. ${confirming?.name ?? 'The app'} may still list KPJaya as connected until it next asks.`"
+            title="Disconnect this app?"
+            description="It stops being able to ask KPJaya questions at once. You can connect again later from the app. It may still list KPJaya as connected until it next asks."
+            :hero="{
+                label: 'Connected app',
+                value: confirming?.name ?? 'This app',
+                detail: 'Can ask KPJaya questions',
+            }"
             confirm-label="Disconnect"
             :processing="processing"
             destructive

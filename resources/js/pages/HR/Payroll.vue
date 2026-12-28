@@ -172,6 +172,20 @@ const settingsSections: { value: SettingsSection; label: string }[] = [
     { value: 'lines', label: 'Items used by runs' },
     { value: 'rates', label: 'Rates' },
 ];
+const entryName = (target: Parameters<typeof noun>[0]) => {
+    const name = noun(target);
+
+    return name.charAt(0).toUpperCase() + name.slice(1);
+};
+const decisionText = computed(() =>
+    decision.action === 'reject'
+        ? 'The rejection is kept with its reason; enter a new one to correct it.'
+        : decision.target?.kind === 'table'
+          ? 'Compare every band with the official table. A checked table never changes.'
+          : decision.target?.kind === 'mtd'
+            ? "Compare every band and relief with LHDN's published schedule. KPJaya works out MTD with it for that year, and it never changes."
+            : 'It counts from that date and never changes; a later change is a new profile.',
+);
 const settingsSection = ref<SettingsSection>('groups');
 </script>
 
@@ -1520,17 +1534,13 @@ const settingsSection = ref<SettingsSection>('groups');
                       ? 'Confirm this pay profile?'
                       : `Check this ${noun(decision.target)}?`
             "
-            :description="
-                decision.target
-                    ? decision.action === 'reject'
-                        ? `${decision.target.label}. The rejection is kept with its reason; enter a new one to correct it.`
-                        : decision.target.kind === 'table'
-                          ? `${decision.target.label}. Compare every band with the official table. A checked table never changes.`
-                          : decision.target.kind === 'mtd'
-                            ? `${decision.target.label}. Compare every band and relief with LHDN's published schedule. KPJaya works out MTD with it for that year, and it never changes.`
-                            : `${decision.target.label}. It counts from that date and never changes; a later change is a new profile.`
-                    : ''
-            "
+            :description="decisionText"
+            :hero="{
+                label: entryName(decision.target),
+                value: decision.target?.label,
+                detail: 'Waiting for a check',
+            }"
+            :destructive="decision.action === 'reject'"
             :confirm-label="
                 decision.action === 'reject'
                     ? 'Reject'
@@ -1570,12 +1580,14 @@ const settingsSection = ref<SettingsSection>('groups');
 
         <OperationalConfirmDialog
             :open="withdrawing.target !== null"
-            title="Withdraw this?"
-            :description="
-                withdrawing.target
-                    ? `${withdrawing.target.label}. It is kept as withdrawn and nobody checks it.`
-                    : ''
-            "
+            title="Withdraw this entry?"
+            description="It is kept as withdrawn and nobody checks it."
+            :hero="{
+                label: entryName(withdrawing.target),
+                value: withdrawing.target?.label,
+                detail: 'Waiting for a check',
+            }"
+            destructive
             confirm-label="Withdraw"
             processing-label="Withdrawing…"
             :processing="busy"

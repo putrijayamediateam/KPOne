@@ -804,6 +804,11 @@ const printQr = (link: LinkRow) => {
                     ? 'The current public URL will stop working immediately. The replacement QR will remain securely available after refresh.'
                     : 'The public URL will stop working immediately. This action does not delete its audit history.'
             "
+            :hero="{
+                label: 'Check-in link',
+                value: pending?.link.branch.name,
+                detail: 'Public QR link',
+            }"
             :confirm-label="
                 pending?.type === 'rotate' ? 'Rotate link' : 'Revoke link'
             "

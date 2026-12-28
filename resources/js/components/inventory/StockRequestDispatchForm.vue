@@ -4,6 +4,7 @@
 // before anything is sent. The rest is not kept open: the branch asks again.
 import { computed, reactive, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -283,48 +284,55 @@ const send = () => {
     </form>
     <Dialog v-model:open="confirming"
         ><DialogContent
-            :show-close-button="false"
+            class="confirm-card sm:max-w-md"
             data-testid="dispatch-confirm"
             ><DialogHeader
-                ><DialogTitle>Dispatch {{ row.number }}?</DialogTitle
-                ><DialogDescription
+                ><DialogTitle>Dispatch this request?</DialogTitle></DialogHeader
+            >
+            <ConfirmHero
+                label="Stock request"
+                :value="row.number"
+                :detail="changed.length ? undefined : 'Every line goes in full'"
+            />
+            <div class="confirm-panel">
+                <DialogDescription
                     >This debits source stock. Destination stock stays
                     unavailable until receipt is confirmed.</DialogDescription
-                ></DialogHeader
-            >
-            <p v-if="nothingSent" class="text-sm">
-                Every line is marked Not sent, so nothing would be sent. Keep
-                the request until stock is in.
-            </p>
-            <ul v-else-if="changed.length" class="space-y-1 text-sm">
-                <li v-for="line in changed" :key="line.publicId">
-                    <template v-if="choices[line.publicId].mode === 'not_sent'"
-                        >Not sent: {{ line.item ?? line.sku }}</template
-                    ><template v-else
-                        >Send
-                        {{
-                            trimQuantity(
-                                sentQuantity(
-                                    choices[line.publicId],
-                                    line.requestedQuantity ?? '0',
-                                ),
-                            )
-                        }}
-                        of {{ trimQuantity(line.requestedQuantity ?? '0') }}
-                        {{ unit(line.publicId) }} of
-                        {{ line.item ?? line.sku }}</template
-                    >
-                    <span class="text-muted-foreground">
-                        ({{
-                            dispatchReasons[
-                                choices[line.publicId].reason
-                            ]?.toLowerCase()
-                        }})</span
-                    >
-                </li>
-            </ul>
-            <p v-else class="text-sm">Every line goes in full.</p>
-            <div class="flex flex-wrap justify-end gap-2">
+                >
+                <p v-if="nothingSent" class="text-sm">
+                    Every line is marked Not sent, so nothing would be sent.
+                    Keep the request until stock is in.
+                </p>
+                <ul v-else-if="changed.length" class="space-y-1 text-sm">
+                    <li v-for="line in changed" :key="line.publicId">
+                        <template
+                            v-if="choices[line.publicId].mode === 'not_sent'"
+                            >Not sent: {{ line.item ?? line.sku }}</template
+                        ><template v-else
+                            >Send
+                            {{
+                                trimQuantity(
+                                    sentQuantity(
+                                        choices[line.publicId],
+                                        line.requestedQuantity ?? '0',
+                                    ),
+                                )
+                            }}
+                            of {{ trimQuantity(line.requestedQuantity ?? '0') }}
+                            {{ unit(line.publicId) }} of
+                            {{ line.item ?? line.sku }}</template
+                        >
+                        <span class="text-muted-foreground">
+                            ({{
+                                dispatchReasons[
+                                    choices[line.publicId].reason
+                                ]?.toLowerCase()
+                            }})</span
+                        >
+                    </li>
+                </ul>
+            </div>
+            <div class="confirm-actions">
                 <Button
                     variant="outline"
                     class="min-h-11 lg:min-h-9"

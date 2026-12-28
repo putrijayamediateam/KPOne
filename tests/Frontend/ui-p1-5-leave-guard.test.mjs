@@ -13,17 +13,11 @@ const load = () => {
     const listeners = {};
     const windowStub = {
         location: { pathname: '/registration/create' },
-        confirmAnswer: false,
-        asked: 0,
-        confirm() {
-            windowStub.asked++;
-
-            return windowStub.confirmAnswer;
-        },
         addEventListener: (name, fn) => (listeners[name] = fn),
         removeEventListener: (name) => delete listeners[name],
     };
     let before = null;
+    const visited = [];
     const exports = {};
     runInNewContext(
         ts.transpileModule(read('resources/js/composables/useLeaveGuard.ts'), {
@@ -36,12 +30,25 @@ const load = () => {
             require: (name) =>
                 name === 'vue'
                     ? {
+                          ref: (value) => ({ value }),
                           nextTick: async () => {},
                           onMounted: (fn) => hooks.mounted.push(fn),
                           onBeforeUnmount: (fn) => hooks.unmount.push(fn),
                       }
                     : {
                           router: {
+                              // Sending a visit fires `before` again, as Inertia does.
+                              visit: (url, options) => {
+                                  const again = visit(
+                                      options.method,
+                                      url.pathname,
+                                  );
+                                  before?.(again);
+
+                                  if (!again.stopped) {
+                                      visited.push(url.pathname);
+                                  }
+                              },
                               on: (_name, fn) => {
                                   before = fn;
 
@@ -52,7 +59,7 @@ const load = () => {
         },
     );
 
-    return { exports, hooks, listeners, windowStub, fire: (e) => before?.(e) };
+    return { exports, hooks, listeners, visited, fire: (e) => before?.(e) };
 };
 const visit = (method, pathname) => {
     const event = {
@@ -67,16 +74,16 @@ const visit = (method, pathname) => {
 };
 
 test('leaving with typing asks first; untouched, saving or same-page visits never ask', async () => {
-    const { exports, hooks, listeners, windowStub, fire } = load();
+    const { exports, hooks, listeners, visited, fire } = load();
     const data = { name: 'Synthetic' };
     const form = { processing: false, data: () => ({ ...data }) };
-    exports.useLeaveGuard(form);
+    const { asking, leave } = exports.useLeaveGuard(form);
     await hooks.mounted[0]();
 
     const untouched = visit('get', '/registration');
     fire(untouched);
     assert.equal(untouched.stopped, false);
-    assert.equal(windowStub.asked, 0);
+    assert.equal(asking.value, false);
 
     data.name = 'Synthetic Patient';
     const post = visit('post', '/registration');
@@ -84,17 +91,23 @@ test('leaving with typing asks first; untouched, saving or same-page visits neve
     const search = visit('get', '/registration/create');
     fire(search);
     assert.equal(post.stopped || search.stopped, false);
-    assert.equal(windowStub.asked, 0);
+    assert.equal(asking.value, false);
 
     const away = visit('get', '/registration');
     fire(away);
     assert.equal(away.stopped, true);
-    assert.equal(windowStub.asked, 1);
+    assert.equal(asking.value, true);
 
-    windowStub.confirmAnswer = true;
-    const leave = visit('get', '/registration');
-    fire(leave);
-    assert.equal(leave.stopped, false);
+    // Stay here: nothing is sent, and the next link asks again.
+    asking.value = false;
+    assert.deepEqual(visited, []);
+    fire(visit('get', '/registration'));
+    assert.equal(asking.value, true);
+
+    // Leave page: the held visit is sent once, without asking again.
+    leave();
+    assert.equal(asking.value, false);
+    assert.deepEqual(visited, ['/registration']);
 
     const unload = {
         stopped: false,
@@ -117,6 +130,11 @@ test('Register visit and Create patient use the guard', () => {
         'resources/js/pages/Registration/Create.vue',
         'resources/js/pages/Patient/Create.vue',
     ]) {
-        assert.match(read(path), /useLeaveGuard\(form\);/, path);
+        assert.match(
+            read(path),
+            /const leaveGuard = useLeaveGuard\(form\);/,
+            path,
+        );
+        assert.match(read(path), /<LeavePageDialog v-model:open="leaving" @leave="leaveGuard\.leave"/, path);
     }
 });

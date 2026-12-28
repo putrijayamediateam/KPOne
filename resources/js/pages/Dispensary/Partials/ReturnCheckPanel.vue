@@ -203,7 +203,8 @@ const dialogBatches = computed(() =>
 const dialog = computed(() => {
     if (form.outcome === 'quarantine') {
         return {
-            title: `Move ${amount.value} of ${props.line.name} to ${locationName.value}?`,
+            title: 'Move this return?',
+            label: `To ${locationName.value}`,
             description:
                 'The units go on hold at the returns location and cannot be dispensed. This check cannot be undone.',
             confirm: 'Move to returns location',
@@ -216,6 +217,7 @@ const dialog = computed(() => {
     if (form.outcome === 'refuse') {
         return {
             title: 'Refuse this return?',
+            label: 'To refuse',
             description:
                 'Nothing changes in stock. The return stays in the history as refused, and its quantity can be recorded again.',
             confirm: 'Refuse return',
@@ -226,7 +228,8 @@ const dialog = computed(() => {
     }
 
     return {
-        title: `Dispose ${amount.value} of ${props.line.name}?`,
+        title: 'Dispose this return?',
+        label: 'To dispose',
         description:
             'The units are destroyed and no stock goes back. This check cannot be undone.',
         confirm: `Dispose ${amount.value}`,
@@ -729,6 +732,7 @@ const serverAlert = computed(() => {
             v-model:open="confirmOpen"
             :title="dialog.title"
             :description="dialog.description"
+            :hero="{ label: dialog.label, value: amount, detail: line.name }"
             :confirm-label="dialog.confirm"
             :processing-label="dialog.busy"
             :processing="form.processing"

@@ -307,6 +307,12 @@ const {
             v-model:open="dialog.open"
             :title="title"
             :description="description"
+            :hero="{
+                label: 'Overtime asked',
+                value: `${dialog.target?.minutesRequested ?? 0} min`,
+                detail: `${dialog.target?.person ?? ''} · ${dialog.target?.dayLabel ?? ''} · ${dialog.target?.dayTypeLabel ?? ''}`,
+            }"
+            :destructive="dialog.mode !== 'approve'"
             :confirm-label="confirmLabel"
             processing-label="Saving…"
             :processing="dialog.processing"

@@ -451,8 +451,13 @@ const pageLabel = (label: string) =>
 
         <OperationalConfirmDialog
             :open="marking !== null"
-            :title="`Mark done: ${marking?.name ?? ''}?`"
+            title="Mark this as done?"
             description="Only once you have created their staff account with Create staff. HR sees that the account exists."
+            :hero="{
+                label: 'Staff account',
+                value: marking?.name,
+                detail: `Asked by ${marking?.requestedBy ?? ''}`,
+            }"
             confirm-label="Mark done"
             cancel-label="Not yet"
             :processing="markProcessing"

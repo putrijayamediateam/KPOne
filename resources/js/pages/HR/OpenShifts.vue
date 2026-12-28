@@ -679,8 +679,13 @@ const nextShift = computed(() => props.openShifts.open[0] ?? null);
         <!-- Confirm one locum -->
         <OperationalConfirmDialog
             :open="confirming.ask !== null"
-            :title="`Confirm ${confirming.ask?.locum ?? ''}?`"
-            :description="`The shift on ${confirming.shift?.when ?? ''} joins the draft roster for that week at ${confirming.shift?.branch ?? ''}, and the other asks are declined. The locum sees it on My roster once the week is approved.`"
+            title="Confirm this locum?"
+            description="The shift joins the draft roster for that week, and the other asks are declined. The locum sees it on My roster once the week is approved."
+            :hero="{
+                label: 'Open shift',
+                value: confirming.shift?.when,
+                detail: `${confirming.ask?.locum ?? ''} · ${confirming.shift?.branch ?? ''}`,
+            }"
             confirm-label="Confirm"
             processing-label="Confirming…"
             :processing="busy.id === confirming.ask?.id"
@@ -692,8 +697,14 @@ const nextShift = computed(() => props.openShifts.open[0] ?? null);
         <!-- Decline with a reason -->
         <OperationalConfirmDialog
             :open="declining.ask !== null"
-            :title="`Decline ${declining.ask?.locum ?? ''}?`"
+            title="Decline this locum?"
             description="The locum sees that they were not chosen, with the reason."
+            :hero="{
+                label: 'Locum',
+                value: declining.ask?.locum,
+                detail: `Asked on ${declining.ask?.askedOn ?? ''}`,
+            }"
+            destructive
             confirm-label="Decline"
             processing-label="Declining…"
             :processing="busy.id === declining.ask?.id"
@@ -719,7 +730,12 @@ const nextShift = computed(() => props.openShifts.open[0] ?? null);
         <OperationalConfirmDialog
             :open="withdrawing.shift !== null"
             title="Withdraw this open shift?"
-            :description="`The shift on ${withdrawing.shift?.when ?? ''} is no longer offered, and every waiting ask is declined. This cannot be undone.`"
+            description="It is no longer offered, and every waiting ask is declined. This cannot be undone."
+            :hero="{
+                label: 'Open shift',
+                value: withdrawing.shift?.when,
+                detail: withdrawing.shift?.branch,
+            }"
             confirm-label="Withdraw shift"
             processing-label="Withdrawing…"
             destructive

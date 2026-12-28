@@ -345,8 +345,8 @@ const pageLink = (page: number) =>
             :open="deciding !== null"
             :title="
                 deciding?.action === 'reject'
-                    ? `Reject this ${deciding?.proposal.typeLabel.toLowerCase()}?`
-                    : `Approve this ${deciding?.proposal.typeLabel.toLowerCase()}?`
+                    ? 'Reject this proposal?'
+                    : 'Approve this proposal?'
             "
             :description="
                 deciding?.action === 'reject'
@@ -355,6 +355,13 @@ const pageLink = (page: number) =>
                       ? `Approving records your decision and creates the ${offer?.recordLabel} as you. The ${offer?.recordLabel} still needs its own approval.`
                       : 'Approving records your decision only. Nothing in stock changes.'
             "
+            :hero="{
+                label: 'Proposal',
+                value: deciding?.proposal.typeLabel,
+                detail: deciding?.proposal.agent
+                    ? `From ${deciding.proposal.agent}`
+                    : null,
+            }"
             :confirm-label="
                 deciding?.action === 'reject'
                     ? 'Reject'

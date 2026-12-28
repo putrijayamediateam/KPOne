@@ -529,8 +529,14 @@ const turnPage = (value: number) =>
     </main>
     <OperationalConfirmDialog
         :open="confirming !== null"
-        :title="`Reverse ${confirming ? myr(confirming.amountSen) : ''} from ${confirming?.panelName ?? ''}?`"
+        title="Reverse this payment?"
         description="Nothing is paid back to the Panel. The payment stays listed as reversed and no longer counts as received. A payment split across several claims is reversed as a whole."
+        :hero="{
+            label: 'Panel payment',
+            value: confirming ? myr(confirming.amountSen) : '',
+            detail: confirming?.panelName,
+        }"
+        destructive
         confirm-label="Reverse payment"
         @update:open="(value: boolean) => !value && (confirming = null)"
         @confirm="confirmReverse"

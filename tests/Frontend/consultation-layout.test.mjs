@@ -34,7 +34,7 @@ test('Consultation like the prototype (20 Dec 2026): the hero card on top, then 
     );
     const actions = treatment.slice(
         treatment.indexOf('data-testid="consultation-treatment-actions"'),
-        treatment.indexOf('<Dialog v-model:open="sendOpen">'),
+        treatment.indexOf('v-model:open="sendOpen"'),
     );
     assert.ok(!actions.includes('Complete Consultation'));
     assert.ok(actions.includes('Save Treatment Plan'));

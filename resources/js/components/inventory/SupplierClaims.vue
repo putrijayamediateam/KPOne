@@ -637,6 +637,11 @@ const stepServerError = computed(() =>
         :open="stepping.claim !== null"
         :title="stepTitle"
         :description="stepDescription"
+        :hero="{
+            label: 'Supplier bill',
+            value: bill.number,
+            detail: bill.supplier,
+        }"
         :confirm-label="
             {
                 sent: 'Mark as sent',

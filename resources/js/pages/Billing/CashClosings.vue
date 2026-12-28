@@ -856,8 +856,13 @@ const helpTips = [
 
         <OperationalConfirmDialog
             :open="approving !== null"
-            :title="`Approve the cash closing for ${dayLabel(day.businessDate)}?`"
-            :description="`Counted ${myr(approving?.countedCashSen ?? 0)} against ${myr(approving?.expectedCashSen ?? 0)} expected. Approving locks the day: its bills and receipts can no longer be changed or voided, only refunded.`"
+            title="Approve this cash closing?"
+            description="Approving locks the day: its bills and receipts can no longer be changed or voided, only refunded."
+            :hero="{
+                label: 'Cash counted',
+                value: myr(approving?.countedCashSen ?? 0),
+                detail: `Expected ${myr(approving?.expectedCashSen ?? 0)} · ${dayLabel(day.businessDate)}`,
+            }"
             confirm-label="Approve and lock the day"
             processing-label="Approving…"
             :processing="
@@ -866,57 +871,40 @@ const helpTips = [
             @update:open="(open) => !open && (approving = null)"
             @confirm="approving && decide(approving, 'approved')"
         />
-        <Dialog
+        <OperationalConfirmDialog
             :open="returning !== null"
+            title="Return this count for recount?"
+            description="The day stays paused until it is counted again and approved."
+            :hero="{
+                label: 'Cash count',
+                value: `Count ${returning?.revision ?? ''}`,
+                detail: dayLabel(day.businessDate),
+            }"
+            confirm-label="Return for recount"
+            processing-label="Returning…"
+            destructive
+            :processing="
+                returning !== null && busy[returning.publicId] === true
+            "
             @update:open="(value) => !value && (returning = null)"
+            @confirm="returning && decide(returning, 'returned')"
         >
-            <DialogContent v-if="returning" class="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle
-                        >Return count {{ returning.revision }} for
-                        recount?</DialogTitle
-                    >
-                    <DialogDescription>
-                        The day stays paused until it is counted again and
-                        approved.
-                    </DialogDescription>
-                </DialogHeader>
-                <form
-                    class="grid gap-3"
-                    @submit.prevent="decide(returning, 'returned')"
-                >
-                    <label
-                        class="grid gap-1 text-sm font-medium"
-                        :for="`return-${returning.publicId}`"
-                    >
-                        <span>Reason for recount (needed to return)</span>
-                        <Input
-                            :id="`return-${returning.publicId}`"
-                            v-model="returnReasons[returning.publicId]"
-                            maxlength="1000"
-                        />
-                        <InputError
-                            :message="errors.reason ?? errors.cash_closing"
-                        />
-                    </label>
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="max-lg:min-h-11"
-                            @click="returning = null"
-                            >Cancel</Button
-                        >
-                        <Button
-                            type="submit"
-                            variant="destructive"
-                            class="max-lg:min-h-11"
-                            :disabled="busy[returning.publicId]"
-                            >Return for recount</Button
-                        >
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+            <label
+                v-if="returning"
+                class="grid gap-1 text-sm font-medium"
+                :for="`return-${returning.publicId}`"
+            >
+                <span>Reason for recount (needed to return)</span>
+                <Input
+                    :id="`return-${returning.publicId}`"
+                    v-model="returnReasons[returning.publicId]"
+                    maxlength="1000"
+                    @keydown.enter.prevent="
+                        returning && decide(returning, 'returned')
+                    "
+                />
+                <InputError :message="errors.reason ?? errors.cash_closing" />
+            </label>
+        </OperationalConfirmDialog>
     </main>
 </template>

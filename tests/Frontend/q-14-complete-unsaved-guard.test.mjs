@@ -79,14 +79,11 @@ test('Show.vue routes the request through the guard and never completes by itsel
 });
 
 test('the continue dialog has the agreed wording and events, and the Hold dialog is untouched', () => {
-    assert.match(dialog, /title="Unsaved clinical work"/);
+    assert.match(dialog, /title="Save before you continue\?"/);
     assert.match(dialog, /confirm-label="Save and continue"/);
     assert.match(dialog, /secondary-label="Discard and continue"/);
     assert.match(dialog, /secondary-variant="outline"/);
-    assert.match(
-        dialog,
-        /`Not saved yet: \$\{joinWithAnd\(props\.unsavedItems\)\}\.`/,
-    );
+    assert.match(dialog, /label: 'Not saved yet',\s+value: unsavedText/);
     assert.match(dialog, /'save-and-continue': \[\]/);
     assert.match(dialog, /'continue-without-saving': \[\]/);
     assert.match(show, /<UnsavedClinicalWorkContinueDialog/);
@@ -112,5 +109,9 @@ test('the confirm sheet footer wraps at sm and wider, so three buttons stay insi
     const shell = read(
         'resources/js/components/ui/OperationalConfirmDialog.vue',
     );
-    assert.match(shell, /<DialogFooter class="gap-2 sm:flex-wrap sm:gap-2">/);
+    assert.match(shell, /<DialogFooter class="confirm-actions">/);
+    assert.match(
+        read('resources/css/app.css'),
+        /\.confirm-actions \{[^}]*flex-flow: row wrap;/,
+    );
 });

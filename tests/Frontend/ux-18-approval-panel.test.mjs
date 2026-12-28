@@ -46,33 +46,22 @@ test('UX-18: on the card Approve is outline and Reject is destructive-outline; t
         /const REJECT_OUTLINE =\s+'border-destructive\/50 text-destructive/,
     );
 
-    // Daniel: the dialog's Reject is the confirm step, filled destructive beside an outline Cancel (as Cancel visit).
-    const confirm = byTest('approval-panel-reject-confirm');
-
-    assert.equal(attr(confirm, 'variant'), 'destructive');
-    assert.equal(
-        directiveExp(confirm, 'class'),
-        "[REJECT_FILLED, 'max-sm:h-11']",
+    // Owner, 28 Dec 2026: the shared confirm pop-up draws the filled red Reject beside an outline Cancel.
+    assert.match(
+        squash(source),
+        /<OperationalConfirmDialog :open="rejectOpen" title="Reject this request\?".*? confirm-label="Reject".*? destructive .*?@confirm="confirmReject"/,
     );
-    assert.equal(
-        directiveExp(confirm, 'aria-disabled'),
-        '!reasonGiven || undefined',
-    );
-    assert.equal(
-        attr(byTest('approval-panel-reject-cancel'), 'variant'),
-        'outline',
-    );
-    // 4.5:1: the theme's text colour on the fill, never the shared variant's 60% dark fill.
+    // No reason, no request.
     assert.match(
         source,
-        /const REJECT_FILLED =\s+'bg-destructive text-destructive-foreground hover:bg-destructive\/90 dark:bg-destructive dark:hover:bg-destructive\/90'/,
+        /if \(!reasonGiven\.value\) \{[\s\S]*?return;\s+\}\s+send\('reject'/,
     );
 });
 
 test('UX-18: Reject takes its required reason in a dialog, as a code list or free text', () => {
     assert.match(
         source,
-        /<Dialog :open="rejectOpen" @update:open="setRejectOpen">/,
+        /<OperationalConfirmDialog\s+:open="rejectOpen"[\s\S]*?@update:open="setRejectOpen"/,
     );
     assert.match(source, /@click="openReject"/);
     assert.match(source, /v-if="reject\.reasons\?\.length"/);
@@ -108,7 +97,6 @@ test('UX-18: the avatar stack has a text equivalent and the empty dashed circle'
         source,
         /bg-\[color-mix\(in_oklab,var\(--foreground\)_12%,var\(--card\)\)\]/,
     );
-    assert.match(source, /<DialogTitle class="pr-8 text-left"\s*>/);
     assert.match(source, /border-dashed/);
     assert.match(source, /Waiting for a second person/);
     assert.match(source, /Needs a second person/);
@@ -159,7 +147,7 @@ test('UX-18 review: both reason fields are linked to their error, and other serv
 
 test('UX-18 DD-55: the reject dialog respects reduced motion', () => {
     assert.match(
-        source,
-        /motion-reduce:transition-none motion-reduce:data-\[state=closed\]:animate-none motion-reduce:data-\[state=open\]:animate-none/,
+        read('resources/css/app.css'),
+        /@media \(prefers-reduced-motion: reduce\) \{\s+\.confirm-card/,
     );
 });

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { AlertTriangle, CheckCircle2, ShieldCheck } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 
@@ -43,7 +42,6 @@ const configuration = computed(() => {
                 confirmLabel: 'Mark as entered in error',
                 processingLabel: 'Marking…',
                 destructive: true,
-                icon: 'warning',
             } as const;
         case 'problem-resolve':
             return {
@@ -56,7 +54,6 @@ const configuration = computed(() => {
                 confirmLabel: 'Mark as resolved',
                 processingLabel: 'Resolving…',
                 destructive: false,
-                icon: 'check',
             } as const;
         case 'problem-entered-in-error':
             return {
@@ -69,7 +66,6 @@ const configuration = computed(() => {
                 confirmLabel: 'Mark as entered in error',
                 processingLabel: 'Marking…',
                 destructive: true,
-                icon: 'warning',
             } as const;
         default:
             return {
@@ -78,7 +74,6 @@ const configuration = computed(() => {
                 confirmLabel: 'Confirm',
                 processingLabel: 'Working…',
                 destructive: false,
-                icon: 'shield',
             } as const;
     }
 });
@@ -167,6 +162,16 @@ const submit = () => {
         :open="open"
         :title="configuration.title"
         :description="configuration.description"
+        :hero="
+            recordLabel
+                ? {
+                      label: kind?.startsWith('allergy')
+                          ? 'Allergy'
+                          : 'Problem',
+                      value: recordLabel,
+                  }
+                : undefined
+        "
         :confirm-label="configuration.confirmLabel"
         :processing-label="configuration.processingLabel"
         :processing="processing"
@@ -174,26 +179,5 @@ const submit = () => {
         :error="error"
         @update:open="updateOpen"
         @confirm="submit"
-    >
-        <template #icon>
-            <AlertTriangle
-                v-if="configuration.icon === 'warning'"
-                class="size-5"
-            />
-            <CheckCircle2
-                v-else-if="configuration.icon === 'check'"
-                class="size-5"
-            />
-            <ShieldCheck v-else class="size-5" />
-        </template>
-
-        <div
-            v-if="recordLabel"
-            class="rounded-xl border border-border/70 bg-muted/35 px-4 py-3"
-        >
-            <p class="font-medium break-words text-foreground">
-                {{ recordLabel }}
-            </p>
-        </div>
-    </OperationalConfirmDialog>
+    />
 </template>

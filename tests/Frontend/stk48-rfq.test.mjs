@@ -110,8 +110,8 @@ test('STK-48: Record quote has one row per line with a live price per stock unit
 });
 
 test('STK-48: only Cancel is red, Mark as sent and Choose are outline', () => {
-    assert.match(round, /variant="destructive"/);
-    assert.equal([...round.matchAll(/variant="destructive"/g)].length, 1);
+    assert.equal([...round.matchAll(/^\s+destructive$/gm)].length, 1);
+    assert.doesNotMatch(round, /variant="destructive"/);
     assert.match(round, /variant="outline"[\s\S]{0,200}>Mark as sent</);
 });
 

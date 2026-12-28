@@ -298,17 +298,6 @@ const confirmToggle = () => {
         },
     );
 };
-const toggleDescription = computed(() => {
-    const row = pendingToggle.row;
-
-    if (!row) {
-        return '';
-    }
-
-    return row.isActive
-        ? `${row.displayName} will no longer be available to order on a Treatment Plan.`
-        : `${row.displayName} will become available to order on a Treatment Plan again.`;
-});
 </script>
 
 <template>
@@ -1043,10 +1032,21 @@ const toggleDescription = computed(() => {
             :open="pendingToggle.row !== null"
             :title="
                 pendingToggle.row?.isActive
-                    ? 'Deactivate clinical service'
-                    : 'Activate clinical service'
+                    ? 'Deactivate this service?'
+                    : 'Activate this service?'
             "
-            :description="toggleDescription"
+            :description="
+                pendingToggle.row?.isActive
+                    ? 'It will no longer be available to order on a Treatment Plan.'
+                    : 'It will become available to order on a Treatment Plan again.'
+            "
+            :hero="{
+                label: 'Clinical service',
+                value: pendingToggle.row?.displayName,
+                detail: pendingToggle.row?.isActive
+                    ? 'Now active'
+                    : 'Now inactive',
+            }"
             :confirm-label="
                 pendingToggle.row?.isActive ? 'Deactivate' : 'Activate'
             "

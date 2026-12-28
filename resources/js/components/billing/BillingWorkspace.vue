@@ -1920,8 +1920,13 @@ const reverse = (receipt: Receipt) =>
                 <OperationalConfirmDialog
                     v-if="!manage && billing.can.void"
                     v-model:open="voidOpen"
-                    :title="`Void invoice ${billing.invoice?.number ?? ''} for ${myr(billing.invoice?.state.total ?? 0)}?`"
+                    title="Void this invoice?"
                     description="The invoice is cancelled for good and cannot be brought back. A new invoice is issued in its place."
+                    :hero="{
+                        label: 'Invoice total',
+                        value: myr(billing.invoice?.state.total ?? 0),
+                        detail: `Invoice ${billing.invoice?.number ?? ''} · ${billing.patient.name}`,
+                    }"
                     confirm-label="Void invoice"
                     processing-label="Voiding…"
                     :processing="busy"
@@ -1939,6 +1944,7 @@ const reverse = (receipt: Receipt) =>
                     v-if="!manage && billing.invoice"
                     v-model:open="completionOpen"
                     :visit-number="billing.visit.visitNumber"
+                    :patient-name="billing.patient.name"
                     :branch-id="page.props.branchContext?.active?.id ?? 0"
                     :visit-lock-version="billing.visit.lockVersion"
                     :invoice-lock-version="billing.invoice.lockVersion"
@@ -2257,64 +2263,42 @@ const reverse = (receipt: Receipt) =>
                     ></DialogContent
                 ></Dialog
             >
-            <Dialog
+            <OperationalConfirmDialog
                 :open="reversalOpen"
+                title="Reverse recording error?"
+                description="Recording errors only. No refunds or post-completion accounting correction."
+                :hero="{
+                    label: 'Receipt amount',
+                    value: myr(reversalReceipt?.amountSen ?? 0),
+                    detail: `Receipt ${reversalReceipt?.number ?? ''}`,
+                }"
+                confirm-label="Reverse recording error"
+                processing-label="Reversing…"
+                destructive
+                :confirm-disabled="
+                    !form.reason ||
+                    !form.recording_error_only ||
+                    !reversalReceipt
+                "
+                :processing="busy"
+                :error="error"
                 @update:open="updateDialog('reversal', $event)"
-                ><DialogContent
-                    class="billing-entry text-[13px]"
-                    :show-close-button="!busy"
-                    @escape-key-down="busy && $event.preventDefault()"
-                    @interact-outside="busy && $event.preventDefault()"
-                    ><DialogHeader
-                        ><DialogTitle class="text-base"
-                            >Reverse recording error</DialogTitle
-                        ><DialogDescription class="text-xs"
-                            >Recording errors only. No refunds or
-                            post-completion accounting
-                            correction.</DialogDescription
-                        ></DialogHeader
-                    >
-                    <p v-if="reversalReceipt">
-                        {{ reversalReceipt.number }} ·
-                        {{ myr(reversalReceipt.amountSen) }}
-                    </p>
-                    <p v-if="error" role="alert" class="text-destructive">
-                        {{ error }}
-                    </p>
-                    <label
-                        ><span>Reason</span
-                        ><textarea
-                            v-model="form.reason"
-                            maxlength="500"
-                            class="billing-input"
-                        /></label
-                    ><label class="flex gap-2"
-                        ><input
-                            v-model="form.recording_error_only"
-                            type="checkbox"
-                        />No real refund: recording error only</label
-                    ><DialogFooter
-                        ><Button
-                            type="button"
-                            variant="outline"
-                            :disabled="busy"
-                            @click="updateDialog('reversal', false)"
-                            >Cancel</Button
-                        ><Button
-                            type="button"
-                            variant="destructive"
-                            :disabled="
-                                busy ||
-                                !form.reason ||
-                                !form.recording_error_only ||
-                                !reversalReceipt
-                            "
-                            @click="reversalReceipt && reverse(reversalReceipt)"
-                            >Reverse recording error</Button
-                        ></DialogFooter
-                    ></DialogContent
-                ></Dialog
+                @confirm="reversalReceipt && reverse(reversalReceipt)"
             >
+                <label
+                    ><span>Reason</span
+                    ><textarea
+                        v-model="form.reason"
+                        maxlength="500"
+                        class="billing-input"
+                    /></label
+                ><label class="flex gap-2 text-sm"
+                    ><input
+                        v-model="form.recording_error_only"
+                        type="checkbox"
+                    />No real refund: recording error only</label
+                >
+            </OperationalConfirmDialog>
         </div>
     </main>
 </template>

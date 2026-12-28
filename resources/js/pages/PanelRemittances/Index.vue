@@ -734,6 +734,7 @@ const record = () => {
             :open="pendingStatementParts !== null"
             title="Replace the current split?"
             description="Amounts you typed will be cleared."
+            :hero="{ label: 'Payment to split', value: myr(amountSen ?? 0) }"
             confirm-label="Replace split"
             @update:open="
                 (value) => {

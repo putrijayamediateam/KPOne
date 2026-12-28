@@ -70,7 +70,9 @@ test('All SOPs: "N of M acknowledged", who hasn\'t as plain text with no red or 
     );
     // Page review 94 (owner, 9 Dec 2026): the date is the same on every row, so the list drops it.
     assert.doesNotMatch(page, /\bp\.publishedOn/);
-    assert.doesNotMatch(source.page, /danger|text-red|bg-red|destructive/);
+    // Owner, 28 Dec 2026 (confirm pop-ups, design E): only the Withdraw pop-up is red.
+    assert.doesNotMatch(source.page, /danger|text-red|bg-red/);
+    assert.equal(source.page.match(/destructive/g)?.length, 1);
 
     // Demo port: the publish form is a card in the right column and Publish SOP is the one filled button of the HR view.
     assert.match(page, /data-test="sop-save"[\s\S]{0,300}Publish SOP/);

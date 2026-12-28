@@ -378,7 +378,6 @@ const dialogText = computed(() => {
     }
 
     const { request: row, action } = pending.value;
-    const pair = `${row.mergedPatientNumber} and ${row.keptPatientNumber}`;
 
     if (action === 'approve') {
         return row.kind === 'merge'
@@ -397,12 +396,14 @@ const dialogText = computed(() => {
     return action === 'reject'
         ? {
               title: 'Reject this request?',
-              description: `${pair} stay as they are. The person who asked can send a new request.`,
+              description:
+                  'Both records stay as they are. The person who asked can send a new request.',
               confirm: 'Reject',
           }
         : {
               title: 'Withdraw your request?',
-              description: `${pair} stay as they are, and nobody needs to decide it.`,
+              description:
+                  'Both records stay as they are, and nobody needs to decide it.',
               confirm: 'Withdraw',
           };
 });
@@ -977,10 +978,19 @@ onBeforeUnmount(() => compareRequest?.abort());
             :open="pending !== null"
             :title="dialogText.title"
             :description="dialogText.description"
+            :hero="{
+                label:
+                    pending?.request.kind === 'unmerge'
+                        ? 'Unmerge request'
+                        : 'Merge request',
+                value: pending
+                    ? `${pending.request.mergedPatientNumber} and ${pending.request.keptPatientNumber}`
+                    : '',
+            }"
             :confirm-label="dialogText.confirm"
             processing-label="Saving…"
             :processing="deciding"
-            :destructive="pending?.action === 'reject'"
+            :destructive="pending?.action !== 'approve'"
             @update:open="(open) => !open && (pending = null)"
             @confirm="confirmDecision"
         />

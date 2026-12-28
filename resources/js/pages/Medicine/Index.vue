@@ -628,8 +628,8 @@ const controlledDescription = computed(() => {
     }
 
     return row.isControlled
-        ? `${row.displayName} will no longer show "Ubat Terkawal/Controlled Medicine" on drug labels, including reprints. The change is recorded.`
-        : `New drug labels for ${row.displayName} will show "Ubat Terkawal/Controlled Medicine" below the label. The change is recorded.`;
+        ? 'Drug labels, including reprints, will no longer show "Ubat Terkawal/Controlled Medicine". The change is recorded.'
+        : 'New drug labels will show "Ubat Terkawal/Controlled Medicine" below the label. The change is recorded.';
 });
 // DSP-1b: drug groups the Dispensary allergy warning matches against (one per line).
 const groupsRow = ref<MedicineRow | null>(null);
@@ -731,17 +731,6 @@ const saveAliases = () => {
         },
     );
 };
-const toggleDescription = computed(() => {
-    const row = pendingToggle.row;
-
-    if (!row) {
-        return '';
-    }
-
-    return row.isActive
-        ? `${row.displayName} will no longer be available to order on a Treatment Plan.`
-        : `${row.displayName} will become available to order on a Treatment Plan again.`;
-});
 </script>
 
 <template>
@@ -2314,10 +2303,21 @@ const toggleDescription = computed(() => {
             :open="pendingToggle.row !== null"
             :title="
                 pendingToggle.row?.isActive
-                    ? 'Deactivate medicine'
-                    : 'Activate medicine'
+                    ? 'Deactivate this medicine?'
+                    : 'Activate this medicine?'
             "
-            :description="toggleDescription"
+            :description="
+                pendingToggle.row?.isActive
+                    ? 'It will no longer be available to order on a Treatment Plan.'
+                    : 'It will become available to order on a Treatment Plan again.'
+            "
+            :hero="{
+                label: 'Medicine',
+                value: pendingToggle.row?.displayName,
+                detail: pendingToggle.row?.isActive
+                    ? 'Now active'
+                    : 'Now inactive',
+            }"
             :confirm-label="
                 pendingToggle.row?.isActive ? 'Deactivate' : 'Activate'
             "
@@ -2441,10 +2441,15 @@ const toggleDescription = computed(() => {
             :open="pendingControlled.row !== null"
             :title="
                 pendingControlled.row?.isControlled
-                    ? 'Remove controlled medicine mark'
-                    : 'Mark as controlled medicine'
+                    ? 'Remove the controlled mark?'
+                    : 'Mark as controlled medicine?'
             "
             :description="controlledDescription"
+            :hero="{
+                label: 'Controlled medicine',
+                value: pendingControlled.row?.displayName,
+                detail: pendingControlled.row?.code,
+            }"
             :confirm-label="
                 pendingControlled.row?.isControlled ? 'Remove mark' : 'Mark'
             "

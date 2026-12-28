@@ -211,7 +211,8 @@ const startPublish = () => {
     pendingPrice.value = {
         amountSen,
         confirmNotLower: false,
-        message: `Publish ${rm(amountSen)} for ${selected.value.name} in ${book.value.name}? This adds a new price version that billing uses from now. Earlier versions stay in the price history.`,
+        message:
+            'This adds a new price version that billing uses from now. Earlier versions stay in the price history.',
     };
 };
 const sendPublish = () => {
@@ -1197,9 +1198,14 @@ const confirmToggle = () => {
             :title="
                 pendingPrice?.confirmNotLower
                     ? 'Not lower than the items'
-                    : 'Publish package price'
+                    : 'Publish this price?'
             "
             :description="pendingPrice?.message ?? ''"
+            :hero="{
+                label: 'New package price',
+                value: rm(pendingPrice?.amountSen ?? 0),
+                detail: `${selected?.name ?? ''} · ${book?.name ?? ''}`,
+            }"
             :confirm-label="
                 pendingPrice?.confirmNotLower ? 'Publish anyway' : 'Publish'
             "
@@ -1217,14 +1223,21 @@ const confirmToggle = () => {
             :open="pendingToggle !== null"
             :title="
                 pendingToggle?.isActive
-                    ? 'Archive package'
-                    : 'Make package active'
+                    ? 'Archive this package?'
+                    : 'Make this package active?'
             "
             :description="
                 pendingToggle?.isActive
-                    ? `${pendingToggle?.name} will no longer be suggested to doctors. You can make it active again later.`
-                    : `${pendingToggle?.name} will be suggested to doctors again when its rules match.`
+                    ? 'It will no longer be suggested to doctors. You can make it active again later.'
+                    : 'It will be suggested to doctors again when its rules match.'
             "
+            :hero="{
+                label: 'Package',
+                value: pendingToggle?.name,
+                detail: pendingToggle?.isActive
+                    ? 'Now suggested to doctors'
+                    : 'Now archived',
+            }"
             :confirm-label="pendingToggle?.isActive ? 'Archive' : 'Make active'"
             :destructive="pendingToggle?.isActive ?? false"
             :processing="toggleBusy"

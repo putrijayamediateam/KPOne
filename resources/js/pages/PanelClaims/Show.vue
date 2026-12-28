@@ -1163,12 +1163,20 @@ const eventTitle = (type: string) =>
                         </Button>
                         <OperationalConfirmDialog
                             v-model:open="confirmingDecision"
-                            :title="`Record ${decisionLabels[decision]} for claim ${claim.invoiceNumber}?`"
+                            :title="`Record this claim as ${decisionLabels[decision].toLowerCase()}?`"
                             :description="
                                 decision === 'rejected'
-                                    ? `${claim.panelName} rejected the claim for ${claim.patientName}. The Panel pays nothing and the claim is closed as rejected.`
-                                    : `${claim.panelName} accepted ${myr(Number(toSen(acceptedAmount) ?? 0))} of ${myr(claim.claimAmountSen)} for ${claim.patientName}.`
+                                    ? 'The Panel pays nothing and the claim is closed as rejected.'
+                                    : 'The accepted amount then waits for the Panel to pay.'
                             "
+                            :hero="{
+                                label: 'Panel claim',
+                                value:
+                                    decision === 'rejected'
+                                        ? myr(claim.claimAmountSen)
+                                        : `${myr(Number(toSen(acceptedAmount) ?? 0))} of ${myr(claim.claimAmountSen)}`,
+                                detail: `${claim.panelName} · ${claim.invoiceNumber} · ${claim.patientName}`,
+                            }"
                             :confirm-label="`Record ${decisionLabels[decision].toLowerCase()}`"
                             processing-label="Saving…"
                             :processing="busy"

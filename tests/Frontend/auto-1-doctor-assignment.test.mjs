@@ -87,7 +87,10 @@ test('AUTO-1: only the Director section on Registration settings switches it, pe
     // Each form is its own card with its own Save; an unsaved change shows a cue and leaving asks first.
     assert.doesNotMatch(page, /fixed inset-x-0 bottom-0/);
     assert.match(page, /Unsaved change\. Press Save to keep it\./);
-    assert.match(page, /router\.on\('before'/);
+    assert.match(
+        page,
+        /useHeldVisit\( \(\) => autoDirty\.value && !autoForm\.processing/,
+    );
     assert.match(page, /beforeunload/);
     // Rebuild page 12 (owner, 22 Dec 2026): the prototype's Turn on / Turn off button saves the same field at once.
     assert.match(
