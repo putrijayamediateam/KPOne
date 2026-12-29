@@ -47,9 +47,9 @@ test('missing first, then the soonest to end, and no end date last', () => {
     const lines = credentialLines(rows, types, TODAY);
     assert.deepEqual(sortLines(lines, 'soonest').map(say), [
         'Ann APC Missing',
-        'Bee BLS Sent, to check',
-        'Ann BLS Ends soon',
-        'Bee Contract Ends soon',
+        'Bee BLS Pending review',
+        'Ann BLS Expiring soon',
+        'Bee Contract Expiring soon',
         'Ann Contract Valid',
         'Bee APC Valid',
         'Cee BLS Valid',
@@ -77,9 +77,9 @@ test('one credential chosen leaves the contracts out', () => {
 
 test('days left in words', () => {
     assert.deepEqual([-28, -1, 0, 1, 33].map(daysLeftWords), [
-        'Ended 28 days ago',
-        'Ended 1 day ago',
-        'Ends today',
+        'Expired 28 days ago',
+        'Expired 1 day ago',
+        'Expires today',
         '1 day',
         '33 days',
     ]);

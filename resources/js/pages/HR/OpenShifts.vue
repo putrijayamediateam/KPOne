@@ -210,7 +210,7 @@ const postHero = computed(() => {
                 <template #head>
                     <tr>
                         <th scope="col">Shift</th>
-                        <th scope="col">Where</th>
+                        <th scope="col">Location</th>
                         <th scope="col"><span class="sr-only">Action</span></th>
                     </tr>
                 </template>
@@ -271,7 +271,7 @@ const postHero = computed(() => {
                 <template #head>
                     <tr>
                         <th scope="col">Shift</th>
-                        <th scope="col">Where</th>
+                        <th scope="col">Location</th>
                         <th scope="col">Answer</th>
                         <th scope="col"><span class="sr-only">Action</span></th>
                     </tr>

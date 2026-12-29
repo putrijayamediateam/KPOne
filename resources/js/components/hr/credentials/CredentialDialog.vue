@@ -36,8 +36,8 @@ const span = (r: RecordView) =>
           : `From ${dateLabel(r.issuedOn)}, no expiry`;
 const versions = computed(() =>
     [
-        { title: 'Sent for check', record: props.item.waiting },
-        { title: 'In force now', record: props.item.inForce },
+        { title: 'Pending review', record: props.item.waiting },
+        { title: 'Current record', record: props.item.inForce },
     ].flatMap(({ title, record }) => (record ? [{ title, record }] : [])),
 );
 const steps = computed(() => {
@@ -51,9 +51,9 @@ const steps = computed(() => {
                   done: true,
               },
               {
-                  text: 'Check',
+                  text: 'Review',
                   sub: props.item.inForce
-                      ? 'The one in force stays until then.'
+                      ? 'The current record stays valid until then.'
                       : undefined,
                   chip: { text: 'Now', tone: 'amber' as const },
                   done: false,

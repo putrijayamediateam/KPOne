@@ -127,9 +127,9 @@ const INK = {
 const sortBy = ref<'soonest' | 'name'>('soonest');
 const GROUPS: [Group, string, 'red' | 'amber'][] = [
     ['expired', 'Expired', 'red'],
-    ['soon', 'Ends soon', 'amber'],
+    ['soon', 'Expiring soon', 'amber'],
     ['missing', 'Missing', 'red'],
-    ['waiting', 'To check', 'amber'],
+    ['waiting', 'Pending review', 'amber'],
 ];
 const inGroup = (group: string) =>
     lines.value.filter((l) => l.groups.includes(group as Group));
@@ -192,7 +192,7 @@ const waitingOf = (l: Line) =>
     );
 const action = (l: Line<Row>) => {
     if (l.groups.includes('waiting')) {
-        return own.value || waitingOf(l)?.decideRefusal ? 'Open' : 'Check';
+        return own.value || waitingOf(l)?.decideRefusal ? 'Open' : 'Review';
     }
 
     if (own.value) {
@@ -729,8 +729,8 @@ const showVersions = (
                     <p class="text-[13px] text-muted-foreground">
                         {{
                             own
-                                ? 'Your certificates and permits. Each one is checked before it counts.'
-                                : 'Certificates, work permits and contracts, soonest to end first. Warnings only: nothing here stops clinical work.'
+                                ? 'Your certificates and permits. Each one is reviewed before it takes effect.'
+                                : 'Certificates, work permits and contracts by expiry date. Reminders only; clinical work is not affected.'
                         }}
                     </p>
                 </div>
@@ -835,8 +835,8 @@ const showVersions = (
                         >
                             {{
                                 own
-                                    ? 'Click a row for the details.'
-                                    : 'Click a row for the person.'
+                                    ? 'Select a row to view the details.'
+                                    : 'Select a row to view the staff file.'
                             }}
                         </p>
                     </div>
@@ -850,7 +850,7 @@ const showVersions = (
                             "
                             >Sort:
                             {{
-                                sortBy === 'name' ? 'Name' : 'Soonest to end'
+                                sortBy === 'name' ? 'Name' : 'Expiry date'
                             }}</Button
                         >
                         <Button
@@ -920,9 +920,9 @@ const showVersions = (
                         <template #head>
                             <tr>
                                 <th v-if="!own" scope="col">Staff</th>
-                                <th scope="col">What</th>
-                                <th scope="col">Ends</th>
-                                <th scope="col">Days left</th>
+                                <th scope="col">Document</th>
+                                <th scope="col">Expiry date</th>
+                                <th scope="col">Days remaining</th>
                                 <th scope="col">Status</th>
                                 <th scope="col">
                                     <span class="sr-only">Action</span>
@@ -987,14 +987,14 @@ const showVersions = (
                                                     width: `${Math.max(4, Math.min(100, Math.round((l.daysLeft / 365) * 100)))}%`,
                                                 }" /></span
                                         ><span
-                                            class="font-bold whitespace-nowrap tabular-nums"
+                                            class="font-bold tabular-nums xl:whitespace-nowrap"
                                             :class="INK[endTone(l)]"
                                             >{{
                                                 daysLeftWords(l.daysLeft)
                                             }}</span
                                         ></span
                                     ><template v-else>{{
-                                        l.groups.length ? '–' : 'No end date'
+                                        l.groups.length ? '–' : 'No expiry date'
                                     }}</template>
                                 </td>
                                 <td>
@@ -1006,7 +1006,7 @@ const showVersions = (
                                     <Button
                                         v-if="action(l)"
                                         :variant="
-                                            action(l) === 'Check'
+                                            action(l) === 'Review'
                                                 ? 'default'
                                                 : 'outline'
                                         "
@@ -1157,8 +1157,8 @@ const showVersions = (
             :description="
                 decision.kind === 'accept'
                     ? decision.item?.recorded
-                        ? 'It replaces the version in force.'
-                        : 'It counts from now on.'
+                        ? 'It replaces the current record.'
+                        : 'It takes effect now.'
                     : 'The rejection is kept with its reason.'
             "
             :hero="{

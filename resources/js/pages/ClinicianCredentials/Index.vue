@@ -204,7 +204,7 @@ const save = () => {
                     v-if="canManage && clinicians.length"
                     class="text-[12.5px] text-muted-foreground"
                 >
-                    Click a row to review it.
+                    Select a row to review it.
                 </p>
             </div>
             <PolicyTabs

@@ -85,8 +85,8 @@ const chip = (r: TeamRow) => {
         <div>
             <h2 id="requests-title" :class="HR_H2">Leave requests</h2>
             <p class="text-[12.5px] text-muted-foreground">
-                Click a row for the balance, the roster on those days and who
-                else is away.
+                Select a row to view the balance, the roster on those days and
+                who else is away.
             </p>
         </div>
         <PolicyTabs

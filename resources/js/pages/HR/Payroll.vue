@@ -167,7 +167,7 @@ const peopleFilters = computed(() => [
 const profileFacts = (p: Profile) => [
     { label: 'Pay group', value: p.payGroup },
     { label: 'Applies from', value: day(p.effectiveFrom) },
-    ...(p.changeReason ? [{ label: 'Why', value: p.changeReason }] : []),
+    ...(p.changeReason ? [{ label: 'Reason', value: p.changeReason }] : []),
     { label: 'Schemes', value: p.schemes.join(' · ') || 'None' },
     ...p.items.map((i) => ({ label: i.name, value: money(i.amountSen) })),
 ];
@@ -335,7 +335,7 @@ const lineFacts = computed(() => {
                     <template #head>
                         <tr>
                             <th scope="col">Person</th>
-                            <th scope="col">Pay in force</th>
+                            <th scope="col">Current pay</th>
                             <th scope="col">Status</th>
                             <th scope="col">
                                 <span class="sr-only">Action</span>
@@ -395,7 +395,7 @@ const lineFacts = computed(() => {
                                 </template>
                                 <span v-else class="text-muted-foreground">{{
                                     p.waiting
-                                        ? 'No pay profile in force yet.'
+                                        ? 'No current pay profile.'
                                         : 'No confirmed pay profile.'
                                 }}</span>
                             </td>
@@ -454,7 +454,7 @@ const lineFacts = computed(() => {
                         ? `Waiting · applies from ${day(person.waiting.effectiveFrom)}`
                         : person.current
                           ? `In force from ${day(person.current.effectiveFrom)}`
-                          : 'Not in force',
+                          : 'Not current',
                 }"
                 data-test="profile-dialog"
             >

@@ -305,7 +305,7 @@ const categoryChips = computed(() => {
                             {{ own ? 'My claims' : 'Claims' }}
                         </h2>
                         <p class="text-[12.5px] text-muted-foreground">
-                            Click a row for the receipts and the details.
+                            Select a row to view the receipts and details.
                         </p>
                     </div>
                     <Button

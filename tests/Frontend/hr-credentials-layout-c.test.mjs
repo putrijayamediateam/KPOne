@@ -14,7 +14,7 @@ test('one list: tiles, pills with counts, sort and filters, the whole row opens 
         flat,
         /<HrHubTabs hub="people" current="credentials" :own="own" :waiting="register\?\.summary\.waiting" \/>/,
     );
-    assert.match(flat, /Warnings only: nothing here stops clinical work\./);
+    assert.match(flat, /Reminders only; clinical work is not affected\./);
     assert.match(page, /data-test="credential-tiles"/);
     assert.match(page, /data-test="register-pills"/);
     assert.match(page, /data-test="credential-sort"/);

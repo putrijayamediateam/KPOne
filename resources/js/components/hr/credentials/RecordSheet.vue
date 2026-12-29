@@ -33,7 +33,7 @@ const heroDates = computed(() =>
               form.issuedOn && `Issued ${hrDate(form.issuedOn)}`,
               form.expiresOn &&
                   props.type?.expires &&
-                  `ends ${hrDate(form.expiresOn)}`,
+                  `expires ${hrDate(form.expiresOn)}`,
           ),
 );
 </script>
@@ -44,13 +44,13 @@ const heroDates = computed(() =>
         :title="title"
         :description="
             renewing
-                ? 'The current one stays in force until this is checked.'
+                ? 'The current record stays valid until this one is reviewed.'
                 : undefined
         "
         :hero="{
             label: person || 'My credentials',
             value: type?.name ?? 'New credential',
-            detail: heroDates || 'Checked before it counts',
+            detail: heroDates || 'Reviewed before it takes effect',
         }"
         data-test="credential-sheet"
         @update:open="(v: boolean) => emit('update:open', v)"
@@ -202,7 +202,9 @@ const heroDates = computed(() =>
                 form="credential-form"
                 :disabled="form.processing || !type || !url"
                 data-test="credential-save"
-                >{{ form.processing ? 'Sending…' : 'Send for check' }}</Button
+                >{{
+                    form.processing ? 'Submitting…' : 'Submit for review'
+                }}</Button
             >
         </template>
     </HrFormDialog>

@@ -40,7 +40,7 @@ const CELL: Record<StatusCode, { text: string; tone: HrTone; group?: Group }> =
         not_recorded: { text: 'Missing', tone: 'red', group: 'missing' },
         not_done: { text: 'Not done', tone: 'red', group: 'missing' },
         expired: { text: 'Expired', tone: 'red', group: 'expired' },
-        expiring: { text: 'Ends soon', tone: 'amber', group: 'soon' },
+        expiring: { text: 'Expiring soon', tone: 'amber', group: 'soon' },
         valid: { text: 'Valid', tone: 'green' },
         no_expiry: { text: 'Valid', tone: 'green' },
         done: { text: 'Done', tone: 'green' },
@@ -75,7 +75,7 @@ export const credentialLines = <R extends Row>(
                 daysLeft: cell.expiresOn ? days(today, cell.expiresOn) : null,
                 groups: cell.waiting ? [...groups, 'waiting'] : groups,
                 status: cell.waiting
-                    ? { text: 'Sent, to check', tone: 'blue' }
+                    ? { text: 'Pending review', tone: 'blue' }
                     : { text: look.text, tone: look.tone },
             });
         }
@@ -93,7 +93,7 @@ export const credentialLines = <R extends Row>(
                 daysLeft: left,
                 groups: soon ? ['soon'] : [],
                 status: soon
-                    ? { text: 'Ends soon', tone: 'amber' }
+                    ? { text: 'Expiring soon', tone: 'amber' }
                     : { text: 'Valid', tone: 'green' },
             });
         }
@@ -128,7 +128,7 @@ export const endTone = (
 
 export const daysLeftWords = (left: number) =>
     left < 0
-        ? `Ended ${-left} ${left === -1 ? 'day' : 'days'} ago`
+        ? `Expired ${-left} ${left === -1 ? 'day' : 'days'} ago`
         : left === 0
-          ? 'Ends today'
+          ? 'Expires today'
           : `${left} ${left === 1 ? 'day' : 'days'}`;
