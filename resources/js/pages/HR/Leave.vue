@@ -2,6 +2,7 @@
 import { Head, usePage } from '@inertiajs/vue3';
 import { CalendarCheck, CalendarX, Check, FileText, Trash2 } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
+import BalanceRing from '@/components/hr/BalanceRing.vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import HrPolicies from '@/components/hr/HrPolicies.vue';
@@ -84,19 +85,22 @@ const props = defineProps<{
 }>();
 
 const dayWord = (n: string) => (n === '1' ? 'day' : 'days');
-const countedBalances = computed(
-    () => props.leave.my?.balances.filter((b) => b.counted) ?? [],
+// Annual leave first, then the clinic's own order.
+const countedBalances = computed(() =>
+    (props.leave.my?.balances ?? [])
+        .filter((b) => b.counted)
+        .sort(
+            (a, b) =>
+                Number(/annual/i.test(b.name)) - Number(/annual/i.test(a.name)),
+        ),
 );
-// The hero shows annual leave when the clinic has it, otherwise the first counted type.
-const heroBalance = computed(
-    () =>
-        countedBalances.value.find((b) => /annual/i.test(b.name)) ??
-        countedBalances.value[0] ??
-        null,
-);
-const otherBalances = computed(() =>
-    countedBalances.value.filter((b) => b !== heroBalance.value),
-);
+const usedText = (b: Balance) =>
+    [
+        Number(b.taken) > 0 && `${b.taken} taken`,
+        Number(b.booked) > 0 && `${b.booked} booked`,
+    ]
+        .filter(Boolean)
+        .join(' · ') || 'None used';
 const myWaiting = computed(
     () =>
         props.leave.my?.requests.filter((r) => r.status === 'pending').length ??
@@ -405,30 +409,27 @@ const pill = (on: boolean) =>
             <template v-else>
                 <div
                     :class="HR_CARD"
-                    class="flex flex-col gap-3 p-[18px]"
+                    class="flex flex-col gap-[18px] px-[22px] py-5"
                     data-test="leave-hero"
                 >
                     <div
-                        class="flex flex-wrap items-start justify-between gap-3"
+                        class="flex flex-wrap items-center justify-between gap-3"
                     >
                         <div class="min-w-0">
                             <h3 :class="HR_H2">
-                                <template v-if="heroBalance"
-                                    >Your
-                                    {{ heroBalance.name.toLowerCase() }} for
-                                    {{ leave.today.slice(0, 4) }}</template
-                                ><template v-else
-                                    >Balance for
-                                    {{ leave.today.slice(0, 4) }}</template
-                                >
+                                Leave balance {{ leave.today.slice(0, 4) }}
                             </h3>
                             <p
-                                v-if="heroBalance"
                                 class="text-[12.5px] text-muted-foreground tabular-nums"
                             >
-                                of {{ heroBalance.entitled }} · taken
-                                {{ heroBalance.taken }} · booked
-                                {{ heroBalance.booked }}
+                                {{
+                                    nextLeave
+                                        ? `Next leave ${nextLeave.dates}`
+                                        : 'No leave booked'
+                                }}
+                                · {{ myWaiting }}
+                                {{ myWaiting === 1 ? 'request' : 'requests' }}
+                                waiting
                             </p>
                         </div>
                         <Button
@@ -438,66 +439,29 @@ const pill = (on: boolean) =>
                             >Apply for leave</Button
                         >
                     </div>
-                    <p
-                        class="rounded-[14px] bg-info-wash px-4 py-2.5 text-[26px] leading-tight font-bold tracking-[-0.02em] text-info tabular-nums lg:text-[30px]"
+                    <ul
+                        v-if="countedBalances.length > 0"
+                        class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+                        data-test="balances"
                     >
-                        <template v-if="heroBalance"
-                            >{{ heroBalance.left }}
-                            {{ dayWord(heroBalance.left) }} left</template
-                        ><template v-else>No counted leave</template>
-                    </p>
-                    <dl class="grid grid-cols-2 gap-2">
-                        <div class="rounded-[14px] bg-muted/60 px-3.5 py-2.5">
-                            <dt class="text-xs text-muted-foreground">
-                                Waiting
-                            </dt>
-                            <dd class="font-semibold tabular-nums">
-                                {{ myWaiting }}
-                            </dd>
-                        </div>
-                        <div class="rounded-[14px] bg-muted/60 px-3.5 py-2.5">
-                            <dt class="text-xs text-muted-foreground">
-                                Next leave
-                            </dt>
-                            <dd class="font-semibold">
-                                {{
-                                    nextLeave ? nextLeave.dates : 'None booked'
-                                }}
-                            </dd>
-                        </div>
-                    </dl>
-                </div>
-                <ul
-                    v-if="otherBalances.length > 0"
-                    class="grid gap-4 sm:grid-cols-2"
-                    data-test="balances"
-                >
-                    <li
-                        v-for="b in otherBalances"
-                        :key="b.typeId"
-                        :class="HR_CARD"
-                        class="p-[18px]"
-                    >
-                        <h3 class="text-[15px] font-semibold">{{ b.name }}</h3>
-                        <p
-                            class="text-[12.5px] text-muted-foreground tabular-nums"
-                        >
-                            Taken {{ b.taken }} · Booked {{ b.booked }}
-                        </p>
-                        <div
-                            class="mt-2.5 rounded-[14px] bg-muted/60 px-3.5 py-2.5"
-                        >
-                            <p
-                                class="text-xs text-muted-foreground tabular-nums"
+                        <li v-for="b in countedBalances" :key="b.typeId">
+                            <BalanceRing
+                                :label="b.name"
+                                :value="Number(b.left)"
+                                :of="Number(b.entitled)"
                             >
-                                of {{ b.entitled }} left
-                            </p>
-                            <p class="font-semibold tabular-nums">
-                                {{ b.left }}
-                            </p>
-                        </div>
-                    </li>
-                </ul>
+                                <p>
+                                    of {{ b.entitled }}
+                                    {{ dayWord(b.entitled) }} left
+                                </p>
+                                <p>{{ usedText(b) }}</p>
+                            </BalanceRing>
+                        </li>
+                    </ul>
+                    <p v-else class="text-sm text-muted-foreground">
+                        No counted leave
+                    </p>
+                </div>
 
                 <div :class="HR_CARD" class="flex flex-col gap-3 p-[18px]">
                     <div>

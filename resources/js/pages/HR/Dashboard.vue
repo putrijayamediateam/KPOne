@@ -18,6 +18,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import type { Component } from 'vue';
+import BalanceRing from '@/components/hr/BalanceRing.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import { ActionLink } from '@/components/ui/action-link';
@@ -84,6 +85,11 @@ const toneOf = (a: PriorityAction) =>
 // The four figures. A viewer without a figure's permission does not get its tile.
 const monthOpen = ref(false);
 const costOpen = ref(false);
+const costShare = (sen: number) => {
+    const total = props.dashboard.staffCost?.total ?? 0;
+
+    return total > 0 ? `${Math.round((sen / total) * 100)}%` : '0%';
+};
 const branchOpen = ref<number | null>(null);
 const sumOf = (pick: (t: Today) => number) =>
     props.dashboard.branches.reduce(
@@ -990,37 +996,35 @@ const monthTotal = computed(() => {
                         No approved pay run for this month yet.
                     </p>
                     <template v-else>
-                        <div
-                            class="flex flex-col gap-1 rounded-[14px] bg-info-wash px-3.5 py-3 text-info"
-                        >
-                            <span class="text-[12.5px] font-medium"
-                                >Gross pay plus the clinic's statutory
-                                contributions, from approved pay runs only.
-                                Unpaid leave taken off.</span
-                            >
+                        <div class="flex flex-col gap-1">
                             <span
                                 class="text-[30px] leading-tight font-semibold tracking-[-0.02em] tabular-nums"
                                 data-test="staff-cost-total"
                                 >{{ dashboard.staffCost.totalText }}</span
                             >
+                            <span class="text-[12.5px] text-muted-foreground"
+                                >Gross pay plus the clinic's statutory
+                                contributions, from approved pay runs only.
+                                Unpaid leave taken off.</span
+                            >
                         </div>
-                        <div
-                            class="flex min-h-9 items-center justify-between gap-3 border-b border-border/60 text-[13px]"
-                        >
-                            <span class="text-muted-foreground"
-                                >Pay after unpaid leave</span
-                            ><span class="text-right font-medium">{{
-                                dashboard.staffCost.earningsText
-                            }}</span>
-                        </div>
-                        <div
-                            class="flex min-h-9 items-center justify-between gap-3 border-b border-border/60 text-[13px]"
-                        >
-                            <span class="text-muted-foreground"
-                                >Employer contributions</span
-                            ><span class="text-right font-medium">{{
-                                dashboard.staffCost.employerText
-                            }}</span>
+                        <div class="grid gap-4 py-2 sm:grid-cols-2">
+                            <BalanceRing
+                                label="Pay after unpaid leave"
+                                :value="dashboard.staffCost.earnings"
+                                :of="dashboard.staffCost.total"
+                                :text="costShare(dashboard.staffCost.earnings)"
+                            >
+                                <p>{{ dashboard.staffCost.earningsText }}</p>
+                            </BalanceRing>
+                            <BalanceRing
+                                label="Employer contributions"
+                                :value="dashboard.staffCost.employer"
+                                :of="dashboard.staffCost.total"
+                                :text="costShare(dashboard.staffCost.employer)"
+                            >
+                                <p>{{ dashboard.staffCost.employerText }}</p>
+                            </BalanceRing>
                         </div>
                         <div
                             class="flex min-h-9 items-center justify-between gap-3 border-b border-border/60 text-[13px]"

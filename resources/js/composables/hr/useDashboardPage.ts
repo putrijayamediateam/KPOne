@@ -49,6 +49,9 @@ export type StaffCost = {
     waiting: number;
     people: number;
     unreadable: number;
+    earnings: number;
+    employer: number;
+    total: number;
     earningsText: string;
     employerText: string;
     totalText: string;

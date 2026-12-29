@@ -3,6 +3,7 @@
 // Manager post shifts and confirm one locum, which adds the shift to the branch's next draft roster week.
 import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import BalanceRing from '@/components/hr/BalanceRing.vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import FreeTimes from '@/components/hr/open-shifts/FreeTimes.vue';
@@ -70,6 +71,10 @@ const asksWaiting = computed(() =>
 );
 const noAsksYet = computed(
     () => props.openShifts.open.filter((s) => s.asks.length === 0).length,
+);
+const openCount = computed(
+    () =>
+        `${props.openShifts.open.length} open ${props.openShifts.open.length === 1 ? 'shift' : 'shifts'}`,
 );
 const nextShift = computed(() => props.openShifts.open[0] ?? null);
 // The blue card of the pop-up says what will be posted, and follows the form (design E, owner 28 Dec 2026).
@@ -155,31 +160,28 @@ const postHero = computed(() => {
                     >Post an open shift</Button
                 >
             </div>
-            <p
-                class="rounded-[14px] bg-info-wash px-4 py-2 text-[30px] leading-tight font-bold tracking-[-0.02em] text-info tabular-nums"
+            <div
+                v-if="openShifts.open.length > 0"
+                class="grid gap-5 pt-1.5 sm:grid-cols-2 lg:grid-cols-3"
             >
-                {{ openShifts.open.length }}
-                {{
-                    openShifts.open.length === 1 ? 'open shift' : 'open shifts'
-                }}
-            </p>
-            <div class="grid grid-cols-2 gap-2.5">
-                <p class="flex flex-col rounded-[14px] bg-muted/60 px-4 py-2.5">
-                    <span class="text-xs text-muted-foreground"
-                        >Asks waiting</span
-                    >
-                    <span class="text-base font-bold tabular-nums">{{
-                        asksWaiting
-                    }}</span>
-                </p>
-                <p class="flex flex-col rounded-[14px] bg-muted/60 px-4 py-2.5">
-                    <span class="text-xs text-muted-foreground"
-                        >No asks yet</span
-                    >
-                    <span class="text-base font-bold tabular-nums">{{
-                        noAsksYet
-                    }}</span>
-                </p>
+                <BalanceRing
+                    label="Asked for"
+                    :value="openShifts.open.length - noAsksYet"
+                    :of="openShifts.open.length"
+                >
+                    <p>of {{ openCount }}</p>
+                    <p>
+                        {{ asksWaiting }}
+                        {{ asksWaiting === 1 ? 'ask' : 'asks' }} waiting
+                    </p>
+                </BalanceRing>
+                <BalanceRing
+                    label="No asks yet"
+                    :value="noAsksYet"
+                    :of="openShifts.open.length"
+                >
+                    <p>of {{ openCount }}</p>
+                </BalanceRing>
             </div>
         </section>
 
