@@ -87,6 +87,42 @@ final class PanelMedicineMatchPage
     }
 
     /**
+     * Draft, waiting and in-force lists that still have lines nobody has matched, with how many (counted once per key).
+     *
+     * @return list<array{id: string, panel: string, month: string, count: int}>
+     */
+    public function unmatched(User $actor): array
+    {
+        $branch = $this->branch($actor);
+        abort_unless($actor->can(PanelMedicineListService::PROPOSE) || $actor->can(PanelMedicineListService::APPROVE), 403);
+        $lists = PanelMedicineList::query()->where('organisation_id', $actor->organisation_id)
+            ->where(fn ($w) => $w->whereIn('status', ['draft', 'waiting'])->orWhereIn('id', $this->inForce($actor, $branch)->pluck('id')))
+            ->with('panel:id,name')->orderByDesc('list_month')->orderByDesc('id')->get();
+        $known = PanelMedicineMatch::query()->whereIn('panel_id', $lists->pluck('panel_id'))->toBase()->get(['panel_id', 'match_key'])
+            ->map(fn (object $m): string => $m->panel_id.'|'.$m->match_key)->flip();
+        $lines = PanelMedicineRule::query()->whereIn('panel_medicine_list_id', $lists->pluck('id'))->toBase()->distinct()
+            ->get(['panel_medicine_list_id', 'panel_code', 'name', 'strength'])->groupBy('panel_medicine_list_id');
+        $out = [];
+        foreach ($lists as $list) {
+            $count = $lines->get($list->id, collect())->map(fn (object $r): string => PanelMedicineMatch::keyFor($r->panel_code, (string) $r->name, $r->strength))
+                ->unique()->reject(fn (string $key): bool => $known->has($list->panel_id.'|'.$key))->count();
+            if ($count > 0) {
+                $out[] = ['id' => $list->public_id, 'panel' => $list->panel->name, 'month' => $list->list_month->format('M Y'), 'count' => $count];
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return Collection<int, PanelMedicineList> each Panel's list in force today, keyed by Panel id */
+    private function inForce(User $actor, Branch $branch): Collection
+    {
+        return PanelMedicineList::query()->where('organisation_id', $actor->organisation_id)->where('status', 'approved')
+            ->where('effective_from', '<=', CarbonImmutable::now((string) $branch->timezone)->toDateString())
+            ->with('panel:id,name')->orderByDesc('effective_from')->get()->unique('panel_id')->keyBy('panel_id');
+    }
+
+    /**
      * The lookup: our medicines whose name or code holds the words typed, each with every Panel's lines for it in the
      * list in force today; then Panel lines with those words that nobody has matched yet.
      *
@@ -96,9 +132,7 @@ final class PanelMedicineMatchPage
     {
         $branch = $this->branch($actor);
         abort_unless($actor->can(self::LOOKUP_PERMISSION), 403);
-        $today = CarbonImmutable::now((string) $branch->timezone)->toDateString();
-        $inForce = PanelMedicineList::query()->where('organisation_id', $actor->organisation_id)->where('status', 'approved')
-            ->where('effective_from', '<=', $today)->with('panel:id,name')->orderByDesc('effective_from')->get()->unique('panel_id')->keyBy('panel_id');
+        $inForce = $this->inForce($actor, $branch);
         $out = ['search' => $search, 'panels' => $inForce->map(fn (PanelMedicineList $l): array => [
             'panel' => $l->panel->name, 'month' => $l->list_month->format('M Y'), 'effectiveFrom' => $l->effective_from?->format('j M Y'),
         ])->sortBy('panel')->values()->all(), 'medicines' => [], 'unmatched' => []];

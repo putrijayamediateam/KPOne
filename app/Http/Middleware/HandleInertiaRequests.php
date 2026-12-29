@@ -114,6 +114,7 @@ class HandleInertiaRequests extends Middleware
                     'billingApprovalLimits' => $user->can('billing.approval_limits.manage.organisation'),
                     'paymentReconciliations' => $user->can('payments.reconcile.branch'),
                     'patientRecords' => $user->can('patients.search.organisation'),
+                    'billingSearch' => $activeBranch !== null && ($user->can('billing.view.branch') || $user->can('billing.summary.branch') || $user->can('panel.claims.manage.branch')),
                     'panelWork' => app(BillingWorkAccess::class)->panel($user),
                     'panelClaims' => $activeBranch !== null && $user->can('panel.claims.manage.branch'),
                     'panelInvoices' => $activeBranch !== null && $user->can('panel.invoices.export.branch'),

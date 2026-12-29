@@ -15,6 +15,7 @@ use App\Http\Controllers\AutoAssignSettingController;
 use App\Http\Controllers\BillingApprovalLimitController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillingReviewController;
+use App\Http\Controllers\BillingSearchController;
 use App\Http\Controllers\BillingWorkController;
 use App\Http\Controllers\BranchContextController;
 use App\Http\Controllers\BranchController;
@@ -842,11 +843,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware(['permission:insights.view.organisation', 'sensitive.no-store'])
         ->name('insights.report');
 
+    // Page 8 (owner, 28 Dec 2026): the remittance advice opens for those who record or reverse Panel payments.
+    Route::get('panel-remittances/{remittance}/advice', [PanelRemittancesController::class, 'advice'])->whereUuid('remittance')
+        ->middleware(['permission:panel.remittances.record.branch,panel.claim_payments.reverse.branch', 'same-origin.open', 'throttle:60,1'])->name('panel-remittances.advice.show');
+
     Route::middleware(['permission:panel.remittances.record.branch', 'sensitive.no-store'])->group(function () {
         Route::get('panel-remittances', [PanelRemittancesController::class, 'index'])->name('panel-remittances.index');
         Route::post('panel-remittances', [PanelRemittancesController::class, 'store'])->middleware('throttle:20,1')->name('panel-remittances.store');
         Route::post('panel-remittances/statements', [PanelRemittancesController::class, 'storeStatement'])->middleware('throttle:10,1')->name('panel-remittances.statements.store');
         Route::delete('panel-remittances/statements/{statement}', [PanelRemittancesController::class, 'destroyStatement'])->whereUuid('statement')->middleware('throttle:20,1')->name('panel-remittances.statements.destroy');
+        Route::get('panel-remittances/download', [PanelRemittancesController::class, 'download'])->middleware('throttle:10,1')->name('panel-remittances.download');
+        Route::post('panel-remittances/{remittance}/advice', [PanelRemittancesController::class, 'storeAdvice'])->whereUuid('remittance')->middleware('throttle:20,1')->name('panel-remittances.advice.store');
     });
     Route::middleware(['permission:panel.claim_payments.reverse.branch', 'sensitive.no-store'])->group(function () {
         Route::get('panel-payment-corrections', [PanelPaymentCorrectionsController::class, 'index'])->name('panel-payment-corrections.index');
@@ -919,6 +926,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('inventory-services-settings/suppliers/{supplier}', [SupplierSettingsController::class, 'update'])->middleware(['permission:inventory.suppliers.manage.organisation', 'throttle:20,1'])->name('supplier-settings.update');
     });
 
+    // POST so the typed name or IC never sits in a URL; its own throttle bucket, so typing never uses up another action's.
+    Route::post('billing-search', BillingSearchController::class)
+        ->middleware(['permission:billing.view.branch,billing.summary.branch,panel.claims.manage.branch', 'throttle:60,1,billing-search', 'sensitive.no-store'])->name('billing.search');
     Route::get('panel-responsibility', [BillingWorkController::class, 'panel'])->middleware('sensitive.no-store')->name('clinic.panel-responsibility');
     // PCA-2: Panel claim adjustments (request and withdraw need the request permission; confirm needs the confirm permission).
     Route::post('panel-claims/allocations/{allocation}/adjustments', [PanelClaimAdjustmentController::class, 'request'])->middleware(['permission:panel.claims.adjustments.request.branch', 'throttle:20,1'])->name('panel-claim-adjustments.request');
@@ -952,6 +962,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('financial-work', [BillingWorkController::class, 'finance'])->middleware('sensitive.no-store')->name('billing.work');
     Route::get('pay-later-collections', [PayLaterCollectionController::class, 'index'])
         ->middleware(['permission:outstanding.view.branch', 'sensitive.no-store'])->name('billing.pay-later-collections');
+    Route::get('pay-later-collections/{visit}/take', [PayLaterCollectionController::class, 'take'])
+        ->middleware(['permission:outstanding.view.branch', 'permission:payments.add.branch', 'sensitive.no-store', 'throttle:60,1'])->name('billing.pay-later-collections.take');
 
     Route::get('staff', [StaffController::class, 'index'])
         ->middleware('permission:staff.view.own,staff.view.branch,staff.view.organisation')

@@ -243,6 +243,23 @@ class PanelSettingsTest extends VisitTestCase
         $this->get(route('panel-settings.index', ['q' => 'alp']))->assertInertia(fn (Assert $page) => $page->has('panels', 1)->where('panels.0.code', 'ALPHA'));
     }
 
+    /** Billing and Panel page 9 (owner, 28 Dec 2026): the list opens on Active with each Panel's terms; the form opens over it. */
+    public function test_list_opens_on_active_panels_with_their_terms_and_the_form_opens_over_it(): void
+    {
+        $officer = $this->actor('director');
+        $this->selectBranch($officer);
+        $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'name' => 'Alpha Care', 'code' => 'ALPHA', 'is_active' => true,
+            'panel_type' => 'tpa', 'claim_due_rule' => 'days_after_visit', 'claim_due_days' => 21, 'claim_follow_up_days' => 14, 'visit_limit_sen' => 6000]);
+        Panel::factory()->create(['organisation_id' => $this->organisation->id, 'name' => 'Beta Care', 'code' => 'BETA', 'is_active' => false]);
+
+        $this->get(route('panel-settings.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('tab', 'active')->has('panels', 1)->where('panels.0.type', 'Third Party Administrator')
+            ->where('panels.0.dueRule', '21 days after the visit')->where('panels.0.followUpDays', 14)->where('panels.0.visitLimitSen', 6000));
+        $this->get(route('panel-settings.edit', $panel->id))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('PanelSettings/Form')->missing('list')
+            ->loadDeferredProps(fn (Assert $reload) => $reload->has('list.panels', 1)->where('list.tab', 'active')));
+    }
+
     public function test_migration_grants_the_permission_additively(): void
     {
         foreach (['director', 'finance_officer', 'panel_officer'] as $name) {

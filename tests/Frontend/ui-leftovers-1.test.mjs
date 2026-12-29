@@ -65,6 +65,11 @@ const renderBillingLimits = (panelLimitSen) => {
                     Button: stub,
                     Input: stub,
                     PageHeader: stub,
+                    // Page 10 (owner, 28 Dec 2026): the limits are typed in a pop-up, closed here.
+                    Dialog: { render: () => null },
+                    DialogContent: stub,
+                    DialogDescription: stub,
+                    DialogTitle: stub,
                 };
             }
 

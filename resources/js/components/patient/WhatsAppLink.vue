@@ -13,6 +13,8 @@ const props = withDefaults(
         routeKey: string;
         compact?: boolean;
         context?: 'patient' | 'claim' | 'visit';
+        /** A white pill reading "Open WhatsApp chat" (Panel claim page, owner 24 Dec 2026). */
+        labelled?: boolean;
     }>(),
     { context: 'patient' },
 );
@@ -28,8 +30,18 @@ const warning =
     'Open WhatsApp chat — your browser will share this saved number with WhatsApp';
 </script>
 <template>
+    <a
+        v-if="labelled && canWhatsapp && routeKey"
+        :href="href"
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerpolicy="no-referrer"
+        :title="warning"
+        class="inline-flex h-10 shrink-0 items-center rounded-full border bg-card px-4 text-[13.5px] font-semibold whitespace-nowrap hover:bg-muted"
+        >Open WhatsApp chat</a
+    >
     <span
-        v-if="canWhatsapp && routeKey"
+        v-else-if="canWhatsapp && routeKey"
         class="inline-flex shrink-0 justify-self-start"
     >
         <TooltipProvider

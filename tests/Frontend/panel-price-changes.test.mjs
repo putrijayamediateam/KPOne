@@ -13,7 +13,8 @@ const nav = readFileSync(
 );
 
 test('the page offers Propose only to proposers and keeps the approver rules', () => {
-    assert.match(page, /props\.canPropose \? 'propose' : 'waiting'/);
+    assert.match(page, /<Dialog\s+v-if="canPropose"/);
+    assert.match(page, /v-if="canPropose"\s+type="button"/);
     assert.match(page, /You proposed this\. Someone else must decide\./);
     assert.match(page, /v-if="canApprove && !row\.mine"/);
     assert.match(page, /This will take effect now, at\s+approval\./);
@@ -51,12 +52,11 @@ test('routes and the Clinic Management row use the two Panel price permissions',
     assert.doesNotMatch(routes, /panel-price-changes[^\n]*return back/);
 });
 
-test('every row shows the size of the change and a start that has passed, and sheets manage focus', () => {
+test('every row shows the size of the change and a start that has passed, and each action asks in a pop-up', () => {
     assert.match(page, /data-testid="row-change"/);
     assert.match(page, /Start has passed: takes effect at approval\./);
-    assert.match(page, /scrollIntoView\(\{ block: 'center' \}\)/);
-    assert.match(page, /start-\$\{row\.id\}-\$\{kind\}/);
-    assert.match(page, /size-2 shrink-0 rounded-full/);
+    assert.equal(page.match(/<OperationalConfirmDialog/g)?.length, 3);
+    assert.match(page, /open\?\.kind === 'reject'/);
 });
 
 test('a Panel with no price list yet says the list is created when someone else approves', () => {

@@ -47,6 +47,7 @@ declare module '@inertiajs/core' {
                     billingApprovalLimits: boolean;
                     paymentReconciliations: boolean;
                     patientRecords: boolean;
+                    billingSearch: boolean;
                     panelWork: boolean;
                     panelClaims: boolean;
                     panelInvoices: boolean;

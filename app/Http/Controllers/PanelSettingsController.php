@@ -16,20 +16,21 @@ class PanelSettingsController extends Controller
 {
     public function index(Request $request, PanelSettingsService $panels): Response
     {
+        // Page 9 (owner, 28 Dec 2026): the page opens on the Active Panels, like the prototype.
         return Inertia::render('PanelSettings/Index', $panels->index($this->actor($request), [
-            'tab' => $request->query('tab'),
+            'tab' => $request->query('tab', 'active'),
             'q' => $request->query('q'),
         ]));
     }
 
     public function create(Request $request, PanelSettingsService $panels): Response
     {
-        return Inertia::render('PanelSettings/Form', $panels->form($this->actor($request), null));
+        return $this->form($request, $panels, null);
     }
 
     public function edit(Request $request, Panel $panel, PanelSettingsService $panels): Response
     {
-        return Inertia::render('PanelSettings/Form', $panels->form($this->actor($request), $panel));
+        return $this->form($request, $panels, $panel);
     }
 
     public function store(Request $request, PanelSettingsService $panels): RedirectResponse
@@ -82,6 +83,16 @@ class PanelSettingsController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Claim message saved.']);
 
         return to_route('panel-settings.index');
+    }
+
+    /** Page 9 (owner, 28 Dec 2026): Add and Edit open as a pop-up over the Panels list (deferred). */
+    private function form(Request $request, PanelSettingsService $panels, ?Panel $panel): Response
+    {
+        $actor = $this->actor($request);
+
+        return Inertia::render('PanelSettings/Form', $panels->form($actor, $panel) + [
+            'list' => Inertia::defer(fn () => $panels->index($actor, ['tab' => 'active'])),
+        ]);
     }
 
     private function actor(Request $request): User

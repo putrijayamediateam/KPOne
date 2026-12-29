@@ -201,15 +201,16 @@ class CashClosingMonthTest extends ClinicalTestCase
         $before = $this->rows();
 
         $this->selectBranch($ca);
+        // Billing page 4 (owner, 24 Dec 2026): each row also carries the day's expected and counted cash (null when not counted).
         $this->get(route('cash-closings.index', ['date' => '2026-11-03']))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('Billing/CashClosings')
             ->where('cashClosingDays.month', '2026-11')
             ->has('cashClosingDays.rows', 5)
-            ->where('cashClosingDays.rows.0', ['date' => '2026-11-05', 'status' => 'open', 'differenceSen' => null, 'changed' => false])
-            ->where('cashClosingDays.rows.1', ['date' => '2026-11-04', 'status' => 'not_counted', 'differenceSen' => null, 'changed' => false])
-            ->where('cashClosingDays.rows.2', ['date' => '2026-11-03', 'status' => 'returned', 'differenceSen' => 0, 'changed' => false])
-            ->where('cashClosingDays.rows.3', ['date' => '2026-11-02', 'status' => 'waiting', 'differenceSen' => 500, 'changed' => false])
-            ->where('cashClosingDays.rows.4', ['date' => '2026-11-01', 'status' => 'approved', 'differenceSen' => 0, 'changed' => true]));
+            ->where('cashClosingDays.rows.0', ['date' => '2026-11-05', 'status' => 'open', 'differenceSen' => null, 'changed' => false, 'expectedSen' => null, 'countedSen' => null])
+            ->where('cashClosingDays.rows.1', ['date' => '2026-11-04', 'status' => 'not_counted', 'differenceSen' => null, 'changed' => false, 'expectedSen' => null, 'countedSen' => null])
+            ->where('cashClosingDays.rows.2', ['date' => '2026-11-03', 'status' => 'returned', 'differenceSen' => 0, 'changed' => false, 'expectedSen' => 0, 'countedSen' => 0])
+            ->where('cashClosingDays.rows.3', ['date' => '2026-11-02', 'status' => 'waiting', 'differenceSen' => 500, 'changed' => false, 'expectedSen' => 0, 'countedSen' => 500])
+            ->where('cashClosingDays.rows.4', ['date' => '2026-11-01', 'status' => 'approved', 'differenceSen' => 0, 'changed' => true, 'expectedSen' => 0, 'countedSen' => 0]));
         // An earlier month lists all of its days.
         $this->get(route('cash-closings.index', ['date' => '2026-10-15']))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('cashClosingDays.month', '2026-10')->has('cashClosingDays.rows', 31)->where('cashClosingDays.rows.0.date', '2026-10-31'));

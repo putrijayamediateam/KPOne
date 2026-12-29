@@ -24,16 +24,13 @@ test('each pill loads its page on hover, and still shows only to people who may 
     assert.match(tabs, /show: has\('payments\.reconcile\.branch'\)/);
 });
 
-test('Bills to collect and the monthly closing share the Collect and close header', () => {
+test('Bills to collect and End of day are Billing pills, titled Billing', () => {
+    // Billing and Panel build, pages 3 and 4: Bills to collect and End of day (daily and monthly) are Billing pills.
     for (const path of [
-        'resources/js/pages/Billing/PayLaterCollections.vue',
         'resources/js/pages/Billing/CashClosingMonth.vue',
+        'resources/js/pages/Billing/CashClosings.vue',
     ]) {
-        assert.match(
-            read(path),
-            /<PageHeader\s+title="Collect and close"/,
-            path,
-        );
+        assert.match(read(path), /<PageHeader\s+title="Billing"/, path);
     }
 });
 

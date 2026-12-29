@@ -11,15 +11,10 @@ const workspace = read('resources/js/components/billing/BillingWorkspace.vue');
 const invoiceRow = invoice
     .split('data-testid="invoice-payments"')[1]
     .split('</ul>')[0];
-const readOnlyList = workspace
-    .split('v-if="!manage && billing.payments.length"')[1]
-    .split('</ul>')[0];
+// Billing page 5 (owner pick A, 24 Dec 2026): the read-only Billing receipt list left the one bill pop-up.
 
-test('the Invoice and read-only Billing receipt rows show "time · status" as plain text', () => {
-    for (const [name, row, field] of [
-        ['Invoice', invoiceRow, 'payment'],
-        ['Billing', readOnlyList, 'receipt'],
-    ]) {
+test('the Invoice receipt rows show "time · status" as plain text', () => {
+    for (const [name, row, field] of [['Invoice', invoiceRow, 'payment']]) {
         const flat = row.replace(/\s+/g, ' ');
         assert.ok(
             flat.includes(
@@ -45,18 +40,5 @@ test('a reversed receipt stays grey on the Billing receipt badges', () => {
     assert.doesNotMatch(
         workspace,
         /<StatusBadge :status="receipt\.status" \/>/,
-    );
-});
-
-test('the read-only Billing receipt rows keep their Classic spacing', () => {
-    assert.ok(
-        readOnlyList.includes(
-            'class="text-xs text-muted-foreground tabular-nums"',
-        ),
-    );
-    assert.ok(
-        readOnlyList.includes(
-            'class="text-xs break-words text-muted-foreground"',
-        ),
     );
 });

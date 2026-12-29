@@ -134,7 +134,7 @@ class PayLaterCollectionTest extends BillingTestCase
         $this->selectBranch($this->ca);
         $this->get(route('billing.pay-later-collections', ['page' => 999]))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('collections.currentPage', 1)->where('collections.lastPage', 1)->count('collections.data', 2)
-            ->where('collections.data.0', fn ($row) => array_keys(collect($row)->all()) === ['patientName', 'patientNumber', 'mergedFrom', 'visitNumber', 'invoiceNumber', 'visitDate', 'dueDate', 'daysOverdue', 'approvedSen', 'remainingSen', 'url']));
+            ->where('collections.data.0', fn ($row) => array_keys(collect($row)->all()) === ['patientName', 'patientNumber', 'mergedFrom', 'visitNumber', 'invoiceNumber', 'visitDate', 'dueDate', 'daysOverdue', 'approvedSen', 'remainingSen', 'invoicePublicId', 'lockVersion', 'totalSen', 'url']));
 
         $org = new Organisation;
         $org->forceFill(['code' => 'UAT_FOREIGN', 'name' => 'Synthetic foreign organisation', 'is_active' => true])->save();
@@ -214,6 +214,29 @@ class PayLaterCollectionTest extends BillingTestCase
      *
      * @return array<string, Visit>
      */
+    public function test_filter_counts_and_the_take_pop_up_details_with_the_new_receipt(): void
+    {
+        $f = $this->collectionFixture();
+        $this->selectBranch($this->ca);
+        $this->get(route('billing.pay-later-collections'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('collections.counts', ['all' => 2, 'review' => 0, 'past' => 0, 'soon' => 1, 'later' => 1]));
+
+        $this->getJson(route('billing.pay-later-collections.take', $f['partial']))->assertOk()
+            ->assertJsonPath('facts', null)
+            ->assertJsonPath('receipt.amountSen', 2500)
+            ->assertJsonPath('receipt.number', fn ($n) => is_string($n) && $n !== '')
+            ->assertJsonCount(1, 'lines');
+
+        // Owner (24 Dec 2026): the Finance Officer, who takes payments, gets the same panel (null here: no dispensary case).
+        $finance = $this->actor('finance_officer');
+        $this->selectBranch($finance);
+        $this->getJson(route('billing.pay-later-collections.take', $f['partial']))->assertOk()->assertJsonCount(1, 'lines');
+
+        $other = $this->actor('medical_assistant');
+        $this->selectBranch($other);
+        $this->getJson(route('billing.pay-later-collections.take', $f['partial']))->assertForbidden();
+    }
+
     private function collectionFixture(): array
     {
         [$this->doctor, $this->ca, $first, $firstInvoice] = $this->finalizedFixture(ExactMoney::sen('4000'));

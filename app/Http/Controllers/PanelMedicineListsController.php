@@ -6,6 +6,7 @@ use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineFormats;
 use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineList;
 use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineListService;
 use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineListsPage;
+use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineMatchPage;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,20 +18,27 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** PNL-MED-1: Panel medicine lists. A Panel Officer prepares a Panel's monthly list; a Finance Officer or Director decides. */
 class PanelMedicineListsController extends Controller
 {
-    public function index(Request $request, PanelMedicineListsPage $page): Response
+    public function index(Request $request, PanelMedicineListsPage $page, PanelMedicineMatchPage $matches): Response
     {
-        return Inertia::render('PanelMedicineLists/Index', $page->index($this->actor($request)));
+        $actor = $this->actor($request);
+
+        return Inertia::render('PanelMedicineLists/Index', $page->index($actor) + [
+            'unmatched' => Inertia::defer(fn () => $matches->unmatched($actor)),
+        ]);
     }
 
     public function show(Request $request, PanelMedicineList $list, PanelMedicineListsPage $page): Response
     {
+        $actor = $this->actor($request);
+
+        // Page 9 (owner, 28 Dec 2026): a list opens as a pop-up over the lists (deferred).
         return Inertia::render('PanelMedicineLists/Show', $page->show(
-            $this->actor($request),
+            $actor,
             $list,
             is_string($request->query('tab')) ? $request->query('tab') : 'added',
             is_string($request->query('sheet')) ? $request->query('sheet') : null,
             max(1, min(10000, (int) $request->query('page', 1))),
-        ));
+        ) + ['behind' => Inertia::defer(fn () => $page->behind($actor))]);
     }
 
     public function store(Request $request, PanelMedicineListService $service): RedirectResponse

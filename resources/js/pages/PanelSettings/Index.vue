@@ -4,15 +4,25 @@ import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PanelHubTabs from '@/components/panel/PanelHubTabs.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { EmptyState } from '@/components/ui/state';
-import { OperationalTabs } from '@/components/ui/tabs';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
+import { CompactPagination } from '@/components/ui/pagination';
 import { Textarea } from '@/components/ui/textarea';
+import { myr } from '@/types/billing';
 
 type PanelRow = {
     id: number;
     code: string;
     name: string;
+    type: string | null;
+    dueRule: string;
+    followUpDays: number;
+    visitLimitSen: number | null;
     verificationMode: 'url' | 'remark';
     verificationUrl: string | null;
     verificationRemark: string | null;
@@ -28,45 +38,94 @@ const props = defineProps<{
     counts: { all: number; active: number; archived: number };
     panels: PanelRow[];
     pagination: { currentPage: number; lastPage: number; total: number };
-    selfPayMethods: string[];
     claimMessage: {
         body: string;
         lockVersion: number;
         fields: { key: string; label: string }[];
         maxLength: number;
     };
-    can: { managePaymentMethods: boolean };
+    /** Drawn behind the Add or Edit panel pop-up. */
+    backdrop?: boolean;
 }>();
 
 const page = usePage();
 // Clean Look: the active branch always shows under the page title.
 const branchName = computed(() => page.props.branchContext?.active?.name ?? '');
-const search = ref(props.q);
 
 const go = (params: { tab?: string; q?: string; page?: number }) => {
     router.get(
         '/checkout-settings',
         {
             tab: params.tab ?? props.tab,
-            q: (params.q ?? search.value) || undefined,
+            q: (params.q ?? props.q) || undefined,
             page: params.page && params.page > 1 ? params.page : undefined,
         },
         { preserveScroll: true, preserveState: true },
     );
 };
+// Owner, 28 Dec 2026: nothing the page had before is lost, so All, the counts, the status and the price books stay.
+const tabs = [
+    { key: 'all', label: 'All' },
+    { key: 'active', label: 'Active' },
+    { key: 'archived', label: 'Archived' },
+] as const;
 
+const searchOpen = ref(false);
+const search = ref('');
+const openSearch = () => {
+    search.value = props.q;
+    searchOpen.value = true;
+};
+const applySearch = () => {
+    searchOpen.value = false;
+    go({ q: search.value.trim(), page: 1 });
+};
+
+// Archive asks first; Restore saves at once, as in the prototype.
+const archiving = ref<PanelRow | null>(null);
+const busy = ref(false);
+const activeError = ref('');
 const toggle = (panel: PanelRow) => {
+    if (busy.value) {
+        return;
+    }
+
+    busy.value = true;
+    activeError.value = '';
     router.post(
         `/checkout-settings/panels/${panel.id}/active`,
         { active: !panel.isActive, lock_version: panel.lockVersion },
-        { preserveScroll: true },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                archiving.value = null;
+            },
+            onError: (errors) => {
+                archiving.value = null;
+                activeError.value =
+                    errors.panel ?? errors.lock_version ?? 'Not saved.';
+            },
+            onFinish: () => {
+                busy.value = false;
+            },
+        },
     );
 };
 
+const fieldTokens = computed(() =>
+    props.claimMessage.fields.map((field) => `{${field.key}}`).join(' '),
+);
+const messageOpen = ref(false);
 const messageForm = useForm({
     body: props.claimMessage.body,
     lock_version: props.claimMessage.lockVersion,
 });
+const openMessage = () => {
+    messageForm.clearErrors();
+    messageForm.body = props.claimMessage.body;
+    messageForm.lock_version = props.claimMessage.lockVersion;
+    messageOpen.value = true;
+};
 const messageBox = ref<InstanceType<typeof Textarea> | null>(null);
 const insertField = (key: string) => {
     const token = `{${key}}`;
@@ -84,24 +143,16 @@ const saveMessage = () =>
     messageForm.patch('/checkout-settings/claim-message', {
         preserveScroll: true,
         onSuccess: () => {
-            messageForm.lock_version = props.claimMessage.lockVersion;
+            messageOpen.value = false;
         },
     });
-
-const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'active', label: 'Active' },
-    { key: 'archived', label: 'Archived' },
-];
 </script>
 
 <template>
-    <Head title="Panel setup" />
+    <Head v-if="!backdrop" title="Panel setup" />
     <main
-        class="flex w-full flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
-        <!-- Page review 115, layout B (owner, 9 Dec 2026): the Panel setup hub header, the Panels list full width,
-             then the claim message and the self-pay methods side by side. -->
         <header>
             <h1
                 class="text-[19px] font-semibold tracking-[-0.01em] text-foreground"
@@ -117,214 +168,306 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
         </header>
         <PanelHubTabs hub="setup" current="panels" />
 
+        <!-- Billing and Panel page 9 (owner, 28 Dec 2026): laid out like the prototype. -->
         <section
-            class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            class="space-y-3 rounded-[20px] bg-card p-4 shadow-[0_1px_2px_rgba(16,24,40,0.05)] dark:ring-1 dark:ring-white/5"
             data-testid="panel-list"
         >
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <h2 class="text-base font-semibold">
-                        Panel payment method
-                    </h2>
-                    <p class="text-sm text-muted-foreground">
-                        Add, edit, archive or restore your Panels. A Panel that
-                        has visits or claims is archived, never deleted.
-                    </p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <form
-                        class="flex items-center"
-                        @submit.prevent="go({ page: 1 })"
-                    >
-                        <Input
-                            v-model="search"
-                            type="search"
-                            placeholder="Search Panel"
-                            maxlength="100"
-                            aria-label="Search Panel"
-                            class="h-9 w-56 max-w-full rounded-full"
-                        />
-                    </form>
-                    <Button
-                        as-child
-                        class="rounded-full px-[22px] font-semibold"
-                    >
-                        <Link href="/checkout-settings/panels/create">
-                            Add panel
-                        </Link>
-                    </Button>
-                </div>
+            <div>
+                <h2 class="text-[16px] font-semibold">Panels</h2>
+                <p class="text-[13px] text-muted-foreground">
+                    Add, edit, archive or restore your Panels. A Panel that has
+                    visits or claims is archived, never deleted.
+                </p>
             </div>
-
-            <!-- Owner rule: a count on a pill is a solid blue badge (the pill variant draws it and carries its own
-                 SlidingPill); the grey track around it is set here. -->
-            <OperationalTabs
-                variant="pill"
-                class="mt-3 w-fit max-w-full rounded-full bg-muted p-0.75"
-                :model-value="tab"
-                label="Panels"
-                :tabs="
-                    tabs.map((item) => ({
-                        value: item.key,
-                        label: item.label,
-                        count: counts[item.key] || undefined,
-                    }))
-                "
-                @update:model-value="(value) => go({ tab: value, page: 1 })"
-            />
-
-            <EmptyState
-                v-if="panels.length === 0"
-                class="mt-3"
-                title="No Panels found."
-                description="Try another search, or add a Panel."
-            />
-            <ul v-else class="mt-2 flex flex-col" aria-label="Panels">
-                <li
-                    v-for="panel in panels"
-                    :key="panel.id"
-                    class="flex min-h-14 flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-border/60 py-2 first:border-t-0"
+            <div class="flex flex-wrap gap-2">
+                <Button
+                    v-for="item in tabs"
+                    :key="item.key"
+                    type="button"
+                    variant="outline"
+                    class="h-10 rounded-full px-4 font-semibold"
+                    :class="
+                        tab === item.key &&
+                        'border-foreground! bg-foreground! text-background! hover:bg-foreground/90!'
+                    "
+                    :aria-pressed="tab === item.key"
+                    @click="go({ tab: item.key, page: 1 })"
                 >
+                    {{ item.label }}
                     <span
-                        aria-hidden="true"
-                        class="flex size-8 shrink-0 items-center justify-center rounded-full bg-info-wash text-xs font-semibold text-info"
-                        >{{ panel.code.slice(0, 3).toUpperCase() }}</span
+                        v-if="counts[item.key]"
+                        class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[12px] font-semibold text-primary-foreground tabular-nums"
+                        >{{ counts[item.key] }}</span
                     >
-                    <div class="min-w-0 flex-[1_1_220px]">
-                        <div class="truncate font-medium" :title="panel.name">
-                            {{ panel.name }}
-                        </div>
-                        <div
-                            class="truncate text-xs text-muted-foreground"
-                            :title="
-                                panel.verificationUrl ||
-                                panel.verificationRemark ||
-                                ''
-                            "
-                        >
-                            <span class="font-mono">{{ panel.code }}</span>
-                            <template v-if="panel.verificationUrl">
-                                ·
+                </Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="h-10 max-w-60 rounded-full px-4 font-semibold"
+                    @click="openSearch"
+                >
+                    <span class="truncate">{{
+                        q ? `Search: ${q}` : 'Search Panel'
+                    }}</span>
+                </Button>
+                <Button as-child class="h-10 rounded-full px-5 font-semibold">
+                    <Link href="/checkout-settings/panels/create"
+                        >Add panel</Link
+                    >
+                </Button>
+            </div>
+            <InputError :message="activeError" />
+            <p
+                v-if="panels.length === 0"
+                class="rounded-[14px] bg-[#f5f6f8] p-6 text-center text-[13px] text-muted-foreground dark:bg-white/5"
+            >
+                No Panels found. Try another search, or add a Panel.
+            </p>
+            <!-- Phones: one block per Panel, two facts a line, so nothing scrolls sideways. -->
+            <table v-else class="w-full text-[13.5px] max-md:block">
+                <thead class="max-md:hidden">
+                    <tr
+                        class="border-b text-left text-[12.5px] text-muted-foreground [&_th]:py-2.5 [&_th]:pr-3 [&_th]:font-medium"
+                    >
+                        <th class="pl-2">Panel</th>
+                        <th>Type</th>
+                        <th>Verification</th>
+                        <th>Claim submission due date</th>
+                        <th>Follow up after</th>
+                        <th>Limit per visit</th>
+                        <th><span class="sr-only">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y max-md:block">
+                    <tr
+                        v-for="panel in panels"
+                        :key="panel.id"
+                        class="align-middle max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-2 max-md:py-3 [&_td]:py-3 [&_td]:pr-3 max-md:[&_td]:px-0 max-md:[&_td]:py-0"
+                    >
+                        <td class="pl-2">
+                            <div class="font-semibold">{{ panel.name }}</div>
+                            <div class="text-[12.5px] text-muted-foreground">
+                                {{ panel.code }}
+                            </div>
+                            <div class="mt-1 flex flex-wrap gap-1">
+                                <span
+                                    class="rounded-full px-2 py-0.5 text-[12px] font-semibold"
+                                    :class="
+                                        panel.isActive
+                                            ? 'bg-success-wash text-success'
+                                            : 'bg-muted text-muted-foreground'
+                                    "
+                                    >{{
+                                        panel.isActive ? 'Active' : 'Archived'
+                                    }}</span
+                                >
+                                <span
+                                    v-for="tier in panel.priceTiers"
+                                    :key="tier"
+                                    class="rounded-full bg-muted px-2 py-0.5 text-[12px] text-muted-foreground"
+                                    :title="`Price book: ${tier}`"
+                                    >{{ tier }}</span
+                                >
+                            </div>
+                        </td>
+                        <td>{{ panel.type ?? '—' }}</td>
+                        <td class="max-w-64">
+                            <template v-if="panel.verificationMode === 'url'">
+                                <div>URL to panel platform</div>
                                 <a
+                                    v-if="panel.verificationUrl"
                                     :href="panel.verificationUrl"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    class="underline"
+                                    class="block truncate text-[12.5px] text-muted-foreground hover:text-primary hover:underline"
+                                    :title="panel.verificationUrl"
+                                    >{{ panel.verificationUrl }}</a
                                 >
-                                    {{ panel.verificationUrl }}
-                                </a>
+                                <div
+                                    v-else
+                                    class="text-[12.5px] text-muted-foreground"
+                                >
+                                    No link yet
+                                </div>
                             </template>
-                            <template v-else-if="panel.verificationRemark">
-                                · {{ panel.verificationRemark }}
+                            <template v-else>
+                                <div>Manual remark</div>
+                                <div
+                                    class="text-[12.5px] text-muted-foreground"
+                                >
+                                    {{ panel.verificationRemark ?? '—' }}
+                                </div>
                             </template>
-                        </div>
-                    </div>
-                    <div class="flex flex-wrap gap-1">
-                        <span
-                            v-for="tier in panel.priceTiers"
-                            :key="tier"
-                            class="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground"
-                        >
-                            {{ tier }}
-                        </span>
-                    </div>
-                    <span
-                        class="w-16 text-right text-xs font-semibold"
-                        :class="
-                            panel.isActive
-                                ? 'text-success'
-                                : 'text-muted-foreground'
-                        "
-                        >{{ panel.isActive ? 'Active' : 'Archived' }}</span
-                    >
-                    <button
-                        type="button"
-                        role="switch"
-                        :aria-checked="panel.isActive"
-                        :aria-label="
-                            panel.isActive
-                                ? `Archive ${panel.name}`
-                                : `Restore ${panel.name}`
-                        "
-                        class="relative inline-flex h-11 w-14 items-center justify-center"
-                        @click="toggle(panel)"
-                    >
-                        <span
-                            class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
-                            :class="
-                                panel.isActive
-                                    ? 'bg-success'
-                                    : 'bg-muted-foreground/40'
-                            "
-                        >
-                            <span
-                                class="inline-block size-5 rounded-full bg-white transition-transform"
-                                :class="
-                                    panel.isActive
-                                        ? 'translate-x-5'
-                                        : 'translate-x-0.5'
-                                "
-                            />
-                        </span>
-                    </button>
-                    <Button
-                        as-child
-                        variant="outline"
-                        size="sm"
-                        class="rounded-full px-4"
-                    >
-                        <Link
-                            :href="panel.editUrl"
-                            :aria-label="`Edit ${panel.name}`"
-                        >
-                            Edit
-                        </Link>
-                    </Button>
-                </li>
-            </ul>
-
-            <div
+                        </td>
+                        <td>
+                            <div
+                                class="text-[12px] text-muted-foreground md:hidden"
+                            >
+                                Claim submission due date
+                            </div>
+                            {{ panel.dueRule }}
+                        </td>
+                        <td>
+                            <div
+                                class="text-[12px] text-muted-foreground md:hidden"
+                            >
+                                Follow up after
+                            </div>
+                            {{ panel.followUpDays }}
+                            {{ panel.followUpDays === 1 ? 'day' : 'days' }}
+                        </td>
+                        <td class="whitespace-nowrap tabular-nums">
+                            <div
+                                class="text-[12px] text-muted-foreground md:hidden"
+                            >
+                                Limit per visit
+                            </div>
+                            {{
+                                panel.visitLimitSen === null
+                                    ? '—'
+                                    : myr(panel.visitLimitSen)
+                            }}
+                        </td>
+                        <td class="max-md:col-span-2">
+                            <div class="flex gap-2 md:justify-end">
+                                <Button
+                                    as-child
+                                    variant="outline"
+                                    class="h-9 rounded-full px-4 font-semibold max-lg:h-11"
+                                >
+                                    <Link
+                                        :href="panel.editUrl"
+                                        :aria-label="`Edit ${panel.name}`"
+                                        >Edit</Link
+                                    >
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    class="h-9 rounded-full px-4 font-semibold max-lg:h-11"
+                                    :disabled="busy"
+                                    :aria-label="
+                                        panel.isActive
+                                            ? `Archive ${panel.name}`
+                                            : `Restore ${panel.name}`
+                                    "
+                                    @click="
+                                        panel.isActive
+                                            ? (archiving = panel)
+                                            : toggle(panel)
+                                    "
+                                >
+                                    {{ panel.isActive ? 'Archive' : 'Restore' }}
+                                </Button>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <CompactPagination
                 v-if="pagination.lastPage > 1"
-                class="mt-3 flex items-center justify-end gap-2 text-sm"
-            >
-                <Button
-                    variant="outline"
-                    size="sm"
-                    class="rounded-full"
-                    :disabled="pagination.currentPage <= 1"
-                    @click="go({ page: pagination.currentPage - 1 })"
-                >
-                    Previous
-                </Button>
-                <span class="tabular-nums">
-                    {{ pagination.currentPage }} / {{ pagination.lastPage }}
-                </span>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    class="rounded-full"
-                    :disabled="pagination.currentPage >= pagination.lastPage"
-                    @click="go({ page: pagination.currentPage + 1 })"
-                >
-                    Next
-                </Button>
-            </div>
+                :current-page="pagination.currentPage"
+                :last-page="pagination.lastPage"
+                :total="pagination.total"
+                @change="(value: number) => go({ page: value })"
+            />
         </section>
 
-        <div
-            class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]"
+        <section
+            class="rounded-[20px] bg-card p-4 shadow-[0_1px_2px_rgba(16,24,40,0.05)] dark:ring-1 dark:ring-white/5"
+            data-testid="claim-message"
         >
-            <section
-                class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                data-testid="claim-message"
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-[16px] font-semibold">
+                        Claim message template
+                    </h2>
+                    <p class="text-[13px] text-muted-foreground">
+                        A pre-filled message for a single claim. Panel Officers
+                        copy it from the claim page and send it to the Panel
+                        themselves; nothing is sent from KPJaya. Plain text
+                        only.
+                    </p>
+                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="h-10 rounded-full px-5 font-semibold"
+                    aria-label="Edit the claim message"
+                    @click="openMessage"
+                >
+                    Edit
+                </Button>
+            </div>
+            <p
+                class="mt-3 border-t pt-3 text-[14px] break-words whitespace-pre-line"
             >
-                <h2 class="text-base font-semibold">Claim message template</h2>
-                <p class="text-sm text-muted-foreground">
-                    A pre-filled message for a single claim. Panel Officers copy
-                    it from the claim page and send it to the Panel themselves;
-                    nothing is sent from KPJaya. Plain text only.
-                </p>
-                <form class="mt-3 grid gap-3" @submit.prevent="saveMessage">
+                {{ claimMessage.body || 'No message yet.' }}
+            </p>
+            <p
+                class="mt-3 rounded-[12px] bg-[#f5f6f8] px-3.5 py-2.5 text-[13px] break-words dark:bg-white/5"
+            >
+                These fields are filled in from the claim: {{ fieldTokens }}
+            </p>
+        </section>
+
+        <Dialog v-if="!backdrop" v-model:open="searchOpen">
+            <DialogContent class="rounded-[22px] p-6 sm:max-w-[520px]">
+                <form class="space-y-4" @submit.prevent="applySearch">
+                    <div>
+                        <DialogTitle class="text-[20px] font-bold"
+                            >Search Panel</DialogTitle
+                        >
+                        <DialogDescription class="text-[14px]"
+                            >Type a Panel name or code.</DialogDescription
+                        >
+                    </div>
+                    <label class="grid gap-1 text-[13px] font-semibold">
+                        <span>Search</span>
+                        <input
+                            v-model="search"
+                            type="search"
+                            maxlength="100"
+                            class="h-11 w-full rounded-[10px] !border-[1px] border-0 border-[#d2d2d7] bg-card px-3 text-[15px] outline-none focus-visible:border-primary dark:border-white/15"
+                        />
+                    </label>
+                    <div class="flex justify-end gap-2 border-t pt-4">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="h-11 rounded-full px-5 font-semibold"
+                            @click="searchOpen = false"
+                            >Cancel</Button
+                        >
+                        <Button
+                            type="submit"
+                            class="h-11 rounded-full px-6 font-semibold"
+                            >Search</Button
+                        >
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog
+            v-if="!backdrop"
+            :open="messageOpen"
+            @update:open="!messageForm.processing && (messageOpen = $event)"
+        >
+            <DialogContent
+                class="max-h-[92dvh] overflow-y-auto rounded-[22px] p-6 sm:max-w-[600px]"
+            >
+                <form class="space-y-4" @submit.prevent="saveMessage">
+                    <div>
+                        <DialogTitle class="text-[20px] font-bold"
+                            >Claim message</DialogTitle
+                        >
+                        <DialogDescription class="text-[14px]"
+                            >Type the message, then insert smart fields
+                            below</DialogDescription
+                        >
+                    </div>
                     <Textarea
                         ref="messageBox"
                         v-model="messageForm.body"
@@ -332,15 +475,16 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                         :maxlength="claimMessage.maxLength"
                         placeholder="Type the message, then insert smart fields below"
                         aria-label="Claim message"
+                        class="rounded-[10px]! text-[15px]"
                     />
                     <div
                         class="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"
                     >
                         <span>These fields are filled in from the claim:</span>
-                        <span class="tabular-nums">
-                            Characters: {{ messageForm.body.length }} /
-                            {{ claimMessage.maxLength }}
-                        </span>
+                        <span class="tabular-nums"
+                            >Characters: {{ messageForm.body.length }} /
+                            {{ claimMessage.maxLength }}</span
+                        >
                     </div>
                     <div class="flex flex-wrap gap-1.5">
                         <button
@@ -355,55 +499,42 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                     </div>
                     <InputError :message="messageForm.errors.body" />
                     <InputError :message="messageForm.errors.lock_version" />
-                    <div>
+                    <div class="flex justify-end gap-2 border-t pt-4">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="h-11 rounded-full px-5 font-semibold"
+                            :disabled="messageForm.processing"
+                            @click="messageOpen = false"
+                            >Cancel</Button
+                        >
                         <Button
                             type="submit"
-                            class="rounded-full px-[22px] font-semibold"
+                            class="h-11 rounded-full px-6 font-semibold"
                             :disabled="messageForm.processing"
+                            >Save message</Button
                         >
-                            Save message
-                        </Button>
                     </div>
                 </form>
-            </section>
+            </DialogContent>
+        </Dialog>
 
-            <section
-                class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                data-testid="self-pay-methods"
-            >
-                <h2 class="text-base font-semibold">Self-pay payment method</h2>
-                <p class="text-sm text-muted-foreground">
-                    Payment methods available for self-pay checkout.
-                </p>
-                <ul class="mt-3 text-sm">
-                    <li
-                        v-for="method in selfPayMethods"
-                        :key="method"
-                        class="flex items-center justify-between gap-2 border-t border-border/60 py-2 first:border-t-0"
-                    >
-                        <span class="min-w-0 truncate">{{ method }}</span>
-                        <span
-                            class="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground"
-                        >
-                            Self-pay
-                        </span>
-                    </li>
-                    <li
-                        v-if="selfPayMethods.length === 0"
-                        class="py-2 text-muted-foreground"
-                    >
-                        No active payment methods.
-                    </li>
-                </ul>
-                <Button
-                    v-if="can.managePaymentMethods"
-                    variant="outline"
-                    class="mt-3 rounded-full"
-                    as-child
-                >
-                    <Link href="/payment-methods">Manage payment methods</Link>
-                </Button>
-            </section>
-        </div>
+        <OperationalConfirmDialog
+            v-if="!backdrop"
+            :open="archiving !== null"
+            title="Archive this Panel?"
+            description="It stays on old visits and claims. It can be restored."
+            :hero="{
+                label: 'Panel',
+                value: archiving?.name,
+                detail: archiving?.code,
+            }"
+            destructive
+            confirm-label="Archive"
+            processing-label="Archiving…"
+            :processing="busy"
+            @update:open="!$event && (archiving = null)"
+            @confirm="archiving && toggle(archiving)"
+        />
     </main>
 </template>
