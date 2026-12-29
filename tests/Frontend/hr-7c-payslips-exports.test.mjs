@@ -104,7 +104,11 @@ test('exports download through a recorded POST, never a stored file, and the ban
     assert.match(template('exports'), /Statutory summary for the portals/);
     assert.match(template('exports'), /KPJaya files nothing\./);
     assert.match(template('payroll'), /<ExportsTab/);
-    assert.match(source.payroll, /exports: 'Exports'/);
+    // A locked run's own page has its files; the names of the tabs are in HrHubTabs (owner, 28 Dec 2026).
+    assert.match(
+        read('resources/js/pages/HR/PayrollRun.vue'),
+        /id="files"[\s\S]*?<ExportsTab :runs="\[run\.files\]" single \/>/,
+    );
 });
 
 test('nothing in HR-7c sends a message', () => {

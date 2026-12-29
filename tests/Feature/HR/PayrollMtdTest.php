@@ -317,7 +317,7 @@ class PayrollMtdTest extends VisitTestCase
         $waiting = DB::table('hr_pay_profiles')->where('worker_id', $worker->id)->where('status', 'waiting')->first();
         $details = PayProfileMtd::read($waiting);
         $this->assertSame([1, 1, false], [$details['category'] ?? null, $details['children'] ?? null, $details['disabled_spouse'] ?? null]);
-        $this->get(route('hr.payroll.index'))->assertInertia(fn (Assert $page) => $page->where('payroll.profiles.people', fn ($people) => collect($people)
+        $this->get(route('hr.payroll.index', ['tab' => 'profiles']))->assertInertia(fn (Assert $page) => $page->where('payroll.profiles.people', fn ($people) => collect($people)
             ->contains(fn ($p) => $p['id'] === $worker->public_id && in_array('MTD (category 1, 1 child)', $p['waiting']['schemes'], true))));
     }
 

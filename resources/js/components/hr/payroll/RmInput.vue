@@ -13,7 +13,7 @@ const model = defineModel<string>({ required: true });
 
 <template>
     <div
-        class="flex w-44 items-stretch overflow-hidden rounded-[10px] border bg-card focus-within:ring-2 focus-within:ring-ring"
+        class="flex w-44 items-stretch overflow-hidden rounded-[10px] border bg-(--kp-field-bg) focus-within:ring-2 focus-within:ring-ring"
         :class="invalid ? 'border-destructive' : 'border-(--kp-field-edge)'"
     >
         <span

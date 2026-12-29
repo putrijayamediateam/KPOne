@@ -672,6 +672,16 @@ main:focus,
         0 24px 64px rgb(0 0 0 / 0.18),
         0 2px 8px rgb(0 0 0 / 0.06);
 }
+/* A small confirmation always sits above the pop-up that asked it, whichever of the two was put on the page first. */
+.confirm-card:not(.form-card),
+[data-slot='dialog-overlay']:has(+ .confirm-card:not(.form-card)) {
+    z-index: 55;
+}
+
+body:has(.confirm-card:not(.form-card)) [data-reka-popper-content-wrapper] {
+    z-index: 56 !important;
+}
+
 /* A pop-up, menu or list opened from inside a board pop-up sits above it (the board pop-up is z-index 60). */
 body:has(#main-content[data-board-dialog])
     :is(

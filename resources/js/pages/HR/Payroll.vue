@@ -3,7 +3,6 @@
 // Daniel's early look folded in). Nothing is calculated yet: payroll runs come with HR-7b. KPJaya ships no statutory
 // number, makes no payment and files nothing.
 import { Head } from '@inertiajs/vue3';
-import { ChevronDown } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
@@ -15,7 +14,8 @@ import ProfileSheet from '@/components/hr/payroll/ProfileSheet.vue';
 import RunsTab from '@/components/hr/payroll/RunsTab.vue';
 import TableSheet from '@/components/hr/payroll/TableSheet.vue';
 import TablesPolicy from '@/components/hr/payroll/TablesPolicy.vue';
-import { day, on, profileWords, tone } from '@/components/hr/payroll/types';
+import { day, on, profileWords } from '@/components/hr/payroll/types';
+import type { Profile } from '@/components/hr/payroll/types';
 import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
 import PolicyFacts from '@/components/hr/policies/PolicyFacts.vue';
 import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
@@ -26,28 +26,37 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
-import { StatusBadge } from '@/components/ui/status';
 import { Switch } from '@/components/ui/switch';
+import { OperationalTable } from '@/components/ui/table';
 import { usePayrollPage } from '@/composables/hr/usePayrollPage';
 import type { PayrollPageProps } from '@/composables/hr/usePayrollPage';
-import { HR_ROW } from '@/lib/hr-ui';
+import {
+    dots,
+    HR_CARD,
+    HR_CHIP,
+    HR_H2,
+    HR_LINK,
+    HR_NOTE,
+    HR_ROW,
+    HR_TABLE,
+} from '@/lib/hr-ui';
 
 const props = defineProps<PayrollPageProps>();
 const {
     errors,
     failure,
-    tabs,
-    selectTab,
     money,
     rateLine,
     busy,
     anyDialog,
     profileSheet,
     enterFor,
+    profileOpen,
+    person,
+    seeProfiles,
     tableSheet,
     mtdSheet,
     decision,
@@ -108,24 +117,17 @@ const sheetPill = (on: boolean) =>
         ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
         : 'text-muted-foreground';
 
-// Page 81 layout C (owner, 9 Dec 2026): a blue hero, people as compact rows with a filter, Settings in section tabs.
-const HERO =
-    'relative flex flex-col gap-5 overflow-clip rounded-[26px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] p-5 text-white shadow-card lg:flex-row lg:items-center lg:gap-6 lg:p-6 dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]';
-const HERO_GLOW =
-    'pointer-events-none absolute -top-20 -right-16 size-72 rounded-full bg-white/[0.08]';
-const HERO_TILE =
-    'relative flex min-w-36 flex-1 flex-col rounded-[18px] bg-white/[0.14] px-4 py-3 lg:flex-none';
-
-type PeopleFilter = 'all' | 'waiting' | 'missing';
+type PeopleFilter = 'all' | 'waiting' | 'missing' | 'confirmed';
 type Person = NonNullable<typeof props.payroll.profiles>['people'][number];
-const peopleFilter = ref<PeopleFilter>('all');
+const peopleFilter = ref<PeopleFilter | string>('all');
 const isWaiting = (p: Person) => !!p.waiting;
-const isMissing = (p: Person) => !p.current && !p.outside;
+const isMissing = (p: Person) => !p.current && !p.outside && p.active;
+const isConfirmed = (p: Person) => !!p.current && !p.waiting && !p.outside;
 const people = computed(() => props.payroll.profiles?.people ?? []);
 const peopleCounts = computed(() => ({
     waiting: people.value.filter(isWaiting).length,
     missing: people.value.filter(isMissing).length,
-    confirmed: people.value.filter((p) => p.current && !p.outside).length,
+    confirmed: people.value.filter(isConfirmed).length,
 }));
 // Waiting profiles first, then the server's order.
 const shownPeople = computed(() =>
@@ -135,31 +137,54 @@ const shownPeople = computed(() =>
                 ? isWaiting(p)
                 : peopleFilter.value === 'missing'
                   ? isMissing(p)
-                  : true,
+                  : peopleFilter.value === 'confirmed'
+                    ? isConfirmed(p)
+                    : true,
         )
         .sort((a, b) => Number(isWaiting(b)) - Number(isWaiting(a))),
 );
 const peopleFilters = computed(() => [
-    { value: 'all' as const, label: 'All', count: null },
+    { value: 'all', label: 'All' },
     {
-        value: 'waiting' as const,
+        value: 'waiting',
         label: 'Waiting',
         count: peopleCounts.value.waiting,
+        due: peopleCounts.value.waiting > 0,
     },
     {
-        value: 'missing' as const,
+        value: 'missing',
         label: 'No profile',
         count: peopleCounts.value.missing,
+        due: peopleCounts.value.missing > 0,
+    },
+    {
+        value: 'confirmed',
+        label: 'Confirmed',
+        count: peopleCounts.value.confirmed,
     },
 ]);
-const initials = (name: string) => {
-    const words = name.split(/\s+/).filter(Boolean);
-
-    return (
-        (words[0]?.[0] ?? '') +
-        (words.length > 1 ? (words.at(-1)?.[0] ?? '') : '')
-    ).toUpperCase();
-};
+/** The rest of a pay profile after its rate: the group and date, then the schemes and allowances. */
+const profileFacts = (p: Profile) => [
+    { label: 'Pay group', value: p.payGroup },
+    { label: 'Applies from', value: day(p.effectiveFrom) },
+    ...(p.changeReason ? [{ label: 'Why', value: p.changeReason }] : []),
+    { label: 'Schemes', value: p.schemes.join(' · ') || 'None' },
+    ...p.items.map((i) => ({ label: i.name, value: money(i.amountSen) })),
+];
+const chipOf = (p: Person) =>
+    p.waiting
+        ? { text: profileWords.waiting, tone: HR_CHIP.amber }
+        : p.outside
+          ? { text: 'Outside KPJaya', tone: HR_CHIP.grey }
+          : p.current
+            ? { text: profileWords.confirmed, tone: HR_CHIP.green }
+            : { text: 'No profile', tone: HR_CHIP.red };
+const canEnter = (p: Person) =>
+    props.payroll.setUp.groups && !p.outside && !p.enterRefusal;
+const hasMore = (p: Person) => !!(p.waiting || p.upcoming || p.earlier.length);
+/** A row opens the person's profiles, or the form when there is only something to enter. */
+const openPay = (p: Person) =>
+    hasMore(p) || p.current ? seeProfiles(p) : canEnter(p) && enterFor(p);
 
 type SettingsSection = 'groups' | 'types' | 'lines' | 'rates';
 const settingsSections: { value: SettingsSection; label: string }[] = [
@@ -222,83 +247,37 @@ const lineFacts = computed(() => {
 <template>
     <Head :title="policySection ? 'HR Policies' : 'Payroll'" />
     <HrPolicies v-if="policySection" :section="policySection" />
+    <header
+        v-else
+        class="flex min-w-0 flex-col gap-2 px-4 pt-5 md:px-5 lg:px-7"
+    >
+        <h1 class="text-[26px] leading-tight font-bold tracking-[-0.02em]">
+            Payroll
+        </h1>
+        <p class="text-[13px] text-muted-foreground">
+            Payroll runs, pay profiles, statutory tables and pay settings. Each
+            one counts after it is checked. KPJaya makes no payment and files
+            nothing.
+        </p>
+        <HrHubTabs hub="pay" current="payroll" :section="payroll.tab" />
+    </header>
     <div
         class="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5"
+        :class="!policySection && 'lg:px-7'"
         data-test="hr-payroll"
     >
-        <PageHeader
-            v-if="!policySection"
-            eyebrow="Human Capital"
-            title="Payroll"
-        >
-            <template #title-extra>
-                <HrHubTabs hub="pay" current="payroll" />
-            </template>
-            <template v-if="tabs.length > 1" #actions>
-                <nav
-                    aria-label="Payroll sections"
-                    class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
-                >
-                    <SlidingPill remember="hr-payroll-tabs" />
-                    <button
-                        v-for="t in tabs"
-                        :key="t.value"
-                        type="button"
-                        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                        :class="
-                            payroll.tab === t.value
-                                ? 'font-semibold text-foreground'
-                                : ''
-                        "
-                        :aria-current="
-                            payroll.tab === t.value ? 'page' : undefined
-                        "
-                        :data-test="`payroll-tab-${t.value}`"
-                        @click="selectTab(t.value)"
-                    >
-                        {{ t.label }}
-                    </button>
-                </nav>
-            </template>
-        </PageHeader>
-        <!-- Owner, 9 Dec 2026: the two notes fold away, as on the payroll run. -->
-        <details
-            v-if="!policySection"
-            class="group -mt-2 rounded-[26px] bg-card text-sm shadow-card ring-1 ring-foreground/[0.04]"
-            data-test="payroll-about"
-        >
-            <summary
-                class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-[26px] px-4 font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
-            >
-                About payroll
-                <ChevronDown
-                    class="size-4 text-muted-foreground transition-transform group-open:rotate-180"
-                    aria-hidden="true"
-                />
-            </summary>
-            <div class="flex flex-col gap-1 px-4 pb-4">
-                <p class="text-[13px] text-muted-foreground">
-                    Payroll runs, pay profiles, statutory tables and pay
-                    settings. Each one is checked before it counts.
-                    <span
-                        class="ml-1 inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
-                        >KPJaya makes no payment and files nothing.</span
-                    >
-                </p>
-                <AccountantNote />
-            </div>
-        </details>
-
         <div class="flex min-w-0 flex-col gap-4">
             <ErrorState v-if="failure && !anyDialog" :message="failure" />
 
             <RunsTab
-                v-if="payroll.tab === 'runs' && payroll.runs"
+                v-if="payroll.tab === 'runs' && payroll.runs && payroll.close"
+                :key="`${payroll.close.month}:${payroll.close.group}`"
                 :runs="payroll.runs.runs"
                 :months="payroll.runs.months"
                 :groups="payroll.options.groups"
                 :ready="payroll.setUp.groups && payroll.setUp.checkedTables"
                 :prepare-refusal="payroll.runs.prepareRefusal"
+                :close="payroll.close"
             />
 
             <ExportsTab
@@ -306,393 +285,313 @@ const lineFacts = computed(() => {
                 :runs="payroll.exports.runs"
             />
 
-            <!-- Pay profiles -->
+            <!-- Pay profiles: one list; a row opens the person's profiles (owner, 28 Dec 2026). -->
             <section
                 v-if="payroll.tab === 'profiles' && payroll.profiles"
                 aria-labelledby="profiles-title"
-                class="flex flex-col gap-3"
+                :class="HR_CARD"
+                class="flex flex-col gap-3 p-[18px]"
                 data-test="pay-profiles"
             >
-                <div :class="HERO">
-                    <span aria-hidden="true" :class="HERO_GLOW"></span>
-                    <div class="relative min-w-0 flex-1">
-                        <h2 id="profiles-title" class="text-[13px] opacity-85">
-                            Pay profiles
-                        </h2>
-                        <p
-                            class="mt-1 text-[28px] leading-tight font-bold tracking-[-0.03em] lg:text-[36px]"
-                        >
-                            {{ payroll.profiles.missingCount }}
-                            without a confirmed profile
-                        </p>
-                        <p
-                            class="mt-1 text-[13px] opacity-90"
-                            data-test="managers-outside"
-                        >
-                            A second person confirms each profile before it
-                            counts. In this first version, the Director's and
-                            the HR Manager's own pay is kept outside KPJaya.
-                        </p>
-                    </div>
-                    <div class="relative flex flex-wrap gap-2.5">
-                        <div :class="HERO_TILE">
-                            <span class="text-[12px] opacity-85"
-                                >Waiting to confirm</span
-                            ><span class="text-[22px] font-bold tabular-nums">{{
-                                payroll.profiles.waitingCount
-                            }}</span>
-                        </div>
-                        <div :class="HERO_TILE">
-                            <span class="text-[12px] opacity-85">Confirmed</span
-                            ><span class="text-[22px] font-bold tabular-nums">{{
-                                peopleCounts.confirmed
-                            }}</span>
-                        </div>
-                    </div>
-                </div>
-                <div
-                    v-if="people.length"
-                    class="relative inline-flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
-                    role="group"
-                    aria-label="Show"
-                    data-test="people-filter"
-                >
-                    <SlidingPill remember="hr-payroll-people" />
-                    <button
-                        v-for="f in peopleFilters"
-                        :key="f.value"
-                        type="button"
-                        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                        :class="
-                            peopleFilter === f.value
-                                ? 'font-semibold text-foreground'
-                                : ''
-                        "
-                        :aria-pressed="peopleFilter === f.value"
-                        @click="peopleFilter = f.value"
+                <div>
+                    <h2 id="profiles-title" :class="HR_H2">Pay profiles</h2>
+                    <p
+                        class="text-[13px] text-muted-foreground"
+                        data-test="managers-outside"
                     >
-                        {{ f.label
-                        }}<span
-                            v-if="f.count !== null"
-                            class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
-                            >{{ f.count }}</span
-                        >
-                    </button>
+                        A profile counts once it is confirmed. The Director's
+                        and the HR Manager's own pay is kept outside KPJaya.
+                    </p>
                 </div>
+                <PolicyTabs
+                    v-if="people.length"
+                    v-model="peopleFilter"
+                    :options="peopleFilters"
+                    label="Show"
+                    remember="hr-payroll-people"
+                    data-test="people-filter"
+                />
                 <EmptyState
                     v-if="!payroll.setUp.groups"
                     title="No pay group yet."
-                    description="Add a pay group in Settings first; each pay profile belongs to one."
+                    description="Add a pay group in HR Policies, Payroll policy, first; each pay profile belongs to one."
                 />
                 <EmptyState
-                    v-else-if="!payroll.profiles.people.length"
+                    v-else-if="!people.length"
                     title="No staff files yet."
                     description="Pay profiles are entered for staff who have a staff file."
                 />
-                <p
+                <EmptyState
                     v-else-if="!shownPeople.length"
-                    class="text-sm text-muted-foreground"
-                >
-                    Nobody here. Choose All to see everyone.
-                </p>
-                <div
+                    title="Nobody here."
+                    description="Choose All to see everyone."
+                />
+                <OperationalTable
                     v-if="shownPeople.length"
-                    class="flex flex-col rounded-[26px] bg-card px-2 py-1 shadow-card ring-1 ring-foreground/[0.04]"
+                    label="Pay profiles"
+                    :columns="4"
+                    fit
+                    min-width="760px"
+                    :class="HR_TABLE"
                 >
-                    <div
-                        class="hidden gap-3 px-3 pt-3 pb-2 text-[12px] font-semibold text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_8.5rem_11rem]"
-                        aria-hidden="true"
-                    >
-                        <span>Person</span><span>Pay in force</span
-                        ><span>Status</span><span></span>
-                    </div>
-                    <article
-                        v-for="person in shownPeople"
-                        :key="person.id"
-                        class="flex flex-col gap-3 border-t border-foreground/[0.06] px-3 py-3 first-of-type:border-t-0"
-                        :aria-labelledby="`person-${person.id}`"
-                        data-test="pay-person"
-                    >
-                        <div
-                            class="grid items-start gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_8.5rem_11rem]"
+                    <template #head>
+                        <tr>
+                            <th scope="col">Person</th>
+                            <th scope="col">Pay in force</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">
+                                <span class="sr-only">Action</span>
+                            </th>
+                        </tr>
+                    </template>
+                    <template #body>
+                        <tr
+                            v-for="p in shownPeople"
+                            :key="p.id"
+                            class="cursor-pointer"
+                            data-test="pay-person"
+                            @click="openPay(p)"
                         >
-                            <div class="flex min-w-0 items-center gap-2.5">
+                            <td>
+                                <span class="font-semibold">{{ p.name }}</span>
                                 <span
-                                    aria-hidden="true"
-                                    class="flex size-9 flex-none items-center justify-center rounded-full bg-primary/10 text-[12px] font-semibold text-primary"
-                                    >{{ initials(person.name) }}</span
+                                    v-if="!p.active"
+                                    class="block text-[12.5px] text-muted-foreground"
+                                    >Account inactive</span
                                 >
-                                <div class="min-w-0">
-                                    <h3
-                                        :id="`person-${person.id}`"
-                                        class="text-[14px] font-semibold break-words"
-                                    >
-                                        {{ person.name }}
-                                    </h3>
-                                    <p
-                                        v-if="!person.active"
-                                        class="text-xs text-muted-foreground"
-                                    >
-                                        Account inactive
-                                    </p>
-                                </div>
-                            </div>
-                            <div class="min-w-0 text-sm">
-                                <p
-                                    v-if="person.outside"
+                            </td>
+                            <td>
+                                <span
+                                    v-if="p.outside"
                                     class="text-muted-foreground"
                                     data-test="pay-outside"
+                                    >Pay kept outside KPJaya in this
+                                    version.</span
                                 >
-                                    Pay kept outside KPJaya in this version.
-                                </p>
-                                <div
-                                    v-else-if="person.current"
-                                    class="flex flex-col gap-0.5"
-                                    data-test="profile-current"
-                                >
-                                    <p class="font-semibold tabular-nums">
-                                        {{ rateLine(person.current) }}
-                                    </p>
-                                    <p class="text-muted-foreground">
-                                        {{ person.current.payGroup }} · from
-                                        {{ day(person.current.effectiveFrom) }}
-                                    </p>
-                                    <p
-                                        v-if="
-                                            person.current.schemes.length ||
-                                            person.current.items.length
-                                        "
-                                        class="text-muted-foreground tabular-nums"
-                                    >
-                                        <template
-                                            v-for="(part, i) in [
-                                                ...person.current.schemes,
-                                                ...person.current.items.map(
-                                                    (item) =>
-                                                        `${item.name} ${money(item.amountSen)}`,
-                                                ),
-                                            ]"
-                                            :key="i"
-                                            ><template v-if="i > 0">
-                                                · </template
-                                            >{{ part }}</template
-                                        >
-                                    </p>
-                                    <p class="text-xs text-muted-foreground">
-                                        Confirmed by
-                                        {{ person.current.decidedBy }}
-                                    </p>
-                                </div>
-                                <p
-                                    v-else-if="!person.waiting"
-                                    class="text-muted-foreground"
-                                >
-                                    No confirmed pay profile.
-                                </p>
-                                <p v-else class="text-muted-foreground">
-                                    No pay profile in force yet.
-                                </p>
-                            </div>
-                            <div>
-                                <StatusBadge
-                                    v-if="person.waiting"
-                                    status="waiting"
-                                    :label="profileWords.waiting"
-                                    :tone="tone('waiting')"
-                                />
-                                <StatusBadge
-                                    v-else-if="
-                                        person.current && !person.outside
-                                    "
-                                    status="confirmed"
-                                    :label="profileWords.confirmed"
-                                    :tone="tone('confirmed')"
-                                />
-                                <span
-                                    v-else-if="!person.outside"
-                                    class="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground"
-                                    >No profile</span
-                                >
-                            </div>
-                            <div class="lg:justify-self-end lg:text-right">
-                                <Button
-                                    v-if="
-                                        payroll.setUp.groups &&
-                                        !person.outside &&
-                                        !person.enterRefusal
-                                    "
-                                    variant="outline"
-                                    size="sm"
-                                    class="max-lg:min-h-11"
-                                    data-test="profile-enter"
-                                    @click="enterFor(person)"
-                                    >{{
-                                        person.current
-                                            ? 'Change pay profile'
-                                            : 'Enter pay profile'
-                                    }}</Button
-                                >
-                                <p
-                                    v-else-if="
-                                        person.enterRefusal &&
-                                        !person.waiting &&
-                                        !person.outside
-                                    "
-                                    class="text-xs text-muted-foreground"
-                                >
-                                    {{ person.enterRefusal }}
-                                </p>
-                            </div>
-                        </div>
-
-                        <div v-if="!person.outside && person.waiting">
-                            <div
-                                v-if="person.waiting"
-                                class="flex flex-col gap-1 rounded-[18px] bg-warning-wash/60 p-3 lg:ml-12"
-                                data-test="profile-waiting"
-                            >
-                                <div
-                                    class="flex items-center justify-between gap-2"
-                                >
-                                    <span class="text-sm font-medium">New</span>
-                                    <StatusBadge
-                                        status="waiting"
-                                        :label="profileWords.waiting"
-                                        :tone="tone('waiting')"
-                                    />
-                                </div>
-                                <p class="text-sm tabular-nums">
-                                    {{ rateLine(person.waiting) }}
-                                    <template v-if="person.current"
-                                        >(now
-                                        {{
-                                            money(person.current.rateSen)
-                                        }})</template
-                                    >
-                                </p>
-                                <p class="text-sm text-muted-foreground">
-                                    {{ person.waiting.payGroup }} · from
-                                    {{ day(person.waiting.effectiveFrom) }}
-                                </p>
-                                <p
-                                    v-if="person.waiting.schemes.length"
-                                    class="text-sm text-muted-foreground"
-                                >
-                                    {{ person.waiting.schemes.join(' · ') }}
-                                </p>
-                                <ul
-                                    v-if="person.waiting.items.length"
-                                    class="text-sm tabular-nums"
-                                >
-                                    <li
-                                        v-for="(item, i) in person.waiting
-                                            .items"
-                                        :key="i"
-                                    >
-                                        {{ item.name }} ·
-                                        {{ money(item.amountSen) }}
-                                    </li>
-                                </ul>
-                                <p class="text-xs text-muted-foreground">
-                                    Entered by {{ person.waiting.enteredBy }} on
-                                    {{ on(person.waiting.enteredAt) }}
-                                </p>
-                                <div
-                                    class="mt-1 flex flex-wrap items-center gap-2"
-                                >
-                                    <template v-if="person.waiting.canDecide">
-                                        <Button
-                                            variant="outline"
-                                            class="max-lg:min-h-11"
-                                            data-test="profile-confirm"
-                                            @click="
-                                                askDecide(
-                                                    profileTarget(
-                                                        person,
-                                                        person.waiting,
-                                                    ),
-                                                    'check',
-                                                )
-                                            "
-                                            >Confirm</Button
-                                        >
-                                        <Button
-                                            variant="outline"
-                                            class="max-lg:min-h-11"
-                                            data-test="profile-reject"
-                                            @click="
-                                                askDecide(
-                                                    profileTarget(
-                                                        person,
-                                                        person.waiting,
-                                                    ),
-                                                    'reject',
-                                                )
-                                            "
-                                            >Reject</Button
-                                        >
-                                    </template>
-                                    <p
-                                        v-else-if="person.waiting.decideRefusal"
-                                        class="text-sm text-muted-foreground"
-                                    >
-                                        {{ person.waiting.decideRefusal }}
-                                    </p>
-                                    <Button
-                                        v-if="person.waiting.canWithdraw"
-                                        variant="outline"
-                                        class="max-lg:min-h-11"
-                                        data-test="profile-withdraw"
-                                        @click="
-                                            askWithdraw(
-                                                profileTarget(
-                                                    person,
-                                                    person.waiting,
+                                <template v-else-if="p.current">
+                                    <span class="tabular-nums">{{
+                                        rateLine(p.current)
+                                    }}</span>
+                                    <span
+                                        class="block text-[12.5px] text-muted-foreground tabular-nums"
+                                        data-test="profile-current"
+                                        >{{
+                                            dots(
+                                                `from ${day(p.current.effectiveFrom)}`,
+                                                p.current.schemes.length > 0 &&
+                                                    p.current.schemes
+                                                        .map(
+                                                            (s) =>
+                                                                s.split(
+                                                                    ' (',
+                                                                )[0],
+                                                        )
+                                                        .join(', '),
+                                                ...p.current.items.map(
+                                                    (i) =>
+                                                        `${i.name} ${money(i.amountSen)}`,
                                                 ),
                                             )
-                                        "
-                                        >Withdraw</Button
+                                        }}</span
                                     >
-                                </div>
-                            </div>
-                        </div>
-
-                        <p
-                            v-if="person.upcoming"
-                            class="text-sm text-muted-foreground tabular-nums lg:ml-12"
-                        >
-                            From {{ day(person.upcoming.effectiveFrom) }}:
-                            {{ rateLine(person.upcoming) }} (confirmed)
-                        </p>
-                        <details
-                            v-if="person.earlier.length"
-                            class="text-sm lg:ml-12"
-                        >
-                            <summary
-                                class="flex min-h-11 cursor-pointer items-center text-muted-foreground lg:min-h-0"
-                            >
-                                Earlier pay profiles ({{
-                                    person.earlier.length
-                                }})
-                            </summary>
-                            <ul class="mt-2 flex flex-col gap-1">
-                                <li
-                                    v-for="p in person.earlier"
-                                    :key="p.id"
-                                    class="tabular-nums"
+                                </template>
+                                <span v-else class="text-muted-foreground">{{
+                                    p.waiting
+                                        ? 'No pay profile in force yet.'
+                                        : 'No confirmed pay profile.'
+                                }}</span>
+                            </td>
+                            <td>
+                                <span
+                                    :class="chipOf(p).tone"
+                                    class="!whitespace-normal"
+                                    >{{ chipOf(p).text }}</span
                                 >
-                                    {{ day(p.effectiveFrom) }} ·
-                                    {{ rateLine(p) }} ·
-                                    {{ profileWords[p.status]
-                                    }}<template v-if="p.reason"
-                                        >: {{ p.reason }}</template
-                                    >
-                                </li>
-                            </ul>
-                        </details>
-                    </article>
-                </div>
+                            </td>
+                            <td class="text-right">
+                                <Button
+                                    v-if="p.waiting"
+                                    :class="HR_ROW"
+                                    data-test="profile-see"
+                                    @click.stop="seeProfiles(p)"
+                                    >See new profile<span class="sr-only">
+                                        for {{ p.name }}</span
+                                    ></Button
+                                >
+                                <Button
+                                    v-else-if="canEnter(p)"
+                                    :variant="p.current ? 'outline' : 'default'"
+                                    :class="HR_ROW"
+                                    data-test="profile-enter"
+                                    @click.stop="enterFor(p)"
+                                    >{{
+                                        p.current
+                                            ? 'Change pay profile'
+                                            : 'Enter pay profile'
+                                    }}<span class="sr-only">
+                                        for {{ p.name }}</span
+                                    ></Button
+                                >
+                                <span
+                                    v-else-if="p.enterRefusal && !p.outside"
+                                    class="text-[12.5px] text-muted-foreground"
+                                    >{{ p.enterRefusal }}</span
+                                >
+                            </td>
+                        </tr>
+                    </template>
+                </OperationalTable>
             </section>
+
+            <HrFormDialog
+                v-if="person"
+                v-model:open="profileOpen"
+                :title="person.waiting ? 'New pay profile' : 'Pay profile'"
+                :hero="{
+                    label: person.name,
+                    value: rateLine(
+                        person.waiting ?? person.current ?? person.earlier[0],
+                    ),
+                    detail: person.waiting
+                        ? `Waiting · applies from ${day(person.waiting.effectiveFrom)}`
+                        : person.current
+                          ? `In force from ${day(person.current.effectiveFrom)}`
+                          : 'Not in force',
+                }"
+                data-test="profile-dialog"
+            >
+                <div
+                    v-if="person.waiting"
+                    class="flex flex-col gap-1"
+                    data-test="profile-waiting"
+                >
+                    <p
+                        v-if="person.current"
+                        class="text-[13px] text-muted-foreground tabular-nums"
+                    >
+                        {{ rateLine(person.waiting) }} (now
+                        {{ money(person.current.rateSen) }})
+                    </p>
+                </div>
+                <dl v-if="person.waiting ?? person.current">
+                    <div
+                        v-for="f in profileFacts(
+                            (person.waiting ?? person.current)!,
+                        )"
+                        :key="f.label"
+                        class="flex items-baseline justify-between gap-4 border-t border-border/60 py-2 text-[13.5px] first:border-t-0"
+                    >
+                        <dt class="text-muted-foreground">{{ f.label }}</dt>
+                        <dd class="text-right font-medium tabular-nums">
+                            {{ f.value }}
+                        </dd>
+                    </div>
+                </dl>
+                <p
+                    v-if="person.waiting ?? person.current"
+                    class="text-[12.5px] text-muted-foreground"
+                >
+                    {{
+                        dots(
+                            `Entered by ${(person.waiting ?? person.current)!.enteredBy}, ${on((person.waiting ?? person.current)!.enteredAt)}`,
+                            !person.waiting &&
+                                person.current?.decidedBy &&
+                                `confirmed by ${person.current.decidedBy}`,
+                        )
+                    }}
+                </p>
+                <p
+                    v-if="
+                        person.waiting &&
+                        !person.waiting.canDecide &&
+                        person.waiting.decideRefusal
+                    "
+                    :class="HR_NOTE"
+                >
+                    {{ person.waiting.decideRefusal }}
+                </p>
+                <p v-if="person.upcoming" :class="HR_NOTE" class="tabular-nums">
+                    From {{ day(person.upcoming.effectiveFrom) }}:
+                    {{ rateLine(person.upcoming) }} (confirmed)
+                </p>
+                <section v-if="person.earlier.length">
+                    <h3 class="text-[14.5px] font-semibold">
+                        Earlier pay profiles
+                    </h3>
+                    <ul>
+                        <li
+                            v-for="p in person.earlier"
+                            :key="p.id"
+                            class="flex items-baseline justify-between gap-4 border-t border-border/60 py-2 text-[13px] tabular-nums first:border-t-0"
+                        >
+                            <span
+                                >{{ rateLine(p)
+                                }}<span
+                                    class="block text-[12.5px] text-muted-foreground"
+                                    >from {{ day(p.effectiveFrom) }}</span
+                                ></span
+                            >
+                            <span class="text-right text-muted-foreground"
+                                >{{ profileWords[p.status]
+                                }}<template v-if="p.reason"
+                                    >: {{ p.reason }}</template
+                                ></span
+                            >
+                        </li>
+                    </ul>
+                </section>
+                <template v-if="person.waiting?.canWithdraw" #more>
+                    <button
+                        type="button"
+                        :class="HR_LINK.red"
+                        data-test="profile-withdraw"
+                        @click="
+                            askWithdraw(profileTarget(person, person.waiting))
+                        "
+                    >
+                        Withdraw this change
+                    </button>
+                </template>
+                <template #foot>
+                    <template v-if="person.waiting?.canDecide">
+                        <Button
+                            variant="outline"
+                            data-test="profile-reject"
+                            @click="
+                                askDecide(
+                                    profileTarget(person, person.waiting),
+                                    'reject',
+                                )
+                            "
+                            >Reject</Button
+                        >
+                        <Button
+                            data-test="profile-confirm"
+                            @click="
+                                askDecide(
+                                    profileTarget(person, person.waiting),
+                                    'check',
+                                )
+                            "
+                            >Confirm</Button
+                        >
+                    </template>
+                    <template v-else>
+                        <Button variant="outline" @click="profileOpen = false"
+                            >Close</Button
+                        >
+                        <Button
+                            v-if="canEnter(person)"
+                            @click="enterFor(person)"
+                            >Change pay profile</Button
+                        >
+                    </template>
+                </template>
+            </HrFormDialog>
+
+            <div v-if="!policySection" class="order-last px-1">
+                <AccountantNote />
+            </div>
 
             <!-- Tables, a page of HR Policies -->
             <template v-if="payroll.tab === 'tables' && payroll.tables">
@@ -1093,6 +992,7 @@ const lineFacts = computed(() => {
             :max-items="payroll.options.maxItems"
             :today="payroll.today"
             :mtd-categories="payroll.options.mtdCategories"
+            :change-reasons="payroll.options.changeReasons"
         />
         <TableSheet
             v-model:open="tableSheet"

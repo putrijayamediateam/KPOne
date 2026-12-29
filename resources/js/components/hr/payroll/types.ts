@@ -15,6 +15,7 @@ export type Profile = {
     rateSen: number | null;
     schemes: string[];
     effectiveFrom: string;
+    changeReason: string | null;
     items: { name: string; amountSen: number | null }[];
     enteredBy: string;
     enteredAt: string;
@@ -150,6 +151,43 @@ export type RunRow = {
     lockedAt: string | null;
 };
 
+/** "Close <month>" on the Runs tab: one pay group's monthly run in five steps (owner, 28 Dec 2026). */
+export type CloseMonth = {
+    month: string;
+    monthLabel: string;
+    previous: { month: string; label: string; netSen: number | null };
+    next: { month: string; label: string } | null;
+    group: string | null;
+    groupName: string;
+    waiting: { requests: number; profiles: number; tables: number };
+    run: {
+        id: string;
+        status: RunStatus;
+        lockVersion: number;
+        preparedBy: string;
+        sentBy: string | null;
+        approvedBy: string | null;
+        lockedAt: string | null;
+        total: {
+            earnings: number;
+            deduction: number;
+            refund: number;
+            employee: number;
+            employer: number;
+            mtd: number;
+            net: number;
+        };
+        sendRefusal: string | null;
+        draftRefusal: string | null;
+        steps: Record<
+            'approve' | 'return' | 'lock',
+            { refusal: string | null }
+        >;
+        lateCount: number;
+        people: { name: string; errors: string[]; warnings: string[] }[];
+    } | null;
+};
+
 /** HR-7c: a locked run on the Exports tab (the Director only in v1). */
 export type ExportRun = {
     id: string;
@@ -183,4 +221,12 @@ export const runWords: Record<RunStatus, string> = {
     sent: 'Waiting for approval',
     approved: 'Approved',
     locked: 'Locked',
+};
+
+/** The chip of a run's status on the rebuilt Payroll pages. */
+export const runTone: Record<RunStatus, 'grey' | 'amber' | 'green'> = {
+    draft: 'grey',
+    sent: 'amber',
+    approved: 'green',
+    locked: 'green',
 };

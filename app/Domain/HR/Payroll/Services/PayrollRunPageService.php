@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class PayrollRunPageService
 {
-    public function __construct(private PayrollRunService $runs, private LateAfterLock $lateAfterLock) {}
+    public function __construct(private PayrollRunService $runs, private LateAfterLock $lateAfterLock, private PayrollExportService $exports) {}
 
     /** @return array<string, mixed> */
     public function list(User $actor): array
@@ -102,7 +102,7 @@ final class PayrollRunPageService
         })->where('t.organisation_id', $org)->where('v.is_active', true)->orderBy('v.name')->get(['t.public_id', 'v.name', 'v.kind']);
         $steps = [];
         foreach (['approve', 'return', 'lock'] as $step) {
-            $steps[$step] = ['refusal' => $actor->can(PayrollPermissions::APPROVE) ? $this->runs->deciderRefusal($actor, $run, $step) : 'The Director approves and locks payroll runs.'];
+            $steps[$step] = ['refusal' => $actor->can(PayrollPermissions::APPROVE) ? $this->runs->deciderRefusal($actor, $run, $step) : PayrollRunService::APPROVERS];
         }
 
         return [
@@ -118,6 +118,7 @@ final class PayrollRunPageService
             'totalCostSen' => $total['earnings'] + $total['employer'], 'errorCount' => $errorCount, 'late' => $late = $this->late($org, $run),
             'lateAdjustment' => $this->lateAdjustment($run, $late),
             'lateHoursUnknown' => $this->lateAfterLock->hoursUnknown($run),
+            'files' => $run->status === 'locked' ? $this->exports->files($actor, $run) : null,
             'canEdit' => $draft, 'sendRefusal' => $sendRefusal, 'steps' => $steps,
             'draftRefusal' => $draft ? $this->runs->lastApproverRefusal($actor, $run) : null,
             'options' => ['itemTypes' => $types->map(fn (\stdClass $t): array => ['value' => (string) $t->public_id, 'label' => $t->name.' ('.(PayrollSetupService::KINDS[$t->kind] ?? $t->kind).')'])->all(),

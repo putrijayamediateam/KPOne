@@ -1,10 +1,10 @@
 import { router, usePage } from '@inertiajs/vue3';
-import { computed, reactive } from 'vue';
-import type { Option, RunRow } from '@/components/hr/payroll/types';
+import { computed, reactive, ref } from 'vue';
+import type { CloseMonth, Option, RunRow } from '@/components/hr/payroll/types';
 
 /**
- * HR-7b Runs tab state: Prepare a run for a pay group and month. The request of `components/hr/payroll/RunsTab.vue`
- * lives here.
+ * HR-7b Runs tab state: "Close <month>" step by step, and Prepare a run for any pay group, month and kind. The requests
+ * of `components/hr/payroll/RunsTab.vue` and `CloseMonth.vue` live here.
  */
 export type RunsTabProps = {
     runs: RunRow[];
@@ -12,7 +12,9 @@ export type RunsTabProps = {
     groups: Option[];
     ready: boolean;
     prepareRefusal: string | null;
+    close: CloseMonth;
 };
+export type CloseStep = 'send' | 'approve' | 'lock';
 
 export function useRunsTab(props: RunsTabProps) {
     const page = usePage();
@@ -30,6 +32,11 @@ export function useRunsTab(props: RunsTabProps) {
         { value: 'regular', label: 'Monthly run' },
         { value: 'adjustment', label: 'Adjustment to a locked run' },
     ];
+    const open = ref(false);
+    const ask = () => {
+        form.key = crypto.randomUUID();
+        open.value = true;
+    };
     const prepare = () => {
         form.processing = true;
         router.post(
@@ -50,7 +57,51 @@ export function useRunsTab(props: RunsTabProps) {
         );
     };
 
+    // ---- Close <month> ----
+    const show = (month: string, group = props.close.group) =>
+        router.get(
+            '/hr/payroll',
+            { tab: 'runs', month, group },
+            { preserveScroll: true },
+        );
+    const busy = ref(false);
+    const asking = ref<CloseStep | null>(null);
+    const back = () => ({
+        return_to: 'payroll',
+        month: props.close.month,
+        group: props.close.group,
+    });
+    const send = (url: string, data: Record<string, unknown>) => {
+        busy.value = true;
+        router.post(
+            url,
+            { ...back(), ...data, idempotency_key: crypto.randomUUID() },
+            {
+                preserveScroll: true,
+                onSuccess: () => (asking.value = null),
+                onFinish: () => (busy.value = false),
+            },
+        );
+    };
+    const prepareMonth = () =>
+        send('/hr/payroll/runs', {
+            pay_group_id: props.close.group,
+            kind: 'regular',
+        });
+    const step = (name: CloseStep | 'again') =>
+        props.close.run &&
+        send(`/hr/payroll/runs/${props.close.run.id}/${name}`, {
+            expected_lock_version: props.close.run.lockVersion,
+        });
+
     return {
+        open,
+        ask,
+        show,
+        busy,
+        asking,
+        prepareMonth,
+        step,
         errors,
         form,
         kinds,

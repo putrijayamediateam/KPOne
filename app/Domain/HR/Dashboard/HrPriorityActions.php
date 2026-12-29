@@ -134,7 +134,7 @@ final class HrPriorityActions
     /** @return list<Line> */
     private function payroll(User $actor): array
     {
-        $next = ['draft' => 'Next: send it for approval', 'sent' => 'Next: the Director approves it', 'approved' => 'Next: lock the run'];
+        $next = ['draft' => 'Next: send it for approval', 'sent' => 'Next: the HR Manager or the Director approves it', 'approved' => 'Next: lock the run'];
 
         return array_values(DB::table('hr_payroll_runs')->where('organisation_id', $actor->organisation_id)->where('status', '<>', 'locked')->orderBy('month')->orderBy('id')
             ->get(['public_id', 'month', 'kind', 'status', 'group_name'])

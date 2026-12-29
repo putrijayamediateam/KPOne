@@ -10,6 +10,7 @@ use App\Domain\HR\Roster\RosterPermissions;
  * Director confirms profiles and checks tables someone else entered. HR-7c (HR-PLAN section 17; B.E.R.N.I.S.S for the
  * owner, 2026-11-07): the Director alone exports from locked runs in v1 (the Finance Officer gets no payroll access),
  * and every human role sees their own payslips. The TV account gets nothing, and none is people or access authority.
+ * Owner, 28 Dec 2026: the HR Manager approves and locks runs too, also one they prepared.
  */
 final class PayrollPermissions
 {
@@ -24,7 +25,7 @@ final class PayrollPermissions
     /** @return array<string, list<string>> */
     public static function grants(): array
     {
-        return [self::PREPARE => ['director', 'hr_manager'], self::APPROVE => ['director'], self::EXPORT => ['director', 'hr_manager'],
+        return [self::PREPARE => ['director', 'hr_manager'], self::APPROVE => ['director', 'hr_manager'], self::EXPORT => ['director', 'hr_manager'],
             self::PAYSLIPS_OWN => RosterPermissions::HUMAN_ROLES];
     }
 }

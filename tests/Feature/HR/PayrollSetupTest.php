@@ -32,7 +32,7 @@ class PayrollSetupTest extends VisitTestCase
     {
         $holders = fn (string $permission): array => collect(PermissionCatalogue::roles())->filter(fn (array $p) => in_array($permission, $p, true))->keys()->sort()->values()->all();
         $this->assertSame(['director', 'hr_manager'], $holders(PayrollPermissions::PREPARE));
-        $this->assertSame(['director'], $holders(PayrollPermissions::APPROVE));
+        $this->assertSame(['director', 'hr_manager'], $holders(PayrollPermissions::APPROVE)); // owner, 28 Dec 2026
         foreach (array_keys(PayrollPermissions::grants()) as $permission) {
             $this->assertFalse(PermissionCatalogue::isAdministrativeAuthority($permission));
         }
@@ -43,7 +43,7 @@ class PayrollSetupTest extends VisitTestCase
         }
         $this->selectBranch($this->actor('hr_manager'));
         $this->get(route('hr.payroll.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('HR/Payroll')
-            ->where('payroll.tabs', ['runs', 'profiles', 'tables', 'settings', 'exports'])->where('payroll.canApprove', false)
+            ->where('payroll.tabs', ['runs', 'profiles', 'tables', 'settings'])->where('payroll.canApprove', true)
             ->where('payroll.setUp', ['groups' => false, 'rates' => false, 'checkedTables' => false]));
         $this->get(route('hr.payroll.index', ['tab' => 'settings']))->assertInertia(fn (Assert $page) => $page->where('payroll.settings.groups', [])
             ->where('payroll.settings.itemTypes', [])->where('payroll.settings.rates.version', 0)->where('payroll.settings.rates.daily', null));
@@ -133,11 +133,10 @@ class PayrollSetupTest extends VisitTestCase
             DB::table('hr_statutory_table_rows')->orderBy('position')->get()->map(fn ($r) => [(int) $r->wage_from_sen, $r->wage_to_sen === null ? null : (int) $r->wage_to_sen,
                 $r->employee_kind, (int) $r->employee_value, $r->employer_kind, (int) $r->employer_value])->all());
 
-        // Another HR Manager may not check it; the HR Manager who entered it may (owner, 28 Dec 2026).
-        $this->decide($hr2, 'tables', $first->public_id, 'check')->assertSessionHasErrors(['payroll' => 'The Director checks this, or the HR Manager when a Director entered it.']);
+        // Another HR Manager may check it, and so may the HR Manager who entered it (owner, 28 Dec 2026).
         $this->selectBranch($hr2);
-        $this->get(route('hr.payroll.index', ['tab' => 'tables']))->assertInertia(fn (Assert $page) => $page->where('payroll.tables.tables.0.canDecide', false)
-            ->where('payroll.tables.tables.0.decideRefusal', 'The Director checks this, or the HR Manager when a Director entered it.')
+        $this->get(route('hr.payroll.index', ['tab' => 'tables']))->assertInertia(fn (Assert $page) => $page->where('payroll.tables.tables.0.canDecide', true)
+            ->where('payroll.tables.tables.0.decideRefusal', null)
             ->where('payroll.tables.tables.0.rows.1.employer', 'RM 650.00')->where('payroll.tables.tables.0.rows.0.employee', '11.00%')
             ->where('payroll.tables.tables.0.rows.1.to', null)->where('payroll.tables.waitingCount', 1));
         $this->decide($director, 'tables', $first->public_id, 'reject')->assertSessionHasErrors('reason');
@@ -226,10 +225,9 @@ class PayrollSetupTest extends VisitTestCase
         $this->assertStringNotContainsString('250000', (string) $profile->rate_encrypted);
         $this->assertSame('15000', Crypt::decryptString((string) DB::table('hr_pay_profile_items')->value('amount_encrypted')));
 
-        // The entrant and an HR Manager may not confirm an HR Manager's entry; the Director does.
-        $this->decide($hr, 'profiles', $profile->public_id, 'confirm')->assertSessionHasErrors(['payroll' => 'Someone else confirms this. You entered it.']);
+        // The Director confirms an HR Manager's entry.
         $this->selectBranch($director);
-        $this->get(route('hr.payroll.index'))->assertInertia(fn (Assert $page) => $page->where('payroll.profiles.waitingCount', 1)
+        $this->get(route('hr.payroll.index', ['tab' => 'profiles']))->assertInertia(fn (Assert $page) => $page->where('payroll.profiles.waitingCount', 1)
             ->where('payroll.profiles.people', fn ($people) => collect($people)->contains(fn ($p) => $p['id'] === $caWorker->public_id
                 && $p['waiting']['rateSen'] === 250000 && $p['waiting']['items'][0]['amountSen'] === 15000 && $p['waiting']['canDecide'] === true
                 && $p['waiting']['schemes'] === ['EPF (Malaysian below 60)', 'SOCSO (Category 1)', 'EIS'] && $p['current'] === null)));
@@ -239,7 +237,7 @@ class PayrollSetupTest extends VisitTestCase
         // A change waits beside the profile in force; confirming one for the same date replaces it.
         $this->profile($hr, $caWorker, [...$this->pay($group), 'rate' => '2,700.00'])->assertSessionHasNoErrors();
         $this->selectBranch($director);
-        $this->get(route('hr.payroll.index'))->assertInertia(fn (Assert $page) => $page->where('payroll.profiles.people', fn ($people) => collect($people)
+        $this->get(route('hr.payroll.index', ['tab' => 'profiles']))->assertInertia(fn (Assert $page) => $page->where('payroll.profiles.people', fn ($people) => collect($people)
             ->contains(fn ($p) => $p['id'] === $caWorker->public_id && $p['current']['rateSen'] === 250000 && $p['waiting']['rateSen'] === 270000)));
         $changed = DB::table('hr_pay_profiles')->where('status', 'waiting')->first();
         $this->assertNotNull($changed);
@@ -247,7 +245,7 @@ class PayrollSetupTest extends VisitTestCase
         $this->assertSame(['replaced', 'confirmed'], DB::table('hr_pay_profiles')->orderBy('id')->pluck('status')->all());
 
         $this->selectBranch($hr);
-        $this->get(route('hr.payroll.index'))->assertInertia(fn (Assert $page) => $page->where('payroll.profiles.people', fn ($people) => collect($people)
+        $this->get(route('hr.payroll.index', ['tab' => 'profiles']))->assertInertia(fn (Assert $page) => $page->where('payroll.profiles.people', fn ($people) => collect($people)
             ->contains(fn ($p) => $p['id'] === $directorWorker->public_id && $p['outside'] === true && $p['current'] === null))
             ->where('payroll.profiles.people', fn ($people) => collect($people)->contains(fn ($p) => $p['id'] === $caWorker->public_id && $p['outside'] === false)));
 
@@ -289,6 +287,37 @@ class PayrollSetupTest extends VisitTestCase
         $records = (string) $this->get(route('hr.records.index'))->assertOk()->getContent();
         $this->assertStringNotContainsString('rateSen', $records);
         $this->assertStringNotContainsString('250000', $records);
+    }
+
+    public function test_the_hr_manager_confirms_a_profile_they_entered_with_why_and_a_director_does_not(): void
+    {
+        $director = $this->actor('director');
+        $hr = $this->actor('hr_manager');
+        [$group] = $this->setUpPay($hr);
+        $worker = $this->workerFor($director, $this->actor('ca'));
+
+        // Owner, 28 Dec 2026: the HR Manager confirms their own entry; a Director still needs someone else.
+        $this->profile($director, $worker, $this->pay($group))->assertSessionHasNoErrors();
+        $first = (string) DB::table('hr_pay_profiles')->value('public_id');
+        $this->decide($director, 'profiles', $first, 'confirm')->assertSessionHasErrors(['payroll' => 'Someone else confirms this. You entered it.']);
+        $this->withdraw($director, 'profiles', $first)->assertSessionHasNoErrors();
+
+        $this->profile($hr, $worker, [...$this->pay($group), 'change_reason' => 'because'])->assertSessionHasErrors('change_reason');
+        $this->profile($hr, $worker, [...$this->pay($group), 'change_reason' => 'promotion'])->assertSessionHasNoErrors();
+        $profile = DB::table('hr_pay_profiles')->where('status', 'waiting')->first();
+        $this->assertNotNull($profile);
+        $this->decide($hr, 'profiles', $profile->public_id, 'confirm')->assertSessionHasNoErrors();
+        $this->selectBranch($hr);
+        $this->get(route('hr.payroll.index', ['tab' => 'profiles']))->assertInertia(fn (Assert $page) => $page->where('payroll.profiles.people', fn ($people) => collect($people)
+            ->contains(fn ($p) => $p['id'] === $worker->public_id && $p['current']['changeReason'] === 'Promotion')));
+        $this->assertRefused('P0001', fn () => DB::table('hr_pay_profiles')->where('id', $profile->id)->update(['change_reason' => 'other']));
+
+        // PostgreSQL: never their own pay, whoever they are.
+        $own = DB::table('hr_pay_profiles')->insertGetId(['public_id' => (string) Str::uuid(), 'organisation_id' => $hr->organisation_id, 'worker_id' => $worker->id,
+            'pay_group_id' => $profile->pay_group_id, 'pay_type' => 'monthly', 'rate_encrypted' => Crypt::encryptString('100'), 'epf' => false, 'socso' => false,
+            'eis' => false, 'mtd' => false, 'hrd' => false, 'effective_from' => '2026-12-01', 'status' => 'waiting', 'entered_by_user_id' => $hr->id,
+            'created_at' => now(), 'updated_at' => now()]);
+        $this->assertRefused('23514', fn () => DB::table('hr_pay_profiles')->where('id', $own)->update(['status' => 'confirmed', 'decided_by_user_id' => $worker->user_id, 'decided_at' => now()]));
     }
 
     public function test_locums_and_another_organisations_records_are_refused(): void

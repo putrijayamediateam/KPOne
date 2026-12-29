@@ -314,29 +314,32 @@ final class PayrollRunService
      */
     public function send(User $actor, string $runId, array $input): void
     {
-        $this->onDraft($actor, $runId, $input, 'payroll_run_send', [], function (User $actor, \stdClass $run): void {
-            $people = DB::table('hr_payroll_run_people')->where('run_id', $run->id)->get();
-            if ($people->isEmpty()) {
-                throw ValidationException::withMessages(['payroll' => 'Nobody is in this run. Check the pay profiles, then prepare it again.']);
-            }
-            if ($people->contains(fn (\stdClass $p): bool => json_decode((string) $p->errors, true) !== [])) {
-                throw ValidationException::withMessages(['payroll' => 'Fix the errors in this run before you send it. Warnings don\'t stop you sending.']);
-            }
-            $fresh = $this->calculator->calculate($actor->organisation_id, $run, $this->mtd($run));
-            if ($fresh['fingerprint'] !== $run->fingerprint) {
-                throw ValidationException::withMessages(['payroll' => 'Something this run was prepared from has changed. Prepare it again, check it, then send it.']);
-            }
-            $now = now()->utc();
-            DB::table('hr_payroll_runs')->where('id', $run->id)->update(['status' => 'sent', 'sent_by_user_id' => $actor->id, 'sent_at' => $now,
-                'versions' => json_encode($fresh['versions'], JSON_THROW_ON_ERROR), 'lock_version' => (int) $run->lock_version + 1, 'updated_at' => $now]);
-            $this->action($actor, $run, 'sent');
-            $this->support->audit->record('hr.payroll.run_sent', null, ['run_id' => (int) $run->id, 'people' => $people->count()], $actor, null, $actor->organisation_id);
-        });
+        $this->onDraft($actor, $runId, $input, 'payroll_run_send', [], fn (User $actor, \stdClass $run) => $this->freeze($actor, $run));
+    }
+
+    private function freeze(User $actor, \stdClass $run): void
+    {
+        $people = DB::table('hr_payroll_run_people')->where('run_id', $run->id)->get();
+        if ($people->isEmpty()) {
+            throw ValidationException::withMessages(['payroll' => 'Nobody is in this run. Check the pay profiles, then prepare it again.']);
+        }
+        if ($people->contains(fn (\stdClass $p): bool => json_decode((string) $p->errors, true) !== [])) {
+            throw ValidationException::withMessages(['payroll' => 'Fix the errors in this run before you send it. Warnings don\'t stop you sending.']);
+        }
+        $fresh = $this->calculator->calculate($actor->organisation_id, $run, $this->mtd($run));
+        if ($fresh['fingerprint'] !== $run->fingerprint) {
+            throw ValidationException::withMessages(['payroll' => 'Something this run was prepared from has changed. Prepare it again, check it, then send it.']);
+        }
+        $now = now()->utc();
+        DB::table('hr_payroll_runs')->where('id', $run->id)->update(['status' => 'sent', 'sent_by_user_id' => $actor->id, 'sent_at' => $now,
+            'versions' => json_encode($fresh['versions'], JSON_THROW_ON_ERROR), 'lock_version' => (int) $run->lock_version + 1, 'updated_at' => $now]);
+        $this->action($actor, $run, 'sent');
+        $this->support->audit->record('hr.payroll.run_sent', null, ['run_id' => (int) $run->id, 'people' => $people->count()], $actor, null, $actor->organisation_id);
     }
 
     /**
-     * Approve, return (to Draft, with a reason) or lock. Never by the person who prepared or sent it; only the approver
-     * locks.
+     * Approve, return (to Draft, with a reason) or lock. Never by the person who prepared or sent it, except the HR Manager
+     * (owner, 28 Dec 2026), who also approves a draft in one press: it is sent, then approved. Only the approver locks.
      *
      * @param  array<string, mixed>  $input
      */
@@ -368,6 +371,10 @@ final class PayrollRunService
             $claimRefusal = $decision === 'return' ? null : $this->claimRefusal($actor, $run);
             if ($claimRefusal !== null) {
                 throw ValidationException::withMessages(['payroll' => $claimRefusal]);
+            }
+            if ($decision === 'approve' && $run->status === 'draft') {
+                $this->freeze($actor, $run);
+                $run = $this->run($actor, $runId);
             }
             // G1 (owner, 16 Nov 2026): approving or locking checks again that nothing the run was prepared from has changed
             // since it was sent (for example overtime reversed or approved meanwhile), so a stale run is never approved or paid.
@@ -418,13 +425,14 @@ final class PayrollRunService
     private function personRefusal(User $actor, \stdClass $run, string $decision): ?string
     {
         if (! $actor->can(PayrollPermissions::APPROVE)) {
-            return 'The Director approves and locks payroll runs.';
+            return self::APPROVERS;
         }
-        if ((int) $run->prepared_by_user_id === $actor->id || (int) ($run->sent_by_user_id ?? 0) === $actor->id
-            || DB::table('hr_payroll_run_actions')->where('run_id', $run->id)->where('action', 'prepared')->where('actor_user_id', $actor->id)->exists()) {
+        $hr = $actor->hasRole('hr_manager');
+        if (! $hr && ((int) $run->prepared_by_user_id === $actor->id || (int) ($run->sent_by_user_id ?? 0) === $actor->id
+            || DB::table('hr_payroll_run_actions')->where('run_id', $run->id)->where('action', 'prepared')->where('actor_user_id', $actor->id)->exists())) {
             return 'Someone else approves this. You prepared or sent it.';
         }
-        $needed = ['approve' => ['sent'], 'return' => ['sent', 'approved'], 'lock' => ['approved']][$decision] ?? [];
+        $needed = ['approve' => $hr ? ['draft', 'sent'] : ['sent'], 'return' => ['sent', 'approved'], 'lock' => ['approved']][$decision] ?? [];
         if (! in_array($run->status, $needed, true)) {
             return 'This run has moved on. Reload to see it.';
         }
@@ -435,6 +443,8 @@ final class PayrollRunService
         return null;
     }
 
+    public const APPROVERS = 'The HR Manager or the Director approves and locks payroll runs.';
+
     public const LAST_APPROVER = 'You are the only person left who can approve this run, so the HR Manager makes this change.';
 
     public const LAST_APPROVER_PREPARE = 'You are the only person left who can approve payroll runs, so the HR Manager prepares them.';
@@ -442,11 +452,12 @@ final class PayrollRunService
     /**
      * Anyone who prepares any part of a run never approves it, so an approver may help prepare only while another active
      * approver who has not prepared this run is left (S6; B.E.R.N.I.S.S for the owner, option (a)). One rule for the
-     * service and the page. Null when the actor may take a draft step, or prepare a new run when $run is null.
+     * service and the page. Null when the actor may take a draft step, or prepare a new run when $run is null. An HR
+     * Manager approves what they prepared, so none of this holds them back and an active one always counts as left.
      */
     public function lastApproverRefusal(User $actor, ?\stdClass $run): ?string
     {
-        if (! $actor->can(PayrollPermissions::APPROVE)) {
+        if (! $actor->can(PayrollPermissions::APPROVE) || $actor->hasRole('hr_manager')) {
             return null;
         }
         $barred = [$actor->id];
@@ -455,14 +466,15 @@ final class PayrollRunService
                 ...DB::table('hr_payroll_run_actions')->where('run_id', $run->id)->where('action', 'prepared')->pluck('actor_user_id')->map(fn ($id): int => (int) $id)->all()];
         }
         $others = User::permission(PayrollPermissions::APPROVE)->where('organisation_id', $actor->organisation_id)->where('is_active', true)
-            ->whereNotIn('id', array_values(array_unique($barred)))->exists();
+            ->where(fn ($q) => $q->whereNotIn('id', array_values(array_unique($barred)))->orWhereHas('roles', fn ($r) => $r->where('name', 'hr_manager')))->exists();
 
         return $others ? null : ($run === null ? self::LAST_APPROVER_PREPARE : self::LAST_APPROVER);
     }
 
     /**
      * The staff claims a run pays must still be approved and unpaid, and the person approving or locking it is never a
-     * claim's claimant or approver. Checked before approval, so a run never reaches a lock nobody may take.
+     * claim's claimant, nor its approver unless they are the HR Manager. Checked before approval, so a run never reaches a
+     * lock nobody may take.
      */
     private function claimRefusal(User $actor, \stdClass $run): ?string
     {
@@ -472,7 +484,7 @@ final class PayrollRunService
             if ($claim->status !== 'approved') {
                 return "Staff claim {$claim->number} was paid or changed after this run was sent. Send the run back and prepare it again.";
             }
-            if ((int) $claim->claimant_user_id === $actor->id || (int) $claim->decided_by_user_id === $actor->id) {
+            if ((int) $claim->claimant_user_id === $actor->id || (! $actor->hasRole('hr_manager') && (int) $claim->decided_by_user_id === $actor->id)) {
                 return "You sent or approved staff claim {$claim->number}, so someone else approves and locks this run. If nobody else can, Finance records the claim as paid outside payroll and the run is prepared again.";
             }
         }
@@ -497,7 +509,7 @@ final class PayrollRunService
             if (! $claim instanceof \stdClass || $claim->status !== 'approved') {
                 throw ValidationException::withMessages(['payroll' => 'Staff claim '.($claim->number ?? '').' was paid or changed after this run was sent. Send the run back and prepare it again.']);
             }
-            if ((int) $claim->claimant_user_id === $actor->id || (int) $claim->decided_by_user_id === $actor->id) {
+            if ((int) $claim->claimant_user_id === $actor->id || (! $actor->hasRole('hr_manager') && (int) $claim->decided_by_user_id === $actor->id)) {
                 throw ValidationException::withMessages(['payroll' => "You sent or approved staff claim {$claim->number}, so someone else approves and locks this run. If nobody else can, Finance records the claim as paid outside payroll and the run is prepared again."]);
             }
             DB::table('hr_staff_claim_payments')->insert(['public_id' => (string) Str::uuid(), 'organisation_id' => $actor->organisation_id, 'claim_id' => $claim->id,

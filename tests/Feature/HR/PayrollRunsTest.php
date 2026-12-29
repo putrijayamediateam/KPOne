@@ -262,17 +262,23 @@ class PayrollRunsTest extends VisitTestCase
     {
         [$aina] = $this->clinic();
         $this->lineTypes($this->hr);
-        // With the second Director inactive, the one Director left neither prepares a run nor takes a draft step.
+        // With no other Director and no HR Manager active, the one Director left neither prepares a run nor takes a draft step.
+        $hrActive = fn (bool $active) => DB::table('users')->where('id', $this->hr->id)->update(['is_active' => $active]);
         DB::table('users')->where('id', $this->director2->id)->update(['is_active' => false]);
+        $hrActive(false);
         $last = 'You are the only person left who can approve this run, so the HR Manager makes this change.';
         $prepare = 'You are the only person left who can approve payroll runs, so the HR Manager prepares them.';
         $this->prepare($this->director)->assertSessionHasErrors(['payroll' => $prepare]);
         $this->assertSame(0, DB::table('hr_payroll_runs')->count());
         $this->selectBranch($this->director);
         $this->get(route('hr.payroll.index', ['tab' => 'runs']))->assertInertia(fn (Assert $page) => $page->where('payroll.runs.prepareRefusal', $prepare));
+        // An active HR Manager can always approve, so the Director may prepare (owner, 28 Dec 2026).
+        $hrActive(true);
+        $this->get(route('hr.payroll.index', ['tab' => 'runs']))->assertInertia(fn (Assert $page) => $page->where('payroll.runs.prepareRefusal', null));
 
         $this->prepare($this->hr)->assertRedirect();
         $id = (string) DB::table('hr_payroll_runs')->value('public_id');
+        $hrActive(false);
         foreach ([['again', []], ['mtd', ['worker_id' => $aina->public_id, 'mtd' => '12.00']], ['send', []],
             ['manual', ['worker_id' => $aina->public_id, 'item_type_id' => $this->types['Other addition'], 'amount' => '5.00', 'reason_code' => 'bonus']]] as [$step, $input]) {
             $this->step($this->director, $id, $step, $input)->assertSessionHasErrors(['payroll' => $last]);
@@ -280,6 +286,7 @@ class PayrollRunsTest extends VisitTestCase
         $this->assertFalse(DB::table('hr_payroll_run_actions')->where('actor_user_id', $this->director->id)->exists());
         $this->selectBranch($this->director);
         $this->get(route('hr.payroll.runs.show', $id))->assertInertia(fn (Assert $page) => $page->where('run.draftRefusal', $last));
+        $hrActive(true);
         $this->selectBranch($this->hr);
         $this->get(route('hr.payroll.runs.show', $id))->assertInertia(fn (Assert $page) => $page->where('run.draftRefusal', null));
 
@@ -289,6 +296,31 @@ class PayrollRunsTest extends VisitTestCase
         $this->step($this->director, $id, 'approve')->assertSessionHasNoErrors();
         $this->step($this->director, $id, 'lock')->assertSessionHasNoErrors();
         $this->assertSame('locked', DB::table('hr_payroll_runs')->value('status'));
+    }
+
+    public function test_the_hr_manager_prepares_approves_in_one_press_and_locks_but_never_a_run_that_pays_their_own_claim(): void
+    {
+        [$aina] = $this->clinic();
+        $this->lineTypes($this->hr);
+        $this->prepare($this->hr)->assertRedirect();
+        $id = (string) DB::table('hr_payroll_runs')->value('public_id');
+        // Errors still stop it: MTD is not entered yet.
+        $this->step($this->hr, $id, 'approve')->assertSessionHasErrors('payroll');
+        $this->step($this->hr, $id, 'mtd', ['worker_id' => $aina->public_id, 'mtd' => '12.00'])->assertSessionHasNoErrors();
+        $this->selectBranch($this->hr);
+        $this->get(route('hr.payroll.index'))->assertInertia(fn (Assert $page) => $page->where('payroll.tab', 'runs')
+            ->where('payroll.close.month', '2026-11')->where('payroll.close.run.id', $id)->where('payroll.close.run.steps.approve.refusal', null));
+        $this->step($this->hr, $id, 'approve')->assertSessionHasNoErrors();
+        $run = DB::table('hr_payroll_runs')->first();
+        $this->assertNotNull($run);
+        $this->assertSame(['approved', (int) $this->hr->id, (int) $this->hr->id], [$run->status, (int) $run->sent_by_user_id, (int) $run->approved_by_user_id]);
+        // Someone whose own claim is paid by the run never locks it, in PostgreSQL too.
+        $claimant = (int) DB::table('hr_staff_claims')->value('claimant_user_id');
+        $this->assertRefused('23514', fn () => DB::table('hr_payroll_run_actions')->insert(['organisation_id' => $run->organisation_id, 'run_id' => $run->id,
+            'action' => 'locked', 'actor_user_id' => $claimant, 'created_at' => now()]));
+        $this->step($this->hr, $id, 'lock')->assertSessionHasNoErrors();
+        $this->assertSame('locked', DB::table('hr_payroll_runs')->value('status'));
+        $this->assertSame(3, DB::table('hr_payslips')->count());
     }
 
     public function test_anyone_who_prepared_never_approves_and_a_recovery_adjustment_can_be_sent(): void
@@ -573,13 +605,14 @@ class PayrollRunsTest extends VisitTestCase
         $this->prepare($this->hr)->assertRedirect();
         $run = DB::table('hr_payroll_runs')->first();
         $this->assertNotNull($run);
-        // The approver is never the preparer, and only the approver locks.
+        // A Director who prepared never approves, and only the approver locks.
         $this->assertRefused('23514', fn () => DB::table('hr_payroll_runs')->where('id', $run->id)->update(['status' => 'sent', 'sent_by_user_id' => $this->hr->id,
             'sent_at' => now(), 'versions' => '{}', 'approved_by_user_id' => $this->hr->id, 'approved_at' => now()]));
         $this->assertRefused('P0001', fn () => DB::table('hr_payroll_runs')->where('id', $run->id)->update(['status' => 'approved', 'approved_by_user_id' => $this->director->id,
             'approved_at' => now()]));
+        DB::table('hr_payroll_run_actions')->insert(['organisation_id' => $run->organisation_id, 'run_id' => $run->id, 'action' => 'prepared', 'actor_user_id' => $this->director->id, 'created_at' => now()]);
         $this->assertRefused('23514', fn () => DB::table('hr_payroll_run_actions')->insert(['organisation_id' => $run->organisation_id, 'run_id' => $run->id,
-            'action' => 'approved', 'actor_user_id' => $this->hr->id, 'created_at' => now()]));
+            'action' => 'approved', 'actor_user_id' => $this->director->id, 'created_at' => now()]));
         $this->assertRefused('P0001', fn () => DB::table('hr_payroll_runs')->where('id', $run->id)->update(['month' => '2026-10-01']));
         $this->assertRefused('P0001', fn () => DB::table('hr_payroll_runs')->delete());
         // Managers and locums are never in a run.
@@ -736,15 +769,14 @@ class PayrollRunsTest extends VisitTestCase
         $this->selectBranch($this->actor('finance_officer'));
         $this->get(route('hr.payroll.index'))->assertForbidden();
         $this->selectBranch($this->hr);
-        $this->get(route('hr.payroll.index'))->assertInertia(fn (Assert $page) => $page->where('payroll.tabs', ['runs', 'profiles', 'tables', 'settings', 'exports']));
+        $this->get(route('hr.payroll.index'))->assertInertia(fn (Assert $page) => $page->where('payroll.tabs', ['runs', 'profiles', 'tables', 'settings']));
 
         // The statutory summary is on screen, totalled by hand from the run's own lines.
         $this->selectBranch($this->director);
-        $this->get(route('hr.payroll.index', ['tab' => 'exports']))->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('payroll.tabs', ['runs', 'profiles', 'tables', 'settings', 'exports'])
-            ->where('payroll.exports.runs.0.netSen', 239352 + 11452 + 150000)->where('payroll.exports.runs.0.people', 3)
-            ->where('payroll.exports.runs.0.missingBank', [$cara->name()])
-            ->where('payroll.exports.runs.0.statutory', [
+        $this->get(route('hr.payroll.runs.show', $id))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('run.files.netSen', 239352 + 11452 + 150000)->where('run.files.people', 3)
+            ->where('run.files.missingBank', [$cara->name()])
+            ->where('run.files.statutory', [
                 ['scheme' => 'EPF', 'people' => 1, 'employeeSen' => 28600, 'employerSen' => 33800],
                 ['scheme' => 'SOCSO', 'people' => 1, 'employeeSen' => 1408, 'employerSen' => 4927],
                 ['scheme' => 'EIS', 'people' => 2, 'employeeSen' => 586, 'employerSen' => 586],
@@ -835,7 +867,7 @@ class PayrollRunsTest extends VisitTestCase
         $this->selectBranch($this->director);
         $this->postJson(route('hr.payroll.runs.export', [$id, 'accountant']), self::FILE_PASSWORD)->assertStatus(422)->assertJsonPath('errors.export.0', 'Only a locked run is exported.');
         $this->postJson(route('hr.payroll.runs.export', [(string) Str::uuid(), 'accountant']), self::FILE_PASSWORD)->assertNotFound();
-        $this->get(route('hr.payroll.index', ['tab' => 'exports']))->assertInertia(fn (Assert $page) => $page->where('payroll.exports.runs', []));
+        $this->get(route('hr.payroll.runs.show', $id))->assertInertia(fn (Assert $page) => $page->where('run.files', null));
         $this->assertSame(0, DB::table('hr_payroll_exports')->count());
         $this->assertSame(0, DB::table('hr_payslips')->count());
         $this->assertNotNull($aina);

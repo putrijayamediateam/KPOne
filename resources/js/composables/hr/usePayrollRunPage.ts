@@ -1,8 +1,11 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
-import type { Option, RunStatus } from '@/components/hr/payroll/types';
+import type {
+    ExportRun,
+    Option,
+    RunStatus,
+} from '@/components/hr/payroll/types';
 import { rmText } from '@/components/hr/payroll/types';
-import { myr } from '@/types/billing';
 
 export type Totals = {
     earnings: number;
@@ -82,6 +85,8 @@ export type PayrollRunPageProps = {
             payGroupId: string;
             month: string;
         } | null;
+        // The files and portal totals of a locked run, for the people who may take them out.
+        files: ExportRun | null;
         canEdit: boolean;
         sendRefusal: string | null;
         draftRefusal: string | null;
@@ -260,13 +265,14 @@ export function usePayrollRunPage(props: PayrollRunPageProps) {
             case 'send':
                 return {
                     title: 'Send this run for approval?',
-                    description: `${props.run.group} · ${props.run.month}. Sending freezes it: nothing in it changes unless it is returned.`,
+                    description:
+                        'Nothing in it changes after this unless it is returned.',
                     label: 'Send for approval',
                 };
             case 'approve':
                 return {
                     title: 'Approve this run?',
-                    description: `${props.run.group} · ${props.run.month} · net ${myr(props.run.total.net)}. You then lock it to finish.`,
+                    description: 'You then lock it to finish.',
                     label: 'Approve',
                 };
             case 'return':
@@ -287,11 +293,6 @@ export function usePayrollRunPage(props: PayrollRunPageProps) {
                 return { title: '', description: '', label: '' };
         }
     });
-    const statusTone = computed(() =>
-        props.run.status === 'approved' || props.run.status === 'locked'
-            ? 'success'
-            : 'neutral',
-    );
 
     return {
         page,
@@ -318,6 +319,5 @@ export function usePayrollRunPage(props: PayrollRunPageProps) {
         startAdjustment,
         confirm,
         dialog,
-        statusTone,
     };
 }

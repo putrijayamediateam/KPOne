@@ -296,6 +296,19 @@ const rosterTabs = computed<Tab[]>(() => {
         part('free', 'Free times', `${OPEN}free`, post, props.counts?.free),
     ].filter((tab) => holds(tab.any));
 });
+const payrollTabs = computed<Tab[]>(() => {
+    const prepare = ['hr.payroll.prepare.organisation'];
+    const tabs = [
+        part('runs', 'Runs', '/hr/payroll?tab=runs', prepare),
+        part('profiles', 'Pay profiles', '/hr/payroll?tab=profiles', prepare),
+        part('exports', 'Exports', '/hr/payroll?tab=exports', [
+            'hr.payroll.export.organisation',
+        ]),
+    ].filter((tab) => holds(tab.any));
+
+    // A run's files are on the run; the Exports tab is for someone who does not prepare runs.
+    return tabs.length > 1 ? tabs.slice(0, 2) : tabs;
+});
 const locumTabs = computed<Tab[]>(() => {
     const ask = ['hr.open_shifts.request.own'];
 
@@ -494,9 +507,11 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
                 tabs:
                     tab.key === 'roster'
                         ? rosterTabs.value
-                        : tabs.filter(
-                              (t) => t.key === tab.key || t.under === tab.key,
-                          ),
+                        : tab.key === 'payroll'
+                          ? payrollTabs.value
+                          : tabs.filter(
+                                (t) => t.key === tab.key || t.under === tab.key,
+                            ),
             }));
     };
 

@@ -31,6 +31,8 @@ final class PayrollSetupService
 
     public const TABLE_REJECT_REASONS = ['wrong_figures' => 'Wrong figures', 'wrong_category' => 'Wrong category', 'wrong_date' => 'Wrong date', 'other' => 'Other'];
 
+    public const CHANGE_REASONS = ['yearly_increase' => 'Yearly increase', 'promotion' => 'Promotion', 'passed_probation' => 'Passed probation', 'correction' => 'Correction', 'other' => 'Other'];
+
     public const PROFILE_REJECT_REASONS = ['wrong_amount' => 'Wrong amount', 'wrong_person' => 'Wrong person', 'wrong_schemes' => 'Wrong schemes',
         'wrong_date' => 'Wrong date', 'other' => 'Other'];
 
@@ -363,7 +365,7 @@ final class PayrollSetupService
                 // HR-7e: the MTD details are encrypted as one value (health data: the disability flags).
                 'mtd_details_encrypted' => PayProfileMtd::encrypt($values['mtd_category'] === null ? null : ['category' => $values['mtd_category'],
                     'children' => (int) $values['mtd_children'], 'disabled_self' => $values['mtd_disabled_self'], 'disabled_spouse' => $values['mtd_disabled_spouse']]),
-                'effective_from' => $values['effective_from'], 'status' => 'waiting',
+                'effective_from' => $values['effective_from'], 'change_reason' => $values['change_reason'], 'status' => 'waiting',
                 'entered_by_user_id' => $actor->id, 'lock_version' => 1, 'created_at' => $now, 'updated_at' => $now]);
             foreach ($items as $i => $item) {
                 DB::table('hr_pay_profile_items')->insert(['organisation_id' => $actor->organisation_id, 'profile_id' => $id, 'position' => $i + 1,
@@ -372,7 +374,7 @@ final class PayrollSetupService
             }
             $this->support->remember($actor, $key, 'payroll_profile', $hash, $publicId);
             $this->support->audit->record('hr.payroll.profile_entered', $worker, ['profile_id' => $id, 'pay_group_id' => (int) $group->id, 'pay_type' => $values['pay_type'],
-                'effective_from' => $values['effective_from'], 'allowances' => count($items)], $actor, null, $actor->organisation_id);
+                'effective_from' => $values['effective_from'], 'change_reason' => $values['change_reason'], 'allowances' => count($items)], $actor, null, $actor->organisation_id);
 
             return $publicId;
         }, 3);
@@ -461,15 +463,15 @@ final class PayrollSetupService
      */
     public function deciderRefusal(User $actor, int $enteredBy, ?int $workerUserId, string $verb = 'checks'): ?string
     {
-        // Owner, 28 Dec 2026: the HR Manager also checks tables they entered. Pay profiles keep the second person.
-        if ($enteredBy === $actor->id && $verb === 'checks' && $actor->hasRole('hr_manager')) {
+        if ($workerUserId !== null && $workerUserId === $actor->id) {
+            return 'Nobody confirms their own pay profile.';
+        }
+        // Owner, 28 Dec 2026: the HR Manager also checks tables and confirms pay profiles they entered.
+        if ($enteredBy === $actor->id && $actor->hasRole('hr_manager')) {
             return null;
         }
         if ($enteredBy === $actor->id) {
             return "Someone else {$verb} this. You entered it.";
-        }
-        if ($workerUserId !== null && $workerUserId === $actor->id) {
-            return 'Nobody confirms their own pay profile.';
         }
         if ($actor->can(PayrollPermissions::APPROVE)) {
             return null;
@@ -640,7 +642,7 @@ final class PayrollSetupService
      * Every field of a pay profile. One submit names everything to fix.
      *
      * @param  array<string, mixed>  $input
-     * @return array{pay_group_id:string, pay_type:string, rate_sen:int, epf:bool, epf_category:?string, socso:bool, socso_category:?string, eis:bool, mtd:bool, hrd:bool, mtd_category:?int, mtd_children:?int, mtd_disabled_self:bool, mtd_disabled_spouse:bool, effective_from:string, items:list<array{item_type_id:string, amount_sen:int}>}
+     * @return array{pay_group_id:string, pay_type:string, rate_sen:int, epf:bool, epf_category:?string, socso:bool, socso_category:?string, eis:bool, mtd:bool, hrd:bool, mtd_category:?int, mtd_children:?int, mtd_disabled_self:bool, mtd_disabled_spouse:bool, effective_from:string, change_reason:?string, items:list<array{item_type_id:string, amount_sen:int}>}
      */
     public static function profile(array $input): array
     {
@@ -697,6 +699,11 @@ final class PayrollSetupService
         if ($from === null) {
             $errors['effective_from'] = 'Choose the date this profile applies from.';
         }
+        $reason = $input['change_reason'] ?? null;
+        $reason = $reason === '' ? null : $reason;
+        if ($reason !== null && (! is_string($reason) || ! isset(self::CHANGE_REASONS[$reason]))) {
+            $errors['change_reason'] = 'Choose why the pay changes.';
+        }
         $items = [];
         $raw = $input['items'] ?? [];
         if (! is_array($raw) || count($raw) > self::MAX_ITEMS) {
@@ -721,6 +728,6 @@ final class PayrollSetupService
             throw ValidationException::withMessages($errors);
         }
 
-        return ['pay_group_id' => (string) $group, 'pay_type' => (string) $type, 'rate_sen' => $rate, ...$schemes, ...$categories, ...$mtd, 'effective_from' => (string) $from, 'items' => $items];
+        return ['pay_group_id' => (string) $group, 'pay_type' => (string) $type, 'rate_sen' => $rate, ...$schemes, ...$categories, ...$mtd, 'effective_from' => (string) $from, 'change_reason' => $reason === null ? null : (string) $reason, 'items' => $items];
     }
 }
