@@ -15,7 +15,7 @@ test('catalogue editors edit drug groups in a dialog and the list shows them', (
     assert.ok(catalogue.includes('data-field="allergy-groups"'));
     assert.ok(catalogue.includes('data-testid="allergy-groups"'));
     assert.ok(
-        catalogue.includes('KPJaya does not'),
+        /KPJaya\s+does\s+not/.test(catalogue),
         'KPJaya ships no clinical list',
     );
 });

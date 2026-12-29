@@ -1413,6 +1413,9 @@ body:has(#main-content[data-board-dialog])
 .form-panel .grid:not([class*='grid-cols']) {
     grid-template-columns: minmax(0, 1fr);
 }
+.form-panel label.grid {
+    align-content: start;
+}
 .form-panel > * {
     flex-shrink: 0;
 }

@@ -12,12 +12,11 @@ import PrescribingOptionsCard from '@/components/catalogue/PrescribingOptionsCar
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -678,106 +677,109 @@ const confirmToggle = () => {
 
         <Dialog v-model:open="newOpen">
             <DialogContent
-                class="max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-w-2xl sm:p-6"
+                class="confirm-card form-card sm:max-w-2xl"
                 data-testid="new-service-dialog"
                 @open-auto-focus="focusNewName"
             >
-                <DialogHeader>
-                    <DialogTitle>New product or service</DialogTitle>
-                    <DialogDescription
-                        >Medicines get batches after saving. Services have no
-                        stock.</DialogDescription
-                    >
-                </DialogHeader>
-                <form class="grid gap-4" @submit.prevent="submitNew">
-                    <div
-                        class="relative inline-flex w-fit rounded-full bg-muted p-1 text-sm"
-                        role="group"
-                        aria-label="Kind"
-                    >
-                        <SlidingPill />
-                        <Link
-                            href="/medicines?add=1"
-                            class="rounded-full px-4 py-1.5 text-muted-foreground hover:text-foreground"
-                            >Medicine</Link
+                <DialogTitle>New product or service</DialogTitle>
+                <ConfirmHero
+                    label="Catalogue"
+                    value="New service"
+                    detail="Services have no stock"
+                />
+                <form @submit.prevent="submitNew">
+                    <div class="form-panel">
+                        <DialogDescription
+                            >Medicines get batches after saving. Services have
+                            no stock.</DialogDescription
                         >
-                        <span
-                            class="rounded-full bg-background px-4 py-1.5 font-semibold shadow-sm"
-                            aria-current="true"
-                            >Service</span
+                        <div
+                            class="relative inline-flex w-fit items-center rounded-full bg-muted p-1 text-sm"
+                            role="group"
+                            aria-label="Kind"
                         >
-                    </div>
-                    <ul
-                        v-if="newErrors.length"
-                        class="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] text-destructive"
-                        role="alert"
-                    >
-                        <li v-for="message in newErrors" :key="message">
-                            {{ message }}
-                        </li>
-                    </ul>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <label class="grid gap-1 text-xs"
-                            ><span>Name</span
-                            ><Input
-                                id="new-service-name"
-                                v-model="form.display_name"
-                                maxlength="500"
-                                placeholder="e.g. Wound dressing"
-                        /></label>
-                        <label class="grid gap-1 text-xs"
-                            ><span>Code</span
-                            ><Input
-                                v-model="form.code"
-                                maxlength="100"
-                                placeholder="e.g. DRESS-S"
-                        /></label>
-                        <label
-                            v-if="setup.canPublishPrices"
-                            class="grid gap-1 text-xs"
-                            ><span>Self-pay price (RM)</span
-                            ><Input
-                                v-model="form.prices.self_pay_rm"
-                                inputmode="decimal"
-                                placeholder="0.00"
-                        /></label>
-                        <NewItemPrices
-                            v-if="setup.canPublishPrices"
-                            v-model="form.prices"
-                            :panels="setup.panels"
-                            :error="formError('prices.panels')"
-                        />
-                        <div class="grid gap-1 text-xs">
-                            <label for="new-service-category">Category</label>
-                            <OperationalSelect
-                                id="new-service-category"
-                                v-model="form.category"
-                                label="Category"
-                                placeholder="No category"
-                                :options="categoryOptions"
-                            />
+                            <SlidingPill />
+                            <Link
+                                href="/medicines?add=1"
+                                class="inline-flex items-center rounded-full px-4 py-1.5 text-muted-foreground hover:text-foreground"
+                                >Medicine</Link
+                            >
+                            <span
+                                class="inline-flex items-center rounded-full bg-background px-4 py-1.5 font-semibold shadow-sm"
+                                aria-current="true"
+                                >Service</span
+                            >
                         </div>
-                        <label class="grid gap-1 text-xs"
-                            ><span>Charged per</span
-                            ><Input
-                                v-model="form.order_unit"
-                                maxlength="100"
-                                placeholder="e.g. session"
-                        /></label>
+                        <ul
+                            v-if="newErrors.length"
+                            class="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] text-destructive"
+                            role="alert"
+                        >
+                            <li v-for="message in newErrors" :key="message">
+                                {{ message }}
+                            </li>
+                        </ul>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <label class="grid gap-1 text-xs"
+                                ><span>Name</span
+                                ><Input
+                                    id="new-service-name"
+                                    v-model="form.display_name"
+                                    maxlength="500"
+                                    placeholder="e.g. Wound dressing"
+                            /></label>
+                            <label class="grid gap-1 text-xs"
+                                ><span>Code</span
+                                ><Input
+                                    v-model="form.code"
+                                    maxlength="100"
+                                    placeholder="e.g. DRESS-S"
+                            /></label>
+                            <label
+                                v-if="setup.canPublishPrices"
+                                class="grid gap-1 text-xs"
+                                ><span>Self-pay price (RM)</span
+                                ><Input
+                                    v-model="form.prices.self_pay_rm"
+                                    inputmode="decimal"
+                                    placeholder="0.00"
+                            /></label>
+                            <NewItemPrices
+                                v-if="setup.canPublishPrices"
+                                v-model="form.prices"
+                                :panels="setup.panels"
+                                :error="formError('prices.panels')"
+                            />
+                            <div class="grid gap-1 text-xs">
+                                <label for="new-service-category"
+                                    >Category</label
+                                >
+                                <OperationalSelect
+                                    id="new-service-category"
+                                    v-model="form.category"
+                                    label="Category"
+                                    placeholder="No category"
+                                    :options="categoryOptions"
+                                />
+                            </div>
+                            <label class="grid gap-1 text-xs"
+                                ><span>Charged per</span
+                                ><Input
+                                    v-model="form.order_unit"
+                                    maxlength="100"
+                                    placeholder="e.g. session"
+                            /></label>
+                        </div>
                     </div>
-                    <div class="flex justify-end gap-2">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="rounded-full"
                             :disabled="form.processing"
                             @click="newOpen = false"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="rounded-full"
-                            :disabled="form.processing"
+                        <Button type="submit" :disabled="form.processing"
                             >Add to the list</Button
                         >
                     </div>
@@ -807,107 +809,112 @@ const confirmToggle = () => {
         </Dialog>
 
         <Dialog v-model:open="dialogOpen">
-            <DialogContent
-                class="max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-w-6xl sm:p-6"
-            >
-                <DialogHeader>
-                    <DialogTitle>{{
+            <DialogContent class="confirm-card form-card sm:max-w-2xl">
+                <DialogTitle>{{
+                    editing ? 'Edit clinical service' : 'Add clinical service'
+                }}</DialogTitle>
+                <ConfirmHero
+                    :label="editing ? 'Service' : 'Catalogue'"
+                    :value="editing ? editing.displayName : 'New service'"
+                    :detail="
                         editing
-                            ? 'Edit clinical service'
-                            : 'Add clinical service'
-                    }}</DialogTitle>
-                    <DialogDescription>
-                        {{
-                            editing
-                                ? 'Update this Clinical service catalogue entry.'
-                                : 'Complete the sections below on this page. The service details and its default and Panel tariffs are saved together.'
-                        }}
-                    </DialogDescription>
-                    <p
-                        v-if="editLoading"
-                        class="text-sm text-muted-foreground"
-                        role="status"
-                    >
-                        Loading saved Clinical Service details…
-                    </p>
-                    <p
-                        v-if="editLoadError"
-                        class="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-                        role="alert"
-                    >
-                        {{ editLoadError }}
-                    </p>
-                </DialogHeader>
-                <form
-                    class="grid gap-4 rounded-xl bg-muted/30 p-2 sm:p-4"
-                    @submit.prevent="submit"
-                >
-                    <section
-                        class="grid gap-4 rounded-lg border bg-background p-4 shadow-sm sm:p-5"
-                    >
-                        <CatalogueFormSectionHeading
-                            number="01"
-                            title="Service details"
-                            description="Identify and classify the clinical service that staff can select when creating an order."
-                        />
-                        <div class="grid gap-3 md:grid-cols-2">
-                            <label class="grid gap-1 text-xs">
-                                <span>Catalogue code</span>
-                                <Input
-                                    v-model="form.code"
-                                    autocomplete="off"
-                                    maxlength="64"
-                                />
-                                <InputError :message="form.errors.code" />
-                            </label>
-                            <label class="grid gap-1 text-xs">
-                                <span>Display name</span>
-                                <Input
-                                    v-model="form.display_name"
-                                    autocomplete="off"
-                                    maxlength="500"
-                                />
-                                <InputError
-                                    :message="form.errors.display_name"
-                                />
-                            </label>
-                            <div class="grid gap-1 text-xs">
-                                <span id="service-category-label"
-                                    >Category (optional)</span
-                                >
-                                <OperationalSelect
-                                    id="service-category"
-                                    v-model="form.category"
-                                    label="Category (optional)"
-                                    labelledby="service-category-label"
-                                    describedby="service-category-help service-category-error"
-                                    placeholder="No category"
-                                    :invalid="!!form.errors.category"
-                                    :options="categoryOptions"
-                                />
-                                <p
-                                    id="service-category-help"
-                                    class="text-xs text-muted-foreground"
-                                >
-                                    Use the clinic's invoice category for this
-                                    service.
-                                </p>
-                                <InputError
-                                    id="service-category-error"
-                                    :message="form.errors.category"
+                            ? [
+                                  editing.code,
+                                  editing.selfPayAmountRm &&
+                                      `RM ${editing.selfPayAmountRm}`,
+                              ]
+                                  .filter(Boolean)
+                                  .join(' · ')
+                            : 'Services have no stock'
+                    "
+                />
+                <form @submit.prevent="submit">
+                    <div class="form-panel">
+                        <DialogDescription>
+                            {{
+                                editing
+                                    ? 'Update this Clinical service catalogue entry.'
+                                    : 'Complete the sections below on this page. The service details and its default and Panel tariffs are saved together.'
+                            }}
+                        </DialogDescription>
+                        <p
+                            v-if="editLoading"
+                            class="text-sm text-muted-foreground"
+                            role="status"
+                        >
+                            Loading saved Clinical Service details…
+                        </p>
+                        <p
+                            v-if="editLoadError"
+                            class="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+                            role="alert"
+                        >
+                            {{ editLoadError }}
+                        </p>
+
+                        <section class="grid gap-4">
+                            <CatalogueFormSectionHeading
+                                number="01"
+                                title="Service details"
+                                description="Identify and classify the clinical service that staff can select when creating an order."
+                            />
+                            <div class="grid gap-3 md:grid-cols-2">
+                                <label class="grid gap-1 text-xs">
+                                    <span>Catalogue code</span>
+                                    <Input
+                                        v-model="form.code"
+                                        autocomplete="off"
+                                        maxlength="64"
+                                    />
+                                    <InputError :message="form.errors.code" />
+                                </label>
+                                <label class="grid gap-1 text-xs">
+                                    <span>Display name</span>
+                                    <Input
+                                        v-model="form.display_name"
+                                        autocomplete="off"
+                                        maxlength="500"
+                                    />
+                                    <InputError
+                                        :message="form.errors.display_name"
+                                    />
+                                </label>
+                                <div class="grid gap-1 text-xs">
+                                    <span id="service-category-label"
+                                        >Category (optional)</span
+                                    >
+                                    <OperationalSelect
+                                        id="service-category"
+                                        v-model="form.category"
+                                        label="Category (optional)"
+                                        labelledby="service-category-label"
+                                        describedby="service-category-help service-category-error"
+                                        placeholder="No category"
+                                        :invalid="!!form.errors.category"
+                                        :options="categoryOptions"
+                                    />
+                                    <p
+                                        id="service-category-help"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        Use the clinic's invoice category for
+                                        this service.
+                                    </p>
+                                    <InputError
+                                        id="service-category-error"
+                                        :message="form.errors.category"
+                                    />
+                                </div>
+                                <CatalogueOptionPicker
+                                    v-model="form.order_unit"
+                                    type="service_unit"
+                                    label="Order unit"
+                                    :error="form.errors.order_unit"
                                 />
                             </div>
-                            <CatalogueOptionPicker
-                                v-model="form.order_unit"
-                                type="service_unit"
-                                label="Order unit"
-                                :error="form.errors.order_unit"
-                            />
-                        </div>
-                    </section>
-                    <DialogFooter
-                        class="sticky bottom-0 z-10 mt-1 border-t bg-background/95 py-3 backdrop-blur"
-                    >
+                        </section>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
@@ -932,7 +939,7 @@ const confirmToggle = () => {
                                       : 'Add clinical service'
                             }}
                         </Button>
-                    </DialogFooter>
+                    </div>
                 </form>
             </DialogContent>
         </Dialog>
