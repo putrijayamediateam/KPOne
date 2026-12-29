@@ -120,6 +120,22 @@ final class SkuEditTest extends VisitTestCase
         $this->assertSame('SYN-panel_officer', $sku->refresh()->barcode);
     }
 
+    public function test_product_and_service_shows_edit_sku_only_to_the_four_editing_roles(): void
+    {
+        foreach (['director', 'administrator', 'finance_officer', 'panel_officer'] as $role) {
+            $actor = $this->actor($role);
+            $this->selectBranch($actor);
+            $this->actingAs($actor)->get(route('medicines.index'))->assertOk()->assertInertia(fn ($page) => $page
+                ->where('setup.canViewSkus', true)->where('setup.canEditSkus', true));
+        }
+        // An item manager without the SKU permission sees the list button only.
+        $actor = $this->actor('ca_supervisor');
+        $actor->givePermissionTo('medicines.manage.organisation');
+        $this->selectBranch($actor);
+        $this->actingAs($actor)->get(route('medicines.index'))->assertOk()->assertInertia(fn ($page) => $page
+            ->where('setup.canViewSkus', true)->where('setup.canEditSkus', false));
+    }
+
     public function test_an_item_and_its_sku_are_deactivated_and_reactivated_in_one_save(): void
     {
         [$sku, $item, $actor] = $this->freshSku();

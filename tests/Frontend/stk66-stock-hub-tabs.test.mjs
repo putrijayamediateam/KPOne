@@ -38,13 +38,19 @@ test('the Stock tab lists its pages in order', () => {
     );
 });
 
-// Owner, 21 Dec 2026 (card A): the Masterlist is no tab; Edit SKU on a medicine's SKU card opens it.
-test('the Masterlist opens from the medicine SKU card, not from a tab', () => {
+// Owner pick B, 28 Dec 2026: the SKU list is no tab; All SKUs and Edit SKU on Product & service open it as a pop-up.
+test('the SKU list opens from Product & service, not from a tab', () => {
     assert.doesNotMatch(hubs, /\/inventory\/skus/);
+    const medicines = read('resources/js/pages/Medicine/Index.vue');
     assert.match(
-        read('resources/js/pages/Medicine/Index.vue'),
-        /:href="`\/inventory\/skus\?q=\$\{encodeURIComponent\(selected\.stock\.skuCode\)\}`"/,
+        medicines,
+        /v-if="setup\.canViewSkus"[\s\S]{0,500}data-testid="medicine-all-skus"/,
     );
+    assert.match(
+        medicines,
+        /v-if="setup\.canEditSkus"[\s\S]{0,500}data-testid="medicine-sku-edit"/,
+    );
+    assert.match(medicines, /<AllSkusDialog/);
 });
 
 test('main tabs are underlined in blue, the pages are a second row of pills, and there is no More menu', () => {
