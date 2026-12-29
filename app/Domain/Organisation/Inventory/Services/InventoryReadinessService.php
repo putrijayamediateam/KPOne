@@ -122,7 +122,7 @@ final class InventoryReadinessService
             'sharedBarcodes' => app(InventoryCodeLookupService::class)->sharedCodes($actor->organisation_id),
             'canFixBarcodes' => $actor->can(InventoryReferenceAdministrationService::EDIT_SKU),
             // STK-35: the opening import is for CA Supervisors, as recording an opening is.
-            'canImportOpening' => $actor->can(OpeningImportService::PERMISSION) && $actor->hasAnyRole(OpeningImportService::ROLES),
+            'canImportOpening' => OpeningImportService::visible($actor),
             // STK-52: SKUs whose pack conversion change waits for a check (the line links to the SKU edit screen).
             'packConversionsWaiting' => ($waitingConversions = DB::table('inventory_pack_conversions as c')->join('inventory_skus as s', 's.id', '=', 'c.inventory_sku_id')
                 ->where('c.organisation_id', $actor->organisation_id)

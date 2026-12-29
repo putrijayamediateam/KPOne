@@ -144,7 +144,11 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         key: 'costs',
                         label: 'Costs to fill in',
                         href: '/inventory/hand-costs',
-                        anyOf: ['inventory.cost.view.organisation'],
+                        // Seeing a cost is not enough: the page is for those who enter or check one.
+                        anyOf: [
+                            'inventory.cost.enter.organisation',
+                            'inventory.cost.check.organisation',
+                        ],
                         legacy: ['purchasing.costs'],
                     },
                 ],
