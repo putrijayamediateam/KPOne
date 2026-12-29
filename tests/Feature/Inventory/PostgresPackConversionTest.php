@@ -42,7 +42,7 @@ class PostgresPackConversionTest extends TestCase
 
     public function test_two_proposals_at_once_record_one_waiting_version(): void
     {
-        $this->race(fn (array $people, InventorySku $sku): array => [['propose', $people['director'], $sku->public_id, 60], ['propose', $people['ca_supervisor'], $sku->public_id, 50]],
+        $this->race(fn (array $people, InventorySku $sku): array => [['propose', $people['director'], $sku->public_id, 60], ['propose', $people['administrator'], $sku->public_id, 50]],
             function (array $outputs): void {
                 $this->assertCount(1, array_filter($outputs, fn (string $o): bool => str_contains($o, 'RECORDED')));
                 $this->assertCount(1, array_filter($outputs, fn (string $o): bool => str_contains($o, 'REFUSED')));

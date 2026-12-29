@@ -25,6 +25,9 @@ class InventoryReferenceAdministrationService
 {
     public const PERMISSION = 'inventory.references.manage.organisation';
 
+    /** Owner, 28 Dec 2026: only the Director, Administrator, Finance Officer and Panel Officer change an existing Item or SKU. */
+    public const EDIT_SKU = 'inventory.skus.edit.organisation';
+
     private const SKU_IDENTITY_FIELDS = [
         'sku_code', 'pack_size', 'purchase_unit', 'stock_unit', 'dispensing_unit',
         'unit_conversion', 'batch_tracking_required', 'expiry_tracking_required',
@@ -360,7 +363,7 @@ class InventoryReferenceAdministrationService
      */
     private function updateReference(User $actor, Model $reference, array $attributes, callable $evaluate, string $event): Model
     {
-        $this->authorize($actor);
+        $this->authorize($actor, $reference);
 
         return DB::transaction(function () use ($actor, $reference, $attributes, $evaluate, $event): Model {
             $this->lockOrganisation($actor);
@@ -385,7 +388,7 @@ class InventoryReferenceAdministrationService
      */
     private function setActive(User $actor, Model $reference, bool $active, string $event, ?callable $before = null, mixed $expectedVersion = null): Model
     {
-        $this->authorize($actor);
+        $this->authorize($actor, $reference);
 
         return DB::transaction(function () use ($actor, $reference, $active, $event, $before, $expectedVersion): Model {
             $this->lockOrganisation($actor);
@@ -434,9 +437,9 @@ class InventoryReferenceAdministrationService
         return $model;
     }
 
-    private function authorize(User $actor): void
+    private function authorize(User $actor, ?Model $changed = null): void
     {
-        Gate::forUser($actor)->authorize(self::PERMISSION);
+        Gate::forUser($actor)->authorize($changed instanceof InventoryItem || $changed instanceof InventorySku ? self::EDIT_SKU : self::PERMISSION);
         if (! $actor->is_active || ! $actor->organisation_id) {
             throw new AuthorizationException('You may not manage Inventory references.');
         }

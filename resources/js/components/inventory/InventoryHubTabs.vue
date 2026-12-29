@@ -165,7 +165,7 @@ const groupCount = (key: string): number =>
         <nav
             v-if="mainTabs.length > 0"
             :aria-label="inventoryAreaLabel(place.area)"
-            class="flex max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto overflow-y-hidden border-b border-border"
+            class="relative flex max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto overflow-y-hidden border-b border-border"
             data-testid="inventory-main-tabs"
         >
             <Link
@@ -219,7 +219,7 @@ const groupCount = (key: string): number =>
         <nav
             v-if="isReports && activeGroup?.key === 'reports'"
             aria-label="Report groups"
-            class="flex max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-5 overflow-x-auto border-b border-border"
+            class="relative flex max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-5 overflow-x-auto border-b border-border"
             data-testid="inventory-report-sections"
         >
             <Link

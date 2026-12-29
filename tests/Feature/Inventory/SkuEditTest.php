@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Inventory;
 
+use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Organisation\Inventory\Models\InventoryItem;
 use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
 use App\Domain\Organisation\Inventory\Services\SkuEditService;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -44,19 +46,37 @@ final class SkuEditTest extends VisitTestCase
     public function test_a_save_changes_names_barcode_and_storage_with_versions(): void
     {
         [$sku, $item, $actor] = $this->freshSku();
-        $supervisor = $actor('ca_supervisor');
+        $editor = $actor('finance_officer');
         $input = $this->input($sku, $item, ['generic_name' => 'Synthetic renamed item', 'barcode' => '9555000000017', 'storage_type' => 'refrigerated',
             'minimum_temperature' => '2', 'maximum_temperature' => '8', 'cold_chain_required' => true]);
-        $this->actingAs($supervisor)->put(route('inventory.skus.update', $sku->public_id), $input)->assertRedirect(route('inventory.skus'))->assertSessionHasNoErrors();
+        $this->actingAs($editor)->put(route('inventory.skus.update', $sku->public_id), $input)->assertRedirect(route('inventory.skus'))->assertSessionHasNoErrors();
         $sku->refresh();
         $this->assertSame(['Synthetic renamed item', '9555000000017', 'refrigerated', true, 2, 2],
             [$item->refresh()->generic_name, $sku->barcode, $sku->storage_type, $sku->cold_chain_required, $sku->lock_version, $item->lock_version]);
 
         // The same save again (a retry) is already saved and passes; a different edit from the old version is refused.
-        $this->actingAs($supervisor)->put(route('inventory.skus.update', $sku->public_id), $input)->assertSessionHasNoErrors();
-        $this->actingAs($supervisor)->put(route('inventory.skus.update', $sku->public_id), [...$input, 'barcode' => '9555000000024'])
+        $this->actingAs($editor)->put(route('inventory.skus.update', $sku->public_id), $input)->assertSessionHasNoErrors();
+        $this->actingAs($editor)->put(route('inventory.skus.update', $sku->public_id), [...$input, 'barcode' => '9555000000024'])
             ->assertSessionHasErrors(['expected_lock_version' => 'This SKU changed. Reload and try again.']);
         $this->assertSame('9555000000017', $sku->refresh()->barcode);
+    }
+
+    /** Owner pick B, 28 Dec 2026: the All SKUs pop-up reads the list as JSON and stays on Product & service after a save. */
+    public function test_the_all_skus_pop_up_reads_json_with_counts_and_a_save_stays_on_its_page(): void
+    {
+        [$sku, $item, $actor] = $this->freshSku();
+        $editor = $actor('finance_officer');
+        $before = $this->actingAs($editor)->getJson(route('inventory.skus', ['q' => 'SYN-EDIT-SKU', 'status' => 'no_barcode']))
+            ->assertOk()->assertJsonPath('rows.0.skuCode', 'SYN-EDIT-SKU')->assertJsonPath('canManage', true)->json('counts');
+        $this->assertSame($before['all'], $before['active'] + $before['inactive']);
+
+        $this->from('/medicines?q=syn')->put(route('inventory.skus.update', $sku->public_id), $this->input($sku, $item, ['barcode' => '9555000000017', 'from' => 'product']))
+            ->assertRedirect('/medicines?q=syn')->assertSessionHasNoErrors();
+        $this->getJson(route('inventory.skus', ['q' => 'SYN-EDIT-SKU', 'status' => 'no_barcode']))->assertOk()
+            ->assertJsonCount(0, 'rows')->assertJsonPath('counts.no_barcode', $before['no_barcode'] - 1);
+
+        $this->actingAs($actor('ca'))->getJson(route('inventory.skus'))->assertOk()->assertJsonPath('canManage', false);
+        $this->actingAs($actor('hr_manager'))->getJson(route('inventory.skus'))->assertForbidden();
     }
 
     public function test_units_lock_once_evidence_exists_and_only_reference_managers_save(): void
@@ -77,6 +97,29 @@ final class SkuEditTest extends VisitTestCase
         $this->assertSame([false, true], [$page['canManage'], $page['rows'][0]['unitsLocked']]);
     }
 
+    /** Owner, 28 Dec 2026: only the Director, Panel Officer, Administrator and Finance Officer edit a SKU. */
+    public function test_only_the_four_approved_roles_edit_a_sku(): void
+    {
+        [$sku, $item, $actor] = $this->freshSku();
+        $approved = ['administrator', 'director', 'finance_officer', 'panel_officer'];
+        $this->assertSame($approved, collect(PermissionCatalogue::roles())->filter(fn (array $held): bool => in_array(InventoryReferenceAdministrationService::EDIT_SKU, $held, true))->keys()->sort()->values()->all());
+        foreach ($approved as $role) {
+            $user = $actor($role);
+            $this->actingAs($user)->getJson(route('inventory.skus', ['q' => 'SYN-EDIT']))->assertOk()->assertJsonPath('canManage', true);
+            $this->actingAs($user)->put(route('inventory.skus.update', $sku->public_id), $this->input($sku->refresh(), $item->refresh(), ['barcode' => 'SYN-'.$role]))->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertSame('SYN-'.$role, $sku->refresh()->barcode);
+        }
+        foreach (['ca_supervisor', 'store_admin', 'ca', 'branch_manager'] as $role) {
+            $user = $actor($role);
+            $this->actingAs($user)->getJson(route('inventory.skus', ['q' => 'SYN-EDIT']))->assertOk()->assertJsonPath('canManage', false);
+            $this->actingAs($user)->put(route('inventory.skus.update', $sku->public_id), $this->input($sku, $item))->assertForbidden();
+            $this->actingAs($user)->post(route('inventory.readiness.barcode', $sku->public_id), ['barcode' => 'SYN-NO'])->assertForbidden();
+            $this->actingAs($user)->post(route('inventory.skus.pack-conversions.store', $sku->public_id), [])->assertForbidden();
+            $this->assertThrows(fn () => app(InventoryReferenceAdministrationService::class)->updateSku($user, $sku, ['barcode' => 'SYN-NO']), AuthorizationException::class);
+        }
+        $this->assertSame('SYN-panel_officer', $sku->refresh()->barcode);
+    }
+
     public function test_an_item_and_its_sku_are_deactivated_and_reactivated_in_one_save(): void
     {
         [$sku, $item, $actor] = $this->freshSku();
@@ -95,13 +138,13 @@ final class SkuEditTest extends VisitTestCase
         $stale = $this->input($sku, $item);
         // B deactivates the SKU; A then saves the old, unchanged form with "SKU active" still ticked.
         $service->save($actor('director'), $sku->public_id, $this->input($sku, $item, ['sku_active' => false]));
-        $this->assertThrows(fn () => $service->save($actor('ca_supervisor'), $sku->public_id, $stale), ValidationException::class);
+        $this->assertThrows(fn () => $service->save($actor('finance_officer'), $sku->public_id, $stale), ValidationException::class);
         $this->assertFalse($sku->refresh()->is_active);
 
         // Likewise an old screen with "Item active" unticked cannot deactivate an item someone has since renamed.
         $service->save($actor('director'), $sku->public_id, $this->input($sku->refresh(), $item->refresh(), ['sku_active' => false, 'generic_name' => 'Synthetic renamed']));
         $old = $this->input($sku->refresh(), $item, ['sku_active' => false, 'item_active' => false, 'generic_name' => 'Synthetic renamed']);
-        $this->assertThrows(fn () => $service->save($actor('ca_supervisor'), $sku->public_id, $old), ValidationException::class);
+        $this->assertThrows(fn () => $service->save($actor('finance_officer'), $sku->public_id, $old), ValidationException::class);
         $this->assertTrue($item->refresh()->is_active);
     }
 

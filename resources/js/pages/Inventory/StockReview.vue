@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { Info, Search } from '@lucide/vue';
+import { Search } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import DifferenceRowMenu from '@/components/inventory/DifferenceRowMenu.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
+import InventoryPills from '@/components/inventory/InventoryPills.vue';
+import InventoryTiles from '@/components/inventory/InventoryTiles.vue';
 import ReportDifferenceSheet from '@/components/inventory/ReportDifferenceSheet.vue';
 import type {
     DifferenceState,
     DifferenceTarget,
 } from '@/components/inventory/ReportDifferenceSheet.vue';
+import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
@@ -18,11 +21,23 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
-import { StatusBadge } from '@/components/ui/status';
-import { OperationalTabs } from '@/components/ui/tabs';
+import { CompactPagination } from '@/components/ui/pagination';
+import { openRow } from '@/composables/useRowLink';
+import {
+    card,
+    chip,
+    choice,
+    choiceOff,
+    choiceOn,
+    dialog as dialogBox,
+    fieldLabel,
+    row as rowLook,
+    rowButton,
+    rowClick,
+    searchBox,
+} from '@/lib/inventory-table';
+import { quantityWithUnit } from '@/lib/inventory-words';
 import { formatDate } from '@/lib/presentation';
 import { trimQuantity } from '@/lib/supplier-terms';
 type Review = {
@@ -129,7 +144,7 @@ const outcomes: Record<string, string> = {
     monitoring: 'Monitoring',
     disposal_requested_external: 'Disposal asked for outside KPJaya',
 };
-// Page 46 (owner pick C, 8 Dec 2026; tabs, pick B 9 Dec): the four tabs choose which list shows; the choice travels in the URL.
+// Owner, 28 Dec 2026: the Stock list look. The pills choose which list shows; the choice travels in the URL.
 type View = Kind | 'at_risk';
 const views: View[] = [...kinds, 'at_risk'];
 const page = usePage();
@@ -153,22 +168,40 @@ const viewTabs = computed(() =>
             v === 'at_risk' ? props.atRisk.total : props.review.lists[v].total,
     })),
 );
-const chooseView = (value: string) => {
-    view.value = value as View;
-};
-const aboutOpen = ref(false);
-// Page 46 (owner pick B): how the At risk values are worked out opens on request.
+const tiles = computed(() => [
+    {
+        label: 'Low stock, at or under reorder level',
+        value: props.review.lists.low_stock.total,
+        tone: props.review.lists.low_stock.total
+            ? ('red' as const)
+            : ('green' as const),
+    },
+    {
+        label: "Expiring soon, within each item's alert days",
+        value: props.review.lists.expiring.total,
+        tone: props.review.lists.expiring.total
+            ? ('amber' as const)
+            : ('green' as const),
+    },
+    {
+        label: 'Expired, still on hand',
+        value: props.review.lists.expired.total,
+        tone: props.review.lists.expired.total
+            ? ('red' as const)
+            : ('green' as const),
+    },
+    {
+        label: 'Usable, expires within 6 months',
+        value: props.atRisk.total,
+        tone: props.atRisk.total ? ('amber' as const) : ('green' as const),
+    },
+]);
+// How the At risk values are worked out opens on request.
 const costOpen = ref(false);
-// Mid-sentence outcome: only the first letter drops, so KPJaya keeps its capitals.
-const firstLower = (text: string) =>
-    text.charAt(0).toLowerCase() + text.slice(1);
-const quantity = (value: string, unit: string) =>
-    `${trimQuantity(value)} ${unit}`;
 const q = ref(props.review.q);
 const selected = ref<Row | null>(null);
 const kind = ref<Kind>('low_stock');
 const dialog = ref(false);
-const history = ref<Row | null>(null);
 const form = useForm({
     expected_branch_id: props.review.branchId,
     lock_version: 0,
@@ -245,6 +278,13 @@ const valueLabel = (row: AtRiskRow) =>
               .filter(Boolean)
               .join('; ')
         : legend.none;
+// Report a difference sits in the row's pop-up; Low stock rows never have it.
+const canReportRow = (k: Kind, row: Row) =>
+    props.differences?.canReport && k !== 'low_stock' && row.difference;
+function reportFrom(row: Row, trigger: EventTarget | null): void {
+    dialog.value = false;
+    openReport(row, trigger as HTMLElement | null);
+}
 // Under 30 days is "Soon"; 0 or less is "Expired". A dot and a word, never colour alone.
 const urgency = (row: AtRiskRow) =>
     row.daysLeft <= 0 ? 'Expired' : row.daysLeft < 30 ? 'Soon' : null;
@@ -253,7 +293,6 @@ watch(
     () => {
         dialog.value = false;
         selected.value = null;
-        history.value = null;
         q.value = '';
         form.reset();
         form.clearErrors();
@@ -262,448 +301,402 @@ watch(
 </script>
 
 <template>
-    <Head title="Stock review" />
+    <Head title="Low stock and expiry" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <!-- Page 46 (owner pick C, 8 Dec 2026; slim tabs and one line a row, pick B 9 Dec): a tab of the Stock hub. -->
-        <PageHeader
-            title="Inventory"
-            hide-branch
-            :description="`${review.branchName} · Today, ${formatDate(review.today)}`"
-        >
-        </PageHeader>
+        <PageHeader title="Inventory" hide-branch />
         <InventoryHubTabs hub="stock" current="review" />
+        <InventoryTiles :tiles="tiles" />
 
-        <section
-            class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-2.5 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
-            aria-label="Stock review lists"
-            data-testid="stock-review-hero"
-        >
-            <OperationalTabs
-                :model-value="view"
-                :tabs="viewTabs"
-                label="Stock review lists"
-                variant="pill"
-                wrap
-                data-testid="stock-review-tabs"
-                @update:model-value="chooseView"
-            />
-        </section>
-
-        <form
-            class="flex flex-col gap-2 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-            role="search"
-            @submit.prevent="search()"
-        >
-            <div class="flex flex-wrap items-center gap-2">
-                <!-- Page 46 (owner pick B): a search runs on Enter, as on Stock health. -->
-                <div class="relative min-w-[14rem] flex-1">
+        <section :class="card" aria-label="Low stock and expiry">
+            <div class="flex flex-wrap items-center gap-2.5 px-2">
+                <form
+                    class="relative w-full max-w-[320px] lg:max-w-[250px]"
+                    role="search"
+                    @submit.prevent="search()"
+                >
                     <label for="stock-review-search" class="sr-only"
                         >Search SKU, medicine, batch or location</label
                     >
                     <Search
-                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                        class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                         aria-hidden="true"
                     />
-                    <Input
+                    <input
                         id="stock-review-search"
                         v-model="q"
                         type="search"
                         maxlength="100"
-                        placeholder="Search SKU, medicine, batch or location"
-                        class="h-11 rounded-full pl-10 lg:h-9"
+                        placeholder="Search name, code or batch"
+                        :class="searchBox"
+                        @search="search()"
                     />
-                </div>
-                <button type="submit" class="sr-only">Search</button>
-                <button
-                    type="button"
-                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                    :aria-expanded="aboutOpen"
-                    aria-controls="stock-review-about"
-                    @click="aboutOpen = !aboutOpen"
-                >
-                    <Info class="size-4" aria-hidden="true" />
-                    {{ aboutOpen ? 'Hide' : 'About this page' }}
-                </button>
+                </form>
+                <InventoryPills
+                    v-model="view"
+                    :pills="viewTabs"
+                    label="Stock review lists"
+                    data-testid="stock-review-tabs"
+                />
             </div>
-            <div
-                v-show="aboutOpen"
-                id="stock-review-about"
-                class="grid gap-1.5 rounded-xl bg-muted/60 px-4 py-3 text-[12.5px] text-muted-foreground"
-            >
-                <p>
-                    Review evidence only. Acknowledgements do not change stock,
-                    send messages, place orders or hide unresolved conditions.
-                    Thresholds are per SKU and location. Held stock is shown
-                    separately and is never eligible stock.
-                </p>
-                <p>
-                    <strong class="text-foreground">Low stock</strong> is
-                    eligible stock at or under the reorder level set for the SKU
-                    and location.
-                </p>
-                <p>
-                    <strong class="text-foreground">Expiring soon</strong> is
-                    eligible positive stock expiring after today, within each
-                    item's alert days ({{ review.windowDays }} days unless set
-                    on the item), inclusive.
-                </p>
-                <p>
-                    <strong class="text-foreground">At risk in 6 months</strong>
-                    is usable stock expiring within {{ atRisk.days }} days of
-                    today. It is read only: there is nothing to acknowledge
-                    there.
-                </p>
-            </div>
-        </form>
 
-        <section
-            v-for="k in kinds"
-            v-show="view === k"
-            :key="k"
-            class="flex min-w-0 flex-col gap-1 rounded-2xl bg-card px-3.5 pt-3 pb-2.5 shadow-card dark:ring-1 dark:ring-white/5"
-            :data-testid="`stock-review-${k}`"
-            :aria-label="headings[k]"
-        >
-            <p
-                v-if="k === 'expired'"
-                class="mx-1.5 text-[12.5px] font-medium text-muted-foreground"
+            <div
+                v-for="k in kinds"
+                v-show="view === k"
+                :key="k"
+                :data-testid="`stock-review-${k}`"
             >
-                Always listed while stock remains, including held or unavailable
-                stock. Record any disposal through Stock count and Write-off; an
-                acknowledgement does not prove disposal.
-            </p>
-            <p
-                v-if="!review.lists[k].rows.length"
-                class="mx-2.5 my-2 text-sm text-muted-foreground"
-            >
-                Nothing to review here.
-            </p>
-            <ul v-else :aria-label="headings[k]" class="text-sm">
-                <li
-                    v-for="row in review.lists[k].rows"
-                    :key="row.item_id"
-                    class="flex flex-col gap-2 border-b border-border/60 px-2.5 py-2.5 last:border-0 lg:flex-row lg:items-center lg:justify-between lg:gap-4"
+                <p
+                    v-if="k === 'expired' && review.lists[k].rows.length"
+                    class="px-2 pt-3 text-[13px] text-muted-foreground"
                 >
-                    <div class="min-w-0">
-                        <div class="flex min-w-0 items-center gap-2">
-                            <p
-                                class="min-w-0 truncate max-lg:whitespace-normal"
-                                :title="`${row.sku_code} · ${row.item}`"
+                    Record any disposal through Stock count and Write-off. An
+                    acknowledgement does not prove disposal.
+                </p>
+                <p
+                    v-if="!review.lists[k].rows.length"
+                    class="px-2 py-6 text-[13px] text-muted-foreground"
+                >
+                    {{
+                        review.q
+                            ? 'No matches. Try another name or code.'
+                            : 'Nothing to review here.'
+                    }}
+                </p>
+                <table
+                    v-else
+                    class="mt-1.5 w-full text-[13px] max-lg:block"
+                    :aria-label="headings[k]"
+                >
+                    <thead class="max-lg:sr-only">
+                        <tr class="text-left text-muted-foreground">
+                            <th class="px-2 py-2 font-medium">Product</th>
+                            <th class="px-2 py-2 font-medium">Location</th>
+                            <th class="px-2 py-2 text-right font-medium">
+                                On hand
+                            </th>
+                            <th
+                                v-if="k === 'low_stock'"
+                                class="px-2 py-2 text-right font-medium"
                             >
-                                <span class="font-medium">{{ row.item }}</span>
-                                <span
-                                    class="ml-1.5 text-xs text-muted-foreground"
-                                    >{{ row.sku_code }}</span
-                                >
-                            </p>
-                            <StatusBadge
-                                v-if="row.difference?.openCount"
-                                class="shrink-0"
-                                status="count_open"
-                                label="Count open"
-                                tone="neutral"
-                                dot
-                            />
-                            <span
-                                v-if="row.latest?.overdue"
-                                class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-destructive"
-                                ><span
-                                    class="size-1.5 rounded-full bg-current"
-                                    aria-hidden="true"
-                                ></span
-                                >Review overdue</span
-                            >
-                        </div>
-                        <p
-                            class="text-[13px] text-muted-foreground tabular-nums"
+                                Reorder at
+                            </th>
+                            <th v-else class="px-2 py-2 font-medium">Expiry</th>
+                            <th class="px-2 py-2 font-medium">
+                                Last acknowledged
+                            </th>
+                            <th class="px-2 py-2">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody class="max-lg:block">
+                        <tr
+                            v-for="row in review.lists[k].rows"
+                            :key="row.item_id"
+                            :class="[rowLook, rowClick]"
                             data-testid="stock-review-line"
+                            @click="openRow($event, () => show(k, row))"
                         >
-                            {{ row.location
-                            }}<template v-if="row.batch">
-                                · batch {{ row.batch }}</template
+                            <td class="min-w-0 max-lg:w-full">
+                                <span class="block font-semibold">{{
+                                    row.item
+                                }}</span>
+                                <span
+                                    class="block text-xs text-muted-foreground"
+                                    >{{ row.sku_code
+                                    }}<template v-if="row.batch">
+                                        · batch {{ row.batch }}</template
+                                    ></span
+                                >
+                            </td>
+                            <td>{{ row.location }}</td>
+                            <td
+                                class="font-semibold whitespace-nowrap tabular-nums lg:text-right"
                             >
-                            · {{ quantity(row.quantity, row.stock_unit) }}
-                            <template v-if="k === 'low_stock'"
-                                >· reorder at
-                                {{
+                                <span
+                                    v-if="Number(row.quantity) === 0"
+                                    :class="chip.red"
+                                    >No stock</span
+                                ><template v-else>{{
+                                    quantityWithUnit(
+                                        row.quantity,
+                                        row.stock_unit,
+                                    )
+                                }}</template
+                                ><span
+                                    v-if="Number(row.held) > 0"
+                                    class="block text-xs font-normal text-muted-foreground"
+                                    >{{ trimQuantity(row.held) }} on hold</span
+                                >
+                            </td>
+                            <td
+                                v-if="k === 'low_stock'"
+                                class="tabular-nums lg:text-right"
+                            >
+                                <span class="text-muted-foreground lg:hidden"
+                                    >Reorder at </span
+                                >{{
                                     row.reorder_level
                                         ? trimQuantity(row.reorder_level)
                                         : '—'
-                                }}</template
-                            ><template v-else-if="row.expiry"
-                                >·
+                                }}
+                            </td>
+                            <td v-else>
                                 <span
+                                    v-if="row.expiry"
                                     :class="
-                                        k === 'expired'
-                                            ? 'font-medium text-destructive'
-                                            : 'font-medium text-warning'
+                                        k === 'expired' ? chip.red : chip.amber
                                     "
-                                    >{{
-                                        k === 'expired' ? 'expired' : 'expires'
-                                    }}
-                                    {{ formatDate(row.expiry) }}</span
-                                ></template
-                            ><template v-if="Number(row.held) > 0">
-                                · {{ trimQuantity(row.held) }} held</template
-                            >
-                            ·
-                            <span
-                                v-if="row.latest"
-                                :title="`${outcomes[row.latest.outcome]} · ${row.latest.reviewer} · ${row.latest.when}`"
-                                >{{ firstLower(outcomes[row.latest.outcome])
-                                }}<template v-if="row.latest.reviewBy">
-                                    · follow up by
+                                    >{{ formatDate(row.expiry) }}</span
+                                >
+                                <span
+                                    v-if="row.difference?.openCount"
+                                    class="ml-1"
+                                    :class="chip.grey"
+                                    >Count open</span
+                                >
+                            </td>
+                            <td>
+                                <template v-if="row.latest"
+                                    ><span
+                                        :title="`${row.latest.reviewer} · ${row.latest.when}`"
+                                        >{{
+                                            outcomes[row.latest.outcome]
+                                        }}</span
+                                    ><span
+                                        v-if="row.latest.overdue"
+                                        class="ml-1.5"
+                                        :class="chip.red"
+                                        >Review overdue</span
+                                    ><span
+                                        v-if="row.latest.reviewBy"
+                                        class="block text-xs text-muted-foreground"
+                                        >follow up by
+                                        {{
+                                            formatDate(row.latest.reviewBy)
+                                        }}</span
+                                    ></template
+                                ><span v-else :class="chip.amber">Not yet</span>
+                            </td>
+                            <td class="text-right max-lg:ml-auto">
+                                <button
+                                    type="button"
+                                    :class="rowButton"
+                                    :aria-label="`${review.canManage ? 'Acknowledge' : 'View'} ${row.sku_code} at ${row.location}`"
+                                    @click="show(k, row)"
+                                >
                                     {{
-                                        formatDate(row.latest.reviewBy)
-                                    }}</template
-                                ></span
-                            ><span v-else>not yet acknowledged</span>
-                        </p>
-                    </div>
-                    <div class="flex shrink-0 items-center gap-1">
-                        <button
-                            v-if="review.canManage"
-                            type="button"
-                            class="inline-flex min-h-11 items-center justify-center rounded-full bg-muted px-3.5 text-[13px] font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                            :aria-label="`Acknowledge ${row.sku_code} at ${row.location}`"
-                            @click="show(k, row)"
-                        >
-                            Acknowledge
-                        </button>
-                        <DifferenceRowMenu
-                            :difference="
-                                differences?.canReport &&
-                                k !== 'low_stock' &&
-                                row.difference
-                                    ? row.difference
-                                    : undefined
-                            "
-                            :label="`${row.sku_code} ${row.item}`"
-                            @report="(trigger) => openReport(row, trigger)"
-                        >
-                            <DropdownMenuItem
-                                class="max-lg:min-h-11"
-                                @select="history = row"
-                                >Review history (last 10)</DropdownMenuItem
-                            >
-                        </DifferenceRowMenu>
-                    </div>
-                </li>
-            </ul>
-            <div
-                v-if="review.lists[k].lastPage > 1"
-                class="flex flex-wrap items-center justify-between gap-2 px-1.5"
-            >
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
-                    type="button"
-                    :disabled="review.lists[k].page <= 1"
-                    @click="search(k, review.lists[k].page - 1)"
-                >
-                    Previous
-                </button>
-                <span class="text-[12.5px] text-muted-foreground"
-                    >Page {{ review.lists[k].page }} of
-                    {{ review.lists[k].lastPage }}</span
-                >
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
-                    type="button"
-                    :disabled="review.lists[k].page >= review.lists[k].lastPage"
-                    @click="search(k, review.lists[k].page + 1)"
-                >
-                    Next
-                </button>
+                                        review.canManage
+                                            ? 'Acknowledge'
+                                            : 'View'
+                                    }}
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <CompactPagination
+                    v-if="review.lists[k].lastPage > 1"
+                    class="px-2 pt-2"
+                    :current-page="review.lists[k].page"
+                    :last-page="review.lists[k].lastPage"
+                    :total="review.lists[k].total"
+                    @change="(next) => search(k, next)"
+                />
             </div>
-        </section>
-        <section
-            v-show="view === 'at_risk'"
-            class="flex min-w-0 flex-col gap-1 rounded-2xl bg-card px-3.5 pt-3 pb-2.5 shadow-card dark:ring-1 dark:ring-white/5"
-            data-testid="at-risk"
-            aria-label="At risk in 6 months"
-        >
-            <div
-                class="mx-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12.5px] text-muted-foreground"
-            >
-                <p>
+
+            <div v-show="view === 'at_risk'" data-testid="at-risk">
+                <p
+                    v-if="atRisk.rows.length"
+                    class="px-2 pt-3 text-[13px] text-muted-foreground"
+                >
                     <template v-if="atRisk.sortedBy === 'value'"
-                        >Sorted by value, highest first.</template
+                        >Sorted by value, highest first.
+                        <button
+                            type="button"
+                            class="font-semibold text-primary hover:underline max-lg:min-h-11"
+                            @click="costOpen = true"
+                        >
+                            How the value is worked out
+                        </button></template
                     ><template v-else
                         >Sorted by expiry date, soonest first.</template
                     >
                 </p>
-                <button
-                    v-if="atRisk.sortedBy === 'value'"
-                    type="button"
-                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[12.5px] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                    :aria-expanded="costOpen"
-                    aria-controls="at-risk-cost"
-                    @click="costOpen = !costOpen"
-                >
-                    <Info class="size-4" aria-hidden="true" />
-                    {{ costOpen ? 'Hide' : 'How the value is worked out' }}
-                </button>
-            </div>
-            <p
-                v-if="atRisk.tooManyToValue"
-                class="mx-1.5 text-[12.5px] text-muted-foreground"
-                data-testid="at-risk-too-many"
-            >
-                Too many batches to sort by value. Search to narrow the list,
-                and it sorts by value again.
-            </p>
-            <p
-                v-if="atRisk.banner"
-                class="mx-1.5 text-[12.5px] text-muted-foreground"
-                data-testid="at-risk-banner"
-            >
-                {{ atRisk.banner }}
-            </p>
-            <div
-                v-show="costOpen"
-                id="at-risk-cost"
-                class="mx-1.5 grid gap-1.5 rounded-xl bg-muted/60 px-4 py-3 text-[12.5px] text-muted-foreground"
-            >
                 <p
-                    v-if="atRisk.sortedBy === 'value'"
-                    class="font-medium text-foreground"
+                    v-if="atRisk.banner"
+                    class="px-2 pt-1 text-xs text-muted-foreground"
+                    data-testid="at-risk-banner"
                 >
-                    Value (RM)
-                </p>
-                <p v-if="atRisk.sortedBy === 'value'">
-                    Value is the quantity times the item's average cost at this
-                    branch (or only its costed share, marked "part"): an average
-                    cost, not what was paid for this batch.
+                    {{ atRisk.banner }}
                 </p>
                 <p
-                    v-if="atRisk.sortedBy === 'value'"
-                    data-testid="at-risk-legend"
+                    v-if="atRisk.tooManyToValue"
+                    class="px-2 pt-1 text-[13px] text-muted-foreground"
+                    data-testid="at-risk-too-many"
                 >
-                    {{ legend.estimate }} · {{ legend.part }} ·
-                    {{ legend.none }}.
+                    Too many batches to sort by value. Search to narrow the
+                    list, and it sorts by value again.
                 </p>
-            </div>
-            <p
-                v-if="!atRisk.rows.length"
-                class="mx-2.5 my-2 text-sm text-muted-foreground"
-            >
-                Nothing at risk in this period.
-            </p>
-            <ul v-else aria-label="At risk in 6 months" class="text-sm">
-                <li
-                    v-for="row in atRisk.rows"
-                    :key="row.item_id"
-                    class="flex flex-col gap-2 border-b border-border/60 px-2.5 py-2.5 last:border-0 lg:flex-row lg:items-center lg:justify-between lg:gap-4"
+                <p
+                    v-if="!atRisk.rows.length"
+                    class="px-2 py-6 text-[13px] text-muted-foreground"
                 >
-                    <div class="min-w-0">
-                        <div class="flex min-w-0 items-center gap-2">
-                            <p
-                                class="min-w-0 truncate max-lg:whitespace-normal"
-                                :title="`${row.sku_code} · ${row.item}`"
+                    {{
+                        review.q
+                            ? 'No matches. Try another name or code.'
+                            : 'Nothing at risk in this period.'
+                    }}
+                </p>
+                <table
+                    v-else
+                    class="mt-1.5 w-full text-[13px] max-lg:block"
+                    aria-label="At risk in 6 months"
+                >
+                    <thead class="max-lg:sr-only">
+                        <tr class="text-left text-muted-foreground">
+                            <th class="px-2 py-2 font-medium">Product</th>
+                            <th class="px-2 py-2 font-medium">Location</th>
+                            <th class="px-2 py-2 text-right font-medium">
+                                On hand
+                            </th>
+                            <th class="px-2 py-2 font-medium">Expiry</th>
+                            <th class="px-2 py-2 font-medium">Days left</th>
+                            <th
+                                v-if="atRisk.sortedBy === 'value'"
+                                class="px-2 py-2 text-right font-medium"
                             >
-                                <span class="font-medium">{{ row.item }}</span>
+                                Value (RM)
+                            </th>
+                            <th v-if="differences?.canReport" class="px-2 py-2">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody class="max-lg:block">
+                        <tr
+                            v-for="row in atRisk.rows"
+                            :key="row.item_id"
+                            :class="rowLook"
+                        >
+                            <td class="min-w-0 max-lg:w-full">
+                                <span class="block font-semibold">{{
+                                    row.item
+                                }}</span>
                                 <span
-                                    class="ml-1.5 text-xs text-muted-foreground"
+                                    class="block text-xs text-muted-foreground"
                                     >{{ row.sku_code
-                                    }}<template v-if="row.skuBatches > 1">
+                                    }}<template v-if="row.batch">
+                                        · batch {{ row.batch }}</template
+                                    ><template v-if="row.skuBatches > 1">
                                         · {{ row.skuBatches }} batches in this
                                         list</template
                                     ></span
                                 >
-                            </p>
-                            <StatusBadge
-                                v-if="row.difference?.openCount"
-                                class="shrink-0"
-                                status="count_open"
-                                label="Count open"
-                                tone="neutral"
-                                dot
-                            />
-                        </div>
-                        <p
-                            class="text-[13px] text-muted-foreground tabular-nums"
-                        >
-                            {{ row.location
-                            }}<template v-if="row.batch">
-                                · batch {{ row.batch }}</template
+                            </td>
+                            <td>{{ row.location }}</td>
+                            <td
+                                class="font-semibold whitespace-nowrap tabular-nums lg:text-right"
                             >
-                            · {{ trimQuantity(row.quantity) }}
-                            {{ row.stock_unit }} ·
-                            <span class="font-medium text-warning"
-                                >expires {{ formatDate(row.expiry) }} ({{
+                                {{
+                                    quantityWithUnit(
+                                        row.quantity,
+                                        row.stock_unit,
+                                    )
+                                }}
+                            </td>
+                            <td>
+                                <span
+                                    :class="
+                                        row.daysLeft < 30
+                                            ? chip.red
+                                            : chip.amber
+                                    "
+                                    >{{ formatDate(row.expiry) }}</span
+                                >
+                            </td>
+                            <td class="whitespace-nowrap tabular-nums">
+                                {{
                                     row.daysLeft === 1
                                         ? '1 day'
                                         : `${row.daysLeft} days`
-                                }})</span
-                            ><span
-                                v-if="urgency(row)"
-                                class="ml-2 inline-flex items-center gap-1 font-medium whitespace-nowrap text-warning-strong"
-                                data-testid="at-risk-urgency"
-                                ><span
-                                    class="size-2 rounded-full bg-warning"
-                                    aria-hidden="true"
-                                ></span
-                                >{{ urgency(row) }}</span
-                            >
-                        </p>
-                    </div>
-                    <div class="flex shrink-0 items-center gap-2">
-                        <p
-                            v-if="atRisk.sortedBy === 'value'"
-                            class="text-sm whitespace-nowrap tabular-nums"
-                            data-testid="at-risk-value"
-                            :title="valueLabel(row)"
-                            :aria-label="`Value: ${valueLabel(row)}`"
-                        >
-                            <template v-if="row.value"
-                                >RM {{ row.value
                                 }}<span
-                                    v-if="row.estimate"
-                                    class="text-xs text-muted-foreground"
+                                    v-if="urgency(row)"
+                                    class="ml-1.5"
+                                    :class="chip.red"
+                                    data-testid="at-risk-urgency"
+                                    >{{ urgency(row) }}</span
                                 >
-                                    (estimate)</span
-                                ><span
-                                    v-if="row.part"
-                                    class="text-xs text-muted-foreground"
+                                <span
+                                    v-if="row.difference?.openCount"
+                                    class="ml-1"
+                                    :class="chip.grey"
+                                    >Count open</span
                                 >
-                                    (part)</span
-                                ></template
-                            ><span v-else class="text-xs text-muted-foreground"
-                                >No cost recorded</span
+                            </td>
+                            <td
+                                v-if="atRisk.sortedBy === 'value'"
+                                class="whitespace-nowrap tabular-nums lg:text-right"
+                                data-testid="at-risk-value"
+                                :title="valueLabel(row)"
+                                :aria-label="`Value: ${valueLabel(row)}`"
                             >
-                        </p>
-                        <DifferenceRowMenu
-                            v-if="differences?.canReport && row.difference"
-                            :difference="row.difference"
-                            :label="`${row.sku_code} ${row.item}`"
-                            @report="(trigger) => openReport(row, trigger)"
-                        />
-                    </div>
-                </li>
-            </ul>
-            <div
-                v-if="atRisk.lastPage > 1"
-                class="flex flex-wrap items-center justify-between gap-2 px-1.5"
-            >
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
-                    type="button"
-                    :disabled="atRisk.page <= 1"
-                    @click="search('at_risk', atRisk.page - 1)"
-                >
-                    Previous
-                </button>
-                <span class="text-[12.5px] text-muted-foreground"
-                    >Page {{ atRisk.page }} of {{ atRisk.lastPage }}</span
-                >
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
-                    type="button"
-                    :disabled="atRisk.page >= atRisk.lastPage"
-                    @click="search('at_risk', atRisk.page + 1)"
-                >
-                    Next
-                </button>
+                                <template v-if="row.value"
+                                    ><span class="font-semibold"
+                                        >RM {{ row.value }}</span
+                                    ><span
+                                        v-if="row.estimate"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        (estimate)</span
+                                    ><span
+                                        v-if="row.part"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        (part)</span
+                                    ></template
+                                ><span
+                                    v-else
+                                    class="text-xs text-muted-foreground"
+                                    >No cost recorded</span
+                                >
+                            </td>
+                            <td
+                                v-if="differences?.canReport"
+                                class="text-right max-lg:ml-auto"
+                            >
+                                <button
+                                    v-if="
+                                        differences?.canReport && row.difference
+                                    "
+                                    type="button"
+                                    :class="rowButton"
+                                    :aria-label="`Report a difference for ${row.sku_code} ${row.item}`"
+                                    @click="
+                                        openReport(
+                                            row,
+                                            $event.currentTarget as HTMLElement,
+                                        )
+                                    "
+                                >
+                                    {{
+                                        row.difference.openCount
+                                            ? 'Add to the open count'
+                                            : 'Report a difference'
+                                    }}
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <CompactPagination
+                    v-if="atRisk.lastPage > 1"
+                    class="px-2 pt-2"
+                    :current-page="atRisk.page"
+                    :last-page="atRisk.lastPage"
+                    :total="atRisk.total"
+                    @change="(next) => search('at_risk', next)"
+                />
             </div>
         </section>
         <ReportDifferenceSheet
@@ -713,112 +706,171 @@ watch(
             return-to="stock-review"
             @closed="closeReport"
         />
-        <Dialog v-model:open="dialog"
-            ><DialogContent
-                :show-close-button="false"
-                class="max-h-[90dvh] overflow-y-auto"
-                ><DialogHeader
-                    ><DialogTitle>Acknowledge stock review</DialogTitle
-                    ><DialogDescription
-                        >Records who reviewed this item and when. It changes no
-                        stock and sends nothing.</DialogDescription
-                    ></DialogHeader
-                >
-                <form class="space-y-4" @submit.prevent="submit">
-                    <p class="break-words">
-                        {{ selected?.sku_code }} · {{ selected?.location }}
-                    </p>
-                    <label class="block"
-                        ><span>Outcome</span
-                        ><select
-                            v-model="form.outcome"
-                            class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-2"
-                        >
-                            <option
-                                v-for="(label, value) in outcomes"
-                                :key="value"
-                                :value="value"
-                            >
-                                {{ label }}
-                            </option>
-                        </select></label
-                    ><InputError :message="form.errors.outcome" /><label
-                        class="block"
-                        ><span>Review by</span
-                        ><DateField
-                            v-model="form.review_by"
-                            :min="review.today"
-                    /></label>
-                    <p class="text-sm">
-                        Required for Monitoring and Ordered externally. Choose
-                        today through 14 days ahead.
-                    </p>
-                    <InputError
-                        v-for="(message, field) in form.errors"
-                        :key="field"
-                        :message="message"
-                    />
-                    <div class="flex flex-wrap gap-2">
-                        <button
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                            type="button"
-                            @click="dialog = false"
-                        >
-                            Cancel</button
-                        ><button
-                            class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground disabled:opacity-40 lg:min-h-9"
-                            type="submit"
-                            :disabled="form.processing"
-                        >
-                            Save acknowledgement
-                        </button>
-                    </div>
-                </form>
-            </DialogContent></Dialog
-        >
-        <Dialog
-            :open="history !== null"
-            @update:open="
-                (value) => {
-                    if (!value) history = null;
-                }
-            "
-            ><DialogContent
-                :show-close-button="false"
-                class="max-h-[90dvh] overflow-y-auto"
-                ><DialogHeader
-                    ><DialogTitle>Review history</DialogTitle
-                    ><DialogDescription
-                        >Last 10 acknowledgements. Earlier evidence is
-                        retained.</DialogDescription
-                    ></DialogHeader
-                >
-                <p class="break-words">
-                    {{ history?.sku_code }} · {{ history?.location }}
+        <Dialog v-model:open="costOpen">
+            <DialogContent :class="dialogBox">
+                <DialogHeader class="text-left">
+                    <DialogTitle class="text-[17px]"
+                        >How the value is worked out</DialogTitle
+                    >
+                    <DialogDescription class="text-[13px]"
+                        >An average cost, not a statutory
+                        figure.</DialogDescription
+                    >
+                </DialogHeader>
+                <p class="text-[13px]">
+                    Value is the quantity times the item's average cost at this
+                    branch (or only its costed share, marked "part"): an average
+                    cost, not what was paid for this batch.
                 </p>
-                <p v-if="!history?.history.length">No acknowledgements yet.</p>
-                <article
-                    v-for="entry in history?.history"
-                    :key="entry.id"
-                    class="space-y-1 border-t py-3 text-sm"
+                <ul
+                    class="grid gap-1.5 text-[13px] text-muted-foreground"
+                    data-testid="at-risk-legend"
                 >
-                    <p>{{ outcomes[entry.outcome] }}</p>
-                    <p>{{ entry.reviewer }} · {{ entry.when }}</p>
-                    <p v-if="entry.reviewBy">
-                        Review by {{ formatDate(entry.reviewBy) }}
+                    <li v-for="line in legend" :key="line">{{ line }}</li>
+                </ul>
+            </DialogContent>
+        </Dialog>
+        <Dialog v-model:open="dialog">
+            <DialogContent :class="dialogBox" data-testid="stock-review-dialog">
+                <DialogHeader class="text-left">
+                    <DialogTitle class="text-[17px]">{{
+                        review.canManage
+                            ? 'Acknowledge stock review'
+                            : 'Stock review'
+                    }}</DialogTitle>
+                    <DialogDescription class="text-[13px]"
+                        >Records who looked at this and when. It changes no
+                        stock and sends nothing.</DialogDescription
+                    >
+                </DialogHeader>
+                <template v-if="selected">
+                    <ConfirmHero
+                        :label="`${selected.sku_code}${selected.batch ? ` · batch ${selected.batch}` : ''}`"
+                        :value="selected.item"
+                        :detail="`${quantityWithUnit(selected.quantity, selected.stock_unit)} at ${selected.location}${selected.expiry ? ` · ${kind === 'expired' ? 'expired' : 'expires'} ${formatDate(selected.expiry)}` : ''}`"
+                    />
+                    <form
+                        v-if="review.canManage"
+                        id="stock-review-form"
+                        class="grid gap-3"
+                        @submit.prevent="submit"
+                    >
+                        <div class="grid gap-1.5">
+                            <span class="text-xs text-muted-foreground"
+                                >What was done?</span
+                            >
+                            <div
+                                class="flex flex-wrap gap-1.5"
+                                role="group"
+                                aria-label="Outcome"
+                            >
+                                <button
+                                    v-for="(label, value) in outcomes"
+                                    :key="value"
+                                    type="button"
+                                    :aria-pressed="form.outcome === value"
+                                    :class="[
+                                        choice,
+                                        form.outcome === value
+                                            ? choiceOn
+                                            : choiceOff,
+                                    ]"
+                                    @click="form.outcome = String(value)"
+                                >
+                                    {{ label }}
+                                </button>
+                            </div>
+                        </div>
+                        <label :class="fieldLabel"
+                            ><span
+                                >Review by{{
+                                    [
+                                        'monitoring',
+                                        'ordered_externally',
+                                    ].includes(form.outcome)
+                                        ? ' (within 14 days)'
+                                        : ' (optional, within 14 days)'
+                                }}</span
+                            ><DateField
+                                v-model="form.review_by"
+                                look="box"
+                                :min="review.today"
+                        /></label>
+                        <InputError
+                            v-for="(message, name) in form.errors"
+                            :key="name"
+                            :message="message"
+                        />
+                    </form>
+                    <section v-if="selected.history.length" class="text-[13px]">
+                        <h3 class="pb-1.5 font-semibold">
+                            Review history (last 10)
+                        </h3>
+                        <ul class="max-h-44 overflow-y-auto">
+                            <li
+                                v-for="entry in selected.history"
+                                :key="entry.id"
+                                class="border-t border-border py-2"
+                            >
+                                <span class="font-medium">{{
+                                    outcomes[entry.outcome]
+                                }}</span>
+                                <span
+                                    v-if="entry.overdue"
+                                    class="ml-1.5"
+                                    :class="chip.red"
+                                    >Review overdue</span
+                                >
+                                <span
+                                    class="block text-xs text-muted-foreground"
+                                    >{{ entry.reviewer }} · {{ entry.when
+                                    }}<template v-if="entry.reviewBy">
+                                        · follow up by
+                                        {{
+                                            formatDate(entry.reviewBy)
+                                        }}</template
+                                    ></span
+                                >
+                            </li>
+                        </ul>
+                    </section>
+                    <p
+                        v-else-if="!review.canManage"
+                        class="text-[13px] text-muted-foreground"
+                    >
+                        No acknowledgements yet.
                     </p>
-                    <p v-if="entry.overdue" class="font-bold text-destructive">
-                        Review overdue
-                    </p>
-                </article>
-                <button
-                    type="button"
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                    @click="history = null"
-                >
-                    Close history
-                </button></DialogContent
-            ></Dialog
-        >
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                            v-if="canReportRow(kind, selected)"
+                            type="button"
+                            class="mr-auto min-h-11 text-[13px] font-semibold text-primary hover:underline lg:min-h-9"
+                            @click="reportFrom(selected, $event.currentTarget)"
+                        >
+                            {{
+                                selected.difference?.openCount
+                                    ? 'Add to the open count'
+                                    : 'Report a difference'
+                            }}
+                        </button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="h-11 rounded-full lg:h-9"
+                            @click="dialog = false"
+                            >{{ review.canManage ? 'Cancel' : 'Close' }}</Button
+                        >
+                        <Button
+                            v-if="review.canManage"
+                            type="submit"
+                            form="stock-review-form"
+                            class="h-11 rounded-full lg:h-9"
+                            :disabled="form.processing"
+                            >Save acknowledgement</Button
+                        >
+                    </div>
+                </template>
+            </DialogContent>
+        </Dialog>
     </main>
 </template>

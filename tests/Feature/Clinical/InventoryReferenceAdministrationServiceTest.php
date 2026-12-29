@@ -85,7 +85,7 @@ class InventoryReferenceAdministrationServiceTest extends ClinicalTestCase
 
     public function test_sku_supports_friday_units_and_locks_identity_after_evidence(): void
     {
-        $actor = $this->actor('ca_supervisor');
+        $actor = $this->actor('director');
         $item = $this->service()->createItem($actor, $this->itemAttributes());
         $sku = $this->service()->createSku($actor, $item, $this->skuAttributes());
         $this->assertSame('SYN-PARA500-TAB', $sku->sku_code);

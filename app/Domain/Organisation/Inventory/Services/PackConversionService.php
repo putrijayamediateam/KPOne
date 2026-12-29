@@ -22,7 +22,7 @@ use stdClass;
  */
 final class PackConversionService
 {
-    public const PROPOSE = 'inventory.references.manage.organisation';
+    public const PROPOSE = InventoryReferenceAdministrationService::EDIT_SKU;
 
     public const VERIFY = 'inventory.pack_conversions.verify.organisation';
 

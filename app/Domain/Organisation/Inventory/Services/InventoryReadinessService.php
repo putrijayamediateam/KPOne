@@ -96,9 +96,10 @@ final class InventoryReadinessService
         abort_unless($branch && $branch->organisation_id === $actor->organisation_id && $branches->hasEffectiveAssignment($actor, $branch), 403);
         $data = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'page' => ['sometimes', 'integer', 'min:1', 'max:10000'], 'opening_page' => ['sometimes', 'integer', 'min:1', 'max:10000']])->validate();
         $query = DB::table('inventory_skus as sku')->where('sku.organisation_id', $actor->organisation_id)->where('sku.is_active', true)
+            ->join('inventory_items as item', 'item.id', '=', 'sku.inventory_item_id')
             ->leftJoin('inventory_unit_contracts as unit', 'unit.inventory_sku_id', '=', 'sku.id')
-            ->select(['sku.id', 'sku.public_id', 'sku.sku_code', 'sku.stock_unit', 'sku.purchase_unit', 'sku.dispensing_unit', 'unit.id as unit_verification_id'])
-            ->when(filled($data['q'] ?? null), fn ($q) => $q->where('sku.sku_code', 'ilike', '%'.addcslashes($data['q'], '%_\\').'%'))->orderBy('sku.sku_code')->orderBy('sku.id');
+            ->select(['sku.id', 'sku.public_id', 'sku.sku_code', 'item.generic_name as item_name', 'sku.stock_unit', 'sku.purchase_unit', 'sku.dispensing_unit', 'unit.id as unit_verification_id'])
+            ->when(filled($data['q'] ?? null), fn ($q) => $q->where(fn ($match) => $match->where('sku.sku_code', 'ilike', $needle = '%'.addcslashes($data['q'], '%_\\').'%')->orWhere('item.generic_name', 'ilike', $needle)->orWhere('item.brand_name', 'ilike', $needle)))->orderBy('sku.sku_code')->orderBy('sku.id');
         $page = $query->paginate(25, ['*'], 'page', (int) ($data['page'] ?? 1));
         $ids = collect($page->items())->pluck('id');
         $maps = DB::table('medicine_catalogue_inventory_skus as m')->join('inventory_skus as s', 's.id', '=', 'm.inventory_sku_id')->join('inventory_items as i', 'i.id', '=', 's.inventory_item_id')->where('m.organisation_id', $actor->organisation_id)->where('m.is_active', true)->where('s.is_active', true)->where('i.is_active', true);
@@ -119,9 +120,9 @@ final class InventoryReadinessService
 
         return ['branchId' => $branch->id, 'branchName' => $branch->name, 'rows' => $rows, 'checklist' => $checklist, 'q' => $data['q'] ?? '', 'page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total(), 'pending' => collect($pending->items())->map(fn ($row): array => [...(array) $row, 'canVerify' => $actor->can(self::VERIFY) && $row->actor_user_id !== $actor->id])->values()->all(), 'pendingLimited' => $pending->total() > 25, 'openingPage' => $pending->currentPage(), 'openingLastPage' => $pending->lastPage(), 'canVerifyUnits' => $actor->can(InventoryReferenceAdministrationService::PERMISSION),
             'sharedBarcodes' => app(InventoryCodeLookupService::class)->sharedCodes($actor->organisation_id),
-            'canFixBarcodes' => $actor->can(InventoryReferenceAdministrationService::PERMISSION),
+            'canFixBarcodes' => $actor->can(InventoryReferenceAdministrationService::EDIT_SKU),
             // STK-35: the opening import is for CA Supervisors, as recording an opening is.
-            'canImportOpening' => $actor->can(OpeningImportService::PERMISSION) && $actor->hasAnyRole(OpeningImportService::ROLES),
+            'canImportOpening' => OpeningImportService::visible($actor),
             // STK-52: SKUs whose pack conversion change waits for a check (the line links to the SKU edit screen).
             'packConversionsWaiting' => ($waitingConversions = DB::table('inventory_pack_conversions as c')->join('inventory_skus as s', 's.id', '=', 'c.inventory_sku_id')
                 ->where('c.organisation_id', $actor->organisation_id)

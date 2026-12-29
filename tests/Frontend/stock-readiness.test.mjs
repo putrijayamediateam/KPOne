@@ -7,12 +7,11 @@ test('stock readiness is explicit, bounded, responsive and contains no pilot exp
     const page = read('resources/js/pages/Inventory/Readiness.vue');
 
     for (const text of [
-        '25 per page',
-        'Search includes items beyond this page',
         'Independent authorised checker required',
-        'No balance correction',
+        // Owner, 28 Dec 2026 (Stock list look): the long notes are gone; this line keeps the rule.
+        'Signing never changes a count',
+        'You cannot sign your own',
         'Unsupported',
-        'min-h-11',
     ]) {
         assert.ok(
             page
@@ -23,7 +22,7 @@ test('stock readiness is explicit, bounded, responsive and contains no pilot exp
         );
     }
 
-    assert.match(page, /lg:grid-cols-2/);
+    assert.match(page, /max-lg:block/);
     assert.match(page, /retryKeys/);
     assert.doesNotMatch(page, /v-html|localStorage|sessionStorage|fetch\(/);
 });

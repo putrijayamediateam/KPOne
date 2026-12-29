@@ -22,6 +22,8 @@ test('Setup holds the supplier and opening-stock pages, Product & service the ca
         'terms',
         // Owner, 21 Dec 2026 (card A): Package lives only in Product & service.
         'opening',
+        // Owner, 28 Dec 2026: no hidden pages.
+        'readiness',
     ]);
     assert.deepEqual(keysBetween('    product: {', '    reports: {'), [
         'product',

@@ -52,20 +52,15 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
             {
                 key: 'stock',
                 label: 'Stock',
-                // Owner, 18 Dec 2026 (3:39pm, from the prototype): three Stock tabs. Batch & expiry and Treatment usage
-                // keep their pages and light Stock list; Stock adjustment is the button above the list.
+                // Owner, 18 Dec 2026 (3:39pm, from the prototype): a short Stock row. Batch & expiry
+                // keeps its page and lights Stock list; Stock adjustment is the button above the list.
                 pages: [
                     {
                         key: 'list',
                         label: 'Stock list',
                         href: '/inventory',
                         anyOf: VIEW,
-                        legacy: [
-                            'stock.list',
-                            'stock.review',
-                            'stock.usage',
-                            'movement.update',
-                        ],
+                        legacy: ['stock.list', 'movement.update'],
                     },
                     {
                         key: 'reorder-levels',
@@ -80,6 +75,14 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         href: '/inventory/batch-holds',
                         anyOf: VIEW,
                         legacy: ['stock.holds', 'control.recalls'],
+                    },
+                    // Owner, 28 Dec 2026 ("banyak lagi hidden page"): every working page has its own pill.
+                    {
+                        key: 'review',
+                        label: 'Low stock and expiry',
+                        href: '/inventory/stock-review',
+                        anyOf: VIEW,
+                        legacy: ['stock.review'],
                     },
                 ],
             },
@@ -141,7 +144,11 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         key: 'costs',
                         label: 'Costs to fill in',
                         href: '/inventory/hand-costs',
-                        anyOf: ['inventory.cost.view.organisation'],
+                        // Seeing a cost is not enough: the page is for those who enter or check one.
+                        anyOf: [
+                            'inventory.cost.enter.organisation',
+                            'inventory.cost.check.organisation',
+                        ],
                         legacy: ['purchasing.costs'],
                     },
                 ],
@@ -207,6 +214,13 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         anyOf: VIEW,
                         legacy: ['control.writeoffs'],
                     },
+                    {
+                        key: 'usage',
+                        label: 'Treatment room use',
+                        href: '/inventory/treatment-usage',
+                        anyOf: VIEW,
+                        legacy: ['stock.usage'],
+                    },
                 ],
             },
             {
@@ -233,12 +247,15 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         label: 'Opening stock',
                         href: '/inventory/opening-import',
                         anyOf: ['inventory.opening_balance.branch'],
-                        // Add medicine to stock and Readiness open from buttons on this page.
-                        legacy: [
-                            'setup.opening',
-                            'setup.add',
-                            'setup.readiness',
-                        ],
+                        // Add medicine to stock opens from a button on this page.
+                        legacy: ['setup.opening', 'setup.add'],
+                    },
+                    {
+                        key: 'readiness',
+                        label: 'Stock readiness',
+                        href: '/inventory/readiness',
+                        anyOf: VIEW,
+                        legacy: ['setup.readiness'],
                     },
                 ],
             },

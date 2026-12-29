@@ -20,13 +20,13 @@ final class SkuEditDirectoryService
     public function page(User $actor, array $input): array
     {
         $actor = $actor->fresh()?->load(['roles.permissions', 'permissions']);
-        abort_unless($actor && $actor->is_active && $actor->can('inventory.view.branch'), 403);
+        abort_unless($actor && $actor->is_active && ($actor->can('inventory.view.branch') || $actor->can(InventoryReferenceAdministrationService::EDIT_SKU)), 403);
         $branches = app(BranchAccessService::class);
         $branch = $branches->activeBranch($actor);
         abort_unless($branch && $branches->hasEffectiveAssignment($actor, $branch), 403);
         $data = Validator::make($input, [
             'q' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'in:active,inactive,all'],
+            'status' => ['nullable', 'in:active,inactive,all,no_barcode'],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
         ])->validate();
         $status = $data['status'] ?? 'active';
@@ -36,6 +36,7 @@ final class SkuEditDirectoryService
             ->where('s.organisation_id', $actor->organisation_id)
             ->when($status === 'active', fn ($query) => $query->where('s.is_active', true))
             ->when($status === 'inactive', fn ($query) => $query->where('s.is_active', false))
+            ->when($status === 'no_barcode', fn ($query) => $query->where('s.is_active', true)->whereRaw("COALESCE(s.barcode, '') = ''"))
             ->when($needle, fn ($query) => $query->where(fn ($match) => $match->where('s.sku_code', 'ilike', $needle)
                 ->orWhere('i.generic_name', 'ilike', $needle)->orWhere('i.brand_name', 'ilike', $needle)->orWhere('s.barcode', 'ilike', $needle)))
             ->orderBy('s.sku_code')->orderBy('s.id')
@@ -44,6 +45,8 @@ final class SkuEditDirectoryService
                 's.batch_tracking_required', 's.expiry_tracking_required', 's.expiry_alert_days', 's.is_active', 's.lock_version',
                 'i.public_id as item_public_id', 'i.code as item_code', 'i.generic_name', 'i.brand_name', 'i.is_active as item_active', 'i.lock_version as item_lock_version'],
                 'page', (int) ($data['page'] ?? 1));
+        $counts = DB::table('inventory_skus')->where('organisation_id', $actor->organisation_id)
+            ->selectRaw("COUNT(*) FILTER (WHERE is_active) AS active, COUNT(*) FILTER (WHERE NOT is_active) AS inactive, COUNT(*) AS every, COUNT(*) FILTER (WHERE is_active AND COALESCE(barcode, '') = '') AS no_barcode")->first();
         /** @var list<\stdClass> $items */
         $items = $rows->items();
         $locked = [];
@@ -63,7 +66,8 @@ final class SkuEditDirectoryService
 
         return [
             'branchName' => $branch->name,
-            'canManage' => $actor->can(InventoryReferenceAdministrationService::PERMISSION),
+            'canManage' => $actor->can(InventoryReferenceAdministrationService::EDIT_SKU),
+            'counts' => ['active' => (int) ($counts->active ?? 0), 'inactive' => (int) ($counts->inactive ?? 0), 'all' => (int) ($counts->every ?? 0), 'no_barcode' => (int) ($counts->no_barcode ?? 0)],
             'filters' => ['q' => $data['q'] ?? '', 'status' => $status],
             'rows' => array_map(fn (\stdClass $row): array => [
                 'publicId' => $row->public_id, 'skuCode' => $row->sku_code, 'barcode' => $row->barcode,
