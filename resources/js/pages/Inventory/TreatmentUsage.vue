@@ -24,12 +24,8 @@ import { openRow } from '@/composables/useRowLink';
 import {
     card,
     chip,
-    choice,
-    choiceOff,
-    choiceOn,
     dialog,
     field,
-    fieldLabel,
     row as rowLook,
     rowButton,
     rowClick,
@@ -606,152 +602,156 @@ function openStock(event: MouseEvent, row: StockRow) {
             </DialogContent>
         </Dialog>
         <Dialog v-model:open="open">
-            <DialogContent :class="dialog" data-testid="usage-dialog">
-                <DialogHeader class="text-left">
-                    <DialogTitle class="text-[17px]">{{
-                        operation === 'record'
-                            ? 'Record treatment room use or waste'
-                            : 'Reverse entry'
-                    }}</DialogTitle>
-                    <DialogDescription class="text-[13px]">{{
-                        operation === 'record'
-                            ? 'Takes the stock out straight away. It creates no bill. Do not enter patient details.'
-                            : 'Puts the stock back. An entry can be reversed once.'
-                    }}</DialogDescription>
-                </DialogHeader>
+            <DialogContent
+                class="confirm-card form-card sm:max-w-[560px]"
+                data-testid="usage-dialog"
+            >
+                <DialogTitle>{{
+                    operation === 'record'
+                        ? 'Record treatment room use or waste'
+                        : 'Reverse entry'
+                }}</DialogTitle>
+
                 <ConfirmHero
                     v-bind="subject"
                     :destructive="operation === 'reverse'"
                 />
-                <form class="grid gap-3" @submit.prevent="submit">
-                    <template v-if="operation === 'record'">
-                        <div
-                            class="relative flex gap-0.5 rounded-full bg-muted p-1"
-                            role="group"
-                            aria-label="What happened?"
-                        >
-                            <SlidingPill />
-                            <button
-                                v-for="kind in [
-                                    'usage',
-                                    'waste',
-                                ] as UsageKind[]"
-                                :key="kind"
-                                type="button"
-                                class="min-h-11 flex-1 rounded-full px-3 text-[13px] font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                                :class="
-                                    form.kind === kind
-                                        ? 'bg-card shadow-card'
-                                        : 'text-muted-foreground'
-                                "
-                                :aria-pressed="form.kind === kind"
-                                @click="form.kind = kind"
-                            >
-                                {{ usageKindLabels[kind] }}
-                            </button>
-                        </div>
-                        <InputError :message="form.errors.kind" />
-                        <div class="grid gap-1.5">
-                            <span class="text-xs text-muted-foreground"
-                                >Reason</span
-                            >
+                <form @submit.prevent="submit">
+                    <div class="form-panel">
+                        <DialogDescription>{{
+                            operation === 'record'
+                                ? 'Takes the stock out straight away. It creates no bill. Do not enter patient details.'
+                                : 'Puts the stock back. An entry can be reversed once.'
+                        }}</DialogDescription>
+                        <template v-if="operation === 'record'">
                             <div
-                                class="flex flex-wrap gap-1.5"
+                                class="relative flex w-fit"
                                 role="group"
-                                aria-label="Reason"
+                                aria-label="What happened?"
                             >
+                                <SlidingPill />
                                 <button
-                                    v-for="reason in usage.reasons[form.kind] ??
-                                    []"
-                                    :key="reason"
+                                    v-for="kind in [
+                                        'usage',
+                                        'waste',
+                                    ] as UsageKind[]"
+                                    :key="kind"
                                     type="button"
-                                    :aria-pressed="form.reason === reason"
-                                    :class="[
-                                        choice,
-                                        form.reason === reason
-                                            ? choiceOn
-                                            : choiceOff,
-                                    ]"
-                                    @click="form.reason = reason"
+                                    class="min-h-11 flex-1 rounded-full px-3 text-[13px] font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                                    :class="
+                                        form.kind === kind
+                                            ? 'bg-card shadow-card'
+                                            : 'text-muted-foreground'
+                                    "
+                                    :aria-pressed="form.kind === kind"
+                                    @click="form.kind = kind"
                                 >
-                                    {{ usageReasonLabels[reason] ?? reason }}
+                                    {{ usageKindLabels[kind] }}
                                 </button>
                             </div>
-                            <InputError :message="form.errors.reason" />
-                        </div>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <label :class="fieldLabel"
-                                ><span>Quantity ({{ form.unit }})</span
-                                ><input
-                                    v-model="form.quantity"
-                                    inputmode="decimal"
-                                    required
-                                    :class="field" /><InputError
-                                    :message="
-                                        form.errors.quantity ?? form.errors.unit
-                                    "
-                            /></label>
-                            <label
-                                v-if="usage.rooms.length > 0"
-                                :class="fieldLabel"
-                                ><span>Treatment room (optional)</span
-                                ><select v-model="form.room_id" :class="field">
-                                    <option value="">Not recorded</option>
-                                    <option
-                                        v-for="room in usage.rooms"
-                                        :key="room.id"
-                                        :value="room.id"
+                            <InputError :message="form.errors.kind" />
+                            <div class="grid gap-1.5">
+                                <span class="text-[13px] font-semibold"
+                                    >Reason</span
+                                >
+                                <div
+                                    class="relative flex w-fit max-w-full flex-wrap"
+                                    role="group"
+                                    aria-label="Reason"
+                                >
+                                    <SlidingPill />
+                                    <button
+                                        v-for="reason in usage.reasons[
+                                            form.kind
+                                        ] ?? []"
+                                        :key="reason"
+                                        type="button"
+                                        :aria-pressed="form.reason === reason"
+                                        @click="form.reason = reason"
                                     >
-                                        {{ room.name }}
-                                    </option></select
-                                ><InputError :message="form.errors.room_id"
-                            /></label>
+                                        {{
+                                            usageReasonLabels[reason] ?? reason
+                                        }}
+                                    </button>
+                                </div>
+                                <InputError :message="form.errors.reason" />
+                            </div>
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <label
+                                    class="grid gap-1.5 text-[13px] font-semibold"
+                                    ><span>Quantity ({{ form.unit }})</span
+                                    ><input
+                                        v-model="form.quantity"
+                                        inputmode="decimal"
+                                        required
+                                        :class="field" /><InputError
+                                        :message="
+                                            form.errors.quantity ??
+                                            form.errors.unit
+                                        "
+                                /></label>
+                                <label
+                                    v-if="usage.rooms.length > 0"
+                                    class="grid gap-1.5 text-[13px] font-semibold"
+                                    ><span>Treatment room (optional)</span
+                                    ><select
+                                        v-model="form.room_id"
+                                        :class="field"
+                                    >
+                                        <option value="">Not recorded</option>
+                                        <option
+                                            v-for="room in usage.rooms"
+                                            :key="room.id"
+                                            :value="room.id"
+                                        >
+                                            {{ room.name }}
+                                        </option></select
+                                    ><InputError :message="form.errors.room_id"
+                                /></label>
+                            </div>
+                            <InputError
+                                :message="
+                                    form.errors.batch_id ??
+                                    form.errors.location_id
+                                "
+                            />
+                        </template>
+                        <div v-else class="grid gap-1.5">
+                            <span class="text-[13px] font-semibold"
+                                >Why are you reversing it?</span
+                            >
+                            <div
+                                class="relative flex w-fit max-w-full flex-wrap"
+                                role="group"
+                                aria-label="Why are you reversing it?"
+                            >
+                                <SlidingPill />
+                                <button
+                                    v-for="reason in usage.reversalReasons"
+                                    :key="reason"
+                                    type="button"
+                                    :aria-pressed="
+                                        form.reversal_reason === reason
+                                    "
+                                    @click="form.reversal_reason = reason"
+                                >
+                                    {{ usageReversalLabels[reason] ?? reason }}
+                                </button>
+                            </div>
+                            <InputError :message="errors.reason" />
                         </div>
                         <InputError
                             :message="
-                                form.errors.batch_id ?? form.errors.location_id
+                                errors.state ??
+                                errors.retry_key ??
+                                form.errors.expected_branch_id
                             "
                         />
-                    </template>
-                    <div v-else class="grid gap-1.5">
-                        <span class="text-xs text-muted-foreground"
-                            >Why are you reversing it?</span
-                        >
-                        <div
-                            class="flex flex-wrap gap-1.5"
-                            role="group"
-                            aria-label="Why are you reversing it?"
-                        >
-                            <button
-                                v-for="reason in usage.reversalReasons"
-                                :key="reason"
-                                type="button"
-                                :aria-pressed="form.reversal_reason === reason"
-                                :class="[
-                                    choice,
-                                    form.reversal_reason === reason
-                                        ? choiceOn
-                                        : choiceOff,
-                                ]"
-                                @click="form.reversal_reason = reason"
-                            >
-                                {{ usageReversalLabels[reason] ?? reason }}
-                            </button>
-                        </div>
-                        <InputError :message="errors.reason" />
                     </div>
-                    <InputError
-                        :message="
-                            errors.state ??
-                            errors.retry_key ??
-                            form.errors.expected_branch_id
-                        "
-                    />
-                    <div class="flex justify-end gap-2">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full lg:h-9"
                             @click="open = false"
                             >Cancel</Button
                         >
@@ -762,7 +762,6 @@ function openStock(event: MouseEvent, row: StockRow) {
                                     ? 'destructive'
                                     : 'default'
                             "
-                            class="h-11 rounded-full lg:h-9"
                             :disabled="form.processing"
                             >{{
                                 operation === 'record'

@@ -4,12 +4,12 @@ import { computed, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { packThousandths, priceSen, rm, unitHint } from '@/lib/rfq';
@@ -210,169 +210,182 @@ const box =
         @update:open="(v: boolean) => !v && emit('close')"
     >
         <DialogContent
-            class="max-h-[90vh] overflow-y-auto rounded-[22px] sm:max-w-[560px]"
+            class="confirm-card form-card sm:max-w-[640px]"
             data-testid="rfq-quote-sheet"
         >
-            <DialogHeader>
-                <DialogTitle class="text-[17px]">Supplier quote</DialogTitle>
-                <DialogDescription
-                    >{{ rfq?.supplier }} · {{ rfq?.number }}. KPJaya does not
-                    send or receive anything.</DialogDescription
-                >
-            </DialogHeader>
+            <DialogTitle>Supplier quote</DialogTitle>
+            <ConfirmHero
+                label="Supplier quote"
+                :value="rfq?.supplier"
+                :detail="`${rfq?.number} · KPJaya does not send or receive anything`"
+            />
             <form
                 v-if="rfq"
                 id="rfq-quote-form"
-                class="flex min-w-0 flex-col gap-2.5"
                 novalidate
                 @submit.prevent="saveQuote"
             >
-                <p
-                    v-if="quoteGeneral"
-                    role="alert"
-                    class="text-sm text-destructive"
-                >
-                    {{ quoteGeneral }}
-                </p>
-                <table class="w-full border-collapse text-left text-[13px]">
-                    <thead>
-                        <tr class="text-[13px] text-[#6e6e73]">
-                            <th class="py-1 pr-2 font-medium">Item</th>
-                            <th class="py-1 pr-2 font-medium">
-                                Pack price (RM)
-                            </th>
-                            <th class="py-1 pr-2 font-medium">Units / pack</th>
-                            <th class="py-1 text-center font-medium">
-                                Can't supply
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="(line, index) in lines"
-                            :key="line.id"
-                            class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
-                            data-testid="rfq-quote-line"
-                        >
-                            <td class="py-2 pr-2">
-                                {{ line.item }}
-                                <span class="block text-xs text-[#6e6e73]"
-                                    >{{ line.quantity }}
-                                    {{ line.stockUnit }}</span
-                                >
-                            </td>
-                            <td class="py-2 pr-2">
-                                <input
-                                    v-model="quote.lines[line.id].price"
-                                    inputmode="decimal"
-                                    :disabled="quote.lines[line.id].cannot"
-                                    :aria-label="`${line.item} pack price (RM)`"
-                                    :class="box"
-                                />
-                                <span
-                                    class="block pt-0.5 text-xs text-[#6e6e73] tabular-nums"
-                                    aria-live="polite"
-                                    >{{
-                                        quote.lines[line.id].cannot
-                                            ? ''
-                                            : (unitHint(
-                                                  quote.lines[line.id].price,
-                                                  quote.lines[line.id].pack,
-                                                  line.stockUnit,
-                                              ) ?? '')
-                                    }}</span
-                                >
-                                <InputError :message="lineError(index)" />
-                            </td>
-                            <td class="w-24 py-2 pr-2">
-                                <input
-                                    v-model="quote.lines[line.id].pack"
-                                    inputmode="decimal"
-                                    :disabled="quote.lines[line.id].cannot"
-                                    :aria-label="`${line.item}: stock units in one pack (${line.stockUnit})`"
-                                    :class="box"
-                                />
-                            </td>
-                            <td class="w-20 py-2 text-center">
-                                <Checkbox
-                                    :model-value="quote.lines[line.id].cannot"
-                                    class="mt-2.5"
-                                    :aria-label="`${line.item}: the supplier can't supply it`"
-                                    @update:model-value="
-                                        (v: boolean | 'indeterminate') =>
-                                            (quote.lines[line.id].cannot =
-                                                v === true)
-                                    "
-                                />
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p
-                    class="flex justify-between gap-2 rounded-[10px] bg-[#f5f9ff] px-2.5 py-2 dark:bg-sky-500/10"
-                    aria-live="polite"
-                    data-testid="rfq-quote-preview"
-                >
-                    <span class="text-xs text-[#6e6e73]"
-                        >About, for the asked quantities ({{
-                            quotePreview.line
-                        }})</span
+                <div class="form-panel">
+                    <DialogDescription class="sr-only"
+                        >{{ rfq?.supplier }} · {{ rfq?.number }}. KPJaya does
+                        not send or receive anything.</DialogDescription
                     >
-                    <span class="font-semibold tabular-nums">{{
-                        quotePreview.total ?? '—'
-                    }}</span>
-                </p>
-                <div class="grid gap-2 sm:grid-cols-3">
-                    <label class="flex min-w-0 flex-col gap-1 text-xs">
-                        <span class="text-[#6e6e73]">Lead time (days)</span>
-                        <input
-                            v-model="quote.lead"
-                            inputmode="numeric"
-                            :class="box"
-                        />
-                        <InputError :message="quoteErrors.lead_time_days" />
-                    </label>
-                    <div class="flex min-w-0 flex-col gap-1 text-xs">
-                        <span class="text-[#6e6e73]">Valid until</span>
-                        <DateField
-                            v-model="quote.validUntil"
-                            aria-label="Valid until"
-                            look="box"
-                            class="[&>div]:h-11 lg:[&>div]:h-[34px]"
-                            :min="today"
-                            :max="validUntilMax"
-                        />
-                        <InputError :message="quoteErrors.valid_until" />
-                    </div>
-                    <label class="flex min-w-0 flex-col gap-1 text-xs">
-                        <span class="text-[#6e6e73]"
-                            >Quote ref. (optional)</span
+                    <p
+                        v-if="quoteGeneral"
+                        role="alert"
+                        class="text-sm text-destructive"
+                    >
+                        {{ quoteGeneral }}
+                    </p>
+                    <table class="w-full border-collapse text-left text-[13px]">
+                        <thead>
+                            <tr class="text-[13px] text-[#6e6e73]">
+                                <th class="py-1 pr-2 font-medium">Item</th>
+                                <th class="py-1 pr-2 font-medium">
+                                    Pack price (RM)
+                                </th>
+                                <th class="py-1 pr-2 font-medium">
+                                    Units / pack
+                                </th>
+                                <th class="py-1 text-center font-medium">
+                                    Can't supply
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="(line, index) in lines"
+                                :key="line.id"
+                                class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
+                                data-testid="rfq-quote-line"
+                            >
+                                <td class="py-2 pr-2">
+                                    {{ line.item }}
+                                    <span class="block text-xs text-[#6e6e73]"
+                                        >{{ line.quantity }}
+                                        {{ line.stockUnit }}</span
+                                    >
+                                </td>
+                                <td class="py-2 pr-2">
+                                    <input
+                                        v-model="quote.lines[line.id].price"
+                                        inputmode="decimal"
+                                        :disabled="quote.lines[line.id].cannot"
+                                        :aria-label="`${line.item} pack price (RM)`"
+                                        :class="box"
+                                    />
+                                    <span
+                                        class="block pt-0.5 text-xs text-[#6e6e73] tabular-nums"
+                                        aria-live="polite"
+                                        >{{
+                                            quote.lines[line.id].cannot
+                                                ? ''
+                                                : (unitHint(
+                                                      quote.lines[line.id]
+                                                          .price,
+                                                      quote.lines[line.id].pack,
+                                                      line.stockUnit,
+                                                  ) ?? '')
+                                        }}</span
+                                    >
+                                    <InputError :message="lineError(index)" />
+                                </td>
+                                <td class="w-24 py-2 pr-2">
+                                    <input
+                                        v-model="quote.lines[line.id].pack"
+                                        inputmode="decimal"
+                                        :disabled="quote.lines[line.id].cannot"
+                                        :aria-label="`${line.item}: stock units in one pack (${line.stockUnit})`"
+                                        :class="box"
+                                    />
+                                </td>
+                                <td class="w-20 py-2 text-center">
+                                    <Checkbox
+                                        :model-value="
+                                            quote.lines[line.id].cannot
+                                        "
+                                        class="mt-2.5"
+                                        :aria-label="`${line.item}: the supplier can't supply it`"
+                                        @update:model-value="
+                                            (v: boolean | 'indeterminate') =>
+                                                (quote.lines[line.id].cannot =
+                                                    v === true)
+                                        "
+                                    />
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p
+                        class="flex justify-between gap-2 rounded-[10px] bg-[#f5f9ff] px-2.5 py-2 dark:bg-sky-500/10"
+                        aria-live="polite"
+                        data-testid="rfq-quote-preview"
+                    >
+                        <span class="text-xs text-[#6e6e73]"
+                            >About, for the asked quantities ({{
+                                quotePreview.line
+                            }})</span
                         >
-                        <input
-                            v-model="quote.reference"
-                            maxlength="60"
-                            :class="box"
-                        />
-                        <InputError :message="quoteErrors.quote_reference" />
-                    </label>
+                        <span class="font-semibold tabular-nums">{{
+                            quotePreview.total ?? '—'
+                        }}</span>
+                    </p>
+                    <div class="grid gap-2 sm:grid-cols-3">
+                        <label class="flex min-w-0 flex-col gap-1 text-xs">
+                            <span class="text-[13px] font-semibold"
+                                >Lead time (days)</span
+                            >
+                            <input
+                                v-model="quote.lead"
+                                inputmode="numeric"
+                                :class="box"
+                            />
+                            <InputError :message="quoteErrors.lead_time_days" />
+                        </label>
+                        <div class="flex min-w-0 flex-col gap-1 text-xs">
+                            <span class="text-[13px] font-semibold"
+                                >Valid until</span
+                            >
+                            <DateField
+                                v-model="quote.validUntil"
+                                aria-label="Valid until"
+                                look="box"
+                                class="[&>div]:h-11 lg:[&>div]:h-[34px]"
+                                :min="today"
+                                :max="validUntilMax"
+                            />
+                            <InputError :message="quoteErrors.valid_until" />
+                        </div>
+                        <label class="flex min-w-0 flex-col gap-1 text-xs">
+                            <span class="text-[13px] font-semibold"
+                                >Quote ref. (optional)</span
+                            >
+                            <input
+                                v-model="quote.reference"
+                                maxlength="60"
+                                :class="box"
+                            />
+                            <InputError
+                                :message="quoteErrors.quote_reference"
+                            />
+                        </label>
+                    </div>
                 </div>
-                <div class="mt-1 flex gap-2" data-testid="rfq-quote-foot">
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="secondary"
-                        class="min-h-11 flex-1 rounded-full font-semibold"
                         @click="emit('close')"
                         >Back</Button
                     >
                     <Button
                         type="submit"
-                        class="min-h-11 flex-[2] rounded-full bg-[#006ae0] font-semibold text-white hover:bg-[#006ae0]/90"
                         :disabled="busy"
                         data-testid="rfq-save-quote"
                         >Save</Button
                     >
                 </div>
-            </form>
-        </DialogContent>
+            </form></DialogContent
+        >
     </Dialog>
 </template>

@@ -8,11 +8,11 @@ import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -125,53 +125,62 @@ const errors = () => form.errors as Record<string, string | undefined>;
             :open="noting !== null"
             @update:open="(value) => !value && (noting = null)"
         >
-            <DialogContent class="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>Delivery arrived</DialogTitle>
-                    <DialogDescription
-                        >{{ noting?.number }} · {{ noting?.supplier }}. This
-                        tells the receiver it is here; it does not add
-                        stock.</DialogDescription
-                    >
-                </DialogHeader>
-                <form class="grid gap-3" @submit.prevent="save">
-                    <label class="grid gap-1.5 text-[13px] font-medium"
-                        ><span>Number of boxes or parcels</span>
-                        <Input
-                            v-model="form.boxes"
-                            type="number"
-                            min="1"
-                            max="999"
-                            inputmode="numeric"
-                            required
+            <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+                <DialogTitle>Delivery arrived</DialogTitle>
+                <ConfirmHero
+                    label="Delivery"
+                    :value="noting?.number"
+                    :detail="`${noting?.supplier} · this does not add stock`"
+                />
+                <form @submit.prevent="save">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only"
+                            >{{ noting?.number }} · {{ noting?.supplier }}. This
+                            tells the receiver it is here; it does not add
+                            stock.</DialogDescription
+                        ><label class="grid gap-1.5 text-[13px] font-medium"
+                            ><span>Number of boxes or parcels</span>
+                            <Input
+                                v-model="form.boxes"
+                                type="number"
+                                min="1"
+                                max="999"
+                                inputmode="numeric"
+                                required
+                            />
+                        </label>
+                        <InputError :message="errors().boxes" />
+                        <label class="grid gap-1.5 text-[13px] font-medium"
+                            ><span>Note (optional)</span>
+                            <Input
+                                v-model="form.note"
+                                maxlength="200"
+                                placeholder="For example: one box is wet"
+                            />
+                        </label>
+                        <InputError
+                            :message="
+                                errors().note ??
+                                errors().purchase_order ??
+                                errors().lock_version ??
+                                errors().expected_branch_id ??
+                                errors().idempotency_key
+                            "
                         />
-                    </label>
-                    <InputError :message="errors().boxes" />
-                    <label class="grid gap-1.5 text-[13px] font-medium"
-                        ><span>Note (optional)</span>
-                        <Input
-                            v-model="form.note"
-                            maxlength="200"
-                            placeholder="For example: one box is wet"
-                        />
-                    </label>
-                    <InputError
-                        :message="
-                            errors().note ??
-                            errors().purchase_order ??
-                            errors().lock_version ??
-                            errors().expected_branch_id ??
-                            errors().idempotency_key
-                        "
-                    />
-                    <Button
-                        type="submit"
-                        class="min-h-11 rounded-full"
-                        :disabled="form.processing"
-                        >Save</Button
-                    >
-                </form>
-            </DialogContent>
+                    </div>
+                    <div class="confirm-actions">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="noting = null"
+                            >Cancel</Button
+                        >
+                        <Button type="submit" :disabled="form.processing"
+                            >Save</Button
+                        >
+                    </div>
+                </form></DialogContent
+            >
         </Dialog>
     </section>
 </template>

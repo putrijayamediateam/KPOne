@@ -9,11 +9,11 @@ import { useForm } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -118,146 +118,140 @@ function submit(): void {
 <template>
     <Dialog v-model:open="open">
         <DialogContent
-            class="max-h-[90vh] w-full overflow-y-auto max-sm:pb-[env(safe-area-inset-bottom)] sm:max-w-xl [&>button:last-child]:top-1.5 [&>button:last-child]:right-1.5 [&>button:last-child]:flex [&>button:last-child]:size-11 [&>button:last-child]:items-center [&>button:last-child]:justify-center"
+            class="confirm-card form-card sm:max-w-[560px]"
             data-testid="report-difference-sheet"
         >
-            <template v-if="target">
-                <DialogHeader>
-                    <DialogTitle class="flex flex-wrap items-center gap-2">{{
-                        target.difference.openCount
-                            ? 'Add to the open count'
-                            : 'Report a difference'
-                    }}</DialogTitle>
-                    <DialogDescription>
-                        {{ target.medicine }} · batch {{ target.batch }} · exp
-                        {{ target.expiry }} · {{ target.location }}
-                        <span v-if="target.quantity !== null" class="block"
-                            >KPJaya shows {{ target.quantity }}
-                            {{ target.unit }}</span
-                        >
-                    </DialogDescription>
-                </DialogHeader>
-
+            <template v-if="target"
+                ><DialogTitle>{{
+                    target.difference.openCount
+                        ? 'Add to the open count'
+                        : 'Report a difference'
+                }}</DialogTitle
+                ><ConfirmHero
+                    label="KPJaya shows"
+                    :value="
+                        target.quantity !== null
+                            ? `${target.quantity} ${target.unit}`
+                            : 'Quantity hidden'
+                    "
+                    :detail="`${target.medicine} · batch ${target.batch} · exp ${target.expiry} · ${target.location}`"
+                /><DialogDescription class="sr-only">
+                    {{ target.medicine }} · batch {{ target.batch }} · exp
+                    {{ target.expiry }} · {{ target.location }}
+                    <span v-if="target.quantity !== null" class="block"
+                        >KPJaya shows {{ target.quantity }}
+                        {{ target.unit }}</span
+                    >
+                </DialogDescription>
                 <div
                     v-if="target.difference.blocked"
-                    class="flex flex-1 flex-col gap-4 px-4 pb-4"
+                    class="form-body"
                     data-testid="report-difference-refusal"
                 >
-                    <p class="text-sm" role="status">
-                        You counted this batch, so another person has to report
-                        it.
-                    </p>
-                    <div
-                        class="mt-auto flex justify-end max-sm:sticky max-sm:bottom-0 max-sm:bg-popover max-sm:py-3"
-                    >
+                    <div class="form-panel">
+                        <p role="status">
+                            You counted this batch, so another person has to
+                            report it.
+                        </p>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="max-lg:min-h-11"
                             @click="emit('closed')"
                             >Close</Button
                         >
                     </div>
                 </div>
 
-                <form
-                    v-else
-                    class="flex flex-1 flex-col gap-4 pb-2"
-                    @submit.prevent="submit"
-                >
-                    <fieldset
-                        class="flex flex-col gap-1 rounded-[14px] border bg-card p-4 [&>legend]:float-left [&>legend]:w-full [&>legend]:p-0 [&>legend+*]:clear-both"
-                    >
-                        <legend class="mb-2 text-[15px] font-semibold">
-                            What did you see?
-                        </legend>
-                        <label
-                            v-for="choice in observedChoices"
-                            :key="choice.value"
-                            class="flex min-h-11 cursor-pointer items-center gap-3 rounded-[14px] bg-muted px-3 hover:bg-muted/70"
-                        >
-                            <input
-                                v-model="form.observed"
-                                type="radio"
-                                name="observed"
-                                class="size-4"
-                                :value="choice.value"
-                            />
-                            <span class="text-sm">{{ choice.label }}</span>
-                        </label>
-                        <InputError :message="errorFor('observed')" />
-                    </fieldset>
-
-                    <div
-                        class="flex flex-col gap-1 rounded-[14px] border bg-card p-4"
-                    >
-                        <label
-                            for="report-difference-rough"
-                            class="text-sm font-medium"
-                            >About how many? (optional)</label
-                        >
-                        <div class="flex items-center gap-2">
-                            <input
-                                id="report-difference-rough"
-                                v-model="form.rough_quantity"
-                                inputmode="decimal"
-                                maxlength="20"
-                                class="min-h-11 w-32 rounded-[14px] border-0 bg-muted px-3 text-sm text-foreground lg:min-h-9"
-                                aria-describedby="report-difference-rough-hint"
-                            />
-                            <span class="text-sm text-muted-foreground">{{
-                                target.unit
-                            }}</span>
-                        </div>
-                        <p
-                            id="report-difference-rough-hint"
-                            class="text-[12.5px] text-muted-foreground"
-                        >
-                            Your rough count, if you have one. The counter won't
-                            see it.
-                        </p>
-                        <InputError :message="errorFor('rough_quantity')" />
-                    </div>
-
-                    <div
-                        class="flex flex-col gap-1 rounded-[14px] border bg-card p-4"
-                    >
-                        <label
-                            for="report-difference-note"
-                            class="text-sm font-medium"
-                            >Note (optional)</label
-                        >
-                        <Textarea
-                            id="report-difference-note"
-                            class="rounded-[14px] border-0 bg-muted"
-                            v-model="form.note"
-                            :maxlength="NOTE_LIMIT"
-                            rows="3"
-                            aria-describedby="report-difference-note-hint"
-                        />
-                        <div
-                            id="report-difference-note-hint"
-                            class="flex justify-between gap-2 text-[12.5px] text-muted-foreground"
-                        >
-                            <span>Don't write patient names or details.</span>
-                            <span
-                                >{{ form.note.length }} / {{ NOTE_LIMIT }}</span
+                <form v-else @submit.prevent="submit">
+                    <div class="form-panel">
+                        <fieldset class="flex flex-col gap-1.5">
+                            <legend class="mb-2 text-[15px] font-semibold">
+                                What did you see?
+                            </legend>
+                            <label
+                                v-for="choice in observedChoices"
+                                :key="choice.value"
+                                class="flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] border border-input px-3 hover:bg-muted/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
                             >
+                                <input
+                                    v-model="form.observed"
+                                    type="radio"
+                                    name="observed"
+                                    class="size-4"
+                                    :value="choice.value"
+                                />
+                                <span class="text-sm">{{ choice.label }}</span>
+                            </label>
+                            <InputError :message="errorFor('observed')" />
+                        </fieldset>
+
+                        <div class="flex flex-col gap-1.5">
+                            <label
+                                for="report-difference-rough"
+                                class="text-[13px] font-semibold"
+                                >About how many? (optional)</label
+                            >
+                            <div class="flex items-center gap-2">
+                                <input
+                                    id="report-difference-rough"
+                                    v-model="form.rough_quantity"
+                                    inputmode="decimal"
+                                    maxlength="20"
+                                    class="min-h-11 w-32 rounded-[10px] border border-input bg-field-fill px-3 text-sm text-foreground lg:min-h-9"
+                                    aria-describedby="report-difference-rough-hint"
+                                />
+                                <span class="text-sm text-muted-foreground">{{
+                                    target.unit
+                                }}</span>
+                            </div>
+                            <p
+                                id="report-difference-rough-hint"
+                                class="text-[12.5px] text-muted-foreground"
+                            >
+                                Your rough count, if you have one. The counter
+                                won't see it.
+                            </p>
+                            <InputError :message="errorFor('rough_quantity')" />
                         </div>
-                        <InputError :message="errorFor('note')" />
-                    </div>
 
-                    <InputError
-                        :message="
-                            errorFor('balance_id') ??
-                            errorFor('balance_version') ??
-                            errorFor('retry_key')
-                        "
-                    />
+                        <div class="flex flex-col gap-1.5">
+                            <label
+                                for="report-difference-note"
+                                class="text-[13px] font-semibold"
+                                >Note (optional)</label
+                            >
+                            <Textarea
+                                id="report-difference-note"
+                                v-model="form.note"
+                                :maxlength="NOTE_LIMIT"
+                                rows="3"
+                                aria-describedby="report-difference-note-hint"
+                            />
+                            <div
+                                id="report-difference-note-hint"
+                                class="flex justify-between gap-2 text-[12.5px] text-muted-foreground"
+                            >
+                                <span
+                                    >Don't write patient names or details.</span
+                                >
+                                <span
+                                    >{{ form.note.length }} /
+                                    {{ NOTE_LIMIT }}</span
+                                >
+                            </div>
+                            <InputError :message="errorFor('note')" />
+                        </div>
 
-                    <div
-                        class="mt-auto flex flex-col gap-2 max-sm:sticky max-sm:bottom-0 max-sm:bg-popover max-sm:py-3"
-                    >
+                        <InputError
+                            :message="
+                                errorFor('balance_id') ??
+                                errorFor('balance_version') ??
+                                errorFor('retry_key')
+                            "
+                        />
+
                         <p
                             v-if="form.observed === ''"
                             class="text-[12.5px] text-muted-foreground"
@@ -265,23 +259,19 @@ function submit(): void {
                         >
                             Pick what you saw to continue.
                         </p>
-                        <div class="flex justify-end gap-2">
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                class="rounded-full border-0 bg-muted hover:bg-muted/70 max-lg:min-h-11"
-                                @click="emit('closed')"
-                                >Cancel</Button
-                            >
-                            <Button
-                                type="submit"
-                                class="max-lg:min-h-11"
-                                :disabled="
-                                    form.observed === '' || form.processing
-                                "
-                                >Send for counting</Button
-                            >
-                        </div>
+                    </div>
+                    <div class="confirm-actions">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            @click="emit('closed')"
+                            >Cancel</Button
+                        >
+                        <Button
+                            type="submit"
+                            :disabled="form.observed === '' || form.processing"
+                            >Send for counting</Button
+                        >
                     </div>
                 </form>
             </template>

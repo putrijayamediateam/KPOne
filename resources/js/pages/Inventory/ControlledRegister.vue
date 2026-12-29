@@ -5,11 +5,11 @@ import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -437,82 +437,86 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
             @update:open="(open) => !open && (checking = null)"
         >
             <DialogContent
-                :show-close-button="false"
-                class="gap-3 rounded-[22px] p-5 sm:max-w-[420px]"
+                class="confirm-card form-card sm:max-w-[480px]"
                 data-testid="cd-check-dialog"
             >
-                <DialogHeader>
-                    <DialogTitle class="text-[19px] font-bold"
-                        >Check {{ checking?.skuCode }}</DialogTitle
-                    >
-                    <DialogDescription class="text-xs"
-                        >{{ checking?.medicine }} ·
-                        {{ register.branchName }}</DialogDescription
-                    >
-                </DialogHeader>
-                <template v-if="checking && !checking.blind">
-                    <p
-                        role="alert"
-                        class="rounded-[14px] bg-warning-wash px-3 py-2.5 text-[13px] text-warning-strong"
-                    >
-                        You cannot check this register now: another person
-                        checks after you counted or moved this medicine, and
-                        only staff who may check registers can.
-                    </p>
-                    <ActionLink
-                        :href="`/inventory/controlled-register/${checking.skuPublicId}`"
-                        variant="outline"
-                        class="rounded-full"
-                        >Open register</ActionLink
-                    >
-                </template>
-                <form
-                    v-else-if="checking"
-                    class="grid gap-3"
-                    @submit.prevent="saveCheck"
+                <DialogTitle>Check {{ checking?.skuCode }}</DialogTitle>
+                <ConfirmHero
+                    label="Controlled medicine"
+                    :value="checking?.medicine"
+                    :detail="`${checking?.skuCode} · ${register.branchName}`"
+                />
+                <DialogDescription class="sr-only"
+                    >{{ checking?.medicine }} ·
+                    {{ register.branchName }}</DialogDescription
                 >
-                    <div
-                        class="grid gap-2 rounded-[18px] bg-muted/60 px-3.5 py-3"
-                    >
+                <div v-if="checking && !checking.blind" class="form-body">
+                    <div class="form-panel">
                         <p
-                            id="cd-count-label"
-                            class="text-[13px] text-muted-foreground"
+                            role="alert"
+                            class="rounded-[14px] bg-warning-wash px-3 py-2.5 text-[13px] text-warning-strong"
                         >
-                            Count the shelf, then type how many
-                            {{ checking.stockUnit }}s you see
+                            You cannot check this register now: another person
+                            checks after you counted or moved this medicine, and
+                            only staff who may check registers can.
                         </p>
-                        <Input
-                            id="cd-count"
-                            aria-labelledby="cd-count-label"
-                            v-model="counted"
-                            inputmode="decimal"
-                            maxlength="20"
-                            placeholder="0"
-                            class="!border-[1px] border-0 border-[#8a8a93] dark:border-white/25"
-                        />
-                        <InputError :message="checkError" />
+                        <ActionLink
+                            :href="`/inventory/controlled-register/${checking.skuPublicId}`"
+                            variant="outline"
+                            class="rounded-full"
+                            >Open register</ActionLink
+                        >
                     </div>
-                    <p class="text-xs text-muted-foreground">
-                        The check does not change stock. A difference is fixed
-                        through Stock take.
-                    </p>
-                    <div class="flex gap-2.5">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
-                            variant="secondary"
-                            class="min-h-11 flex-1 rounded-full border-0 bg-black/5 font-semibold hover:bg-black/10 lg:min-h-10 dark:bg-white/10"
+                            variant="outline"
                             @click="checking = null"
                             >Close</Button
                         >
+                    </div>
+                </div>
+                <form v-else-if="checking" @submit.prevent="saveCheck">
+                    <div class="form-panel">
+                        <div
+                            class="grid gap-2 rounded-[18px] bg-muted/60 px-3.5 py-3"
+                        >
+                            <p
+                                id="cd-count-label"
+                                class="text-[13px] text-muted-foreground"
+                            >
+                                Count the shelf, then type how many
+                                {{ checking.stockUnit }}s you see
+                            </p>
+                            <Input
+                                id="cd-count"
+                                aria-labelledby="cd-count-label"
+                                v-model="counted"
+                                inputmode="decimal"
+                                maxlength="20"
+                                placeholder="0"
+                                class="!border-[1px] border-0 border-[#8a8a93] dark:border-white/25"
+                            />
+                            <InputError :message="checkError" />
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            The check does not change stock. A difference is
+                            fixed through Stock take.
+                        </p>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
-                            type="submit"
-                            class="min-h-11 flex-[2] rounded-full font-semibold lg:min-h-10"
-                            :disabled="checkBusy"
+                            type="button"
+                            variant="secondary"
+                            @click="checking = null"
+                            >Close</Button
+                        >
+                        <Button type="submit" :disabled="checkBusy"
                             >Save check</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
     </main>
 </template>

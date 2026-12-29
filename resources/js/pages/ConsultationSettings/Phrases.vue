@@ -459,7 +459,7 @@ const inputClass =
                 <DialogTitle>Edit phrase</DialogTitle>
                 <ConfirmHero
                     :label="editing.kindLabel"
-                    :value="editing.label_en"
+                    :value="editing.labelEn"
                     detail="Goes back to a doctor for review"
                 />
                 <form @submit.prevent="saveEdit">

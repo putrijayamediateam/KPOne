@@ -23,15 +23,12 @@ import {
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { openRow } from '@/composables/useRowLink';
 import {
     card,
     chip,
-    choice,
-    choiceOff,
-    choiceOn,
     dialog as dialogBox,
-    fieldLabel,
     row as rowLook,
     rowButton,
     rowClick,
@@ -731,132 +728,139 @@ watch(
             </DialogContent>
         </Dialog>
         <Dialog v-model:open="dialog">
-            <DialogContent :class="dialogBox" data-testid="stock-review-dialog">
-                <DialogHeader class="text-left">
-                    <DialogTitle class="text-[17px]">{{
-                        review.canManage
-                            ? 'Acknowledge stock review'
-                            : 'Stock review'
-                    }}</DialogTitle>
-                    <DialogDescription class="text-[13px]"
-                        >Records who looked at this and when. It changes no
-                        stock and sends nothing.</DialogDescription
-                    >
-                </DialogHeader>
+            <DialogContent
+                class="confirm-card form-card sm:max-w-[560px]"
+                data-testid="stock-review-dialog"
+            >
+                <DialogTitle>{{
+                    review.canManage
+                        ? 'Acknowledge stock review'
+                        : 'Stock review'
+                }}</DialogTitle>
+
                 <template v-if="selected">
                     <ConfirmHero
                         :label="`${selected.sku_code}${selected.batch ? ` · batch ${selected.batch}` : ''}`"
                         :value="selected.item"
                         :detail="`${quantityWithUnit(selected.quantity, selected.stock_unit)} at ${selected.location}${selected.expiry ? ` · ${kind === 'expired' ? 'expired' : 'expires'} ${formatDate(selected.expiry)}` : ''}`"
                     />
-                    <form
-                        v-if="review.canManage"
-                        id="stock-review-form"
-                        class="grid gap-3"
-                        @submit.prevent="submit"
-                    >
-                        <div class="grid gap-1.5">
-                            <span class="text-xs text-muted-foreground"
-                                >What was done?</span
-                            >
-                            <div
-                                class="flex flex-wrap gap-1.5"
-                                role="group"
-                                aria-label="Outcome"
-                            >
-                                <button
-                                    v-for="(label, value) in outcomes"
-                                    :key="value"
-                                    type="button"
-                                    :aria-pressed="form.outcome === value"
-                                    :class="[
-                                        choice,
-                                        form.outcome === value
-                                            ? choiceOn
-                                            : choiceOff,
-                                    ]"
-                                    @click="form.outcome = String(value)"
-                                >
-                                    {{ label }}
-                                </button>
-                            </div>
-                        </div>
-                        <label :class="fieldLabel"
-                            ><span
-                                >Review by{{
-                                    [
-                                        'monitoring',
-                                        'ordered_externally',
-                                    ].includes(form.outcome)
-                                        ? ' (within 14 days)'
-                                        : ' (optional, within 14 days)'
-                                }}</span
-                            ><DateField
-                                v-model="form.review_by"
-                                look="box"
-                                :min="review.today"
-                        /></label>
-                        <InputError
-                            v-for="(message, name) in form.errors"
-                            :key="name"
-                            :message="message"
-                        />
-                    </form>
-                    <section v-if="selected.history.length" class="text-[13px]">
-                        <h3 class="pb-1.5 font-semibold">
-                            Review history (last 10)
-                        </h3>
-                        <ul class="max-h-44 overflow-y-auto">
-                            <li
-                                v-for="entry in selected.history"
-                                :key="entry.id"
-                                class="border-t border-border py-2"
-                            >
-                                <span class="font-medium">{{
-                                    outcomes[entry.outcome]
-                                }}</span>
-                                <span
-                                    v-if="entry.overdue"
-                                    class="ml-1.5"
-                                    :class="chip.red"
-                                    >Review overdue</span
-                                >
-                                <span
-                                    class="block text-xs text-muted-foreground"
-                                    >{{ entry.reviewer }} · {{ entry.when
-                                    }}<template v-if="entry.reviewBy">
-                                        · follow up by
-                                        {{
-                                            formatDate(entry.reviewBy)
-                                        }}</template
-                                    ></span
-                                >
-                            </li>
-                        </ul>
-                    </section>
-                    <p
-                        v-else-if="!review.canManage"
-                        class="text-[13px] text-muted-foreground"
-                    >
-                        No acknowledgements yet.
-                    </p>
-                    <div class="flex flex-wrap items-center justify-end gap-2">
-                        <button
-                            v-if="canReportRow(kind, selected)"
-                            type="button"
-                            class="mr-auto min-h-11 text-[13px] font-semibold text-primary hover:underline lg:min-h-9"
-                            @click="reportFrom(selected, $event.currentTarget)"
+                    <div class="form-panel">
+                        <DialogDescription
+                            >Records who looked at this and when. It changes no
+                            stock and sends nothing.</DialogDescription
                         >
-                            {{
-                                selected.difference?.openCount
-                                    ? 'Add to the open count'
-                                    : 'Report a difference'
-                            }}
-                        </button>
+                        <form
+                            v-if="review.canManage"
+                            id="stock-review-form"
+                            class="grid gap-3"
+                            @submit.prevent="submit"
+                        >
+                            <div class="grid gap-1.5">
+                                <span class="text-[13px] font-semibold"
+                                    >What was done?</span
+                                >
+                                <div
+                                    class="relative flex w-fit max-w-full flex-wrap"
+                                    role="group"
+                                    aria-label="Outcome"
+                                >
+                                    <SlidingPill />
+                                    <button
+                                        v-for="(label, value) in outcomes"
+                                        :key="value"
+                                        type="button"
+                                        :aria-pressed="form.outcome === value"
+                                        @click="form.outcome = String(value)"
+                                    >
+                                        {{ label }}
+                                    </button>
+                                </div>
+                            </div>
+                            <label
+                                class="grid gap-1.5 text-[13px] font-semibold"
+                                ><span
+                                    >Review by{{
+                                        [
+                                            'monitoring',
+                                            'ordered_externally',
+                                        ].includes(form.outcome)
+                                            ? ' (within 14 days)'
+                                            : ' (optional, within 14 days)'
+                                    }}</span
+                                ><DateField
+                                    v-model="form.review_by"
+                                    look="box"
+                                    :min="review.today"
+                            /></label>
+                            <InputError
+                                v-for="(message, name) in form.errors"
+                                :key="name"
+                                :message="message"
+                            />
+                        </form>
+                        <section
+                            v-if="selected.history.length"
+                            class="text-[13px]"
+                        >
+                            <h3 class="pb-1.5 font-semibold">
+                                Review history (last 10)
+                            </h3>
+                            <ul class="max-h-44 overflow-y-auto">
+                                <li
+                                    v-for="entry in selected.history"
+                                    :key="entry.id"
+                                    class="border-t border-border py-2"
+                                >
+                                    <span class="font-medium">{{
+                                        outcomes[entry.outcome]
+                                    }}</span>
+                                    <span
+                                        v-if="entry.overdue"
+                                        class="ml-1.5"
+                                        :class="chip.red"
+                                        >Review overdue</span
+                                    >
+                                    <span
+                                        class="block text-xs text-muted-foreground"
+                                        >{{ entry.reviewer }} · {{ entry.when
+                                        }}<template v-if="entry.reviewBy">
+                                            · follow up by
+                                            {{
+                                                formatDate(entry.reviewBy)
+                                            }}</template
+                                        ></span
+                                    >
+                                </li>
+                            </ul>
+                        </section>
+                        <p
+                            v-else-if="!review.canManage"
+                            class="text-[13px] text-muted-foreground"
+                        >
+                            No acknowledgements yet.
+                        </p>
+                        <div
+                            v-if="canReportRow(kind, selected)"
+                            class="form-more"
+                        >
+                            <button
+                                type="button"
+                                @click="
+                                    reportFrom(selected, $event.currentTarget)
+                                "
+                            >
+                                {{
+                                    selected.difference?.openCount
+                                        ? 'Add to the open count'
+                                        : 'Report a difference'
+                                }}
+                            </button>
+                        </div>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full lg:h-9"
                             @click="dialog = false"
                             >{{ review.canManage ? 'Cancel' : 'Close' }}</Button
                         >
@@ -864,12 +868,11 @@ watch(
                             v-if="review.canManage"
                             type="submit"
                             form="stock-review-form"
-                            class="h-11 rounded-full lg:h-9"
                             :disabled="form.processing"
                             >Save acknowledgement</Button
                         >
-                    </div>
-                </template>
+                    </div></template
+                >
             </DialogContent>
         </Dialog>
     </main>

@@ -6,11 +6,11 @@ import InputError from '@/components/InputError.vue';
 import InventoryEmpty from '@/components/inventory/InventoryEmpty.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -1072,116 +1072,137 @@ const saveDay = () =>
             @update:open="(open) => !open && (doForm = null)"
         >
             <DialogContent
+                class="confirm-card form-card sm:max-w-[560px]"
                 v-if="doForm"
-                class="sm:max-w-[560px]"
                 data-testid="central-store-do-dialog"
             >
-                <DialogHeader>
-                    <DialogTitle>{{
-                        doForm.request
-                            ? `${doForm.request.status === 'requested' ? 'Approve' : 'Send'} ${doForm.request.number}`
-                            : 'New transfer DO'
-                    }}</DialogTitle>
-                    <DialogDescription>{{
+                <DialogTitle>{{
+                    doForm.request
+                        ? `${doForm.request.status === 'requested' ? 'Approve' : 'Send'} ${doForm.request.number}`
+                        : 'New transfer DO'
+                }}</DialogTitle>
+                <ConfirmHero
+                    :label="doForm.request ? 'Stock request' : 'Transfer DO'"
+                    :value="doForm.request?.number ?? 'New transfer DO'"
+                    :detail="
+                        [
+                            doForm.request ? `To ${doForm.request.to}` : '',
+                            `${doForm.lines.length} ${doForm.lines.length === 1 ? 'item' : 'items'}`,
+                        ]
+                            .filter(Boolean)
+                            .join(' · ')
+                    "
+                />
+                <div class="form-panel">
+                    <DialogDescription class="sr-only">{{
                         doForm.request
                             ? 'Adjust quantities if needed, then create the DO. The branch can see what was sent.'
                             : 'Select a branch and the products to send from the Central store.'
                     }}</DialogDescription>
-                </DialogHeader>
-                <div v-if="!doForm.request" class="grid gap-1 text-[13px]">
-                    <span id="do-branch-label" class="font-medium">Branch</span>
-                    <OperationalSelect
-                        v-model="doForm.branchId"
-                        :options="branchOptions"
-                        label="Branch"
-                        labelledby="do-branch-label"
-                        placeholder="Pick a branch"
-                        trigger-class="h-11 rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-11 lg:h-[34px] lg:data-[size=default]:h-[34px] dark:border-white/25"
-                    />
-                </div>
-                <p v-else class="text-[13px]">
-                    To
-                    <span class="font-semibold">{{ doForm.request.to }}</span>
-                </p>
-                <ul
-                    class="flex flex-col gap-1 rounded-[14px] bg-black/[0.03] p-2 dark:bg-white/5"
-                >
-                    <li
-                        v-if="doForm.lines.length === 0"
-                        class="px-1 py-2 text-[13px] text-[#6e6e73] dark:text-muted-foreground"
-                    >
-                        Add the products to send.
-                    </li>
-                    <li
-                        v-for="(line, index) in doForm.lines"
-                        :key="line.skuPublicId"
-                        class="flex items-center gap-2 rounded-[10px] bg-card px-2.5 py-2"
-                    >
-                        <span class="min-w-0 flex-1 text-[13px]">
-                            <span class="block font-semibold">{{
-                                line.name
-                            }}</span>
-                            <span
-                                class="block text-xs text-[#6e6e73] dark:text-muted-foreground"
-                                >{{
-                                    line.asked ? `Asked ${line.asked} · ` : ''
-                                }}Central store has
-                                {{ quantity(line.has, line.unit) }}</span
-                            >
-                        </span>
-                        <input
-                            v-model="line.quantity"
-                            type="number"
-                            min="0"
-                            inputmode="numeric"
-                            :aria-label="`Quantity of ${line.name} to send`"
-                            :class="BOX"
+                    <div v-if="!doForm.request" class="grid gap-1 text-[13px]">
+                        <span id="do-branch-label" class="font-medium"
+                            >Branch</span
+                        >
+                        <OperationalSelect
+                            v-model="doForm.branchId"
+                            :options="branchOptions"
+                            label="Branch"
+                            labelledby="do-branch-label"
+                            placeholder="Pick a branch"
+                            trigger-class="h-11 rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-11 lg:h-[34px] lg:data-[size=default]:h-[34px] dark:border-white/25"
                         />
-                        <span
-                            class="w-14 text-xs text-[#6e6e73] dark:text-muted-foreground"
-                            >{{ plural(line.unit) }}</span
+                    </div>
+                    <p v-else class="text-[13px]">
+                        To
+                        <span class="font-semibold">{{
+                            doForm.request.to
+                        }}</span>
+                    </p>
+                    <ul
+                        class="flex flex-col gap-1 rounded-[14px] bg-black/[0.03] p-2 dark:bg-white/5"
+                    >
+                        <li
+                            v-if="doForm.lines.length === 0"
+                            class="px-1 py-2 text-[13px] text-[#6e6e73] dark:text-muted-foreground"
                         >
-                        <button
-                            v-if="!doForm.request"
-                            type="button"
-                            class="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted lg:size-8"
-                            :aria-label="`Remove ${line.name}`"
-                            @click="doForm.lines.splice(index, 1)"
+                            Add the products to send.
+                        </li>
+                        <li
+                            v-for="(line, index) in doForm.lines"
+                            :key="line.skuPublicId"
+                            class="flex items-center gap-2 rounded-[10px] bg-card px-2.5 py-2"
                         >
-                            ×
-                        </button>
-                    </li>
-                </ul>
-                <div v-if="!doForm.request" class="grid gap-1 text-[13px]">
-                    <span id="do-add-label" class="sr-only">Add a product</span>
-                    <OperationalSelect
-                        :model-value="''"
-                        :options="addOptions"
-                        label="Add a product"
-                        labelledby="do-add-label"
-                        placeholder="Add a product…"
-                        trigger-class="h-11 rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-11 lg:h-[34px] lg:data-[size=default]:h-[34px] dark:border-white/25"
-                        data-testid="central-store-do-add"
-                        @update:model-value="addProduct"
-                    />
+                            <span class="min-w-0 flex-1 text-[13px]">
+                                <span class="block font-semibold">{{
+                                    line.name
+                                }}</span>
+                                <span
+                                    class="block text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                    >{{
+                                        line.asked
+                                            ? `Asked ${line.asked} · `
+                                            : ''
+                                    }}Central store has
+                                    {{ quantity(line.has, line.unit) }}</span
+                                >
+                            </span>
+                            <input
+                                v-model="line.quantity"
+                                type="number"
+                                min="0"
+                                inputmode="numeric"
+                                :aria-label="`Quantity of ${line.name} to send`"
+                                :class="BOX"
+                            />
+                            <span
+                                class="w-14 text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                >{{ plural(line.unit) }}</span
+                            >
+                            <button
+                                v-if="!doForm.request"
+                                type="button"
+                                class="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted lg:size-8"
+                                :aria-label="`Remove ${line.name}`"
+                                @click="doForm.lines.splice(index, 1)"
+                            >
+                                ×
+                            </button>
+                        </li>
+                    </ul>
+                    <div v-if="!doForm.request" class="grid gap-1 text-[13px]">
+                        <span id="do-add-label" class="sr-only"
+                            >Add a product</span
+                        >
+                        <OperationalSelect
+                            :model-value="''"
+                            :options="addOptions"
+                            label="Add a product"
+                            labelledby="do-add-label"
+                            placeholder="Add a product…"
+                            trigger-class="h-11 rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-11 lg:h-[34px] lg:data-[size=default]:h-[34px] dark:border-white/25"
+                            data-testid="central-store-do-add"
+                            @update:model-value="addProduct"
+                        />
+                    </div>
+                    <p v-if="sendError" class="text-[13px] text-destructive">
+                        {{ sendError }}
+                    </p>
+                    <p
+                        class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                    >
+                        Batches leave first expiry first. Held batches never go
+                        out.
+                    </p>
                 </div>
-                <p v-if="sendError" class="text-[13px] text-destructive">
-                    {{ sendError }}
-                </p>
-                <p class="text-xs text-[#6e6e73] dark:text-muted-foreground">
-                    Batches leave first expiry first. Held batches never go out.
-                </p>
-                <div class="grid grid-cols-[1fr_2fr] gap-2">
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="outline"
-                        class="rounded-full"
                         @click="doForm = null"
                         >Cancel</Button
                     >
                     <Button
                         type="button"
-                        class="rounded-full bg-[#006ae0] text-white hover:bg-[#006ae0]/90"
                         :disabled="sending"
                         data-testid="central-store-do-save"
                         @click="saveDo"
@@ -1191,8 +1212,8 @@ const saveDay = () =>
                                 : 'Create DO'
                         }}</Button
                     >
-                </div>
-            </DialogContent>
+                </div></DialogContent
+            >
         </Dialog>
 
         <OperationalConfirmDialog
@@ -1231,99 +1252,81 @@ const saveDay = () =>
         <!-- Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): a centred pop-up, not a side panel. -->
         <Dialog v-model:open="sheetOpen">
             <DialogContent
-                class="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto rounded-[22px] p-0 sm:max-w-md"
+                class="confirm-card form-card sm:max-w-[480px]"
                 data-testid="central-store-day-sheet"
             >
-                <DialogHeader class="px-5 pt-4 pb-3">
-                    <DialogTitle class="text-[19px] font-bold"
-                        >Store request day</DialogTitle
-                    >
-                    <DialogDescription
+                <DialogTitle>Store request day</DialogTitle>
+                <ConfirmHero
+                    label="Requests every"
+                    :value="
+                        days.find((day) => day.value === form.weekday)?.label
+                    "
+                    detail="Only a reminder · it never blocks a request"
+                />
+                <div class="form-panel">
+                    <DialogDescription class="sr-only"
                         >This only reminds and warns. It never blocks a
                         request.</DialogDescription
                     >
-                </DialogHeader>
-                <form
-                    id="central-store-day-form"
-                    class="flex flex-1 flex-col gap-3 px-5 pb-4"
-                    @submit.prevent="saveDay"
-                >
-                    <!-- What the chosen day means; follows the pills, saved only on Save. -->
-                    <div
-                        class="flex flex-col gap-0.5 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                        aria-live="polite"
-                        data-testid="central-store-day-preview"
+                    <form
+                        id="central-store-day-form"
+                        class="contents"
+                        @submit.prevent="saveDay"
                     >
-                        <p class="text-base font-semibold">
-                            Requests every
-                            {{
-                                days.find((day) => day.value === form.weekday)
-                                    ?.label
-                            }}
-                        </p>
-                        <p class="text-[12.5px] text-white/85">
-                            Store requesters get a reminder that day
-                        </p>
-                        <p class="mt-1 flex flex-wrap gap-1.5">
-                            <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >Requests on other days show a warning</span
-                            >
-                            <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >Never blocks</span
-                            >
-                        </p>
-                    </div>
-                    <fieldset
-                        class="flex min-w-0 flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <legend class="sr-only">Request day</legend>
-                        <h3 class="text-sm font-semibold" aria-hidden="true">
-                            Request day
-                        </h3>
-                        <div
-                            class="relative grid grid-cols-4 rounded-[18px] bg-muted p-[3px]"
-                            data-testid="central-store-day-pills"
+                        <p
+                            class="text-[13px] text-muted-foreground"
+                            data-testid="central-store-day-preview"
                         >
-                            <SlidingPill />
-                            <label
-                                v-for="day in days"
-                                :key="day.value"
-                                class="flex min-h-11 cursor-pointer items-center justify-center rounded-full px-1 text-center text-sm text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-2 has-focus-visible:ring-ring sm:min-h-9"
-                                ><input
-                                    v-model="form.weekday"
-                                    type="radio"
-                                    name="request_weekday"
-                                    class="sr-only"
-                                    :value="day.value"
-                                />{{ day.label }}</label
+                            Store requesters get a reminder that day. Requests
+                            on other days show a warning; nothing is blocked.
+                        </p>
+                        <fieldset class="flex min-w-0 flex-col gap-1.5">
+                            <legend class="sr-only">Request day</legend>
+                            <h3
+                                class="text-sm font-semibold"
+                                aria-hidden="true"
                             >
-                        </div>
-                        <InputError :message="errors.request_weekday" />
-                    </fieldset>
-                    <InputError :message="generalError" />
-                </form>
-                <div
-                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-5 py-3"
-                    data-testid="central-store-day-foot"
-                >
+                                Request day
+                            </h3>
+                            <div
+                                class="relative flex w-fit max-w-full flex-wrap"
+                                data-testid="central-store-day-pills"
+                            >
+                                <SlidingPill />
+                                <label
+                                    v-for="day in days"
+                                    :key="day.value"
+                                    class="inline-flex cursor-pointer items-center"
+                                    ><input
+                                        v-model="form.weekday"
+                                        type="radio"
+                                        name="request_weekday"
+                                        class="sr-only"
+                                        :value="day.value"
+                                    />{{ day.label }}</label
+                                >
+                            </div>
+                            <InputError :message="errors.request_weekday" />
+                        </fieldset>
+                        <InputError :message="generalError" />
+                    </form>
+                </div>
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="secondary"
-                        class="min-h-11 flex-1"
                         :disabled="saving"
                         @click="sheetOpen = false"
                         >Cancel</Button
-                    ><Button
+                    >
+                    <Button
                         type="submit"
                         form="central-store-day-form"
-                        class="min-h-11 flex-[2]"
                         :disabled="saving"
                         >Save</Button
                     >
-                </div>
-            </DialogContent>
+                </div></DialogContent
+            >
         </Dialog>
     </main>
 </template>

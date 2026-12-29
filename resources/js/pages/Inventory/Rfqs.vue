@@ -9,12 +9,12 @@ import type { ChooseRfq } from '@/components/inventory/RfqChooseDialog.vue';
 import RfqQuoteDialog from '@/components/inventory/RfqQuoteDialog.vue';
 import type { QuoteRfq } from '@/components/inventory/RfqQuoteDialog.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -562,197 +562,209 @@ const submitStart = () => {
         <Dialog v-model:open="startOpen">
             <!-- Run test fix (21 Dec 2026): a stray click outside, such as on a choice list, no longer closes the form and loses it. -->
             <DialogContent
-                class="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-2xl"
+                class="confirm-card form-card sm:max-w-[672px]"
                 @interact-outside="(event: Event) => event.preventDefault()"
             >
-                <DialogHeader>
-                    <DialogTitle>Start a quote round</DialogTitle>
-                    <DialogDescription
-                        >Pick the items once, then the suppliers to ask. Each
-                        supplier gets its own RFQ to print and
-                        send.</DialogDescription
-                    >
-                </DialogHeader>
-                <form
-                    class="min-w-0 space-y-4"
-                    novalidate
-                    @submit.prevent="submitStart"
-                >
-                    <p
-                        v-if="general"
-                        role="alert"
-                        class="text-sm text-destructive"
-                    >
-                        {{ general }}
-                    </p>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <div class="space-y-1">
-                            <label
-                                for="rfq-location"
-                                class="text-sm font-medium"
-                                >Deliver to</label
-                            >
-                            <OperationalSelect
-                                id="rfq-location"
-                                v-model="start.location"
-                                label="Deliver to"
-                                placeholder="Choose a location"
-                                trigger-class="min-h-11"
-                                :options="locationOptions"
-                                :invalid="
-                                    !!errors.destination_location_public_id
-                                "
-                                describedby="rfq-location-error"
-                            />
-                            <InputError
-                                id="rfq-location-error"
-                                :message="errors.destination_location_public_id"
-                            />
-                        </div>
-                        <div class="space-y-1">
-                            <label
-                                for="rfq-quote-by"
-                                class="text-sm font-medium"
-                                >Please quote by</label
-                            >
-                            <DateField
-                                id="rfq-quote-by"
-                                v-model="start.quoteBy"
-                                class="min-h-11"
-                            />
-                            <InputError :message="errors.quote_by_date" />
-                        </div>
-                    </div>
-                    <fieldset class="min-w-0 space-y-3">
-                        <legend class="text-sm font-medium">Items</legend>
-                        <div
-                            v-for="(line, index) in start.lines"
-                            :key="line.key"
-                            class="grid min-w-0 gap-2 rounded-xl bg-muted/50 p-3 sm:grid-cols-[1fr_10rem_auto] sm:items-start"
-                            data-testid="rfq-start-line"
+                <DialogTitle>Start a quote round</DialogTitle>
+                <ConfirmHero
+                    label="Quote round"
+                    value="New round"
+                    detail="Each supplier gets its own RFQ"
+                />
+                <form novalidate @submit.prevent="submitStart">
+                    <div class="form-panel">
+                        <DialogDescription
+                            >Pick the items once, then the suppliers to ask.
+                            Each supplier gets its own RFQ to print and
+                            send.</DialogDescription
                         >
-                            <div class="min-w-0 space-y-1">
-                                <InventorySearchSelect
-                                    :id="`rfq-sku-${index}`"
-                                    v-model="line.sku"
-                                    :label="`Item ${index + 1}`"
-                                    :options="line.option ? [line.option] : []"
-                                    kind="skus"
-                                    context="operations"
-                                    :expected-branch-id="rfqs.expectedBranchId"
+                        <p
+                            v-if="general"
+                            role="alert"
+                            class="text-sm text-destructive"
+                        >
+                            {{ general }}
+                        </p>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div class="space-y-1">
+                                <label
+                                    for="rfq-location"
+                                    class="text-sm font-medium"
+                                    >Deliver to</label
+                                >
+                                <OperationalSelect
+                                    id="rfq-location"
+                                    v-model="start.location"
+                                    label="Deliver to"
+                                    placeholder="Choose a location"
+                                    trigger-class="min-h-11"
+                                    :options="locationOptions"
+                                    :invalid="
+                                        !!errors.destination_location_public_id
+                                    "
+                                    describedby="rfq-location-error"
                                 />
                                 <InputError
+                                    id="rfq-location-error"
                                     :message="
-                                        errors[`lines.${index}.sku_public_id`]
+                                        errors.destination_location_public_id
                                     "
                                 />
                             </div>
                             <div class="space-y-1">
                                 <label
-                                    :for="`rfq-quantity-${index}`"
-                                    class="sr-only"
-                                    >Quantity for item {{ index + 1 }}</label
+                                    for="rfq-quote-by"
+                                    class="text-sm font-medium"
+                                    >Please quote by</label
                                 >
-                                <Input
-                                    :id="`rfq-quantity-${index}`"
-                                    v-model="line.quantity"
-                                    inputmode="decimal"
-                                    placeholder="Quantity"
+                                <DateField
+                                    id="rfq-quote-by"
+                                    v-model="start.quoteBy"
                                     class="min-h-11"
                                 />
-                                <InputError
-                                    :message="errors[`lines.${index}.quantity`]"
-                                />
+                                <InputError :message="errors.quote_by_date" />
+                            </div>
+                        </div>
+                        <fieldset class="min-w-0 space-y-3">
+                            <legend class="text-sm font-medium">Items</legend>
+                            <div
+                                v-for="(line, index) in start.lines"
+                                :key="line.key"
+                                class="grid min-w-0 gap-2 rounded-xl bg-muted/50 p-3 sm:grid-cols-[1fr_10rem_auto] sm:items-start"
+                                data-testid="rfq-start-line"
+                            >
+                                <div class="min-w-0 space-y-1">
+                                    <InventorySearchSelect
+                                        :id="`rfq-sku-${index}`"
+                                        v-model="line.sku"
+                                        :label="`Item ${index + 1}`"
+                                        :options="
+                                            line.option ? [line.option] : []
+                                        "
+                                        kind="skus"
+                                        context="operations"
+                                        :expected-branch-id="
+                                            rfqs.expectedBranchId
+                                        "
+                                    />
+                                    <InputError
+                                        :message="
+                                            errors[
+                                                `lines.${index}.sku_public_id`
+                                            ]
+                                        "
+                                    />
+                                </div>
+                                <div class="space-y-1">
+                                    <label
+                                        :for="`rfq-quantity-${index}`"
+                                        class="sr-only"
+                                        >Quantity for item
+                                        {{ index + 1 }}</label
+                                    >
+                                    <Input
+                                        :id="`rfq-quantity-${index}`"
+                                        v-model="line.quantity"
+                                        inputmode="decimal"
+                                        placeholder="Quantity"
+                                        class="min-h-11"
+                                    />
+                                    <InputError
+                                        :message="
+                                            errors[`lines.${index}.quantity`]
+                                        "
+                                    />
+                                </div>
+                                <Button
+                                    v-if="start.lines.length > 1"
+                                    type="button"
+                                    variant="ghost"
+                                    class="min-h-11 rounded-full lg:min-h-9"
+                                    :aria-label="`Remove item ${index + 1}`"
+                                    @click="start.lines.splice(index, 1)"
+                                    >Remove</Button
+                                >
                             </div>
                             <Button
-                                v-if="start.lines.length > 1"
+                                v-if="start.lines.length < 30"
                                 type="button"
-                                variant="ghost"
+                                variant="outline"
                                 class="min-h-11 rounded-full lg:min-h-9"
-                                :aria-label="`Remove item ${index + 1}`"
-                                @click="start.lines.splice(index, 1)"
-                                >Remove</Button
+                                @click="start.lines.push(newLine())"
+                                >Add an item</Button
                             >
-                        </div>
-                        <Button
-                            v-if="start.lines.length < 30"
-                            type="button"
-                            variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
-                            @click="start.lines.push(newLine())"
-                            >Add an item</Button
-                        >
-                        <InputError :message="errors.lines" />
-                    </fieldset>
-                    <fieldset class="min-w-0 space-y-3">
-                        <legend class="text-sm font-medium">Suppliers</legend>
-                        <div
-                            v-for="(row, index) in start.suppliers"
-                            :key="row.key"
-                            class="grid min-w-0 gap-2 sm:grid-cols-[1fr_auto] sm:items-start"
-                            data-testid="rfq-start-supplier"
-                        >
-                            <div class="min-w-0 space-y-1">
-                                <InventorySearchSelect
-                                    :id="`rfq-supplier-${index}`"
-                                    v-model="row.supplier"
-                                    :label="`Supplier ${index + 1}`"
-                                    :options="[]"
-                                    kind="suppliers"
-                                    context="operations"
-                                    :expected-branch-id="rfqs.expectedBranchId"
-                                />
-                                <InputError
-                                    :message="
-                                        errors[`supplier_public_ids.${index}`]
-                                    "
-                                />
+                            <InputError :message="errors.lines" />
+                        </fieldset>
+                        <fieldset class="min-w-0 space-y-3">
+                            <legend class="text-sm font-medium">
+                                Suppliers
+                            </legend>
+                            <div
+                                v-for="(row, index) in start.suppliers"
+                                :key="row.key"
+                                class="grid min-w-0 gap-2 sm:grid-cols-[1fr_auto] sm:items-start"
+                                data-testid="rfq-start-supplier"
+                            >
+                                <div class="min-w-0 space-y-1">
+                                    <InventorySearchSelect
+                                        :id="`rfq-supplier-${index}`"
+                                        v-model="row.supplier"
+                                        :label="`Supplier ${index + 1}`"
+                                        :options="[]"
+                                        kind="suppliers"
+                                        context="operations"
+                                        :expected-branch-id="
+                                            rfqs.expectedBranchId
+                                        "
+                                    />
+                                    <InputError
+                                        :message="
+                                            errors[
+                                                `supplier_public_ids.${index}`
+                                            ]
+                                        "
+                                    />
+                                </div>
+                                <Button
+                                    v-if="start.suppliers.length > 1"
+                                    type="button"
+                                    variant="ghost"
+                                    class="min-h-11 rounded-full lg:min-h-9"
+                                    :aria-label="`Remove supplier ${index + 1}`"
+                                    @click="start.suppliers.splice(index, 1)"
+                                    >Remove</Button
+                                >
                             </div>
                             <Button
-                                v-if="start.suppliers.length > 1"
+                                v-if="start.suppliers.length < 6"
                                 type="button"
-                                variant="ghost"
+                                variant="outline"
                                 class="min-h-11 rounded-full lg:min-h-9"
-                                :aria-label="`Remove supplier ${index + 1}`"
-                                @click="start.suppliers.splice(index, 1)"
-                                >Remove</Button
+                                @click="start.suppliers.push(newSupplier())"
+                                >Add a supplier</Button
                             >
-                        </div>
-                        <Button
-                            v-if="start.suppliers.length < 6"
-                            type="button"
-                            variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
-                            @click="start.suppliers.push(newSupplier())"
-                            >Add a supplier</Button
+                            <InputError :message="errors.supplier_public_ids" />
+                        </fieldset>
+                        <p
+                            class="rounded-xl bg-muted/50 p-3 text-sm"
+                            data-testid="rfq-start-summary"
                         >
-                        <InputError :message="errors.supplier_public_ids" />
-                    </fieldset>
-                    <p
-                        class="rounded-xl bg-muted/50 p-3 text-sm"
-                        data-testid="rfq-start-summary"
-                    >
-                        {{ summary }}
-                    </p>
-                    <div
-                        class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
-                    >
+                            {{ summary }}
+                        </p>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
                             @click="startOpen = false"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="min-h-11 rounded-full px-[22px] font-semibold lg:min-h-9"
-                            :disabled="busy"
+                        <Button type="submit" :disabled="busy"
                             >Make the RFQs</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
     </main>
 </template>
