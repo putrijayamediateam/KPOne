@@ -222,6 +222,8 @@ class MedicineCatalogueController extends Controller
 
         return [
             'canManageInventory' => $canManageInventory,
+            'canViewSkus' => $actor->canAny(['inventory.view.branch', InventoryReferenceAdministrationService::EDIT_SKU]),
+            'canEditSkus' => $actor->can(InventoryReferenceAdministrationService::EDIT_SKU),
             'canManageSupplier' => $actor->can('inventory.suppliers.manage.organisation'),
             'canPublishPrices' => $actor->can('prices.publish.organisation'),
             'canManagePrices' => $actor->can(PricingReferenceAdministrationService::PERMISSION),

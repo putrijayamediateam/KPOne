@@ -15,6 +15,7 @@ import PrescribingOptionsCard from '@/components/catalogue/PrescribingOptionsCar
 import type { PrescribingOptionList } from '@/components/catalogue/PrescribingOptionsCard.vue';
 import SupplierPicker from '@/components/catalogue/SupplierPicker.vue';
 import InputError from '@/components/InputError.vue';
+import AllSkusDialog from '@/components/inventory/AllSkusDialog.vue';
 import BarcodeLabelDialog from '@/components/inventory/BarcodeLabelDialog.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import StockMovementDialog from '@/components/inventory/StockMovementDialog.vue';
@@ -89,6 +90,8 @@ type MedicineRow = {
 
 type SetupOptions = {
     canManageInventory: boolean;
+    canViewSkus: boolean;
+    canEditSkus: boolean;
     canManageSupplier: boolean;
     canPublishPrices: boolean;
     canManagePrices: boolean;
@@ -158,6 +161,10 @@ const expiryChip = (iso: string) => {
           ? 'bg-[#fff4dc] text-[#8a5a00] dark:bg-[#8a5a00]/30 dark:text-[#ffc46b]'
           : 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300';
 };
+const skuPopup = ref<{ open: boolean; code: string | null }>({
+    open: false,
+    code: null,
+});
 const labelFor = ref<{ skuCode: string; name: string } | null>(null);
 
 const search = ref(props.filters.search);
@@ -795,11 +802,23 @@ const saveAliases = () => {
                         {{ medicines.total }} of {{ counts.all }} medicines ·
                         {{ counts.controlled }} controlled
                     </p>
-                    <CatalogueAddMenu
-                        v-if="canEditItem"
-                        current="medicine"
-                        @add="openCreate"
-                    />
+                    <div class="flex shrink-0 items-center gap-1.5">
+                        <!-- Owner pick B, 28 Dec 2026: every SKU, in a pop-up over this page. -->
+                        <button
+                            v-if="setup.canViewSkus"
+                            type="button"
+                            class="inline-flex min-h-9 items-center rounded-full border border-primary/35 bg-card px-3 text-[13px] font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            data-testid="medicine-all-skus"
+                            @click="skuPopup = { open: true, code: null }"
+                        >
+                            All SKUs
+                        </button>
+                        <CatalogueAddMenu
+                            v-if="canEditItem"
+                            current="medicine"
+                            @add="openCreate"
+                        />
+                    </div>
                 </div>
 
                 <section
@@ -1178,13 +1197,20 @@ const saveAliases = () => {
                                 >
                                     Barcode label
                                 </button>
-                                <Link
-                                    v-if="setup.canManageInventory"
-                                    :href="`/inventory/skus?q=${encodeURIComponent(selected.stock.skuCode)}`"
+                                <button
+                                    v-if="setup.canEditSkus"
+                                    type="button"
                                     class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-2 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     data-testid="medicine-sku-edit"
-                                    >Edit SKU</Link
+                                    @click="
+                                        skuPopup = {
+                                            open: true,
+                                            code: selected.stock.skuCode,
+                                        }
+                                    "
                                 >
+                                    Edit SKU
+                                </button>
                             </div>
                         </div>
                         <div class="xl:max-h-[192px] xl:overflow-y-auto">
@@ -2341,6 +2367,7 @@ const saveAliases = () => {
             "
             @close="movement = null"
         />
+        <AllSkusDialog v-model:open="skuPopup.open" :code="skuPopup.code" />
         <BarcodeLabelDialog :sku="labelFor" @close="labelFor = null" />
     </PageFrame>
 </template>
