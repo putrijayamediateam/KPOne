@@ -33,7 +33,8 @@ final class CredentialsPageService
         $canOwn = $actor->can(CredentialPermissions::VIEW_OWN);
         $canManage = $actor->can(CredentialPermissions::MANAGE);
         $tabs = array_keys(array_filter(['my' => $canOwn, 'register' => $canManage, 'settings' => $canManage]));
-        $tab = in_array($query['tab'] ?? null, $tabs, true) ? (string) $query['tab'] : ($tabs[0] ?? 'my');
+        // Owner, 29 Dec 2026: a manager opens on the register; their own are in My Employment (tab=my).
+        $tab = in_array($query['tab'] ?? null, $tabs, true) ? (string) $query['tab'] : ($canManage ? 'register' : 'my');
         $today = $this->credentials->today($actor->organisation_id);
         $types = $this->types($actor->organisation_id);
 
@@ -183,6 +184,7 @@ final class CredentialsPageService
         $waitingList = [];
         $permits = [];
         $rows = [];
+        $people = [];
         foreach ($workers as $w) {
             $roles = $w->user !== null ? $this->roleNames($w->user) : [];
             /** @var Collection<int, CredentialRecord> $own */
@@ -218,13 +220,19 @@ final class CredentialsPageService
                     $waitingList[] = [...$this->typeHead($type), 'person' => $w->name(), 'workerId' => $w->public_id,
                         'recorded' => $inForce === null ? null : $this->recordView($inForce), 'new' => $this->recordView($waiting),
                         'enteredBy' => $names[$waiting->entered_by_user_id] ?? 'Staff member', 'enteredAt' => $waiting->created_at->toIso8601String(),
-                        'decideRefusal' => $refusal ?? ($waiting->entered_by_user_id === $actor->id ? 'Someone else checks this. You entered it.' : null)];
+                        'decideRefusal' => $refusal ?? ($waiting->entered_by_user_id === $actor->id && ! $actor->hasRole('hr_manager') ? 'Someone else checks this. You entered it.' : null)];
                 }
             }
             $branch = $w->user_id !== null ? ($branches[$w->user_id] ?? null) : null;
+            $contract = $periods->get($w->id)?->first();
+            if ($refusal === null) {
+                $people[] = ['id' => $w->public_id, 'name' => $w->name(), 'role' => $this->roleLabel($roles, $w->kind)];
+            }
             $rows[] = ['id' => $w->public_id, 'name' => $w->name(), 'role' => $this->roleLabel($roles, $w->kind), 'roles' => $roles,
                 'branchId' => $branch['id'] ?? null, 'branch' => $branch['name'] ?? null,
                 'mmc' => in_array('resident_doctor', $roles, true) ? ($mmc->has($w->user_id) ? ((bool) $mmc[$w->user_id] ? 'verified' : 'not_verified') : 'none') : null,
+                // Someone who resigned or retired has a last day, not a contract to renew.
+                'contractEndsOn' => $contract?->end_reason === 'contract_ended' ? CredentialStatus::day($contract?->ends_on) : null,
                 'canEnter' => $refusal === null, 'cells' => $cells];
         }
 
@@ -251,6 +259,8 @@ final class CredentialsPageService
                 return $r;
             }, $filtered),
             'total' => count($rows),
+            // Whoever this manager may add a record for, whatever the filters show.
+            'people' => collect($people)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all(),
             'summary' => $summary,
             'waiting' => $waitingList,
             // Soonest (or longest expired) first.

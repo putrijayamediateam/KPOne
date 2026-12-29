@@ -1,46 +1,56 @@
 <script setup lang="ts">
 // HR-5a /hr/credentials: My credentials (everyone), the register and credential types (Director, HR Manager).
 // HR-PLAN 12.2 and 12.6, with Daniel's early look folded in.
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import CredentialDialog from '@/components/hr/credentials/CredentialDialog.vue';
+import type { CredentialItem } from '@/components/hr/credentials/CredentialDialog.vue';
+import {
+    credentialLines,
+    daysLeftWords,
+    endTone,
+    sortLines,
+} from '@/components/hr/credentials/list';
+import type { Group, Line } from '@/components/hr/credentials/list';
 import RecordSheet from '@/components/hr/credentials/RecordSheet.vue';
-import StatusChip from '@/components/hr/credentials/StatusChip.vue';
-import WorkPermitWarnings from '@/components/hr/credentials/WorkPermitWarnings.vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import HrPolicies from '@/components/hr/HrPolicies.vue';
 import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
 import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
+import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
 import type { VersionsView } from '@/components/hr/policies/PolicyVersionsDialog.vue';
 import PolicyVersionsDialog from '@/components/hr/policies/PolicyVersionsDialog.vue';
-import MaskedValue from '@/components/hr/records/MaskedValue.vue';
-import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import { dateLabel } from '@/components/hr/records/types';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
-import { StatusBadge } from '@/components/ui/status';
+import { OperationalTable } from '@/components/ui/table';
 
 import { useCredentialsPage } from '@/composables/hr/useCredentialsPage';
 import type {
     CredentialsPageProps,
-    Waiting,
+    Row,
 } from '@/composables/hr/useCredentialsPage';
-import { dots, HR_LINK, HR_ROW } from '@/lib/hr-ui';
+import {
+    dots,
+    HR_CARD,
+    HR_CHIP,
+    HR_H2,
+    HR_LINK,
+    HR_ROW,
+    HR_TABLE,
+    hrDate,
+} from '@/lib/hr-ui';
 
 const props = defineProps<CredentialsPageProps>();
 
 const {
     errors,
-    tabs,
-    selectTab,
-    shownTab,
     roleList,
     sheet,
     openOwn,
@@ -52,17 +62,14 @@ const {
     branchOptions,
     roleOptions,
     typeOptions,
-    statusOptions,
-    cellRecord,
-    attention,
     enter,
+    openFor,
     startEnter,
-    continueEnter,
+    peopleOptions,
     enterTypeOptions,
     decision,
     askDecision,
     sendDecision,
-    recordSummary,
     newType,
     yesNo,
     addType,
@@ -76,30 +83,219 @@ const {
     archiveType,
 } = useCredentialsPage(props);
 
-// Layout only: the rail rows are the status filter values the form already has, with the counts the page already shows.
-// Layout only: the register shows the first three credential types as columns; the person pane lists every one.
-const MATRIX_TYPES = 3;
-const selectedRowId = ref<string | null>(null);
-const showFilters = ref(false);
-// Layout C (owner, 9 Dec 2026): the add-type form opens in a sheet; counts are solid blue badges.
 const addOpen = ref(false);
-const pillBadge =
-    'rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold tabular-nums text-primary-foreground';
-const selectedRow = computed(() => {
-    const rows = register.value?.rows ?? [];
 
-    return rows.find((r) => r.id === selectedRowId.value) ?? rows[0] ?? null;
-});
-const matrixTypes = computed(
-    () => register.value?.types.slice(0, MATRIX_TYPES) ?? [],
+// ---- One list (owner, 28 Dec 2026, prototype Idea 24): the register, or your own in My Employment ----
+const own = computed(() => props.credentials.tab === 'my');
+const cards = computed(() => props.credentials.my?.cards ?? []);
+const lines = computed<Line<Row>[]>(() =>
+    own.value
+        ? credentialLines(
+              [
+                  {
+                      id: 'my',
+                      name: '',
+                      contractEndsOn: null,
+                      cells: Object.fromEntries(
+                          cards.value.map((c) => [
+                              c.typeId,
+                              {
+                                  status: c.status,
+                                  waiting: c.waiting !== null,
+                                  expiresOn: c.inForce?.expiresOn ?? null,
+                              },
+                          ]),
+                      ),
+                  } as Row,
+              ],
+              cards.value,
+              props.credentials.today,
+          )
+        : credentialLines(
+              register.value?.rows ?? [],
+              register.value?.types ?? [],
+              props.credentials.today,
+              register.value?.filters.type,
+          ),
 );
-// Owner, 9 Dec 2026: the waiting card in fewer words: the dates only; the issuing body and reference under Details.
-const recordSpan = (r: Waiting['new'], w: Waiting) =>
-    w.healthItem
-        ? r.healthDone
-            ? `Done · ${dateLabel(r.issuedOn)}`
-            : 'Not done'
-        : `${dateLabel(r.issuedOn)} – ${r.expiresOn ? dateLabel(r.expiresOn) : 'no expiry'}`;
+const INK = {
+    grey: '',
+    red: 'text-destructive',
+    amber: 'text-warning',
+    green: 'text-success',
+};
+const sortBy = ref<'soonest' | 'name'>('soonest');
+const GROUPS: [Group, string, 'red' | 'amber'][] = [
+    ['expired', 'Expired', 'red'],
+    ['soon', 'Ends soon', 'amber'],
+    ['missing', 'Missing', 'red'],
+    ['waiting', 'To check', 'amber'],
+];
+const inGroup = (group: string) =>
+    lines.value.filter((l) => l.groups.includes(group as Group));
+// An older link may still name one status.
+const pill = ref<string>(
+    { expiring: 'soon', expired: 'expired', not_recorded: 'missing' }[
+        props.credentials.register?.filters.status ?? ''
+    ] ??
+        props.credentials.register?.filters.status ??
+        'all',
+);
+const pills = computed(() => [
+    { value: 'all', label: 'All', count: lines.value.length },
+    ...GROUPS.map(([value, label]) => ({
+        value: value as string,
+        label,
+        count: inGroup(value).length,
+        due: value === 'waiting' && inGroup(value).length > 0,
+    })),
+]);
+const tiles = computed(() => [
+    {
+        label: 'Staff',
+        value: new Set(lines.value.map((l) => l.row.id)).size,
+        tone: 'grey' as const,
+    },
+    ...GROUPS.map(([value, label, tone]) => ({
+        label,
+        value: inGroup(value).length,
+        tone,
+    })),
+]);
+const shown = computed(() =>
+    sortLines(
+        own.value || pill.value === 'all' ? lines.value : inGroup(pill.value),
+        sortBy.value,
+    ),
+);
+const under = (row: Row) =>
+    dots(
+        row.role,
+        row.branch,
+        row.mmc === 'not_verified' && 'MMC not verified',
+        row.mmc === 'none' && 'MMC not entered',
+    );
+const cardOf = (l: Line) => cards.value.find((c) => c.typeId === l.typeId);
+const note = (l: Line) => {
+    const card = cardOf(l);
+
+    return dots(
+        !card?.required && 'Not required for your role',
+        card?.rejected &&
+            !card.waiting &&
+            `Not accepted: ${card.rejected.reason}`,
+    );
+};
+const waitingOf = (l: Line) =>
+    register.value?.waiting.find(
+        (w) => w.workerId === l.row.id && w.typeId === l.typeId,
+    );
+const action = (l: Line<Row>) => {
+    if (l.groups.includes('waiting')) {
+        return own.value || waitingOf(l)?.decideRefusal ? 'Open' : 'Check';
+    }
+
+    if (own.value) {
+        const card = cardOf(l);
+
+        return card?.inForce === null
+            ? 'Add'
+            : card?.healthItem
+              ? 'Update'
+              : 'Renew';
+    }
+
+    return l.groups.length && l.row.canEnter
+        ? l.groups.includes('missing')
+            ? 'Add'
+            : 'Renew'
+        : null;
+};
+
+const opened = ref(false);
+const item = ref<CredentialItem | null>(null);
+const openLine = (l: Line<Row>) => {
+    const card = own.value ? cardOf(l) : null;
+    const waiting = waitingOf(l);
+
+    if (card) {
+        item.value = {
+            ...card,
+            person: null,
+            workerId: props.credentials.my?.canOpenDocuments
+                ? (props.credentials.my.workerId ?? '')
+                : '',
+        };
+    } else if (waiting) {
+        item.value = {
+            ...waiting,
+            inForce: waiting.recorded,
+            waiting: {
+                ...waiting.new,
+                enteredBy: waiting.enteredBy,
+                enteredAt: waiting.enteredAt,
+            },
+        };
+    } else {
+        router.visit(
+            `/hr/records/${l.row.id}?tab=${l.typeId ? 'credentials' : 'employment'}`,
+        );
+
+        return;
+    }
+
+    opened.value = true;
+};
+const act = (l: Line<Row>) => {
+    const card = own.value ? cardOf(l) : null;
+
+    if (l.groups.includes('waiting') || l.typeId === null) {
+        openLine(l);
+    } else if (card) {
+        openOwn(card);
+    } else {
+        openFor(l.row, l.typeId, !l.groups.includes('missing'));
+    }
+};
+// One pop-up at a time: the record closes before the next question opens.
+const decide = (kind: 'accept' | 'reject') => {
+    const waiting = register.value?.waiting.find(
+        (w) => w.new.id === item.value?.waiting?.id,
+    );
+    opened.value = false;
+
+    if (waiting) {
+        askDecision(waiting, kind);
+    }
+};
+const renewOwn = () => {
+    const card = cards.value.find((c) => c.typeId === item.value?.typeId);
+    opened.value = false;
+
+    if (card) {
+        openOwn(card);
+    }
+};
+const filtersOpen = ref(false);
+const showFiltered = () => {
+    applyFilters();
+    filtersOpen.value = false;
+};
+const filterWords = computed(() =>
+    dots(
+        ...(
+            [
+                [filters.branch, branchOptions.value],
+                [filters.role, roleOptions.value],
+                [filters.type, typeOptions.value],
+            ] as const
+        ).map(
+            ([value, options]) =>
+                value && options.find((o) => o.value === value)?.label,
+        ),
+    ),
+);
+
 const policies = computed(() =>
     props.credentials.tab === 'settings' ? props.credentials.settings : null,
 );
@@ -116,30 +312,12 @@ const showVersions = (
         })),
     };
 };
-const railStatus = computed(() =>
-    statusOptions.map((opt) => ({
-        ...opt,
-        label: opt.value === '' ? 'All' : opt.label,
-        count:
-            opt.value === ''
-                ? null
-                : (register.value?.summary[
-                      opt.value as keyof NonNullable<
-                          typeof register.value
-                      >['summary']
-                  ] ?? 0),
-    })),
-);
 </script>
 
 <template>
     <Head
         :title="
-            policies
-                ? 'HR Policies'
-                : credentials.canManage
-                  ? 'Credentials'
-                  : 'My credentials'
+            policies ? 'HR Policies' : own ? 'My credentials' : 'Credentials'
         "
     />
     <!-- Credential types, a page of HR Policies -->
@@ -538,929 +716,436 @@ const railStatus = computed(() =>
             @confirm="archiveType"
         />
     </template>
-    <div
-        v-else
-        class="flex min-w-0 flex-1 flex-col gap-4 pt-4 pb-5 text-[14px] leading-[1.45]"
-        data-test="hr-credentials"
-    >
-        <!-- People hub (owner, 9 Dec 2026): the same page header as Staff files and Job applications, so the hub tabs
-             stay in one place when you switch between them; this page's sections sit on the right. -->
-        <PageHeader
-            eyebrow="Human Capital"
-            :title="credentials.canManage ? 'Credentials' : 'My credentials'"
-            class="mx-5"
+    <template v-else>
+        <header
+            class="flex flex-col gap-2 px-4 pt-5 md:px-5 lg:px-7"
+            data-test="hr-credentials"
         >
-            <template #title-extra>
-                <HrHubTabs hub="people" current="credentials" />
-            </template>
-            <template v-if="tabs.length > 1" #actions>
-                <nav
-                    aria-label="Credential sections"
-                    class="relative inline-flex max-w-full items-center gap-0.5 self-start overflow-x-auto rounded-full bg-muted p-1 lg:flex-wrap"
+            <div class="flex flex-wrap items-start gap-3">
+                <div class="mr-auto min-w-0">
+                    <h1 class="text-[26px] font-semibold tracking-[-0.02em]">
+                        {{ own ? 'My credentials' : 'Credentials' }}
+                    </h1>
+                    <p class="text-[13px] text-muted-foreground">
+                        {{
+                            own
+                                ? 'Your certificates and permits. Each one is checked before it counts.'
+                                : 'Certificates, work permits and contracts, soonest to end first. Warnings only: nothing here stops clinical work.'
+                        }}
+                    </p>
+                </div>
+                <Button
+                    v-if="!own && credentials.setUp && register?.people.length"
+                    class="min-h-11 lg:min-h-9"
+                    data-test="enter-record"
+                    @click="startEnter"
+                    >Add a credential</Button
                 >
-                    <SlidingPill remember="hr-credentials-tabs" />
-                    <button
-                        v-for="t in tabs"
-                        :key="t.value"
-                        type="button"
-                        class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                        :class="
-                            shownTab === t.value
-                                ? 'font-semibold text-foreground'
-                                : ''
-                        "
-                        :aria-current="
-                            shownTab === t.value ? 'page' : undefined
-                        "
-                        :data-test="`credentials-tab-${t.value}`"
-                        @click="selectTab(t.value)"
-                    >
-                        {{ t.label }}
-                        <span
-                            v-if="t.count !== null"
-                            :class="pillBadge"
-                            data-test="credentials-tab-count"
-                            >{{ t.count }}</span
-                        >
-                    </button>
-                </nav>
-            </template>
-        </PageHeader>
-        <div class="mx-5 -mt-2 flex flex-col gap-1">
+            </div>
+            <HrHubTabs
+                hub="people"
+                current="credentials"
+                :own="own"
+                :waiting="register?.summary.waiting"
+            />
+        </header>
+        <div class="flex w-full flex-col gap-4 px-4 py-4 md:px-5 lg:px-7">
+            <ErrorState
+                v-if="
+                    errors.credentials &&
+                    !sheet.open &&
+                    !opened &&
+                    !decision.item
+                "
+                :message="errors.credentials"
+            />
             <p
-                class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground"
+                v-if="own && credentials.my?.mmc"
+                :class="HR_CARD"
+                class="flex flex-wrap items-center gap-x-3 gap-y-1 px-[18px] py-3.5 text-[13.5px]"
+                data-test="mmc"
             >
+                <span class="font-semibold"
+                    >MMC{{
+                        credentials.my.mmc.number
+                            ? ` ${credentials.my.mmc.number}`
+                            : ''
+                    }}</span
+                >
                 <span
-                    class="rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning"
-                    >Warnings only · nothing here stops clinical work</span
-                >
-                {{
-                    credentials.canManage
-                        ? 'Certificates and renewals, checked by someone other than the person.'
-                        : 'Someone else checks each certificate before it counts.'
-                }}
-            </p>
-            <SyntheticNote />
-        </div>
-
-        <div class="flex flex-col gap-4 px-5">
-            <div class="flex min-w-0 flex-col gap-4">
-                <ErrorState
-                    v-if="
-                        errors.credentials &&
-                        !sheet.open &&
-                        !decision.item &&
-                        !edit.open &&
-                        !addOpen
+                    :class="
+                        HR_CHIP[
+                            credentials.my.mmc.verified
+                                ? 'green'
+                                : credentials.my.mmc.number
+                                  ? 'amber'
+                                  : 'grey'
+                        ]
                     "
-                    :message="errors.credentials"
-                />
-
-                <!-- My credentials -->
-                <section
-                    v-if="credentials.tab === 'my' && credentials.my"
-                    aria-labelledby="my-credentials-title"
-                    class="flex flex-col gap-4"
-                    data-test="my-credentials"
+                    >{{
+                        credentials.my.mmc.verified
+                            ? 'Verified'
+                            : credentials.my.mmc.number
+                              ? 'Not verified yet'
+                              : 'Not entered yet'
+                    }}</span
                 >
-                    <h2 id="my-credentials-title" class="sr-only">
-                        My credentials
-                    </h2>
-                    <div
-                        v-if="credentials.my.mmc"
-                        class="rounded-[26px] bg-card p-4 text-sm shadow-card ring-1 ring-foreground/[0.04]"
-                        data-test="mmc"
+                <span class="text-[12.5px] text-muted-foreground"
+                    >The Director updates this.</span
+                >
+            </p>
+            <div
+                v-if="!own && lines.length"
+                class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+                data-test="credential-tiles"
+            >
+                <div
+                    v-for="t in tiles"
+                    :key="t.label"
+                    :class="HR_CARD"
+                    class="px-4 py-3.5"
+                >
+                    <p class="text-xs text-muted-foreground">{{ t.label }}</p>
+                    <p
+                        class="text-2xl font-bold tabular-nums"
+                        :class="t.value ? INK[t.tone] : ''"
                     >
-                        <p class="font-medium">
-                            MMC:
+                        {{ t.value }}
+                    </p>
+                </div>
+            </div>
+            <section
+                :class="HR_CARD"
+                class="flex flex-col gap-3 p-[18px]"
+                aria-labelledby="credentials-title"
+                :data-test="own ? 'my-credentials' : 'credentials-register'"
+            >
+                <div class="flex flex-wrap items-start gap-x-3 gap-y-2">
+                    <div class="mr-auto min-w-0">
+                        <h2 id="credentials-title" :class="HR_H2">
                             {{
-                                credentials.my.mmc.verified
-                                    ? 'verified by the Director'
-                                    : credentials.my.mmc.number
-                                      ? 'not verified yet'
-                                      : 'not entered yet'
-                            }}<template v-if="credentials.my.mmc.number">
-                                · {{ credentials.my.mmc.number }}</template
-                            >
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            From Clinician credentials. The Director updates
-                            this.
+                                own
+                                    ? 'Certificates and permits'
+                                    : 'Certificates, permits and contracts'
+                            }}
+                        </h2>
+                        <p
+                            v-if="lines.length"
+                            class="text-[12.5px] text-muted-foreground"
+                        >
+                            {{
+                                own
+                                    ? 'Click a row for the details.'
+                                    : 'Click a row for the person.'
+                            }}
                         </p>
                     </div>
-                    <EmptyState
-                        v-if="!credentials.my.hasFile"
-                        title="HR has not opened your staff file yet."
-                        description="When they do, your certificates appear here. Ask HR if you expected to see them."
-                    />
-                    <EmptyState
-                        v-else-if="!credentials.setUp"
-                        title="Credentials are not set up yet."
-                        description="HR enters which certificates each role needs. Nothing is needed from you until then."
-                    />
-                    <EmptyState
-                        v-else-if="!credentials.my.cards?.length"
-                        title="Your role needs no credentials."
-                        description="If HR adds one your role needs, it appears here."
-                    />
-                    <ul
-                        v-else
-                        class="grid gap-4 md:grid-cols-2"
-                        aria-label="My credentials"
-                    >
-                        <li
-                            v-for="card in credentials.my.cards"
-                            :key="card.typeId"
-                            class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                            data-test="credential-card"
+                    <template v-if="!own && credentials.setUp">
+                        <Button
+                            variant="outline"
+                            class="min-h-11 lg:min-h-9"
+                            data-test="credential-sort"
+                            @click="
+                                sortBy = sortBy === 'name' ? 'soonest' : 'name'
+                            "
+                            >Sort:
+                            {{
+                                sortBy === 'name' ? 'Name' : 'Soonest to end'
+                            }}</Button
                         >
-                            <div
-                                class="flex flex-wrap items-start justify-between gap-2"
-                            >
-                                <div class="min-w-0">
-                                    <h3
-                                        class="text-sm font-semibold break-words"
-                                    >
-                                        {{ card.name }}
-                                    </h3>
-                                    <p
-                                        v-if="!card.required"
-                                        class="text-xs text-muted-foreground"
-                                    >
-                                        Not required for your role
-                                    </p>
-                                </div>
-                                <StatusChip
-                                    :status="card.status"
-                                    :record="card.inForce"
-                                />
-                            </div>
-                            <dl
-                                v-if="card.inForce && !card.healthItem"
-                                class="grid gap-2 text-sm sm:grid-cols-2"
-                            >
-                                <div>
-                                    <dt class="text-muted-foreground">
-                                        Issued
-                                    </dt>
-                                    <dd>
-                                        {{ dateLabel(card.inForce.issuedOn) }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-muted-foreground">
-                                        Expires
-                                    </dt>
-                                    <dd>
-                                        {{
-                                            card.inForce.expiresOn
-                                                ? dateLabel(
-                                                      card.inForce.expiresOn,
-                                                  )
-                                                : 'No expiry'
-                                        }}
-                                    </dd>
-                                </div>
-                                <div v-if="card.inForce.issuingBody">
-                                    <dt class="text-muted-foreground">
-                                        Issuing body
-                                    </dt>
-                                    <dd class="break-words">
-                                        {{ card.inForce.issuingBody }}
-                                    </dd>
-                                </div>
-                                <div
-                                    v-if="card.inForce.referenceLast4"
-                                    class="sm:col-span-2"
-                                >
-                                    <dt class="text-muted-foreground">
-                                        Reference
-                                    </dt>
-                                    <dd>
-                                        <MaskedValue
-                                            label="Reference"
-                                            field="reference"
-                                            :mask="`•••• ${card.inForce.referenceLast4}`"
-                                            :last4="card.inForce.referenceLast4"
-                                            worker-id=""
-                                            show-field="reference"
-                                            :url="`/hr/credentials/records/${card.inForce.id}/show-reference`"
-                                        />
-                                    </dd>
-                                </div>
-                                <div
-                                    v-if="
-                                        card.inForce.documentId &&
-                                        credentials.my.workerId
-                                    "
-                                >
-                                    <dt class="text-muted-foreground">
-                                        Certificate
-                                    </dt>
-                                    <dd>
-                                        <a
-                                            :href="`/hr/records/${credentials.my.workerId}/documents/${card.inForce.documentId}`"
-                                            class="inline-flex min-h-11 items-center underline underline-offset-4 lg:min-h-0"
-                                            >Open certificate</a
-                                        >
-                                        <span
-                                            class="block text-xs text-muted-foreground"
-                                            >Opening a document is
-                                            recorded.</span
-                                        >
-                                    </dd>
-                                </div>
-                            </dl>
-                            <div
-                                v-if="card.waiting"
-                                class="flex flex-col gap-1 rounded-lg border border-dashed p-3 text-sm"
-                                data-test="credential-waiting"
-                            >
-                                <StatusBadge
-                                    status="waiting"
-                                    label="Waiting for check"
-                                    tone="neutral"
-                                    class="self-start"
-                                />
-                                <p>{{ recordSummary(card.waiting, card) }}</p>
-                                <p class="text-xs text-muted-foreground">
-                                    Entered by {{ card.waiting.enteredBy }} on
-                                    {{ dateLabel(card.waiting.enteredAt) }}.
-                                    Someone else checks this.
-                                </p>
-                            </div>
-                            <p
-                                v-if="card.rejected && !card.waiting"
-                                class="text-sm text-muted-foreground"
-                            >
-                                Your last one was not accepted:
-                                {{ card.rejected.reason }}.
-                            </p>
-                            <div class="mt-auto">
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    class="max-lg:min-h-11"
-                                    :disabled="!!card.waiting"
-                                    :data-test="card.inForce ? 'renew' : 'add'"
-                                    @click="openOwn(card)"
-                                >
-                                    {{
-                                        card.inForce
-                                            ? card.healthItem
-                                                ? 'Update'
-                                                : 'Renew'
-                                            : 'Add'
-                                    }}
-                                </Button>
-                                <p
-                                    v-if="card.waiting"
-                                    class="mt-1 text-xs text-muted-foreground"
-                                >
-                                    You can send another once this one is
-                                    checked.
-                                </p>
-                            </div>
-                        </li>
-                    </ul>
-                </section>
-
-                <!-- Register -->
-                <section
-                    v-if="credentials.tab === 'register' && register"
-                    aria-labelledby="register-title"
-                    class="flex flex-col gap-4"
-                    data-test="credentials-register"
-                >
-                    <h2 id="register-title" class="sr-only">
-                        Credentials register
-                    </h2>
-                    <EmptyState
-                        v-if="!credentials.setUp"
-                        title="Credentials are not set up yet."
-                        description="Add the credential types and the roles that need them under Credential types."
-                    />
-                    <template v-else>
-                        <div
-                            class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]"
+                        <Button
+                            variant="outline"
+                            class="min-h-11 lg:min-h-9"
+                            aria-haspopup="dialog"
+                            data-test="register-filters-toggle"
+                            @click="filtersOpen = true"
+                            >More filters<span v-if="filtered" class="sr-only">
+                                (on)</span
+                            ></Button
                         >
-                            <div class="flex min-w-0 flex-col gap-4">
-                                <!-- Layout C: the status filters as pills with blue counts, the branch beside them; same filters, same route. -->
-                                <div
-                                    class="flex flex-wrap items-center gap-2"
-                                    data-test="register-bar"
-                                >
-                                    <div
-                                        class="relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-1"
-                                        role="group"
-                                        aria-label="Show"
-                                        data-test="register-pills"
-                                    >
-                                        <SlidingPill />
-                                        <button
-                                            v-for="opt in railStatus"
-                                            :key="opt.value"
-                                            type="button"
-                                            class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                                            :class="
-                                                filters.status === opt.value
-                                                    ? 'font-semibold text-foreground'
-                                                    : ''
-                                            "
-                                            :aria-pressed="
-                                                filters.status === opt.value
-                                            "
-                                            @click="
-                                                filters.status = opt.value;
-                                                applyFilters();
-                                            "
-                                        >
-                                            {{ opt.label }}
-                                            <span
-                                                v-if="opt.count !== null"
-                                                :class="pillBadge"
-                                                >{{ opt.count }}</span
-                                            >
-                                        </button>
-                                    </div>
-                                    <div class="w-44 shrink-0">
-                                        <OperationalSelect
-                                            id="register-branch"
-                                            v-model="filters.branch"
-                                            trigger-class="rounded-full max-lg:!h-11"
-                                            label="Branch"
-                                            :options="branchOptions"
-                                            @update:model-value="applyFilters"
-                                        />
-                                    </div>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        class="max-lg:min-h-11"
-                                        :aria-expanded="showFilters"
-                                        aria-controls="register-filters"
-                                        data-test="register-filters-toggle"
-                                        @click="showFilters = !showFilters"
-                                        >{{
-                                            showFilters
-                                                ? 'Fewer filters'
-                                                : 'More filters'
-                                        }}</Button
-                                    >
-                                </div>
-                                <WorkPermitWarnings
-                                    :items="register.permits"
-                                    heading-id="permits-title"
-                                />
-                                <form
-                                    v-show="showFilters"
-                                    id="register-filters"
-                                    class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04] lg:flex-row lg:flex-wrap lg:items-end"
-                                    @submit.prevent="applyFilters"
-                                >
-                                    <div class="grid gap-1.5 lg:w-48">
-                                        <Label for="register-role">Role</Label>
-                                        <OperationalSelect
-                                            id="register-role"
-                                            v-model="filters.role"
-                                            trigger-class="max-lg:!h-11"
-                                            label="Role"
-                                            :options="roleOptions"
-                                        />
-                                    </div>
-                                    <div class="grid gap-1.5 lg:w-56">
-                                        <Label for="register-type"
-                                            >Credential</Label
-                                        >
-                                        <OperationalSelect
-                                            id="register-type"
-                                            v-model="filters.type"
-                                            trigger-class="max-lg:!h-11"
-                                            label="Credential"
-                                            :options="typeOptions"
-                                        />
-                                    </div>
-                                    <div class="flex flex-wrap gap-2">
-                                        <Button
-                                            type="submit"
-                                            variant="secondary"
-                                            class="max-lg:min-h-11"
-                                            >Show</Button
-                                        >
-                                        <Button
-                                            v-if="filtered"
-                                            type="button"
-                                            variant="ghost"
-                                            class="max-lg:min-h-11"
-                                            @click="clearFilters"
-                                            >Clear</Button
-                                        >
-                                    </div>
-                                </form>
-
-                                <EmptyState
-                                    v-if="register.rows.length === 0"
-                                    :title="
-                                        register.total === 0
-                                            ? 'No staff files yet.'
-                                            : 'Nobody matches.'
-                                    "
-                                    :description="
-                                        register.total === 0
-                                            ? 'The register lists everyone with a staff file. Open Staff files from the HR menu.'
-                                            : 'Try another filter, or clear the filters.'
-                                    "
-                                />
-                                <template v-else>
-                                    <!-- From 1024 px: person × credential, header row and person column sticky (Daniel). -->
-                                    <div
-                                        class="hidden max-h-[70vh] overflow-auto rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04] lg:block"
-                                        data-test="register-matrix"
-                                    >
-                                        <table
-                                            class="w-full border-separate border-spacing-0 text-sm"
-                                        >
-                                            <caption class="sr-only">
-                                                Credentials register
-                                            </caption>
-                                            <thead>
-                                                <tr>
-                                                    <th
-                                                        scope="col"
-                                                        class="sticky top-0 left-0 z-20 border-b bg-card px-3 py-2 text-left font-medium"
-                                                    >
-                                                        Person
-                                                    </th>
-                                                    <th
-                                                        v-for="t in matrixTypes"
-                                                        :key="t.typeId"
-                                                        scope="col"
-                                                        class="sticky top-0 z-10 border-b bg-card px-3 py-2 text-left font-medium"
-                                                    >
-                                                        {{ t.name }}
-                                                    </th>
-                                                </tr>
-                                            </thead>
-                                            <!-- Owner, 9 Dec 2026 (option 2): the chosen row has the row-chosen tint and bar. The name
-                                                 cell is pinned, so it keeps a solid card under the tint (an inset shadow) instead of
-                                                 the see-through row-chosen background. -->
-                                            <tbody>
-                                                <tr
-                                                    v-for="row in register.rows"
-                                                    :key="row.id"
-                                                    class="group cursor-pointer"
-                                                    data-test="register-row"
-                                                    @click="
-                                                        selectedRowId = row.id
-                                                    "
-                                                >
-                                                    <th
-                                                        scope="row"
-                                                        class="sticky left-0 z-10 border-b px-3 py-2 text-left align-top font-medium transition-colors duration-150 group-hover:bg-muted"
-                                                        :class="
-                                                            selectedRow?.id ===
-                                                            row.id
-                                                                ? 'bg-card shadow-[inset_0_0_0_999px_color-mix(in_srgb,var(--accent-blue)_8%,transparent)] before:absolute before:top-[9px] before:bottom-[9px] before:left-1 before:w-[3px] before:rounded-[3px] before:bg-accent-blue before:content-[\'\'] dark:shadow-[inset_0_0_0_999px_color-mix(in_srgb,var(--accent-blue)_16%,transparent)]'
-                                                                : 'bg-card'
-                                                        "
-                                                    >
-                                                        <button
-                                                            type="button"
-                                                            class="text-left underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                                            :class="
-                                                                selectedRow?.id ===
-                                                                row.id
-                                                                    ? 'font-semibold'
-                                                                    : 'font-medium'
-                                                            "
-                                                            :aria-pressed="
-                                                                selectedRow?.id ===
-                                                                row.id
-                                                            "
-                                                            data-test="register-select"
-                                                            @click="
-                                                                selectedRowId =
-                                                                    row.id
-                                                            "
-                                                        >
-                                                            {{ row.name }}
-                                                        </button>
-                                                        <span
-                                                            class="block text-xs font-normal text-muted-foreground"
-                                                        >
-                                                            {{
-                                                                [
-                                                                    row.role,
-                                                                    row.branch,
-                                                                ]
-                                                                    .filter(
-                                                                        (p) =>
-                                                                            p,
-                                                                    )
-                                                                    .join(' · ')
-                                                            }}
-                                                        </span>
-                                                        <span
-                                                            v-if="row.mmc"
-                                                            class="block text-xs font-normal text-muted-foreground"
-                                                            >MMC:
-                                                            {{
-                                                                row.mmc ===
-                                                                'verified'
-                                                                    ? 'verified'
-                                                                    : row.mmc ===
-                                                                        'not_verified'
-                                                                      ? 'not verified'
-                                                                      : 'not entered'
-                                                            }}</span
-                                                        >
-                                                    </th>
-                                                    <td
-                                                        v-for="t in matrixTypes"
-                                                        :key="t.typeId"
-                                                        class="border-b px-3 py-2 align-top transition-colors duration-150 group-hover:bg-muted"
-                                                        :class="
-                                                            selectedRow?.id ===
-                                                            row.id
-                                                                ? 'shadow-[inset_0_0_0_999px_color-mix(in_srgb,var(--accent-blue)_8%,transparent)] dark:shadow-[inset_0_0_0_999px_color-mix(in_srgb,var(--accent-blue)_16%,transparent)]'
-                                                                : ''
-                                                        "
-                                                    >
-                                                        <template
-                                                            v-if="
-                                                                row.cells[
-                                                                    t.typeId
-                                                                ]
-                                                            "
-                                                        >
-                                                            <StatusChip
-                                                                :status="
-                                                                    row.cells[
-                                                                        t.typeId
-                                                                    ]!.status
-                                                                "
-                                                                :record="
-                                                                    cellRecord(
-                                                                        row
-                                                                            .cells[
-                                                                            t
-                                                                                .typeId
-                                                                        ]!,
-                                                                    )
-                                                                "
-                                                                :name="t.name"
-                                                                short
-                                                            />
-                                                            <StatusBadge
-                                                                v-if="
-                                                                    row.cells[
-                                                                        t.typeId
-                                                                    ]!.waiting
-                                                                "
-                                                                status="waiting"
-                                                                label="Waiting"
-                                                                tone="neutral"
-                                                                class="mt-1"
-                                                            />
-                                                        </template>
-                                                        <template v-else>
-                                                            <span
-                                                                aria-hidden="true"
-                                                                class="text-xs text-muted-foreground"
-                                                                >Not
-                                                                required</span
-                                                            >
-                                                            <span
-                                                                class="sr-only"
-                                                                >{{ t.name }},
-                                                                not
-                                                                required</span
-                                                            >
-                                                        </template>
-                                                    </td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                    <p
-                                        v-if="
-                                            register.types.length >
-                                            matrixTypes.length
-                                        "
-                                        class="hidden text-xs text-muted-foreground lg:block"
-                                        data-test="register-more-types"
-                                    >
-                                        {{
-                                            register.types.length -
-                                            matrixTypes.length
-                                        }}
-                                        more credential types are in the
-                                        person's details.
-                                    </p>
-                                    <!-- Below 1024 px: one card per person, only what needs attention. -->
-                                    <ul
-                                        class="flex flex-col gap-3 lg:hidden"
-                                        aria-label="Credentials register"
-                                    >
-                                        <li
-                                            v-for="row in register.rows"
-                                            :key="row.id"
-                                            class="flex flex-col gap-2 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                                            data-test="register-card"
-                                        >
-                                            <p class="font-medium">
-                                                {{ row.name }}
-                                            </p>
-                                            <p
-                                                class="text-sm text-muted-foreground"
-                                            >
-                                                {{
-                                                    [row.role, row.branch]
-                                                        .filter((p) => p)
-                                                        .join(' · ')
-                                                }}
-                                            </p>
-                                            <ul
-                                                v-if="attention(row).length"
-                                                class="flex flex-col gap-1.5"
-                                            >
-                                                <li
-                                                    v-for="a in attention(row)"
-                                                    :key="a.type.typeId"
-                                                    class="flex flex-wrap items-center gap-2 text-sm"
-                                                >
-                                                    <span
-                                                        class="min-w-0 break-words"
-                                                        >{{ a.type.name }}</span
-                                                    >
-                                                    <StatusChip
-                                                        :status="a.cell.status"
-                                                        :record="
-                                                            cellRecord(a.cell)
-                                                        "
-                                                    />
-                                                    <StatusBadge
-                                                        v-if="a.cell.waiting"
-                                                        status="waiting"
-                                                        label="Waiting for check"
-                                                        tone="neutral"
-                                                    />
-                                                </li>
-                                            </ul>
-                                            <p
-                                                class="text-sm text-muted-foreground"
-                                            >
-                                                {{
-                                                    attention(row).length
-                                                        ? 'All others valid'
-                                                        : 'All valid'
-                                                }}
-                                            </p>
-                                            <Button
-                                                v-if="row.canEnter"
-                                                variant="outline"
-                                                size="sm"
-                                                class="self-start max-lg:min-h-11"
-                                                @click="startEnter(row)"
-                                                >Add a record</Button
-                                            >
-                                        </li>
-                                    </ul>
-                                </template>
-                            </div>
-                            <div
-                                class="flex min-w-0 flex-col gap-4 max-lg:order-first"
-                            >
-                                <aside
-                                    v-if="selectedRow"
-                                    class="hidden flex-col gap-3 rounded-[26px] bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-[18px] lg:flex dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
-                                    aria-labelledby="register-detail-title"
-                                    data-test="register-detail"
-                                >
-                                    <div>
-                                        <h3
-                                            id="register-detail-title"
-                                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                                        >
-                                            {{ selectedRow.name }}
-                                        </h3>
-                                        <p
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            {{
-                                                [
-                                                    selectedRow.role,
-                                                    selectedRow.branch,
-                                                ]
-                                                    .filter((p) => p)
-                                                    .join(' · ')
-                                            }}
-                                        </p>
-                                    </div>
-                                    <ul class="flex flex-col">
-                                        <li
-                                            v-for="t in register.types"
-                                            :key="t.typeId"
-                                            class="flex min-h-[34px] flex-col items-start gap-1 border-b border-foreground/10 py-1.5 text-[13px]"
-                                        >
-                                            <span class="min-w-0 break-words">{{
-                                                t.name
-                                            }}</span>
-                                            <template
-                                                v-if="
-                                                    selectedRow.cells[t.typeId]
-                                                "
-                                            >
-                                                <StatusChip
-                                                    :status="
-                                                        selectedRow.cells[
-                                                            t.typeId
-                                                        ]!.status
-                                                    "
-                                                    :record="
-                                                        cellRecord(
-                                                            selectedRow.cells[
-                                                                t.typeId
-                                                            ]!,
-                                                        )
-                                                    "
-                                                />
-                                            </template>
-                                            <span
-                                                v-else
-                                                class="text-xs text-muted-foreground"
-                                                >Not required</span
-                                            >
-                                        </li>
-                                    </ul>
-                                    <Button
-                                        v-if="selectedRow.canEnter"
-                                        class="self-start max-lg:min-h-11"
-                                        data-test="enter-record-pane"
-                                        @click="startEnter(selectedRow)"
-                                        >Add a record</Button
-                                    >
-                                </aside>
-                                <section
-                                    v-if="register.waiting.length"
-                                    aria-labelledby="waiting-title"
-                                    class="flex flex-col gap-3"
-                                    data-test="register-waiting"
-                                >
-                                    <h3
-                                        id="waiting-title"
-                                        class="text-sm font-semibold"
-                                    >
-                                        Waiting for check
-                                    </h3>
-                                    <ul class="flex flex-col gap-3">
-                                        <li
-                                            v-for="w in register.waiting"
-                                            :key="w.new.id"
-                                            class="flex flex-col gap-2 rounded-[26px] bg-card p-4 text-sm shadow-card ring-1 ring-foreground/[0.04]"
-                                            data-test="waiting-record"
-                                        >
-                                            <div>
-                                                <p class="font-semibold">
-                                                    {{ w.person }}
-                                                </p>
-                                                <p
-                                                    class="text-xs text-muted-foreground"
-                                                >
-                                                    {{ w.name }}
-                                                </p>
-                                            </div>
-                                            <p
-                                                class="font-medium"
-                                                data-test="waiting-new"
-                                            >
-                                                {{ recordSpan(w.new, w) }}
-                                            </p>
-                                            <p
-                                                v-if="w.recorded"
-                                                class="text-xs text-muted-foreground"
-                                            >
-                                                Replaces
-                                                {{ recordSpan(w.recorded, w) }}
-                                            </p>
-                                            <details
-                                                v-if="
-                                                    !w.healthItem &&
-                                                    (w.new.issuingBody ||
-                                                        w.new.referenceLast4)
-                                                "
-                                                class="text-xs text-muted-foreground"
-                                            >
-                                                <summary class="cursor-pointer">
-                                                    Details
-                                                </summary>
-                                                <p class="mt-1 break-words">
-                                                    {{
-                                                        [
-                                                            w.new.issuingBody,
-                                                            w.new.referenceLast4
-                                                                ? `reference •••• ${w.new.referenceLast4}`
-                                                                : null,
-                                                        ]
-                                                            .filter((p) => p)
-                                                            .join(' · ')
-                                                    }}
-                                                </p>
-                                            </details>
-                                            <p
-                                                class="flex flex-wrap gap-x-3 text-xs text-muted-foreground"
-                                            >
-                                                <a
-                                                    v-if="w.new.documentId"
-                                                    :href="`/hr/records/${w.workerId}/documents/${w.new.documentId}`"
-                                                    class="inline-flex min-h-11 items-center text-foreground underline underline-offset-4 lg:min-h-0"
-                                                    >Open certificate</a
-                                                >
-                                                <span
-                                                    class="inline-flex items-center"
-                                                    >By {{ w.enteredBy }},
-                                                    {{
-                                                        dateLabel(w.enteredAt)
-                                                    }}</span
-                                                >
-                                            </p>
-                                            <p
-                                                v-if="w.decideRefusal"
-                                                class="text-xs text-muted-foreground"
-                                            >
-                                                {{ w.decideRefusal }}
-                                            </p>
-                                            <div
-                                                v-else
-                                                class="flex flex-wrap gap-2"
-                                            >
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    class="max-lg:min-h-11"
-                                                    data-test="accept"
-                                                    @click="
-                                                        askDecision(w, 'accept')
-                                                    "
-                                                    >Accept</Button
-                                                >
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    class="max-lg:min-h-11"
-                                                    data-test="reject"
-                                                    @click="
-                                                        askDecision(w, 'reject')
-                                                    "
-                                                    >Reject</Button
-                                                >
-                                            </div>
-                                        </li>
-                                    </ul>
-                                </section>
-                            </div>
-                        </div>
+                        <button
+                            v-if="filtered"
+                            type="button"
+                            :class="HR_LINK.blue"
+                            class="lg:min-h-9"
+                            @click="clearFilters"
+                        >
+                            Clear
+                        </button>
                     </template>
-                </section>
-            </div>
+                </div>
+                <EmptyState
+                    v-if="own && !credentials.my?.hasFile"
+                    title="HR has not opened your staff file yet."
+                    description="When they do, your certificates appear here."
+                />
+                <EmptyState
+                    v-else-if="!credentials.setUp"
+                    title="Credentials are not set up yet."
+                    description="HR adds the credential types first, in HR Policies."
+                />
+                <EmptyState
+                    v-else-if="own && !lines.length"
+                    title="Your role needs no credentials."
+                    description="If HR adds one your role needs, it appears here."
+                />
+                <template v-else>
+                    <PolicyTabs
+                        v-if="!own"
+                        v-model="pill"
+                        :options="pills"
+                        label="Credentials by status"
+                        remember="hr-credentials"
+                        data-test="register-pills"
+                    />
+                    <EmptyState
+                        v-if="!shown.length"
+                        :title="
+                            register?.total === 0
+                                ? 'No staff files yet.'
+                                : 'Nothing here.'
+                        "
+                        :description="
+                            filtered ? 'Try another filter, or clear them.' : ''
+                        "
+                    />
+                    <OperationalTable
+                        v-else
+                        label="Credentials"
+                        :columns="own ? 5 : 6"
+                        fit
+                        min-width="820px"
+                        :class="HR_TABLE"
+                    >
+                        <template #head>
+                            <tr>
+                                <th v-if="!own" scope="col">Staff</th>
+                                <th scope="col">What</th>
+                                <th scope="col">Ends</th>
+                                <th scope="col">Days left</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">
+                                    <span class="sr-only">Action</span>
+                                </th>
+                            </tr>
+                        </template>
+                        <template #body>
+                            <tr
+                                v-for="l in shown"
+                                :key="l.key"
+                                class="cursor-pointer"
+                                data-test="register-row"
+                                @click="openLine(l)"
+                            >
+                                <td v-if="!own">
+                                    <button
+                                        type="button"
+                                        class="cursor-pointer text-left font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        @click.stop="openLine(l)"
+                                    >
+                                        {{ l.row.name }}
+                                    </button>
+                                    <span
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >{{ under(l.row) }}</span
+                                    >
+                                </td>
+                                <td>
+                                    <button
+                                        v-if="own"
+                                        type="button"
+                                        class="cursor-pointer text-left font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        @click.stop="openLine(l)"
+                                    >
+                                        {{ l.what }}
+                                    </button>
+                                    <template v-else>{{ l.what }}</template>
+                                    <span
+                                        v-if="own && note(l)"
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >{{ note(l) }}</span
+                                    >
+                                </td>
+                                <td>
+                                    <span
+                                        v-if="l.endsOn"
+                                        :class="HR_CHIP[endTone(l)]"
+                                        >{{ hrDate(l.endsOn) }}</span
+                                    ><template v-else>–</template>
+                                </td>
+                                <td>
+                                    <span
+                                        v-if="l.daysLeft !== null"
+                                        class="flex items-center gap-2.5"
+                                        ><span
+                                            aria-hidden="true"
+                                            class="hidden h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted xl:block"
+                                            ><span
+                                                class="block h-full rounded-full bg-current"
+                                                :class="INK[endTone(l)]"
+                                                :style="{
+                                                    width: `${Math.max(4, Math.min(100, Math.round((l.daysLeft / 365) * 100)))}%`,
+                                                }" /></span
+                                        ><span
+                                            class="font-bold whitespace-nowrap tabular-nums"
+                                            :class="INK[endTone(l)]"
+                                            >{{
+                                                daysLeftWords(l.daysLeft)
+                                            }}</span
+                                        ></span
+                                    ><template v-else>{{
+                                        l.groups.length ? '–' : 'No end date'
+                                    }}</template>
+                                </td>
+                                <td>
+                                    <span :class="HR_CHIP[l.status.tone]">{{
+                                        l.status.text
+                                    }}</span>
+                                </td>
+                                <td class="text-right">
+                                    <Button
+                                        v-if="action(l)"
+                                        :variant="
+                                            action(l) === 'Check'
+                                                ? 'default'
+                                                : 'outline'
+                                        "
+                                        :class="HR_ROW"
+                                        @click.stop="act(l)"
+                                        >{{ action(l)
+                                        }}<span class="sr-only">
+                                            {{ l.what }}
+                                            {{
+                                                own ? '' : `for ${l.row.name}`
+                                            }}</span
+                                        ></Button
+                                    >
+                                </td>
+                            </tr>
+                        </template>
+                    </OperationalTable>
+                </template>
+            </section>
         </div>
 
+        <CredentialDialog
+            v-if="item"
+            v-model:open="opened"
+            :item="item"
+            @accept="decide('accept')"
+            @reject="decide('reject')"
+            @renew="renewOwn"
+        />
         <RecordSheet
             v-model:open="sheet.open"
             :type="sheet.type"
             :url="sheet.url"
             :renewing="sheet.renewing"
             :person="sheet.person"
-        />
-
-        <OperationalConfirmDialog
-            :open="enter.open"
-            title="Add a record"
-            description="Another manager checks it."
-            :hero="{
-                label: 'Staff',
-                value: enter.row?.name,
-                detail: 'New credential',
-            }"
-            confirm-label="Continue"
-            @update:open="(v: boolean) => !v && (enter.open = false)"
-            @confirm="continueEnter"
         >
-            <div class="grid gap-1.5">
-                <Label for="enter-type"
-                    ><span id="enter-type-label">Credential *</span></Label
+            <template v-if="enter.picking && !own" #pick>
+                <div class="grid items-start gap-3 sm:grid-cols-2">
+                    <div class="grid gap-1.5">
+                        <Label for="enter-person"
+                            ><span id="enter-person-label">Staff *</span></Label
+                        >
+                        <OperationalSelect
+                            id="enter-person"
+                            labelledby="enter-person-label"
+                            v-model="enter.workerId"
+                            trigger-class="max-lg:!h-11"
+                            label="Staff"
+                            placeholder="Choose the person"
+                            :options="peopleOptions"
+                        />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="enter-type"
+                            ><span id="enter-type-label"
+                                >Credential *</span
+                            ></Label
+                        >
+                        <OperationalSelect
+                            id="enter-type"
+                            labelledby="enter-type-label"
+                            v-model="enter.typeId"
+                            trigger-class="max-lg:!h-11"
+                            label="Credential"
+                            placeholder="Choose the credential"
+                            :options="enterTypeOptions"
+                        />
+                    </div>
+                </div>
+            </template>
+        </RecordSheet>
+
+        <HrFormDialog
+            v-if="register"
+            v-model:open="filtersOpen"
+            title="More filters"
+            :hero="{
+                label: 'Credentials',
+                value: filterWords || 'Everyone',
+                detail: 'Shown in the list',
+            }"
+            width="sm:max-w-[480px]"
+            data-test="register-filters"
+        >
+            <form
+                id="register-filters"
+                class="grid gap-4"
+                @submit.prevent="showFiltered"
+            >
+                <div class="grid gap-1.5">
+                    <Label for="register-branch"
+                        ><span id="register-branch-label">Branch</span></Label
+                    >
+                    <OperationalSelect
+                        id="register-branch"
+                        labelledby="register-branch-label"
+                        v-model="filters.branch"
+                        trigger-class="max-lg:!h-11"
+                        label="Branch"
+                        :options="branchOptions"
+                    />
+                </div>
+                <div class="grid gap-1.5">
+                    <Label for="register-role"
+                        ><span id="register-role-label">Role</span></Label
+                    >
+                    <OperationalSelect
+                        id="register-role"
+                        labelledby="register-role-label"
+                        v-model="filters.role"
+                        trigger-class="max-lg:!h-11"
+                        label="Role"
+                        :options="roleOptions"
+                    />
+                </div>
+                <div class="grid gap-1.5">
+                    <Label for="register-type"
+                        ><span id="register-type-label">Credential</span></Label
+                    >
+                    <OperationalSelect
+                        id="register-type"
+                        labelledby="register-type-label"
+                        v-model="filters.type"
+                        trigger-class="max-lg:!h-11"
+                        label="Credential"
+                        :options="typeOptions"
+                    />
+                </div>
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="filtersOpen = false"
+                    >Cancel</Button
                 >
-                <OperationalSelect
-                    id="enter-type"
-                    labelledby="enter-type-label"
-                    v-model="enter.typeId"
-                    trigger-class="max-lg:!h-11"
-                    label="Credential"
-                    placeholder="Choose the credential"
-                    :options="enterTypeOptions"
-                />
-            </div>
-        </OperationalConfirmDialog>
+                <Button type="submit" form="register-filters">Show</Button>
+            </template>
+        </HrFormDialog>
 
         <OperationalConfirmDialog
             :open="decision.item !== null"
@@ -1471,7 +1156,9 @@ const railStatus = computed(() =>
             "
             :description="
                 decision.kind === 'accept'
-                    ? 'It replaces the version in force.'
+                    ? decision.item?.recorded
+                        ? 'It replaces the version in force.'
+                        : 'It counts from now on.'
                     : 'The rejection is kept with its reason.'
             "
             :hero="{
@@ -1507,5 +1194,5 @@ const railStatus = computed(() =>
                 />
             </div>
         </OperationalConfirmDialog>
-    </div>
+    </template>
 </template>

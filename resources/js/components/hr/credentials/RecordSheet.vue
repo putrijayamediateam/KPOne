@@ -1,61 +1,73 @@
 <script setup lang="ts">
 // HR-5a add or renew (HR-PLAN 12.2): the dates, the issuing body, the reference and an evidence file, which goes to the
-// HR-4b vault as a Certificate. A health item asks only Done or Not done and the date. Someone else checks it.
+// HR-4b vault as a Certificate. A health item asks only Done or Not done and the date. It is checked before it counts.
+import { computed, ref } from 'vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { OperationalSelect } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import { ErrorState } from '@/components/ui/state';
-
 import { useCredentialRecordSheet } from '@/composables/hr/useCredentialRecordSheet';
 import type { RecordSheetProps } from '@/composables/hr/useCredentialRecordSheet';
+import { dots, hrDate } from '@/lib/hr-ui';
 
 const props = defineProps<RecordSheetProps>();
 const emit = defineEmits<{ 'update:open': [value: boolean] }>();
 
 const { errors, form, healthOptions, title, onFile, send } =
     useCredentialRecordSheet(props, () => emit('update:open', false));
+
+// The blue card shows the record as the checker will see it (design E, 28 Dec 2026) and follows the form.
+const fileInput = ref<HTMLInputElement | null>(null);
+const heroDates = computed(() =>
+    props.type?.healthItem
+        ? form.health === 'done'
+            ? dots('Done', form.issuedOn && hrDate(form.issuedOn))
+            : form.health === 'not_done'
+              ? 'Not done'
+              : ''
+        : dots(
+              form.issuedOn && `Issued ${hrDate(form.issuedOn)}`,
+              form.expiresOn &&
+                  props.type?.expires &&
+                  `ends ${hrDate(form.expiresOn)}`,
+          ),
+);
 </script>
 
 <template>
-    <Sheet :open="open" @update:open="(v: boolean) => emit('update:open', v)">
-        <SheetContent
-            class="w-full overflow-y-auto sm:max-w-md"
-            data-test="credential-sheet"
+    <HrFormDialog
+        :open="open"
+        :title="title"
+        :description="
+            renewing
+                ? 'The current one stays in force until this is checked.'
+                : undefined
+        "
+        :hero="{
+            label: person || 'My credentials',
+            value: type?.name ?? 'New credential',
+            detail: heroDates || 'Checked before it counts',
+        }"
+        data-test="credential-sheet"
+        @update:open="(v: boolean) => emit('update:open', v)"
+    >
+        <form
+            id="credential-form"
+            class="flex flex-col gap-4"
+            @submit.prevent="send"
         >
-            <SheetHeader>
-                <SheetTitle>{{ title }}</SheetTitle>
-                <SheetDescription>
-                    <template v-if="person">For {{ person }}. </template>
-                    Someone else checks it before it counts.
-                    <template v-if="renewing">
-                        Until then the current version stays in force.</template
-                    >
-                </SheetDescription>
-            </SheetHeader>
-            <form
-                v-if="type"
-                class="flex flex-col gap-4 px-4 pb-6"
-                @submit.prevent="send"
-            >
-                <ErrorState
-                    v-if="errors.credentials || errors.type_id"
-                    :message="errors.credentials ?? errors.type_id ?? ''"
-                />
-                <template v-if="type.healthItem">
-                    <p class="text-xs text-muted-foreground">
-                        A health item records only Done or Not done and the
-                        date. Do not add test results or notes.
-                    </p>
+            <ErrorState
+                v-if="errors.credentials || errors.type_id"
+                :message="errors.credentials ?? errors.type_id ?? ''"
+            />
+            <!-- From "Add a record": whose it is and which credential. -->
+            <slot name="pick" />
+            <template v-if="type?.healthItem">
+                <div class="grid items-start gap-3 sm:grid-cols-2">
                     <div class="grid gap-1.5">
                         <Label for="credential-health"
                             ><span id="credential-health-label"
@@ -66,7 +78,7 @@ const { errors, form, healthOptions, title, onFile, send } =
                             id="credential-health"
                             labelledby="credential-health-label"
                             v-model="form.health"
-                            trigger-class="max-lg:h-11"
+                            trigger-class="max-lg:!h-11"
                             label="Done or not done"
                             placeholder="Choose"
                             :options="healthOptions"
@@ -83,8 +95,13 @@ const { errors, form, healthOptions, title, onFile, send } =
                         />
                         <InputError :message="errors.issued_on" />
                     </div>
-                </template>
-                <template v-else>
+                </div>
+                <p class="text-xs text-muted-foreground">
+                    Do not add test results or notes.
+                </p>
+            </template>
+            <template v-else-if="type">
+                <div class="grid items-start gap-3 sm:grid-cols-2">
                     <div class="grid gap-1.5">
                         <Label for="credential-issued">Issue date *</Label>
                         <DateField
@@ -127,39 +144,66 @@ const { errors, form, healthOptions, title, onFile, send } =
                             class="max-lg:h-11"
                             autocomplete="off"
                         />
-                        <p class="text-xs text-muted-foreground">
-                            Stored encrypted and shown as its last four.
-                        </p>
                         <InputError :message="errors.reference" />
                     </div>
-                    <div class="grid gap-1.5">
-                        <Label for="credential-file"
-                            >Certificate file (optional)</Label
+                </div>
+                <div class="grid gap-1.5">
+                    <Label for="credential-file"
+                        >Certificate file (optional)</Label
+                    >
+                    <input
+                        id="credential-file"
+                        ref="fileInput"
+                        type="file"
+                        accept="application/pdf,image/jpeg,image/png"
+                        class="sr-only"
+                        tabindex="-1"
+                        aria-describedby="credential-file-help"
+                        :aria-invalid="!!errors.file"
+                        @change="onFile"
+                    />
+                    <div class="flex min-w-0 flex-wrap items-center gap-3">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="min-h-11 sm:min-h-9"
+                            aria-describedby="credential-file-help"
+                            data-test="credential-choose-file"
+                            @click="fileInput?.click()"
+                            >{{
+                                form.file ? 'Change file' : 'Choose a file'
+                            }}</Button
                         >
-                        <input
-                            id="credential-file"
-                            type="file"
-                            accept="application/pdf,image/jpeg,image/png"
-                            class="min-h-11 text-sm file:mr-3 file:rounded-md file:border file:bg-card file:px-3 file:py-2"
-                            :aria-invalid="!!errors.file"
-                            @change="onFile"
-                        />
-                        <p class="text-xs text-muted-foreground">
-                            PDF, JPG or PNG, up to 10 MB. It is kept in the
-                            staff file as a Certificate.
-                        </p>
-                        <InputError :message="errors.file" />
+                        <span
+                            v-if="form.file"
+                            class="min-w-0 truncate text-[13.5px]"
+                            >{{ form.file.name }}</span
+                        >
                     </div>
-                </template>
-                <Button
-                    type="submit"
-                    class="max-lg:min-h-11"
-                    :disabled="form.processing"
-                    data-test="credential-save"
-                >
-                    {{ form.processing ? 'Sending…' : 'Send for check' }}
-                </Button>
-            </form>
-        </SheetContent>
-    </Sheet>
+                    <p
+                        id="credential-file-help"
+                        class="text-xs text-muted-foreground"
+                    >
+                        PDF, JPG or PNG, up to 10 MB. Kept in the staff file.
+                    </p>
+                    <InputError :message="errors.file" />
+                </div>
+            </template>
+        </form>
+        <template #foot>
+            <Button
+                type="button"
+                variant="outline"
+                @click="emit('update:open', false)"
+                >Cancel</Button
+            >
+            <Button
+                type="submit"
+                form="credential-form"
+                :disabled="form.processing || !type || !url"
+                data-test="credential-save"
+                >{{ form.processing ? 'Sending…' : 'Send for check' }}</Button
+            >
+        </template>
+    </HrFormDialog>
 </template>

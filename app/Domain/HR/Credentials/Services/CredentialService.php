@@ -20,7 +20,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * HR-5a credential register (HR-PLAN 12.3). Types are clinic-entered and versioned; a person's credential is versioned,
- * and each new version waits until someone other than the person and other than whoever entered it accepts it. Evidence
+ * and each new version waits until someone other than the person accepts it: anyone who manages credentials and did not
+ * enter it, or the HR Manager. Evidence
  * goes into the HR-4b vault as a Certificate. Nothing here blocks clinical work (TEAM.md decision 4), and nothing touches
  * DOC-02a's clinician credentials. Audit holds ids, type codes and dates only; reference numbers never reach it.
  */
@@ -220,7 +221,7 @@ final class CredentialService
     }
 
     /**
-     * Accepts or rejects a waiting record. The decider is a manager who is neither the person nor whoever entered it;
+     * Accepts or rejects a waiting record. The decider is a manager who is not the person and, unless the HR Manager, did not enter it;
      * accepting replaces the version in force, a rejection is kept with its reason.
      *
      * @param  array<string, mixed>  $input
@@ -258,7 +259,8 @@ final class CredentialService
             if ($record->status !== 'waiting') {
                 throw ValidationException::withMessages(['credentials' => 'This record was already checked. Reload the page.']);
             }
-            if ($record->entered_by_user_id === $actor->id) {
+            // Owner, 28 Dec 2026: the HR Manager checks what they entered for someone else; assertManages refused their own file.
+            if ($record->entered_by_user_id === $actor->id && ! $actor->hasRole('hr_manager')) {
                 throw ValidationException::withMessages(['credentials' => 'Someone else checks this. You entered it.']);
             }
             $type = CredentialType::query()->whereKey($record->type_id)->firstOrFail();

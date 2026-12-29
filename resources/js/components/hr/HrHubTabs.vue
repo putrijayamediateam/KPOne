@@ -32,6 +32,8 @@ const props = defineProps<{
     /** The part of the page that is open, for a pill whose tabs are parts of a page. */
     section?: string;
     counts?: { open: number; free: number } | null;
+    /** Credentials waiting for a check. */
+    waiting?: number;
 }>();
 
 const HUBS: Record<Hub, { label: string; tabs: Tab[] }> = {
@@ -471,6 +473,7 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
                                 'attendance',
                                 'claims',
                                 'records',
+                                'credentials',
                             ].includes(tab.key) &&
                             manages(tab) &&
                             holds(
@@ -515,9 +518,22 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
                         ? rosterTabs.value
                         : tab.key === 'payroll'
                           ? payrollTabs.value
-                          : tabs.filter(
-                                (t) => t.key === tab.key || t.under === tab.key,
-                            ),
+                          : tabs
+                                .filter(
+                                    (t) =>
+                                        t.key === tab.key ||
+                                        t.under === tab.key,
+                                )
+                                // Beside Clinician credentials, the pill's own page is its register.
+                                .map((t) =>
+                                    t.key === 'credentials'
+                                        ? {
+                                              ...t,
+                                              label: 'Register',
+                                              count: props.waiting,
+                                          }
+                                        : t,
+                                ),
             }));
     };
 
