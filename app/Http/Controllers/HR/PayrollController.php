@@ -105,13 +105,14 @@ class PayrollController extends Controller
     {
         $input = $request->only(['worker_id', 'mtd', 'item_type_id', 'amount', 'reason_code', 'reason', 'expected_lock_version', 'idempotency_key']);
         $messages = ['again' => 'Run prepared again.', 'mtd' => 'MTD saved.', 'manual' => 'Line added.', 'send' => 'Sent for approval. The run is frozen.',
-            'approve' => 'Run approved. Lock it to finish.', 'return' => 'Run returned to draft.', 'lock' => 'Run locked. Each person\'s payslip is ready in My Employment.'];
+            'approve' => 'Run approved. Lock it to finish.', 'finish' => 'Approved and locked. Payslips are ready in My Employment.', 'return' => 'Run returned to draft.', 'lock' => 'Run locked. Each person\'s payslip is ready in My Employment.'];
 
         return $this->runOn($request, $run, $messages[$step] ?? 'Saved.', fn () => match ($step) {
             'again' => $runs->prepareAgain($request->user(), $run, $input),
             'mtd' => $runs->setMtd($request->user(), $run, $input),
             'manual' => $runs->addManual($request->user(), $run, $input),
             'send' => $runs->send($request->user(), $run, $input),
+            'finish' => $runs->approveAndLock($request->user(), $run, $input),
             default => $runs->decide($request->user(), $run, $step, $input),
         });
     }

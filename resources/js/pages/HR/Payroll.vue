@@ -255,9 +255,7 @@ const lineFacts = computed(() => {
             Payroll
         </h1>
         <p class="text-[13px] text-muted-foreground">
-            Payroll runs, pay profiles, statutory tables and pay settings. Each
-            one counts after it is checked. KPJaya makes no payment and files
-            nothing.
+            KPJaya makes no payment and files nothing.
         </p>
         <HrHubTabs hub="pay" current="payroll" :section="payroll.tab" />
     </header>

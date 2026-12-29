@@ -19,5 +19,9 @@ test('Classic Payroll run takes its requests from usePayrollRunPage', () => {
 
 test('Classic Payroll run confirms with the Classic dialog and uses no V2 part', () => {
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
-    assert.match(classic, /<OperationalConfirmDialog/);
+    // Its steps are in MonthSteps since 29 Dec 2026 (owner pick B).
+    assert.match(
+        read('resources/js/components/hr/payroll/MonthSteps.vue'),
+        /<OperationalConfirmDialog/,
+    );
 });

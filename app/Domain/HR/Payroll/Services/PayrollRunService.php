@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Ramsey\Uuid\Uuid;
 
 /**
  * HR-7b payroll runs (HR-PLAN 16.5 and 16.6). A preparer prepares a draft (and prepares it again), enters MTD and manual
@@ -413,6 +414,21 @@ final class PayrollRunService
             $this->support->remember($actor, $key, 'payroll_run_decide', $hash, (string) $run->public_id);
             $this->support->audit->record('hr.payroll.run_'.['approve' => 'approved', 'return' => 'returned', 'lock' => 'locked'][$decision], null,
                 ['run_id' => (int) $run->id, 'reason_code' => $reason, 'claims_paid' => $claims, 'payslips' => $payslips], $actor, null, $actor->organisation_id);
+        }, 3);
+    }
+
+    /**
+     * Approve and lock in one press (owner, 29 Dec 2026): both steps with their own checks, records and audit, or neither.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function approveAndLock(User $actor, string $runId, array $input): void
+    {
+        $key = $this->support->key($input['idempotency_key'] ?? null);
+        DB::transaction(function () use ($actor, $runId, $input, $key): void {
+            $this->decide($actor, $runId, 'approve', $input);
+            $this->decide($actor, $runId, 'lock', ['expected_lock_version' => (int) $this->run($actor, $runId)->lock_version,
+                'idempotency_key' => Uuid::uuid5($key, 'lock')->toString()]);
         }, 3);
     }
 

@@ -1,3 +1,6 @@
+import type { PayrollRunPageProps } from '@/composables/hr/usePayrollRunPage';
+import { myr } from '@/types/billing';
+
 // HR-7a payroll setup (HR-PLAN 14.6). Shared shapes and words for the page and its components.
 export type Option = { value: string; label: string };
 
@@ -159,33 +162,14 @@ export type CloseMonth = {
     next: { month: string; label: string } | null;
     group: string | null;
     groupName: string;
-    waiting: { requests: number; profiles: number; tables: number };
-    run: {
-        id: string;
-        status: RunStatus;
-        lockVersion: number;
-        preparedBy: string;
-        sentBy: string | null;
-        approvedBy: string | null;
-        lockedAt: string | null;
-        total: {
-            earnings: number;
-            deduction: number;
-            refund: number;
-            employee: number;
-            employer: number;
-            mtd: number;
-            net: number;
-        };
-        sendRefusal: string | null;
-        draftRefusal: string | null;
-        steps: Record<
-            'approve' | 'return' | 'lock',
-            { refusal: string | null }
-        >;
-        lateCount: number;
-        people: { name: string; errors: string[]; warnings: string[] }[];
-    } | null;
+    waiting: {
+        requests: number;
+        profiles: number;
+        noProfile: number;
+        profileNames: string[];
+        tables: number;
+    };
+    run: (PayrollRunPageProps['run'] & { lateCount: number }) | null;
 };
 
 /** HR-7c: a locked run on the Exports tab (the Director only in v1). */
@@ -230,3 +214,13 @@ export const runTone: Record<RunStatus, 'grey' | 'amber' | 'green'> = {
     approved: 'green',
     locked: 'green',
 };
+
+/** "− RM 379.50"; nothing is written before a plus. */
+export const signed = (sen: number): string =>
+    sen < 0 ? `− ${myr(-sen)}` : myr(sen);
+
+/** "RM 131.00 more than December". */
+export const difference = (sen: number, than: string): string =>
+    sen === 0
+        ? `Same as ${than}`
+        : `${myr(Math.abs(sen))} ${sen > 0 ? 'more' : 'less'} than ${than}`;

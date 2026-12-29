@@ -125,15 +125,12 @@ final class PayrollPageService
             'group' => $group === null ? null : (string) $group->public_id, 'groupName' => (string) ($group->name ?? ''),
             'waiting' => [
                 'requests' => array_sum(array_column($this->requests->waiting($actor), 'count')),
-                'profiles' => $profiles['waitingCount'] + $profiles['missingCount'],
+                'profiles' => $profiles['waitingCount'] + $profiles['missingCount'], 'noProfile' => $profiles['missingCount'],
+                'profileNames' => array_values(array_map(fn (array $p): string => (string) $p['name'], array_filter($profiles['people'], fn (array $p): bool => $p['waiting'] !== null))),
                 'tables' => DB::table('hr_statutory_tables')->where('organisation_id', $org)->where('status', 'entered')->count()
                     + DB::table('hr_mtd_schedules')->where('organisation_id', $org)->where('status', 'entered')->count(),
             ],
-            'run' => $run === null ? null : [
-                ...array_intersect_key($run, array_flip(['id', 'status', 'lockVersion', 'preparedBy', 'sentBy', 'approvedBy', 'lockedAt', 'total', 'sendRefusal', 'draftRefusal', 'steps'])),
-                'lateCount' => count(array_filter($run['late'], fn (array $l): bool => $l['state'] === 'waiting')),
-                'people' => array_map(fn (array $p): array => ['name' => $p['name'], 'errors' => $p['errors'], 'warnings' => $p['warnings']], $run['people']),
-            ],
+            'run' => $run === null ? null : [...$run, 'late' => [], 'lateCount' => count(array_filter($run['late'], fn (array $l): bool => $l['state'] === 'waiting'))],
         ];
     }
 

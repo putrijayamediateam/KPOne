@@ -97,7 +97,7 @@ test('exports download through a recorded POST, never a stored file, and the ban
     );
     assert.match(
         template('exports'),
-        /:disabled="!!busy \|\| run\.missingBank\.length === run\.people"/,
+        /:disabled="\s*!!busy \|\| run\.missingBank\.length === run\.people\s*"/,
     );
     assert.match(template('exports'), /pay\s+them\s+outside\s+the\s+file/);
     assert.match(template('exports'), /keep\s+their\s+leading\s+zeros/);
@@ -106,7 +106,7 @@ test('exports download through a recorded POST, never a stored file, and the ban
     assert.match(template('payroll'), /<ExportsTab/);
     // A locked run's own page has its files; the names of the tabs are in HrHubTabs (owner, 28 Dec 2026).
     assert.match(
-        read('resources/js/pages/HR/PayrollRun.vue'),
+        read('resources/js/components/hr/payroll/MonthSteps.vue'),
         /id="files"[\s\S]*?<ExportsTab :runs="\[run\.files\]" single \/>/,
     );
 });

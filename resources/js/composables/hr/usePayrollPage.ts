@@ -146,8 +146,10 @@ export function usePayrollPage(props: PayrollPageProps) {
         Object.assign(profileSheet, { open: true, person });
     };
     // One person's profiles, waiting, coming and earlier, in a pop-up. Found again by id, so it shows what was saved.
-    const profileOpen = ref(false);
-    const profileOf = ref('');
+    // ?person= opens that person's pop-up, from Check pay on a payroll run.
+    const asked = new URLSearchParams(page.url.split('?')[1]).get('person');
+    const profileOpen = ref(!!asked);
+    const profileOf = ref(asked ?? '');
     const person = computed(
         () =>
             props.payroll.profiles?.people.find(

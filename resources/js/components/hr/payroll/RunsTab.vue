@@ -1,23 +1,20 @@
 <script setup lang="ts">
-// HR-7b Runs tab (HR-PLAN 16.9; owner, 28 Dec 2026, from the HR prototype): close this month step by step, its figures
-// beside it, and every run in one table. Managers' own pay and locums stay outside KPJaya in v1.
+// HR-7b Runs tab (HR-PLAN 16.9; owner pick B, 29 Dec 2026): the month and its five steps, with every earlier run behind
+// Past payrolls. Managers' own pay and locums stay outside KPJaya in v1.
 import { Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { ChevronLeft, ChevronRight } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { Label } from '@/components/ui/label';
-import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/state';
-import { OperationalTable } from '@/components/ui/table';
 import { useRunsTab } from '@/composables/hr/useRunsTab';
 import type { RunsTabProps } from '@/composables/hr/useRunsTab';
-import { openRow } from '@/composables/useRowLink';
-import { dots, HR_CARD, HR_CHIP, HR_H2, HR_NOTE, HR_TABLE } from '@/lib/hr-ui';
+import { dots, HR_CHIP, HR_NOTE } from '@/lib/hr-ui';
 import { myr } from '@/types/billing';
-import CloseMonth from './CloseMonth.vue';
+import MonthSteps from './MonthSteps.vue';
 import { on, runTone, runWords } from './types';
 
 const props = defineProps<RunsTabProps>();
@@ -30,11 +27,11 @@ const {
     ask,
     show,
     busy,
-    asking,
     prepareMonth,
-    step,
+    back,
 } = useRunsTab(props);
 
+const past = ref(false);
 const lastLocked = computed(
     () => props.runs.find((r) => r.status === 'locked') ?? null,
 );
@@ -42,37 +39,11 @@ const kindWord = (kind: string) =>
     kinds.find((k) => k.value === kind)?.label ?? kind;
 const peopleWord = (count: number) =>
     `${count} ${count === 1 ? 'person' : 'people'}`;
-const net = computed(() => {
-    const { run, monthLabel, previous } = props.close;
-
-    return {
-        label: `Net pay · ${monthLabel}`,
-        value: run ? myr(run.total.net) : 'Not prepared yet',
-        detail: dots(
-            run && peopleWord(run.people.length),
-            previous.netSen !== null &&
-                `${previous.label} ${myr(previous.netSen)}`,
-        ),
-    };
-});
-const figures = computed(() => {
-    const t = props.close.run?.total;
-
-    return t
-        ? [
-              { label: 'Earnings', value: myr(t.earnings) },
-              { label: 'Deductions', value: `− ${myr(t.deduction)}` },
-              {
-                  label: 'Employee EPF, SOCSO, EIS',
-                  value: `− ${myr(t.employee)}`,
-              },
-              { label: 'MTD (PCB)', value: `− ${myr(t.mtd)}` },
-              { label: 'Claim refunds', value: myr(t.refund) },
-              { label: 'Net pay', value: myr(t.net), strong: true },
-              { label: 'Employer pays on top', value: myr(t.employer) },
-          ]
-        : [];
-});
+const refusal = computed(() =>
+    !props.ready || !props.close.group
+        ? 'Add a pay group, pay profiles and checked tables first.'
+        : props.prepareRefusal,
+);
 // The Prepare a run card repeats what is chosen.
 const formHero = computed(() => ({
     label: kindWord(form.kind),
@@ -83,182 +54,179 @@ const formHero = computed(() => ({
         props.groups.find((g) => g.value === form.group)?.label ??
         'Choose a pay group',
 }));
-const confirmText = computed(() =>
-    asking.value === 'approve'
-        ? {
-              title: 'Approve this run?',
-              description:
-                  props.close.run?.status === 'draft'
-                      ? 'It is frozen and approved: nothing in it changes unless it is returned. You then lock it to finish.'
-                      : 'You then lock it to finish.',
-              label: 'Approve',
-          }
-        : asking.value === 'lock'
-          ? {
-                title: 'Lock this run?',
-                description:
-                    'A locked run never changes; a correction is an adjustment run. Staff claims in this run are recorded as paid through payroll.',
-                label: 'Lock run',
-            }
-          : {
-                title: 'Send this run for approval?',
-                description:
-                    'Sending freezes it: nothing in it changes unless it is returned.',
-                label: 'Send for approval',
-            },
-);
+const askAnother = () => {
+    past.value = false;
+    ask();
+};
+const ARROW =
+    'inline-flex min-h-11 cursor-pointer items-center gap-1 px-3 text-[13px] font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9';
 </script>
 
 <template>
-    <div
-        class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]"
-        data-test="payroll-runs"
-    >
-        <div class="flex min-w-0 flex-col gap-4">
-            <CloseMonth
-                :close="close"
-                :groups="groups"
-                :ready="ready"
-                :prepare-refusal="prepareRefusal"
-                :busy="busy"
-                :problem="
-                    open ? undefined : (errors.month ?? errors.pay_group_id)
-                "
-                @month="show"
-                @prepare="prepareMonth"
-                @again="step('again')"
-                @ask="(name) => (asking = name)"
-            />
-
-            <section
-                aria-labelledby="runs-title"
-                :class="HR_CARD"
-                class="flex flex-col gap-3 p-[18px]"
+    <div class="flex min-w-0 flex-col gap-4" data-test="payroll-runs">
+        <div class="flex flex-wrap items-center gap-2">
+            <div
+                class="flex overflow-hidden rounded-full border border-border bg-card"
             >
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div class="min-w-0 flex-1 basis-64">
-                        <h2 id="runs-title" :class="HR_H2">Payroll runs</h2>
-                        <p class="text-[13px] text-muted-foreground">
-                            In this first version, the Director's and the HR
-                            Manager's own pay is kept outside KPJaya, and locums
-                            are paid outside it too.
-                        </p>
-                        <p
-                            v-if="prepareRefusal"
-                            id="prepare-refusal"
-                            class="mt-1 text-[13px] text-muted-foreground"
-                        >
-                            {{ prepareRefusal }}
-                        </p>
-                    </div>
-                    <Button
-                        class="min-h-11 lg:min-h-9"
-                        :disabled="!groups.length || !!prepareRefusal"
-                        :aria-describedby="
-                            prepareRefusal ? 'prepare-refusal' : undefined
-                        "
-                        data-test="run-prepare"
-                        @click="ask"
-                        >Prepare a run</Button
-                    >
-                </div>
-                <div
-                    v-if="lastLocked"
-                    :class="HR_NOTE"
-                    data-test="last-locked-run"
+                <button
+                    type="button"
+                    :class="ARROW"
+                    :aria-label="close.previous.label"
+                    :title="close.previous.label"
+                    data-test="close-previous"
+                    @click="show(close.previous.month)"
                 >
-                    Last locked run
-                    <span
-                        class="block text-[14.5px] font-semibold text-foreground tabular-nums"
-                        >{{ lastLocked.month }} · net
-                        {{ myr(lastLocked.netSen) }}</span
-                    >
-                </div>
-                <EmptyState
-                    v-if="!runs.length"
-                    title="No runs yet."
-                    description="Prepare a run for a pay group and month. Nothing is paid or filed by KPJaya."
-                />
-                <OperationalTable
-                    v-else
-                    label="Payroll runs"
-                    :columns="5"
-                    fit
-                    min-width="640px"
-                    :class="HR_TABLE"
+                    <ChevronLeft class="size-4" aria-hidden="true" />
+                </button>
+                <span
+                    class="inline-flex items-center px-1 text-[13.5px] font-semibold"
+                    >{{ close.monthLabel }}</span
                 >
-                    <template #head>
-                        <tr>
-                            <th scope="col">Run</th>
-                            <th scope="col">Kind</th>
-                            <th scope="col">People</th>
-                            <th scope="col">Net</th>
-                            <th scope="col">Status</th>
-                        </tr>
-                    </template>
-                    <template #body>
-                        <tr
-                            v-for="r in runs"
-                            :key="r.id"
-                            class="cursor-pointer"
-                            data-test="payroll-run"
-                            @click="openRow($event, `/hr/payroll/runs/${r.id}`)"
-                        >
-                            <td>
-                                <Link
-                                    :href="`/hr/payroll/runs/${r.id}`"
-                                    class="font-semibold underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                    >{{ r.group }} · {{ r.month }}</Link
-                                >
-                                <span
-                                    v-if="r.lockedAt || r.errors"
-                                    class="block text-[12.5px] text-muted-foreground"
-                                    >{{
-                                        dots(
-                                            r.lockedAt &&
-                                                `locked ${on(r.lockedAt)}`,
-                                            r.errors > 0 &&
-                                                `${r.errors} ${r.errors === 1 ? 'error' : 'errors'}`,
-                                        )
-                                    }}</span
-                                >
-                            </td>
-                            <td>{{ kindWord(r.kind) }}</td>
-                            <td class="tabular-nums">{{ r.people }}</td>
-                            <td class="whitespace-nowrap tabular-nums">
-                                {{ myr(r.netSen) }}
-                            </td>
-                            <td>
-                                <span :class="HR_CHIP[runTone[r.status]]">{{
-                                    runWords[r.status]
-                                }}</span>
-                            </td>
-                        </tr>
-                    </template>
-                </OperationalTable>
-            </section>
+                <button
+                    type="button"
+                    :class="[ARROW, !close.next && 'opacity-35']"
+                    :disabled="!close.next"
+                    :aria-label="close.next?.label ?? 'No later month'"
+                    :title="close.next?.label"
+                    data-test="close-next"
+                    @click="close.next && show(close.next.month)"
+                >
+                    <ChevronRight class="size-4" aria-hidden="true" />
+                </button>
+            </div>
+            <div
+                v-if="groups.length > 1"
+                class="flex flex-wrap gap-1"
+                role="group"
+                aria-label="Pay group"
+            >
+                <button
+                    v-for="g in groups"
+                    :key="g.value"
+                    type="button"
+                    class="min-h-11 cursor-pointer rounded-full px-3.5 text-[13px] font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    :class="
+                        g.value === close.group
+                            ? 'bg-foreground text-background'
+                            : 'bg-muted text-muted-foreground hover:text-foreground'
+                    "
+                    :aria-pressed="g.value === close.group"
+                    @click="show(close.month, g.value)"
+                >
+                    {{ g.label }}
+                </button>
+            </div>
+            <Button
+                variant="outline"
+                class="ml-auto max-lg:min-h-11"
+                data-test="past-payrolls"
+                @click="past = true"
+                >Past payrolls</Button
+            >
         </div>
 
-        <aside
-            class="flex min-w-0 flex-col gap-4 max-xl:order-first"
-            aria-label="This month's figures"
-            data-test="close-figures"
+        <MonthSteps
+            :run="close.run"
+            :month-label="close.monthLabel"
+            :waiting="close.waiting"
+            :refusal="refusal"
+            :preparing="busy"
+            :problem="
+                open || past ? undefined : (errors.month ?? errors.pay_group_id)
+            "
+            :back="back()"
+            @prepare="prepareMonth"
+        />
+
+        <p v-if="close.run?.lateCount" :class="HR_NOTE" data-test="close-late">
+            {{ close.run.lateCount }}
+            {{ close.run.lateCount === 1 ? 'change' : 'changes' }} after the
+            lock.
+            <Link
+                :href="`/hr/payroll/runs/${close.run.id}`"
+                class="font-semibold text-primary hover:underline"
+                >See them on the run</Link
+            >
+        </p>
+
+        <HrFormDialog
+            v-model:open="past"
+            title="Past payrolls"
+            :hero="{
+                label: 'Last locked',
+                value: lastLocked?.month ?? 'None yet',
+                detail: lastLocked
+                    ? dots(
+                          peopleWord(lastLocked.people),
+                          `net ${myr(lastLocked.netSen)}`,
+                      )
+                    : 'A payroll is here once it is prepared.',
+            }"
+            data-test="past-payrolls-list"
         >
-            <ConfirmHero v-bind="net" />
-            <dl v-if="figures.length" :class="HR_CARD" class="px-[18px] py-2">
-                <div
-                    v-for="f in figures"
-                    :key="f.label"
-                    class="flex items-baseline justify-between gap-3 border-t border-border/60 py-2 text-[13.5px] first:border-t-0"
-                    :class="f.strong && 'font-semibold'"
+            <EmptyState
+                v-if="!runs.length"
+                title="No runs yet."
+                description="Prepare a month to start."
+            />
+            <ul v-else class="flex flex-col">
+                <li
+                    v-for="r in runs"
+                    :key="r.id"
+                    class="relative flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/60 py-2.5 first:border-t-0 hover:bg-muted/40"
+                    data-test="payroll-run"
                 >
-                    <dt>{{ f.label }}</dt>
-                    <dd class="whitespace-nowrap tabular-nums">
-                        {{ f.value }}
-                    </dd>
-                </div>
-            </dl>
-        </aside>
+                    <div class="min-w-0">
+                        <Link
+                            :href="`/hr/payroll/runs/${r.id}`"
+                            class="font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                            >{{ r.month }}</Link
+                        >
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{
+                                dots(
+                                    groups.length > 1 && r.group,
+                                    r.kind === 'adjustment' && 'Adjustment',
+                                    peopleWord(r.people),
+                                    r.lockedAt && `locked ${on(r.lockedAt)}`,
+                                    r.errors > 0 &&
+                                        `${r.errors} ${r.errors === 1 ? 'error' : 'errors'}`,
+                                )
+                            }}
+                        </p>
+                    </div>
+                    <span class="flex items-center gap-3">
+                        <span class="font-semibold tabular-nums">{{
+                            myr(r.netSen)
+                        }}</span>
+                        <span :class="HR_CHIP[runTone[r.status]]">{{
+                            runWords[r.status]
+                        }}</span>
+                    </span>
+                </li>
+            </ul>
+            <p
+                v-if="prepareRefusal"
+                id="prepare-refusal"
+                class="text-[13px] text-muted-foreground"
+            >
+                {{ prepareRefusal }}
+            </p>
+            <template #foot>
+                <Button type="button" variant="outline" @click="past = false"
+                    >Close</Button
+                >
+                <Button
+                    :disabled="!groups.length || !!prepareRefusal"
+                    :aria-describedby="
+                        prepareRefusal ? 'prepare-refusal' : undefined
+                    "
+                    data-test="run-prepare"
+                    @click="askAnother"
+                    >Prepare a run</Button
+                >
+            </template>
+        </HrFormDialog>
 
         <HrFormDialog
             v-model:open="open"
@@ -335,22 +303,5 @@ const confirmText = computed(() =>
                 >
             </template>
         </HrFormDialog>
-
-        <OperationalConfirmDialog
-            :open="asking !== null"
-            :title="confirmText.title"
-            :description="confirmText.description"
-            :hero="{
-                label: 'Payroll run',
-                value: close.monthLabel,
-                detail: `${close.groupName} · net ${myr(close.run?.total.net ?? 0)}`,
-            }"
-            :confirm-label="confirmText.label"
-            processing-label="Saving…"
-            :processing="busy"
-            :error="errors.payroll"
-            @update:open="(v: boolean) => !v && (asking = null)"
-            @confirm="asking && step(asking)"
-        />
     </div>
 </template>

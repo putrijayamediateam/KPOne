@@ -323,6 +323,52 @@ class PayrollRunsTest extends VisitTestCase
         $this->assertSame(3, DB::table('hr_payslips')->count());
     }
 
+    public function test_one_press_approves_and_locks_or_does_neither_and_the_next_month_is_compared_with_it(): void
+    {
+        [$aina] = $this->clinic();
+        $this->lineTypes($this->hr);
+        $this->prepare($this->hr)->assertRedirect();
+        $id = (string) DB::table('hr_payroll_runs')->value('public_id');
+        // MTD is not entered yet: neither step happens.
+        $this->step($this->hr, $id, 'finish')->assertSessionHasErrors('payroll');
+        $this->assertSame('draft', DB::table('hr_payroll_runs')->value('status'));
+        $this->step($this->hr, $id, 'mtd', ['worker_id' => $aina->public_id, 'mtd' => '12.00'])->assertSessionHasNoErrors();
+        $press = ['expected_lock_version' => (int) DB::table('hr_payroll_runs')->value('lock_version'), 'idempotency_key' => (string) Str::uuid()];
+        // The same press twice locks once.
+        $this->post(route('hr.payroll.runs.step', [$id, 'finish']), $press)->assertSessionHasNoErrors();
+        $this->post(route('hr.payroll.runs.step', [$id, 'finish']), $press)->assertSessionHasNoErrors();
+        $this->assertSame('locked', DB::table('hr_payroll_runs')->value('status'));
+        $this->assertSame(['sent' => 1, 'approved' => 1, 'locked' => 1], DB::table('hr_payroll_run_actions')->whereIn('action', ['sent', 'approved', 'locked'])
+            ->orderBy('id')->pluck('action')->countBy()->all());
+        $this->assertSame(3, DB::table('hr_payslips')->count());
+
+        $november = $this->people($id);
+        $this->assertNull($november[$aina->name()]['compare'], 'Nothing was locked before November.');
+        $this->post(route('hr.payroll.runs.prepare'), ['pay_group_id' => $this->group, 'month' => '2026-12', 'kind' => 'regular', 'idempotency_key' => (string) Str::uuid()])
+            ->assertSessionHasNoErrors();
+        $december = $this->people((string) DB::table('hr_payroll_runs')->where('month', '2026-12-01')->value('public_id'))[$aina->name()];
+        $this->assertSame($december['totals']['net'] - $november[$aina->name()]['totals']['net'], $december['compare']['differenceSen']);
+        $this->assertStringContainsString('No overtime this month', $december['compare']['why']);
+        $this->assertSame($december['totals']['net'], array_sum(array_column($december['compare']['rows'], 'nowSen')));
+        $this->assertSame($november[$aina->name()]['totals']['net'], array_sum(array_column($december['compare']['rows'], 'beforeSen')));
+    }
+
+    /** @return array<string, array<string, mixed>> the run page's people by name */
+    private function people(string $run): array
+    {
+        $this->selectBranch($this->hr);
+        $people = [];
+        $this->get(route('hr.payroll.runs.show', $run))->assertOk()->assertInertia(function (Assert $page) use (&$people): void {
+            $page->where('run.people', function ($rows) use (&$people): bool {
+                $people = collect($rows)->keyBy('name')->map(fn ($p): array => collect($p)->toArray())->all();
+
+                return true;
+            });
+        });
+
+        return $people;
+    }
+
     public function test_anyone_who_prepared_never_approves_and_a_recovery_adjustment_can_be_sent(): void
     {
         [$aina] = $this->clinic();

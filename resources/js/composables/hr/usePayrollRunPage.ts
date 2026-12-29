@@ -27,16 +27,31 @@ export type RunPerson = {
     id: string;
     name: string;
     role: string;
+    branch: string;
+    /** The staff file, where bank details are confirmed. */
+    workerFile: string | null;
     totals: Totals;
     mtdSen: number | null;
     payslipId: string | null;
     needsMtd: boolean;
     errors: string[];
     warnings: string[];
+    profileWaiting: boolean;
+    bankWaiting: boolean;
+    bankMissing: boolean;
+    /** This month beside the last locked one; null when there is nothing to compare with. */
+    compare: {
+        differenceSen: number;
+        isNew: boolean;
+        why: string;
+        rows: { label: string; beforeSen: number; nowSen: number }[];
+    } | null;
     lines: Line[];
     manual: { id: string }[];
 };
 export type Step = 'approve' | 'return' | 'lock';
+/** `finish` approves and locks in one press (owner, 29 Dec 2026). */
+export type Asked = 'send' | 'finish' | 'return' | 'lock';
 // G2a and G2b: overtime, unpaid leave and worked hours changed after the regular run was locked (never paid or
 // taken automatically). No money: `change` says which way and by how much, in days or hours.
 type LateKind = 'overtime' | 'leave_cancelled' | 'leave_approved' | 'hours';
@@ -72,6 +87,7 @@ export type PayrollRunPageProps = {
         approvedBy: string | null;
         lockedAt: string | null;
         people: RunPerson[];
+        previous: { label: string; netSen: number } | null;
         total: Totals;
         employerPays: { scheme: string; label: string; amountSen: number }[];
         totalCostSen: number;
@@ -99,7 +115,11 @@ export type PayrollRunPageProps = {
     };
 };
 
-export function usePayrollRunPage(props: PayrollRunPageProps) {
+/** `back` is sent with every step, so a step taken on the Payroll page comes back to it. */
+export function usePayrollRunPage(
+    props: PayrollRunPageProps,
+    back: () => Record<string, unknown> = () => ({}),
+) {
     const page = usePage();
     const errors = computed(
         () => (page.props.errors ?? {}) as Record<string, string | undefined>,
@@ -117,6 +137,7 @@ export function usePayrollRunPage(props: PayrollRunPageProps) {
         router.post(
             `/hr/payroll/runs/${props.run.id}/${step}`,
             {
+                ...back(),
                 ...data,
                 expected_lock_version: props.run.lockVersion,
                 idempotency_key: crypto.randomUUID(),
@@ -203,6 +224,7 @@ export function usePayrollRunPage(props: PayrollRunPageProps) {
         router.post(
             `/hr/payroll/runs/${props.run.id}/manual/${line.id}/remove`,
             {
+                ...back(),
                 expected_lock_version: props.run.lockVersion,
                 idempotency_key: crypto.randomUUID(),
             },
@@ -211,7 +233,7 @@ export function usePayrollRunPage(props: PayrollRunPageProps) {
     };
 
     // ---- steps ----
-    const asking = ref<'send' | Step | null>(null);
+    const asking = ref<Asked | null>(null);
     const returnReason = ref('');
     const addLate = (item: LateItem) =>
         item.kind === 'overtime'
@@ -264,16 +286,17 @@ export function usePayrollRunPage(props: PayrollRunPageProps) {
         switch (asking.value) {
             case 'send':
                 return {
-                    title: 'Send this run for approval?',
+                    title: 'Send this payroll for approval?',
                     description:
                         'Nothing in it changes after this unless it is returned.',
                     label: 'Send for approval',
                 };
-            case 'approve':
+            case 'finish':
                 return {
-                    title: 'Approve this run?',
-                    description: 'You then lock it to finish.',
-                    label: 'Approve',
+                    title: 'Approve and lock this payroll?',
+                    description:
+                        'After this nothing in it changes; a correction is an adjustment run. Payslips open for staff, and staff claims in it are recorded as paid through payroll.',
+                    label: 'Approve and lock',
                 };
             case 'return':
                 return {
@@ -321,3 +344,5 @@ export function usePayrollRunPage(props: PayrollRunPageProps) {
         dialog,
     };
 }
+
+export type PayrollRunPage = ReturnType<typeof usePayrollRunPage>;

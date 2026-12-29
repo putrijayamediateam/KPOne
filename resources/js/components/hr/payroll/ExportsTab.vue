@@ -30,6 +30,8 @@ const {
     returnFocus,
     download,
 } = useExportsTab();
+const ROW =
+    'flex flex-wrap items-center justify-between gap-3 border-t border-border/60 py-3';
 </script>
 
 <template>
@@ -40,9 +42,7 @@ const {
     >
         <div>
             <h2 id="exports-title" :class="HR_H2">
-                {{
-                    single ? 'Files and portal totals' : 'Files of locked runs'
-                }}
+                {{ single ? 'Files and payslips' : 'Files of locked runs' }}
             </h2>
             <p class="text-[13px] text-muted-foreground">
                 Each file is a password-protected zip, and each one taken out is
@@ -89,49 +89,76 @@ const {
                 <span :class="HR_CHIP.green">Locked</span>
             </div>
 
-            <p
-                v-if="run.missingBank.length"
-                class="text-sm text-muted-foreground"
-                data-test="export-missing-bank"
-            >
-                Not in the bank file: {{ run.missingBank.join(', ') }}. They had
-                no confirmed bank details when the run was locked, so pay them
-                outside the file.
-            </p>
-
-            <div class="flex flex-wrap gap-2">
-                <Button
-                    variant="outline"
-                    class="max-lg:min-h-11"
-                    :disabled="!!busy || run.missingBank.length === run.people"
-                    data-test="export-bank"
-                    @click="ask(run, 'bank', $event.currentTarget)"
-                    >{{
-                        busy === `${run.id}:bank`
-                            ? 'Preparing…'
-                            : 'Download bank file'
-                    }}</Button
-                >
-                <Button
-                    variant="outline"
-                    class="max-lg:min-h-11"
-                    :disabled="!!busy"
-                    data-test="export-accountant"
-                    @click="ask(run, 'accountant', $event.currentTarget)"
-                    >{{
-                        busy === `${run.id}:accountant`
-                            ? 'Preparing…'
-                            : 'Download accountant summary'
-                    }}</Button
-                >
-            </div>
+            <ul class="flex flex-col">
+                <li :class="ROW">
+                    <div class="min-w-0 flex-1 basis-56">
+                        <h4 class="font-semibold">Bank file</h4>
+                        <p class="text-[13px] text-muted-foreground">
+                            {{ run.people - run.missingBank.length }} of
+                            {{ run.people }} people · upload it at the bank to
+                            pay
+                        </p>
+                        <details
+                            v-if="run.missingBank.length"
+                            class="text-[13px] text-muted-foreground"
+                            data-test="export-missing-bank"
+                        >
+                            <summary
+                                class="w-fit cursor-pointer font-medium text-primary"
+                            >
+                                {{ run.missingBank.length }} not in it: pay them
+                                outside the file
+                            </summary>
+                            {{ run.missingBank.join(', ') }}. They had no
+                            confirmed bank details when the run was locked.
+                        </details>
+                    </div>
+                    <Button
+                        variant="outline"
+                        class="max-lg:min-h-11"
+                        :disabled="
+                            !!busy || run.missingBank.length === run.people
+                        "
+                        aria-label="Download bank file"
+                        data-test="export-bank"
+                        @click="ask(run, 'bank', $event.currentTarget)"
+                        >{{
+                            busy === `${run.id}:bank`
+                                ? 'Preparing…'
+                                : 'Download'
+                        }}</Button
+                    >
+                </li>
+                <li :class="ROW">
+                    <div class="min-w-0 flex-1 basis-56">
+                        <h4 class="font-semibold">Accountant summary</h4>
+                        <p class="text-[13px] text-muted-foreground">
+                            Everyone in this run
+                        </p>
+                    </div>
+                    <Button
+                        variant="outline"
+                        class="max-lg:min-h-11"
+                        :disabled="!!busy"
+                        aria-label="Download accountant summary"
+                        data-test="export-accountant"
+                        @click="ask(run, 'accountant', $event.currentTarget)"
+                        >{{
+                            busy === `${run.id}:accountant`
+                                ? 'Preparing…'
+                                : 'Download'
+                        }}</Button
+                    >
+                </li>
+            </ul>
 
             <details
                 v-if="run.statutory.length"
-                class="rounded-[14px] border border-border/70 px-3.5 py-2.5"
-                :open="single"
+                class="border-t border-border/60 pt-3"
             >
-                <summary class="cursor-pointer text-sm font-medium">
+                <summary
+                    class="cursor-pointer font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
                     Statutory summary for the portals
                 </summary>
                 <p class="mt-2 text-sm text-muted-foreground">

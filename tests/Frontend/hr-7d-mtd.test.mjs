@@ -10,7 +10,8 @@ const files = {
     sheet: 'resources/js/components/hr/payroll/MtdScheduleSheet.vue',
     profile: 'resources/js/components/hr/payroll/ProfileSheet.vue',
     payroll: 'resources/js/pages/HR/Payroll.vue',
-    run: 'resources/js/pages/HR/PayrollRun.vue',
+    // One person's pay is its own pop-up since 29 Dec 2026 (owner pick B).
+    run: 'resources/js/components/hr/payroll/CheckPay.vue',
 };
 // The page's script lives in its shared composable (V2 Payroll); the template is still read from the page.
 // The sheets' scripts live in shared composables (V2 Payroll); their templates are still read from the .vue files.
