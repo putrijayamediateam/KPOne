@@ -19,7 +19,7 @@ test('Classic Clinical service catalogue uses its list, setup, update and activa
     }
 });
 
-test('Classic Clinical service catalogue keeps its toggle wording and the Consultation tariff panel', () => {
+test('Classic Clinical service catalogue keeps its toggle wording and the Consultation fee', () => {
     for (const text of [
         'will no longer be available to order on a Treatment Plan.',
         'will become available to order on a Treatment Plan again.',
@@ -27,5 +27,5 @@ test('Classic Clinical service catalogue keeps its toggle wording and the Consul
         assert.ok(normal(classic).includes(text), text);
     }
 
-    assert.ok(classic.includes('<ConsultationTariffPanel'));
+    assert.ok(classic.includes('consultation'));
 });

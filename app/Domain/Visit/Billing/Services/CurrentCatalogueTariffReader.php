@@ -11,7 +11,7 @@ final class CurrentCatalogueTariffReader
 {
     /**
      * @param  list<int>  $medicineIds
-     * @return array<int, array{selfPayAmountRm: ?string, panelDefaultAmountRm: ?string}>
+     * @return array<int, array{selfPayAmountRm: ?string}>
      */
     public function forMedicines(User $actor, array $medicineIds): array
     {
@@ -20,7 +20,7 @@ final class CurrentCatalogueTariffReader
 
     /**
      * @param  list<int>  $serviceIds
-     * @return array<int, array{selfPayAmountRm: ?string, panelDefaultAmountRm: ?string}>
+     * @return array<int, array{selfPayAmountRm: ?string}>
      */
     public function forClinicalServices(User $actor, array $serviceIds): array
     {
@@ -29,7 +29,7 @@ final class CurrentCatalogueTariffReader
 
     /**
      * @param  list<int>  $catalogueItemIds
-     * @return array<int, array{selfPayAmountRm: ?string, panelDefaultAmountRm: ?string}>
+     * @return array<int, array{selfPayAmountRm: ?string}>
      */
     private function forCatalogueItems(User $actor, string $sourceColumn, array $catalogueItemIds): array
     {
@@ -50,8 +50,8 @@ final class CurrentCatalogueTariffReader
             ->where('organisation_id', $actor->organisation_id)
             ->whereNull('branch_id')
             ->where('is_active', true)
-            ->whereIn('scope_key', ['organisation', 'panel:default'])
-            ->get(['id', 'scope_key']);
+            ->where('scope_key', 'organisation')
+            ->get(['id']);
         if ($priceBooks->isEmpty()) {
             return [];
         }
@@ -63,6 +63,8 @@ final class CurrentCatalogueTariffReader
             ->where('organisation_id', $actor->organisation_id)
             ->whereIn('charge_definition_id', $chargeIds)
             ->whereIn('price_book_id', $bookIds)
+            // A price that starts later is not the current one.
+            ->where('effective_at', '<=', now()->utc())
             ->groupBy('charge_definition_id', 'price_book_id');
         $entries = PriceEntry::query()
             ->joinSub($latestVersions, 'latest_catalogue_prices', function ($join): void {
@@ -75,19 +77,9 @@ final class CurrentCatalogueTariffReader
                 'price_entries.price_book_id',
                 'price_entries.unit_price_sen',
             ]);
-        $scopeByBook = $priceBooks->mapWithKeys(
-            fn (PriceBook $book): array => [(int) $book->id => $book->scope_key],
-        );
         $selfPayAmounts = [];
-        $panelDefaultAmounts = [];
         foreach ($entries as $entry) {
-            $scope = $scopeByBook->get((int) $entry->price_book_id);
-            $chargeId = (int) $entry->charge_definition_id;
-            if ($scope === 'organisation') {
-                $selfPayAmounts[$chargeId] = $this->toRm((int) $entry->unit_price_sen);
-            } elseif ($scope === 'panel:default') {
-                $panelDefaultAmounts[$chargeId] = $this->toRm((int) $entry->unit_price_sen);
-            }
+            $selfPayAmounts[(int) $entry->charge_definition_id] = $this->toRm((int) $entry->unit_price_sen);
         }
 
         $pricesByCharge = [];
@@ -95,7 +87,6 @@ final class CurrentCatalogueTariffReader
             $chargeId = (int) $charge->id;
             $pricesByCharge[$chargeId] = [
                 'selfPayAmountRm' => $selfPayAmounts[$chargeId] ?? null,
-                'panelDefaultAmountRm' => $panelDefaultAmounts[$chargeId] ?? null,
             ];
         }
 

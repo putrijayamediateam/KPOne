@@ -19,7 +19,7 @@ final class OverviewWaitingCounts
     public const BRANCH_KINDS = ['cash_close', 'refund', 'panel_or_pay_later', 'panel_claim_adjustment', 'supplier_invoice'];
 
     /** Kinds counted once for the organisation. */
-    public const ORGANISATION_KINDS = ['purchase_order', 'panel_price_change'];
+    public const ORGANISATION_KINDS = ['purchase_order'];
 
     /**
      * @param  list<int>  $branchIds
@@ -64,7 +64,6 @@ final class OverviewWaitingCounts
             'branches' => $branches,
             'organisation' => [
                 'purchase_order' => DB::table('inventory_purchase_orders')->where('organisation_id', $organisationId)->where('status', PurchaseOrder::STATUS_SUBMITTED)->count(),
-                'panel_price_change' => DB::table('price_change_proposals')->where('organisation_id', $organisationId)->where('status', 'proposed')->count(),
             ],
         ];
     }

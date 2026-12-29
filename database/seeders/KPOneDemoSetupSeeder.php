@@ -27,11 +27,7 @@ use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\Department;
 use App\Domain\Organisation\Models\Organisation;
 use App\Domain\Visit\Billing\Models\ChargeDefinition;
-use App\Domain\Visit\Billing\Models\PriceBook;
-use App\Domain\Visit\Billing\Models\PriceEntry;
 use App\Domain\Visit\Billing\Services\ConsultationTariffAdministrationService;
-use App\Domain\Visit\Billing\Services\PanelPriceProposalService;
-use App\Domain\Visit\Billing\Services\PricingReferenceAdministrationService;
 use App\Domain\Visit\Services\VisitReasonService;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -71,26 +67,26 @@ class KPOneDemoSetupSeeder extends Seeder
     /**
      * Fictional catalogue, generic names only. Prices are in sen per order unit.
      *
-     * @var list<array{code: string, display_name: string, generic_name: string, strength_text: string, dosage_form: string, order_unit: string, self_pay_sen: int, panel_default_sen: int}>
+     * @var list<array{code: string, display_name: string, generic_name: string, strength_text: string, dosage_form: string, order_unit: string, self_pay_sen: int}>
      */
     public const MEDICINES = [
-        ['code' => 'DEMO-PARA500', 'display_name' => 'Paracetamol 500 mg tablet', 'generic_name' => 'Paracetamol', 'strength_text' => '500 mg', 'dosage_form' => 'Tablet', 'order_unit' => 'tablet', 'self_pay_sen' => 30, 'panel_default_sen' => 25],
-        ['code' => 'DEMO-AMOX250', 'display_name' => 'Amoxicillin 250 mg capsule', 'generic_name' => 'Amoxicillin', 'strength_text' => '250 mg', 'dosage_form' => 'Capsule', 'order_unit' => 'capsule', 'self_pay_sen' => 80, 'panel_default_sen' => 70],
-        ['code' => 'DEMO-CETI10', 'display_name' => 'Cetirizine 10 mg tablet', 'generic_name' => 'Cetirizine', 'strength_text' => '10 mg', 'dosage_form' => 'Tablet', 'order_unit' => 'tablet', 'self_pay_sen' => 50, 'panel_default_sen' => 40],
-        ['code' => 'DEMO-CHLOR4', 'display_name' => 'Chlorphenamine 4 mg tablet', 'generic_name' => 'Chlorphenamine', 'strength_text' => '4 mg', 'dosage_form' => 'Tablet', 'order_unit' => 'tablet', 'self_pay_sen' => 20, 'panel_default_sen' => 15],
-        ['code' => 'DEMO-OMEP20', 'display_name' => 'Omeprazole 20 mg capsule', 'generic_name' => 'Omeprazole', 'strength_text' => '20 mg', 'dosage_form' => 'Capsule', 'order_unit' => 'capsule', 'self_pay_sen' => 100, 'panel_default_sen' => 90],
-        ['code' => 'DEMO-ORS', 'display_name' => 'Oral rehydration salts sachet', 'generic_name' => 'Oral rehydration salts', 'strength_text' => '1 sachet', 'dosage_form' => 'Powder', 'order_unit' => 'sachet', 'self_pay_sen' => 150, 'panel_default_sen' => 120],
+        ['code' => 'DEMO-PARA500', 'display_name' => 'Paracetamol 500 mg tablet', 'generic_name' => 'Paracetamol', 'strength_text' => '500 mg', 'dosage_form' => 'Tablet', 'order_unit' => 'tablet', 'self_pay_sen' => 30],
+        ['code' => 'DEMO-AMOX250', 'display_name' => 'Amoxicillin 250 mg capsule', 'generic_name' => 'Amoxicillin', 'strength_text' => '250 mg', 'dosage_form' => 'Capsule', 'order_unit' => 'capsule', 'self_pay_sen' => 80],
+        ['code' => 'DEMO-CETI10', 'display_name' => 'Cetirizine 10 mg tablet', 'generic_name' => 'Cetirizine', 'strength_text' => '10 mg', 'dosage_form' => 'Tablet', 'order_unit' => 'tablet', 'self_pay_sen' => 50],
+        ['code' => 'DEMO-CHLOR4', 'display_name' => 'Chlorphenamine 4 mg tablet', 'generic_name' => 'Chlorphenamine', 'strength_text' => '4 mg', 'dosage_form' => 'Tablet', 'order_unit' => 'tablet', 'self_pay_sen' => 20],
+        ['code' => 'DEMO-OMEP20', 'display_name' => 'Omeprazole 20 mg capsule', 'generic_name' => 'Omeprazole', 'strength_text' => '20 mg', 'dosage_form' => 'Capsule', 'order_unit' => 'capsule', 'self_pay_sen' => 100],
+        ['code' => 'DEMO-ORS', 'display_name' => 'Oral rehydration salts sachet', 'generic_name' => 'Oral rehydration salts', 'strength_text' => '1 sachet', 'dosage_form' => 'Powder', 'order_unit' => 'sachet', 'self_pay_sen' => 150],
     ];
 
-    /** @var list<array{code: string, display_name: string, order_unit: string, category: string, self_pay_sen: int, panel_default_sen: int}> */
+    /** @var list<array{code: string, display_name: string, order_unit: string, category: string, self_pay_sen: int}> */
     public const SERVICES = [
-        ['code' => 'DEMO-NEB', 'display_name' => 'Nebulisation', 'order_unit' => 'session', 'category' => 'Procedure(s)', 'self_pay_sen' => 2500, 'panel_default_sen' => 2000],
-        ['code' => 'DEMO-DRESS', 'display_name' => 'Simple wound dressing', 'order_unit' => 'session', 'category' => 'Procedure(s)', 'self_pay_sen' => 2000, 'panel_default_sen' => 1500],
-        ['code' => 'DEMO-GLUCOSE', 'display_name' => 'Capillary blood glucose test', 'order_unit' => 'test', 'category' => 'Investigation(s)', 'self_pay_sen' => 1000, 'panel_default_sen' => 800],
+        ['code' => 'DEMO-NEB', 'display_name' => 'Nebulisation', 'order_unit' => 'session', 'category' => 'Procedure(s)', 'self_pay_sen' => 2500],
+        ['code' => 'DEMO-DRESS', 'display_name' => 'Simple wound dressing', 'order_unit' => 'session', 'category' => 'Procedure(s)', 'self_pay_sen' => 2000],
+        ['code' => 'DEMO-GLUCOSE', 'display_name' => 'Capillary blood glucose test', 'order_unit' => 'test', 'category' => 'Investigation(s)', 'self_pay_sen' => 1000],
     ];
 
-    /** @var array{code: string, display_name: string, self_pay_sen: int, panel_default_sen: int} */
-    public const CONSULTATION = ['code' => 'CONSULTATION', 'display_name' => 'General consultation', 'self_pay_sen' => 3000, 'panel_default_sen' => 2500];
+    /** @var array{code: string, display_name: string, self_pay_sen: int} */
+    public const CONSULTATION = ['code' => 'CONSULTATION', 'display_name' => 'General consultation', 'self_pay_sen' => 3000];
 
     /**
      * A starter list of common visit reasons, so the Register Visit picker is not empty on a fresh demo. A CA can
@@ -150,7 +146,6 @@ class KPOneDemoSetupSeeder extends Seeder
         foreach (self::MEDICINES as $index => $medicine) {
             $skus[$index] = $this->ensureMedicine($catalogue, $branch, $medicine);
         }
-        $this->ensureDemoPanelPrices($catalogue, $branch);
 
         $recorder = $this->actAs('demo.ca_supervisor@kpone.test');
         $location = $this->ensureLocation($recorder, $branch);
@@ -385,39 +380,6 @@ class KPOneDemoSetupSeeder extends Seeder
         ]);
     }
 
-    /**
-     * Panel prices are never published directly (owner decision 27): the demo gets them the way the clinic does, as a
-     * Panel Officer's proposal approved by a Finance Officer. The default Panel price book is created first because the
-     * proposal page only changes the price in an existing book.
-     */
-    private function ensureDemoPanelPrices(User $supervisor, Branch $branch): void
-    {
-        $officer = $this->requireUser('demo.panel_officer@kpone.test');
-        $finance = $this->requireUser('demo.finance_officer@kpone.test');
-        $book = PriceBook::query()->where('organisation_id', $supervisor->organisation_id)->where('scope_key', 'panel:default')->first()
-            ?? app(PricingReferenceAdministrationService::class)->createPriceBook($supervisor, null, ['name' => 'Panel', 'currency' => 'MYR', 'price_tier' => 'panel', 'panel_id' => null]);
-        $service = app(PanelPriceProposalService::class);
-        $prices = [self::CONSULTATION['code'] => self::CONSULTATION['panel_default_sen']];
-        foreach ([...self::SERVICES, ...self::MEDICINES] as $item) {
-            $prices[$item['code']] = $item['panel_default_sen'];
-        }
-        foreach ($prices as $code => $sen) {
-            $charge = ChargeDefinition::query()->where('organisation_id', $supervisor->organisation_id)->where('code', $code)->first();
-            if ($charge === null || PriceEntry::query()->where('price_book_id', $book->id)->where('charge_definition_id', $charge->id)->exists()) {
-                continue;
-            }
-            $proposal = $service->propose($officer, $book, $charge, [
-                'expected_branch_id' => $branch->id,
-                'expected_version' => 0,
-                'amount_sen' => $sen,
-                'agreement_reference' => 'DEMO-PANEL-PRICE-LIST',
-                'effective_date' => now($branch->timezone)->toDateString(),
-                'idempotency_key' => (string) Str::uuid(),
-            ]);
-            $service->approve($finance, $proposal, ['expected_branch_id' => $branch->id, 'lock_version' => $proposal->lock_version]);
-        }
-    }
-
     private function ensureConsultationTariff(User $actor, Branch $branch): void
     {
         if (ChargeDefinition::query()->where('organisation_id', $actor->organisation_id)->where('source_key', 'consultation')->exists()) {
@@ -435,7 +397,7 @@ class KPOneDemoSetupSeeder extends Seeder
         ]);
     }
 
-    /** @param array{code: string, display_name: string, order_unit: string, category: string, self_pay_sen: int, panel_default_sen: int} $service */
+    /** @param array{code: string, display_name: string, order_unit: string, category: string, self_pay_sen: int} $service */
     private function ensureService(User $actor, Branch $branch, array $service): void
     {
         if (ClinicalServiceCatalogueItem::query()->where('organisation_id', $actor->organisation_id)->where('code', $service['code'])->exists()) {
@@ -454,7 +416,7 @@ class KPOneDemoSetupSeeder extends Seeder
         ]);
     }
 
-    /** @param array{code: string, display_name: string, generic_name: string, strength_text: string, dosage_form: string, order_unit: string, self_pay_sen: int, panel_default_sen: int} $medicine */
+    /** @param array{code: string, display_name: string, generic_name: string, strength_text: string, dosage_form: string, order_unit: string, self_pay_sen: int} $medicine */
     protected function ensureMedicine(User $actor, Branch $branch, array $medicine): InventorySku
     {
         $existing = MedicineCatalogueItem::query()

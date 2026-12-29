@@ -16,7 +16,7 @@ test('Medicine setup joins catalogue identity, linked inventory, tariffs, and op
         'inventory_sku_public_id',
         'sku_code',
         'self_pay_rm',
-        'panel_default_rm',
+        'cost_rm',
         'opening_stock',
         'unit_cost_rm',
         'batch_number',
@@ -35,8 +35,9 @@ test('Medicine setup joins catalogue identity, linked inventory, tariffs, and op
         money,
         /typeof amount === 'number' \? String\(amount\) : amount\.trim\(\)/,
     );
-    assert.match(source, /<PanelPricesReadOnly/);
-    assert.doesNotMatch(source, /panel_default_sen|<PanelTariffEditor/);
+    // Owner, 28 Dec 2026 (changed assertion): cost and one price for every Panel are typed in the New pop-up.
+    assert.match(source, /<NewItemPrices/);
+    assert.doesNotMatch(source, /panel_default/);
     assert.match(source, /<CatalogueOptionPicker/);
     assert.match(source, /CatalogueFormSectionHeading/);
     assert.match(source, /<InventorySkuPicker/);
@@ -63,12 +64,10 @@ test('Clinical Service setup offers reusable categories, self-pay and panel tari
 
     assert.match(source, /serviceCategories/);
     assert.match(source, /self_pay_rm/);
-    assert.match(source, /panel_default_rm/);
     assert.match(source, /rmToSen\(data\.prices\.self_pay_rm\)/);
-    assert.doesNotMatch(source, /panel_default_sen|<PanelTariffEditor/);
-    assert.match(source, /<PanelPricesReadOnly/);
-    assert.match(source, /Default pricing/);
-    assert.match(source, /Panel prices/);
+    // Owner, 28 Dec 2026 (changed assertion): cost and one price for every Panel are typed in the New pop-up.
+    assert.doesNotMatch(source, /panel_default/);
+    assert.match(source, /<NewItemPrices/);
     assert.match(source, /\/clinical-services\/\$\{row\.publicId\}\/setup/);
     assert.match(source, /rmToSen\(data\.prices\.self_pay_rm\)/);
     assert.match(source, /v-if="setup\.canManagePrices"/);
@@ -80,25 +79,20 @@ test('Clinical Service setup offers reusable categories, self-pay and panel tari
     );
 });
 
-test('Medicine and Clinical Service lists show default catalogue tariffs', () => {
+test('Medicine and Clinical Service lists show the Self-pay price and one Prices card for the selected item', () => {
     const medicine = read('resources/js/pages/Medicine/Index.vue');
     const service = read('resources/js/pages/ClinicalService/Index.vue');
 
     for (const source of [medicine, service]) {
         assert.match(source, /selfPayAmountRm: string \| null/);
-        assert.match(source, /panelDefaultAmountRm: string \| null/);
         assert.match(source, /Self-pay/);
-        assert.match(source, /Default Panel/);
         assert.match(source, /setup\.canManagePrices/);
     }
 
-    // Prototype parity (owner, 18 Dec 2026): the prototype's list and product card, not a table; the prices sit on
-    // the phone card and on the selected card.
+    // Owner, 28 Dec 2026 (changed assertion): every price of the selected item sits on its Prices card.
     for (const source of [medicine, service]) {
-        assert.match(
-            source,
-            /Default Panel RM \$\{selected\.panelDefaultAmountRm\}/,
-        );
+        assert.match(source, /<ItemPrices/);
+        assert.doesNotMatch(source, /panelDefaultAmountRm/);
     }
 });
 

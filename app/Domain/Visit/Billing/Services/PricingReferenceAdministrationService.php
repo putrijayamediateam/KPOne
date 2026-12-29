@@ -86,10 +86,13 @@ class PricingReferenceAdministrationService
         $name = $this->text($attributes['name'] ?? null, 'name', 150, true);
         $currency = $this->currency($attributes['currency'] ?? 'MYR');
         $priceTier = $attributes['price_tier'] ?? 'self_pay';
-        if (! is_string($priceTier) || ! in_array($priceTier, ['self_pay', 'panel'], true)) {
+        if (! is_string($priceTier) || ! in_array($priceTier, ['self_pay', 'panel', 'cost'], true)) {
             $this->invalid('price_tier', 'Select Self-pay or Panel pricing.');
         }
         $panelId = $attributes['panel_id'] ?? null;
+        if ($priceTier === 'cost' && ($panelId !== null || $branch !== null)) {
+            $this->invalid('price_tier', 'There is one cost price book for the clinic.');
+        }
         if ($priceTier === 'self_pay' && $panelId !== null) {
             $this->invalid('panel_id', 'Self-pay Price Books cannot be assigned to a Panel.');
         }
@@ -112,9 +115,11 @@ class PricingReferenceAdministrationService
                     $this->invalid('panel_id', 'Select an active Panel in this organisation.');
                 }
             }
-            $scopeKey = $priceTier === 'self_pay'
-                ? ($lockedBranch === null ? 'organisation' : 'branch:'.$lockedBranch->id)
-                : ($panel === null ? 'panel:default' : 'panel:'.$panel->id);
+            $scopeKey = match ($priceTier) {
+                'cost' => 'cost',
+                'self_pay' => $lockedBranch === null ? 'organisation' : 'branch:'.$lockedBranch->id,
+                default => $panel === null ? 'panel:default' : 'panel:'.$panel->id,
+            };
             if (PriceBook::query()->where('organisation_id', $actor->organisation_id)->where('scope_key', $scopeKey)->exists()) {
                 $this->invalid('scope', 'A Price Book already exists for this scope. Reactivate or update the retained book instead.');
             }

@@ -177,7 +177,6 @@ const props = defineProps<{
             }>;
             href: string;
         } | null;
-        priceChanges: { count: number; href: string } | null;
     } | null;
     branchMoney: {
         cash: {
@@ -379,7 +378,7 @@ const moneyRows = computed(() => {
     return rows;
 });
 
-// The Panel Officer's home: Panel work (counts), the Panel figures and the price changes waiting, each only when the server sent it.
+// The Panel Officer's home: Panel work (counts) and the Panel figures, each only when the server sent it.
 const financeGo = computed(() => {
     const f = props.financeHome;
 
@@ -1133,39 +1132,12 @@ const greetingText = computed(() =>
                                 </Link>
                             </li>
                         </ul>
-                        <ul
-                            v-if="financeHome && panelHome?.priceChanges"
-                            class="space-list"
-                        >
-                            <li>
-                                <Link
-                                    :href="panelHome.priceChanges.href"
-                                    class="space-row"
-                                >
-                                    <span class="space-row-text">
-                                        <span class="space-row-main"
-                                            >Panel price changes waiting</span
-                                        >
-                                    </span>
-                                    <span class="font-medium tabular-nums">{{
-                                        panelHome.priceChanges.count
-                                    }}</span>
-                                    <ChevronRight
-                                        class="size-4 shrink-0 text-muted-foreground"
-                                        aria-hidden="true"
-                                    />
-                                </Link>
-                            </li>
-                        </ul>
                     </section>
                 </template>
 
                 <template v-if="!moneyHome && !workHome">
                     <section
-                        v-if="
-                            !financeHome &&
-                            (panelHome?.figures || panelHome?.priceChanges)
-                        "
+                        v-if="!financeHome && panelHome?.figures"
                         class="space-card shadow-card"
                         aria-labelledby="day-panel-figures"
                         data-test="day-panel-figures"
@@ -1191,25 +1163,6 @@ const greetingText = computed(() =>
                                     </span>
                                     <span class="font-medium tabular-nums">{{
                                         r.text
-                                    }}</span>
-                                    <ChevronRight
-                                        class="size-4 shrink-0 text-muted-foreground"
-                                        aria-hidden="true"
-                                    />
-                                </Link>
-                            </li>
-                            <li v-if="panelHome?.priceChanges">
-                                <Link
-                                    :href="panelHome.priceChanges.href"
-                                    class="space-row"
-                                >
-                                    <span class="space-row-text">
-                                        <span class="space-row-main"
-                                            >Panel price changes waiting</span
-                                        >
-                                    </span>
-                                    <span class="font-medium tabular-nums">{{
-                                        panelHome.priceChanges.count
                                     }}</span>
                                     <ChevronRight
                                         class="size-4 shrink-0 text-muted-foreground"

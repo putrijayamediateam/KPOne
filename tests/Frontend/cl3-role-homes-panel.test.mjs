@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const day = readFileSync('resources/js/pages/MyDay/Index.vue', 'utf8');
 
-test('the Panel home shows Panel work, Panel figures and price changes only when the server sent them', () => {
+test('the Panel home shows Panel work and Panel figures only when the server sent them', () => {
     assert.match(
         day,
         /v-if="panelTiles\.length"[\s\S]*?data-test="day-panel-work"/,
@@ -12,9 +12,8 @@ test('the Panel home shows Panel work, Panel figures and price changes only when
     assert.match(day, /Panel work at \{\{ panelHome\?\.branchName \}\}/);
     assert.match(
         day,
-        /v-if="\s*!financeHome &&\s*\(panelHome\?\.figures \|\| panelHome\?\.priceChanges\)\s*"[\s\S]*?data-test="day-panel-figures"/,
+        /v-if="!financeHome && panelHome\?\.figures"[\s\S]*?data-test="day-panel-figures"/,
     );
-    assert.match(day, /Panel price changes waiting/);
 });
 
 test('an overdue count or an amount over 90 days carries its words, not colour alone', () => {

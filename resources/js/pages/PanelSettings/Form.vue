@@ -536,8 +536,8 @@ const submit = () => {
                 <p
                     class="rounded-[12px] bg-[#f5f6f8] px-3.5 py-2.5 text-[13px] text-muted-foreground dark:bg-white/5"
                 >
-                    Prices: a Panel uses the default Panel price book unless it
-                    has its own. Manage them in Price changes.
+                    Prices: give this Panel its price on each item in Product &
+                    service.
                 </p>
             </div>
             <div class="confirm-actions">

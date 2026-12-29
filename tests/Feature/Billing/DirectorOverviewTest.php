@@ -110,7 +110,7 @@ class DirectorOverviewTest extends BillingTestCase
         $this->assertSame(1, $row['waiting']['refund']);
         $this->assertSame(1, $row['waiting']['cash_close']);
         $this->assertSame('waiting', $row['yesterdayClose']);
-        $this->assertSame(['purchase_order' => 0, 'panel_price_change' => 0], $page['organisationWaiting']);
+        $this->assertSame(['purchase_order' => 0], $page['organisationWaiting']);
 
         // Once decided, a refund is no longer waiting.
         $refund = DB::table('payment_refunds')->sole();

@@ -7,7 +7,6 @@ import test from 'node:test';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const business = read('resources/js/pages/BusinessDetails/Index.vue');
-const medicine = read('resources/js/pages/Medicine/Index.vue');
 const flat = (s) => s.replace(/\s+/g, ' ');
 
 const chooser = read('resources/js/components/catalogue/FileChooseButton.vue');
@@ -71,13 +70,4 @@ test('the logo is chosen with a real button and its state sits on its own line (
     assert.match(b, /form\.clearErrors\('logo'\);/);
     // The readiness card's "Fix below" still lands on a focusable control.
     assert.ok(business.includes("'#logo'"));
-});
-
-test('the Medicine catalogue publication branch select is named by its visible label (Ravi)', () => {
-    const m = flat(medicine);
-    assert.match(
-        m,
-        /<span id="medicine-publication-branch-label" >Branch used for price publication<\/span > <OperationalSelect id="medicine-publication-branch" v-model="form\.expected_branch_id" label="Branch used for price publication" labelledby="medicine-publication-branch-label"/,
-    );
-    assert.doesNotMatch(medicine, /label="Price publication branch"/);
 });

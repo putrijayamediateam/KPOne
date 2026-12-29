@@ -19,7 +19,8 @@ class MedicineCatalogueControllerTest extends ClinicalTestCase
             $this->selectBranch($actor);
             $this->actingAs($actor);
 
-            $this->get(route('medicines.index'))->assertForbidden();
+            // Owner, 28 Dec 2026: the Finance and Panel Officers open the list to change its prices, nothing else.
+            $this->get(route('medicines.index'))->assertStatus(in_array($role, ['panel_officer', 'finance_officer'], true) ? 200 : 403);
             $this->post(route('medicines.store'), $this->attributes())->assertForbidden();
             $this->patch(route('medicines.update', $medicine), ['display_name' => 'Denied update'])->assertForbidden();
             $this->post(route('medicines.deactivate', $medicine))->assertForbidden();

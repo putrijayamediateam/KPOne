@@ -100,12 +100,10 @@ class UnifiedCatalogueSetupTest extends ClinicalTestCase
         ])->assertSessionHasErrors('prices');
         $this->assertDatabaseMissing('medicine_catalogue_items', ['code' => 'UNIFIED-MED-PANEL']);
         $this->assertSame('Synthetic category', $medicine->category);
-        // Run test (owner, 21 Dec 2026): the product card's average cost tile shows only to those who may see cost.
+        // Owner, 28 Dec 2026: the average of stock received sits beside the typed cost price, for everyone who sets prices.
         $this->get(route('medicines.index', ['search' => 'UNIFIED-MED']))->assertInertia(fn ($page) => $page
-            ->where('medicines.data.0.stock.skuCode', 'UNIFIED-MED-SKU')->where('medicines.data.0.stock.averageCostMilliSen', null));
-        $this->actingAs($this->grantPermissions($actor, ['inventory.cost.view.organisation']));
-        $this->get(route('medicines.index', ['search' => 'UNIFIED-MED']))->assertInertia(fn ($page) => $page
-            ->where('medicines.data.0.stock.averageCostMilliSen', 100000));
+            ->where('medicines.data.0.stock.skuCode', 'UNIFIED-MED-SKU')
+            ->where('medicines.data.0.prices.clinic.1.note', 'Average of stock received RM 1.00'));
     }
 
     public function test_catalogue_creation_reuses_an_existing_inventory_sku_without_duplicating_it(): void
@@ -237,8 +235,7 @@ class UnifiedCatalogueSetupTest extends ClinicalTestCase
             ->assertJsonPath('medicine.category', 'Synthetic category')
             ->assertJsonPath('sku.public_id', $sku->public_id)
             ->assertJsonPath('sku.barcode', 'EDIT-BARCODE-1')
-            ->assertJsonPath('prices.self_pay_rm', '1.00')
-            ->assertJsonPath('prices.panel_default_rm', '1.20');
+            ->assertJsonMissingPath('prices');
 
         $this->patch(route('medicines.update', $medicine->public_id), [
             'category' => 'Synthetic updated category',
@@ -251,8 +248,7 @@ class UnifiedCatalogueSetupTest extends ClinicalTestCase
         $this->assertSame('EDIT-BARCODE-2', $sku->fresh()->barcode);
 
         $this->get(route('medicines.index'))->assertInertia(fn ($page) => $page
-            ->where('medicines.data.0.selfPayAmountRm', '1.50')
-            ->where('medicines.data.0.panelDefaultAmountRm', '1.20'));
+            ->where('medicines.data.0.selfPayAmountRm', '1.50')->missing('medicines.data.0.panelDefaultAmountRm'));
         $this->assertDatabaseHas('price_entries', [
             'price_book_id' => PriceBook::query()->where('scope_key', 'organisation')->value('id'),
             'charge_definition_id' => DB::table('charge_definitions')

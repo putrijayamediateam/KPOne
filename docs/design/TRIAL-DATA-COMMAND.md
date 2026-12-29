@@ -69,7 +69,7 @@ All three branches get full data (owner, 21 Nov).
   fictional twelve-digit registration numbers). The organisation logo is the Klinik Putrijaya mark, when GD is
   available.
 - **Catalogue and prices:** 12 generic medicines (one controlled), 6 services, the consultation tariff; Self-pay prices, and default
-  Panel prices proposed by the Panel Officer and approved by the Finance Officer (owner decision 27: no direct Panel price publishing); two fictional Panels with a claim message template.
+  a price for every Panel on every item, typed by the Panel Officer (owner, 28 Dec 2026); two fictional Panels with a claim message template.
 - **Stock:** two suppliers; at each branch a dispensary and a store, openings with real future expiry dates (one batch
   expires in two months, for the expiry views), recorded by the branch's first CA Supervisor and signed off by its
   second.
@@ -117,17 +117,15 @@ completed Panel visit seen by the branch's second doctor, the whole invoice appr
 Panel Officer: (1) prepared; (2) submitted, with a Panel service charge adjustment requested by the Panel Officer and
 confirmed by Finance; (3) queried; (4) accepted; (5) partly accepted; (6) rejected; (7) partly paid; (8) paid by a
 Panel remittance recorded by Finance; (9) paid, then the payment reversed by Finance as recorded twice; (10, 11) a bulk
-claim on Panel B. Two default Panel price changes from tomorrow, proposed by the Panel Officer: one approved by
-Finance, one waiting. A claim already created for an approval (PNL-28a's automatic claims, when switched on) is
+claim on Panel B. A claim already created for an approval (PNL-28a's automatic claims, when switched on) is
 reused, never duplicated.
 
 Design as reviewed:
 
 Claims in every stage (prepared, submitted, queried, accepted, partly accepted, rejected, partly paid, paid), a
-bulk claim, a claim adjustment, a remittance, a payment correction and a Panel price change proposal (one approved,
-one waiting).
+bulk claim, a claim adjustment, a remittance and a payment correction.
 
-Menus: Panel Claims, Claims follow-up, Panel payments, Correct a Panel payment, Panel price changes, Panel
+Menus: Panel Claims, Claims follow-up, Panel payments, Correct a Panel payment, Panel
 invoices, Panel summary report.
 
 ### Phase 4 — inventory workflows (built)
