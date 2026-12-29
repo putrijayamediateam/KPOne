@@ -52,18 +52,14 @@ const pills = computed(() => {
     const rows = props.files.rows;
 
     return [
-        { value: 'all', label: 'All', count: rows.length },
+        { value: 'all', label: 'All' },
         {
             value: 'attention',
             label: 'Needs attention',
             count: rows.filter((r) => r.attention.length).length,
             due: true,
         },
-        {
-            value: 'locums',
-            label: 'Locums',
-            count: rows.filter((r) => r.kind === 'locum').length,
-        },
+        { value: 'locums', label: 'Locums' },
     ];
 });
 const shown = computed(() => {
@@ -117,7 +113,11 @@ onMounted(() => {
         const [b, r] = [box, row].map((el) => el.getBoundingClientRect());
 
         if (r.top < b.top || r.bottom > b.bottom) {
-            box.scrollTop += r.top - b.top - b.height / 3;
+            // A whole row at the top, two people above the chosen one.
+            const li = row.parentElement;
+            const top =
+                li?.previousElementSibling?.previousElementSibling ?? li;
+            box.scrollTop += (top ?? row).getBoundingClientRect().top - b.top;
         }
     }
 });
@@ -180,7 +180,7 @@ const sendLocum = () => {
         },
     );
 };
-const SMALL = 'h-11 rounded-full px-3.5 text-[13px] font-semibold lg:h-8';
+const HEAD = 'h-11 rounded-full px-4 text-[13.5px] font-semibold lg:h-9';
 </script>
 
 <template>
@@ -188,17 +188,38 @@ const SMALL = 'h-11 rounded-full px-3.5 text-[13px] font-semibold lg:h-8';
         class="flex min-w-0 flex-col gap-2 px-4 pt-5 md:px-5 lg:px-7"
         :class="{ 'max-lg:hidden': !index }"
     >
-        <h1 class="text-[26px] leading-tight font-bold tracking-[-0.02em]">
-            Staff files
-        </h1>
-        <p class="text-[13px] text-muted-foreground">
-            Pick a person. Everything about them is in their file.
-        </p>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="grid gap-2">
+                <h1
+                    class="text-[26px] leading-tight font-bold tracking-[-0.02em]"
+                >
+                    Staff files
+                </h1>
+                <p class="text-[13px] text-muted-foreground">
+                    Pick a person. Everything about them is in their file.
+                </p>
+            </div>
+            <div v-if="canManage" class="flex flex-wrap gap-2">
+                <Button
+                    variant="outline"
+                    :class="HEAD"
+                    data-test="add-locum"
+                    @click="startLocum"
+                    >Add a locum</Button
+                >
+                <Button
+                    :class="HEAD"
+                    data-test="open-file"
+                    @click="startOpenFile"
+                    >Open a staff file</Button
+                >
+            </div>
+        </div>
         <HrHubTabs hub="people" current="records" />
         <SyntheticNote />
     </header>
     <div
-        class="grid w-full min-w-0 flex-1 gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:px-7"
+        class="grid w-full min-w-0 flex-1 gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:px-7"
         data-test="staff-files"
     >
         <aside
@@ -207,48 +228,33 @@ const SMALL = 'h-11 rounded-full px-3.5 text-[13px] font-semibold lg:h-8';
             aria-label="People"
             data-test="files-list-pane"
         >
-            <Input
-                v-model="list.q"
-                type="search"
-                placeholder="Search by name"
-                aria-label="Search by name"
-                autocomplete="off"
-                class="shrink-0"
-            />
-            <!-- !block: the pills keep their own widths on two rows, instead of one full row each in this narrow card. -->
-            <PolicyTabs
-                class="!block shrink-0 !flex-nowrap"
-                v-model="list.show"
-                :options="pills"
-                label="Show staff"
-                remember="hr-staff-files-show"
-            />
-            <div class="flex flex-wrap gap-1.5">
+            <div class="flex shrink-0 items-center gap-2">
+                <Input
+                    v-model="list.q"
+                    type="search"
+                    placeholder="Search by name"
+                    aria-label="Search by name"
+                    autocomplete="off"
+                    class="min-w-0 flex-1"
+                />
                 <Button
                     variant="outline"
-                    :class="SMALL"
+                    class="h-11 rounded-full px-3.5 text-[13px] font-semibold lg:h-9"
                     data-test="files-filter"
                     @click="filtering = true"
                     >{{
                         filterCount ? `Filters · ${filterCount}` : 'Filters'
                     }}</Button
                 >
-                <template v-if="canManage">
-                    <Button
-                        variant="outline"
-                        :class="SMALL"
-                        data-test="open-file"
-                        @click="startOpenFile"
-                        >Open a staff file</Button
-                    >
-                    <Button
-                        :class="SMALL"
-                        data-test="add-locum"
-                        @click="startLocum"
-                        >Add a locum</Button
-                    >
-                </template>
             </div>
+            <!-- One row that fills the card: only the count that asks for work is shown. -->
+            <PolicyTabs
+                class="!flex !w-full shrink-0 !flex-nowrap [&>button]:grow [&>button]:justify-center [&>button]:px-2"
+                v-model="list.show"
+                :options="pills"
+                label="Show staff"
+                remember="hr-staff-files-show"
+            />
             <EmptyState
                 v-if="files.total === 0"
                 title="No staff files yet."
