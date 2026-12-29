@@ -241,6 +241,7 @@ const MY_PAYSLIPS: Tab = {
     href: '/hr/records?tab=payslips',
     any: ['hr.records.view.own'],
 };
+const READ = ['memos', 'sops', 'letters'];
 const MY: { key: string; label: string; keys: string[] }[] = [
     { key: 'roster', label: 'Roster', keys: ['roster'] },
     { key: 'open-shifts', label: 'Open shifts', keys: ['open-shifts'] },
@@ -249,7 +250,7 @@ const MY: { key: string; label: string; keys: string[] }[] = [
     { key: 'leave', label: 'Leave', keys: ['leave'] },
     { key: 'attendance', label: 'Attendance', keys: ['attendance'] },
     { key: 'claims', label: 'Claims', keys: ['claims'] },
-    { key: 'read', label: 'To read', keys: ['memos', 'sops', 'letters'] },
+    { key: 'read', label: 'Inbox', keys: READ },
     {
         key: 'details',
         label: 'My HR details',
@@ -454,20 +455,25 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
                     .map((tab) => ({ ...tab, href: `${tab.href}?tab=my` })),
             );
 
+        // Memos, SOPs and letters are opened from the Inbox (owner, 29 Dec 2026), so they are not a pill of My Employment.
+        const inbox = READ.includes(props.current);
+
         return {
-            label: 'My Employment',
-            pills: MY.map((pill) => ({
-                key: pill.key,
-                label: pill.label,
-                tabs: (pill.key === 'open-shifts'
-                    ? locumTabs.value
-                    : mine.filter((tab) => pill.keys.includes(tab.key))
-                ).map((tab) =>
-                    tab.key === 'records'
-                        ? { ...tab, label: 'My HR details' }
-                        : tab,
-                ),
-            })).filter((pill) => pill.tabs.length > 0),
+            label: inbox ? 'Inbox' : 'My Employment',
+            pills: MY.filter((pill) => (pill.key === 'read') === inbox)
+                .map((pill) => ({
+                    key: pill.key,
+                    label: pill.label,
+                    tabs: (pill.key === 'open-shifts'
+                        ? locumTabs.value
+                        : mine.filter((tab) => pill.keys.includes(tab.key))
+                    ).map((tab) =>
+                        tab.key === 'records'
+                            ? { ...tab, label: 'My HR details' }
+                            : tab,
+                    ),
+                }))
+                .filter((pill) => pill.tabs.length > 0),
         };
     }
 

@@ -62,6 +62,12 @@ final class CredentialsPageService
      */
     public function reminders(User $actor): array
     {
+        return array_map(fn (array $c): string => 'Your '.$c['name'].' '.lcfirst($c['words']).'.', $this->dueSoon($actor));
+    }
+
+    /** @return list<array{name: string, words: string, expired: bool}> your credentials that are expiring or expired */
+    public function dueSoon(User $actor): array
+    {
         if (! $actor->can(CredentialPermissions::VIEW_OWN)) {
             return [];
         }
@@ -70,15 +76,14 @@ final class CredentialsPageService
             return [];
         }
         $today = $this->credentials->today($actor->organisation_id);
-        $lines = [];
+        $due = [];
         foreach ($this->cards($worker, $this->roleNames($actor), $this->types($actor->organisation_id), $today) as $card) {
             if (in_array($card['status']['code'], ['expiring', 'expired'], true)) {
-                $words = $card['status']['words'];
-                $lines[] = 'Your '.$card['name'].' '.lcfirst($words).'.';
+                $due[] = ['name' => (string) $card['name'], 'words' => (string) $card['status']['words'], 'expired' => $card['status']['code'] === 'expired'];
             }
         }
 
-        return $lines;
+        return $due;
     }
 
     /**

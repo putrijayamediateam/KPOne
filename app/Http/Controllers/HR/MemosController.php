@@ -34,7 +34,7 @@ class MemosController extends Controller
         return response()->json(['count' => $audience->users($user->organisation_id, $branches, $roles)->count()], 200, ['Cache-Control' => 'no-store, private']);
     }
 
-    public function publish(Request $request, MemoService $memos): RedirectResponse
+    public function publish(Request $request, MemoService $memos): RedirectResponse|JsonResponse
     {
         $back = route('hr.memos.index', ['tab' => 'manage']);
         $input = $request->only(['title', 'body', 'roles', 'branches', 'open_until', 'replaces', 'idempotency_key']);
@@ -57,13 +57,13 @@ class MemosController extends Controller
         return $this->run($request, $back, 'Memo published.', fn () => $memos->publish($request->user(), $prepared, $input));
     }
 
-    public function withdraw(Request $request, MemoService $memos, string $memo): RedirectResponse
+    public function withdraw(Request $request, MemoService $memos, string $memo): RedirectResponse|JsonResponse
     {
         return $this->run($request, route('hr.memos.index', ['tab' => 'manage']), 'Memo withdrawn. Every read is kept.',
             fn () => $memos->withdraw($request->user(), $memo, $request->only(['reason', 'expected_lock_version', 'idempotency_key'])));
     }
 
-    public function acknowledge(Request $request, MemoService $memos, string $memo): RedirectResponse
+    public function acknowledge(Request $request, MemoService $memos, string $memo): RedirectResponse|JsonResponse
     {
         return $this->run($request, route('hr.memos.index', ['tab' => 'my']), 'Thank you. Your read is recorded.',
             fn () => $memos->acknowledge($request->user(), $memo, $request->only(['idempotency_key'])));
@@ -107,7 +107,7 @@ class MemosController extends Controller
         abort(403);
     }
 
-    private function run(Request $request, string $back, string $message, callable $action): RedirectResponse
+    private function run(Request $request, string $back, string $message, callable $action): RedirectResponse|JsonResponse
     {
         try {
             $action();
@@ -116,6 +116,9 @@ class MemosController extends Controller
         } catch (AuthorizationException $e) {
             app(AuditRecorder::class)->record('authorization.denied', $request->user(), ['route' => $request->route()?->getName(), 'method' => $request->method()], $request->user());
             throw ValidationException::withMessages(['memo' => $e->getMessage() !== '' ? $e->getMessage() : 'You may not do this.'])->redirectTo($back);
+        }
+        if ($request->wantsJson()) { // the Inbox list, which stays on the page it is opened over
+            return response()->json(['done' => true]);
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 

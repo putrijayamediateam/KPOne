@@ -71,6 +71,7 @@ use App\Http\Controllers\HR\PayrollController as HrPayrollController;
 use App\Http\Controllers\HR\RecordsController as HrRecordsController;
 use App\Http\Controllers\HR\RosterController;
 use App\Http\Controllers\HR\SopsController as HrSopsController;
+use App\Http\Controllers\InboxController;
 use App\Http\Controllers\InventoryBatchHoldController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\InventoryDashboardController;
@@ -243,6 +244,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('me', fn () => to_route('my-day'))->middleware('sensitive.no-store')->name('me');
     // APPR-1a: the number for the account button; read only, human accounts only.
     Route::get('approvals', [ApprovalsController::class, 'index'])->middleware(['sensitive.no-store', 'throttle:60,1'])->name('approvals.index');
+    // Inbox (owner, 29 Dec 2026): polled once a minute by the open page.
+    Route::get('inbox', InboxController::class)->middleware(['sensitive.no-store', 'throttle:60,1'])->name('inbox');
     Route::get('approvals/count', [ApprovalsController::class, 'count'])->middleware(['sensitive.no-store', 'throttle:60,1'])->name('approvals.count');
     Route::get('spaces', [DepartmentSpaceController::class, 'index'])->middleware('sensitive.no-store')->name('spaces.index');
     Route::get('spaces/{space}', [DepartmentSpaceController::class, 'show'])->where('space', '[a-z_]+')->middleware('sensitive.no-store')->name('spaces.show');
