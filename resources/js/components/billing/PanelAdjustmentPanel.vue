@@ -4,16 +4,16 @@ import { Undo2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { Textarea } from '@/components/ui/textarea';
 import { openRow } from '@/composables/useRowLink';
 import { formatStatusLabel } from '@/lib/presentation';
@@ -379,105 +379,101 @@ const signed = (dir: string, value: number) =>
                 :open="open"
                 @update:open="(value: boolean) => !busy && (open = value)"
             >
-                <DialogContent
-                    class="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
-                >
-                    <DialogHeader>
-                        <DialogTitle>Adjust Panel amount</DialogTitle>
-                        <DialogDescription class="tabular-nums">
-                            Panel share now
+                <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+                    <DialogTitle>Adjust Panel amount</DialogTitle>
+                    <ConfirmHero
+                        label="Panel share now"
+                        :value="myr(adjustment.shareSen)"
+                    />
+                    <div class="form-panel">
+                        <DialogDescription
+                            >Panel share now
                             <span class="whitespace-nowrap">{{
                                 myr(adjustment.shareSen)
-                            }}</span>
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div class="grid gap-4">
-                        <fieldset class="grid gap-2">
-                            <legend class="text-sm font-medium">Change</legend>
-                            <div class="flex flex-wrap gap-2" role="radiogroup">
-                                <label
-                                    v-for="choice in [
-                                        { value: 'add', label: 'Add' },
-                                        { value: 'deduct', label: 'Deduct' },
-                                    ]"
-                                    :key="choice.value"
-                                    class="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 focus-within:ring-2 focus-within:ring-ring"
-                                    :class="
-                                        direction === choice.value
-                                            ? 'border-primary bg-primary/10 font-medium'
-                                            : ''
-                                    "
+                            }}</span></DialogDescription
+                        >
+                        <div class="grid gap-4">
+                            <fieldset class="grid gap-2">
+                                <legend class="text-sm font-medium">
+                                    Change
+                                </legend>
+                                <div
+                                    class="relative flex w-fit flex-wrap"
+                                    role="radiogroup"
                                 >
-                                    <input
-                                        v-model="direction"
-                                        type="radio"
-                                        :value="choice.value"
-                                    />
-                                    {{ choice.label }}
-                                </label>
-                            </div>
-                        </fieldset>
-                        <div class="grid gap-2">
-                            <Label for="panel-adjustment-amount"
-                                >Amount (RM)</Label
-                            >
-                            <div class="relative">
-                                <span
-                                    class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground"
-                                    aria-hidden="true"
-                                    >RM</span
+                                    <SlidingPill />
+                                    <label
+                                        v-for="choice in [
+                                            { value: 'add', label: 'Add' },
+                                            {
+                                                value: 'deduct',
+                                                label: 'Deduct',
+                                            },
+                                        ]"
+                                        :key="choice.value"
+                                        class="inline-flex cursor-pointer items-center"
+                                    >
+                                        <input
+                                            v-model="direction"
+                                            class="sr-only"
+                                            type="radio"
+                                            :value="choice.value"
+                                        />
+                                        {{ choice.label }}
+                                    </label>
+                                </div>
+                            </fieldset>
+                            <div class="grid gap-2">
+                                <Label for="panel-adjustment-amount"
+                                    >Amount (RM)</Label
                                 >
                                 <Input
                                     id="panel-adjustment-amount"
                                     v-model="amount"
-                                    class="pl-10 text-right tabular-nums"
+                                    class="tabular-nums"
                                     inputmode="decimal"
                                     autocomplete="off"
+                                    placeholder="0.00"
                                 />
+                                <InputError :message="errors.amount_sen" />
                             </div>
-                            <InputError :message="errors.amount_sen" />
-                        </div>
-                        <fieldset class="grid gap-2">
-                            <legend class="text-sm font-medium">Reason</legend>
-                            <div class="flex flex-wrap gap-2">
-                                <label
-                                    v-for="option in adjustment.reasons"
-                                    :key="option.value"
-                                    class="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3 focus-within:ring-2 focus-within:ring-ring"
-                                    :class="
-                                        reason === option.value
-                                            ? 'border-primary bg-primary/10'
-                                            : ''
-                                    "
+                            <fieldset class="grid gap-2">
+                                <legend class="text-sm font-medium">
+                                    Reason
+                                </legend>
+                                <div class="relative flex w-fit flex-wrap">
+                                    <SlidingPill /><label
+                                        v-for="option in adjustment.reasons"
+                                        :key="option.value"
+                                        class="inline-flex cursor-pointer items-center"
+                                    >
+                                        <input
+                                            v-model="reason"
+                                            type="radio"
+                                            class="sr-only"
+                                            :value="option.value"
+                                        />
+                                        {{ option.label }}
+                                    </label>
+                                </div>
+                                <InputError :message="errors.reason_code" />
+                            </fieldset>
+                            <div class="grid gap-2">
+                                <Label for="panel-adjustment-note"
+                                    >Private note{{
+                                        reason === 'other' ? '' : ' (optional)'
+                                    }}</Label
                                 >
-                                    <input
-                                        v-model="reason"
-                                        type="radio"
-                                        class="sr-only"
-                                        :value="option.value"
-                                    />
-                                    {{ option.label }}
-                                </label>
+                                <Textarea
+                                    id="panel-adjustment-note"
+                                    v-model="note"
+                                    maxlength="500"
+                                    rows="3"
+                                />
+                                <InputError :message="errors.note" />
                             </div>
-                            <InputError :message="errors.reason_code" />
-                        </fieldset>
-                        <div class="grid gap-2">
-                            <Label for="panel-adjustment-note"
-                                >Private note{{
-                                    reason === 'other' ? '' : ' (optional)'
-                                }}</Label
-                            >
-                            <Textarea
-                                id="panel-adjustment-note"
-                                v-model="note"
-                                maxlength="500"
-                                rows="3"
-                            />
-                            <InputError :message="errors.note" />
+                            <InputError :message="errors.adjustment" />
                         </div>
-                        <InputError :message="errors.adjustment" />
-                    </div>
-                    <DialogFooter class="items-center gap-3 sm:justify-between">
                         <p
                             class="text-xs text-muted-foreground tabular-nums"
                             data-testid="panel-adjustment-live"
@@ -498,26 +494,24 @@ const signed = (dir: string, value: number) =>
                                 the adjustment.
                             </template>
                         </p>
-                        <div class="flex gap-2">
-                            <Button
-                                class="max-lg:min-h-11"
-                                data-touch-target
-                                variant="outline"
-                                :disabled="busy"
-                                @click="open = false"
-                                >Cancel</Button
-                            >
-                            <Button
-                                class="max-lg:min-h-11"
-                                data-touch-target
-                                :disabled="!ready || busy"
-                                data-testid="panel-adjustment-submit"
-                                @click="submit"
-                                >Request adjustment</Button
-                            >
-                        </div>
-                    </DialogFooter>
-                </DialogContent>
+                    </div>
+                    <div class="confirm-actions">
+                        <Button
+                            data-touch-target
+                            variant="outline"
+                            :disabled="busy"
+                            @click="open = false"
+                            >Cancel</Button
+                        >
+                        <Button
+                            data-touch-target
+                            :disabled="!ready || busy"
+                            data-testid="panel-adjustment-submit"
+                            @click="submit"
+                            >Request adjustment</Button
+                        >
+                    </div></DialogContent
+                >
             </Dialog>
         </section>
         <!-- Step 2: confirm (board section 3). -->

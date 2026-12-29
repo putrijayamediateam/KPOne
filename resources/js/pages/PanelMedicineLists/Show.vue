@@ -3,6 +3,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, defineAsyncComponent, reactive, ref } from 'vue';
 import BoardDialogFrame from '@/components/board/BoardDialogFrame.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
@@ -656,82 +657,84 @@ const footerButton = 'h-11 rounded-full px-5 font-semibold';
             :open="uploadOpen"
             @update:open="!busy && (uploadOpen = $event)"
         >
-            <DialogContent class="rounded-[22px] p-6 sm:max-w-[520px]">
-                <form
-                    class="space-y-4"
-                    data-testid="upload-sheet"
-                    @submit.prevent="sendUpload"
-                >
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold"
-                            >Upload a sheet</DialogTitle
-                        >
-                        <DialogDescription class="text-[14px]"
+            <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+                <DialogTitle>Upload a sheet</DialogTitle>
+                <ConfirmHero
+                    label="Panel medicine list"
+                    :value="list.panel"
+                    :detail="list.month"
+                />
+                <form data-testid="upload-sheet" @submit.prevent="sendUpload">
+                    <div class="form-panel">
+                        <DialogDescription
                             >{{ list.panel }} ·
                             {{ list.month }}</DialogDescription
                         >
-                    </div>
-                    <p
-                        v-for="message in errorMessages"
-                        :key="message"
-                        class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                        role="alert"
-                    >
-                        {{ message }}
-                    </p>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Sheet *</span>
-                        <select v-model="upload.sheet" :class="box" required>
-                            <option value="">Choose the sheet</option>
-                            <option
-                                v-for="s in sheets"
-                                :key="s.key"
-                                :value="s.key"
+                        <p
+                            v-for="message in errorMessages"
+                            :key="message"
+                            class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                            role="alert"
+                        >
+                            {{ message }}
+                        </p>
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Sheet *</span>
+                            <select
+                                v-model="upload.sheet"
+                                :class="box"
+                                required
                             >
-                                {{ s.panel }} · {{ s.title }}
-                            </option>
-                        </select>
-                        <span
-                            v-if="chosenColumns.length > 0"
-                            class="text-xs font-normal text-muted-foreground"
-                            >Columns: {{ chosenColumns.join(', ') }}</span
+                                <option value="">Choose the sheet</option>
+                                <option
+                                    v-for="s in sheets"
+                                    :key="s.key"
+                                    :value="s.key"
+                                >
+                                    {{ s.panel }} · {{ s.title }}
+                                </option>
+                            </select>
+                            <span
+                                v-if="chosenColumns.length > 0"
+                                class="text-xs font-normal text-muted-foreground"
+                                >Columns: {{ chosenColumns.join(', ') }}</span
+                            >
+                        </label>
+                        <a
+                            v-if="upload.sheet"
+                            :href="`/panel-medicine-lists/templates/${upload.sheet}`"
+                            class="inline-block text-[13px] font-semibold text-primary hover:underline"
+                            >Download this template (CSV)</a
                         >
-                    </label>
-                    <a
-                        v-if="upload.sheet"
-                        :href="`/panel-medicine-lists/templates/${upload.sheet}`"
-                        class="inline-block text-[13px] font-semibold text-primary hover:underline"
-                        >Download this template (CSV)</a
-                    >
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>CSV file *</span>
-                        <input
-                            type="file"
-                            accept=".csv,text/csv"
-                            class="w-full text-sm font-normal file:mr-3 file:rounded-full file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold"
-                            @change="
-                                (e) =>
-                                    (upload.file =
-                                        (e.target as HTMLInputElement)
-                                            .files?.[0] ?? null)
-                            "
-                        />
-                        <span class="text-xs font-normal text-muted-foreground"
-                            >Uploading a sheet again replaces it.</span
-                        >
-                    </label>
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>CSV file *</span>
+                            <input
+                                type="file"
+                                accept=".csv,text/csv"
+                                class="w-full text-sm font-normal file:mr-3 file:rounded-full file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold"
+                                @change="
+                                    (e) =>
+                                        (upload.file =
+                                            (e.target as HTMLInputElement)
+                                                .files?.[0] ?? null)
+                                "
+                            />
+                            <span
+                                class="text-xs font-normal text-muted-foreground"
+                                >Uploading a sheet again replaces it.</span
+                            >
+                        </label>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            :class="footerButton"
                             :disabled="busy"
                             @click="uploadOpen = false"
                             >Cancel</Button
                         >
                         <Button
                             type="submit"
-                            :class="footerButton"
                             :disabled="
                                 busy ||
                                 upload.sheet === '' ||
@@ -740,8 +743,8 @@ const footerButton = 'h-11 rounded-full px-5 font-semibold';
                             >{{ busy ? 'Uploading…' : 'Upload' }}</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
 
         <OperationalConfirmDialog

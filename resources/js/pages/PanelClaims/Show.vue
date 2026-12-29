@@ -9,6 +9,7 @@ import IssuedPacksList from '@/components/panel/IssuedPacksList.vue';
 import type { IssuedPackRow } from '@/components/panel/IssuedPacksList.vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
@@ -325,6 +326,29 @@ const packUrl = computed(
 type FormKey =
     'submit' | 'query' | 'decision' | 'remit' | 'amount' | 'remarks' | 'note';
 const openForm = ref<FormKey | null>(null);
+const formTitles: Record<FormKey, string> = {
+    submit: 'Record portal submission',
+    query: 'Record a Panel query',
+    decision: 'Record Panel decision',
+    remit: 'Record Panel remittance',
+    amount: 'Edit claim amount',
+    remarks: 'Remarks',
+    note: 'Add note',
+};
+const formHero = computed(() => ({
+    label:
+        openForm.value === 'remit'
+            ? 'Still to receive'
+            : openForm.value === 'submit'
+              ? 'Claim to submit'
+              : 'Claimed',
+    value: myr(
+        openForm.value === 'remit'
+            ? props.claim.outstandingSen
+            : props.claim.claimAmountSen,
+    ),
+    detail: `${props.claim.panelName} · ${props.claim.invoiceNumber} · ${props.claim.patientName}`,
+}));
 const initials = computed(() =>
     props.claim.patientName
         .split(/\s+/)
@@ -1158,118 +1182,154 @@ const eventTitle = (type: string) =>
         :open="openForm !== null"
         @update:open="!busy && !$event && closeForm()"
     >
-        <DialogContent
-            class="max-h-[92dvh] overflow-y-auto p-5 sm:max-w-[520px]"
-        >
-            <form
-                v-if="openForm === 'submit'"
-                class="space-y-3"
-                @submit.prevent="submit"
-            >
-                <DialogTitle class="text-lg font-bold">
-                    Record portal submission
-                </DialogTitle>
-                <DialogDescription>
-                    Submit the claim pack manually in the Panel portal, then
-                    record the submission here.
-                </DialogDescription>
-                <label class="block space-y-1 text-sm">
-                    <span class="font-medium"
-                        >Panel portal reference (optional)</span
+        <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+            <DialogTitle>{{ openForm ? formTitles[openForm] : '' }}</DialogTitle
+            ><ConfirmHero v-bind="formHero" />
+            <form v-if="openForm === 'submit'" @submit.prevent="submit">
+                <div class="form-panel">
+                    <DialogDescription>
+                        Submit the claim pack manually in the Panel portal, then
+                        record the submission here.
+                    </DialogDescription>
+                    <label class="block space-y-1 text-sm">
+                        <span class="font-medium"
+                            >Panel portal reference (optional)</span
+                        >
+                        <Input v-model="submissionReference" maxlength="100" />
+                    </label>
+                    <p class="text-sm text-muted-foreground">
+                        Submitted date will be today, {{ todayLabel }} (branch
+                        time).
+                    </p>
+                    <p
+                        v-if="error"
+                        role="alert"
+                        class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
                     >
-                    <Input v-model="submissionReference" maxlength="100" />
-                </label>
-                <p class="text-sm text-muted-foreground">
-                    Submitted date will be today, {{ todayLabel }} (branch
-                    time).
-                </p>
-                <Button type="submit" class="w-full" :disabled="busy">
-                    Submit claim
-                </Button>
+                        {{ error }}
+                    </p>
+                </div>
+                <div class="confirm-actions">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :disabled="busy"
+                        @click="closeForm()"
+                        >Cancel</Button
+                    ><Button type="submit" :disabled="busy"
+                        >Submit claim</Button
+                    >
+                </div>
             </form>
 
             <form
                 v-else-if="openForm === 'query'"
-                class="space-y-3"
                 @submit.prevent="recordQuery"
             >
-                <DialogTitle class="text-lg font-bold">
-                    Record a Panel query
-                </DialogTitle>
-                <DialogDescription>Claim {{ claim.claimNo }}</DialogDescription>
-                <label class="block space-y-1 text-sm">
-                    <span class="font-medium">Query details</span>
-                    <Textarea
-                        v-model="queryNote"
-                        maxlength="500"
-                        required
-                        rows="3"
-                    />
-                </label>
-                <label class="block space-y-1 text-sm">
-                    <span class="font-medium"
-                        >Panel portal reference (optional)</span
+                <div class="form-panel">
+                    <DialogDescription
+                        >Claim {{ claim.claimNo }}</DialogDescription
                     >
-                    <Input v-model="queryReference" maxlength="100" />
-                </label>
-                <Button type="submit" class="w-full" :disabled="busy">
-                    Save query
-                </Button>
+                    <label class="block space-y-1 text-sm">
+                        <span class="font-medium">Query details</span>
+                        <Textarea
+                            v-model="queryNote"
+                            maxlength="500"
+                            required
+                            rows="3"
+                        />
+                    </label>
+                    <label class="block space-y-1 text-sm">
+                        <span class="font-medium"
+                            >Panel portal reference (optional)</span
+                        >
+                        <Input v-model="queryReference" maxlength="100" />
+                    </label>
+                    <p
+                        v-if="error"
+                        role="alert"
+                        class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                    >
+                        {{ error }}
+                    </p>
+                </div>
+                <div class="confirm-actions">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :disabled="busy"
+                        @click="closeForm()"
+                        >Cancel</Button
+                    ><Button type="submit" :disabled="busy">Save query</Button>
+                </div>
             </form>
 
             <form
                 v-else-if="openForm === 'decision'"
-                class="space-y-3"
                 @submit.prevent="recordDecision"
             >
-                <DialogTitle class="text-lg font-bold">
-                    Record Panel decision
-                </DialogTitle>
-                <DialogDescription
-                    >Claim {{ claim.claimNo }} · claimed
-                    {{ myr(claim.claimAmountSen) }}</DialogDescription
-                >
-                <label class="block space-y-1 text-sm">
-                    <span class="font-medium">Decision</span>
-                    <select
-                        v-model="decision"
-                        class="h-9 w-full rounded-full border border-input bg-field-fill px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 max-lg:h-11 dark:bg-field-fill/30"
+                <div class="form-panel">
+                    <DialogDescription
+                        >Claim {{ claim.claimNo }} · claimed
+                        {{ myr(claim.claimAmountSen) }}</DialogDescription
                     >
-                        <option value="accepted">Accepted</option>
-                        <option value="partially_accepted">
-                            Partially accepted
-                        </option>
-                        <option value="rejected">Rejected</option>
-                    </select>
-                </label>
-                <label class="block space-y-1 text-sm">
-                    <span class="font-medium"
-                        >Accepted amount (MYR; enter 0 if rejected)</span
+                    <label class="block space-y-1 text-sm">
+                        <span class="font-medium">Decision</span>
+                        <select
+                            v-model="decision"
+                            class="h-9 w-full rounded-full border border-input bg-field-fill px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 max-lg:h-11 dark:bg-field-fill/30"
+                        >
+                            <option value="accepted">Accepted</option>
+                            <option value="partially_accepted">
+                                Partially accepted
+                            </option>
+                            <option value="rejected">Rejected</option>
+                        </select>
+                    </label>
+                    <label class="block space-y-1 text-sm">
+                        <span class="font-medium"
+                            >Accepted amount (MYR; enter 0 if rejected)</span
+                        >
+                        <Input
+                            v-model="acceptedAmount"
+                            inputmode="decimal"
+                            required
+                        />
+                    </label>
+                    <label class="block space-y-1 text-sm">
+                        <span class="font-medium">Decision details</span>
+                        <Textarea
+                            v-model="decisionNote"
+                            maxlength="500"
+                            required
+                            rows="2"
+                        />
+                    </label>
+                    <label class="block space-y-1 text-sm">
+                        <span class="font-medium"
+                            >Panel portal reference (optional)</span
+                        >
+                        <Input v-model="decisionReference" maxlength="100" />
+                    </label>
+                    <p
+                        v-if="error"
+                        role="alert"
+                        class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
                     >
-                    <Input
-                        v-model="acceptedAmount"
-                        inputmode="decimal"
-                        required
-                    />
-                </label>
-                <label class="block space-y-1 text-sm">
-                    <span class="font-medium">Decision details</span>
-                    <Textarea
-                        v-model="decisionNote"
-                        maxlength="500"
-                        required
-                        rows="2"
-                    />
-                </label>
-                <label class="block space-y-1 text-sm">
-                    <span class="font-medium"
-                        >Panel portal reference (optional)</span
+                        {{ error }}
+                    </p>
+                </div>
+                <div class="confirm-actions">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :disabled="busy"
+                        @click="closeForm()"
+                        >Cancel</Button
+                    ><Button type="submit" :disabled="busy"
+                        >Save Panel decision</Button
                     >
-                    <Input v-model="decisionReference" maxlength="100" />
-                </label>
-                <Button type="submit" class="w-full" :disabled="busy">
-                    Save Panel decision
-                </Button>
+                </div>
                 <OperationalConfirmDialog
                     v-model:open="confirmingDecision"
                     :title="`Record this claim as ${decisionLabels[decision].toLowerCase()}?`"
@@ -1297,132 +1357,177 @@ const eventTitle = (type: string) =>
 
             <form
                 v-else-if="openForm === 'remit'"
-                class="space-y-3"
                 @submit.prevent="recordPayment"
             >
-                <DialogTitle class="text-lg font-bold">
-                    Record Panel remittance
-                </DialogTitle>
-                <DialogDescription>
-                    Up to {{ myr(claim.outstandingSen) }} remains on the
-                    accepted amount. Remittances do not create patient receipts
-                    or change the Invoice.
-                </DialogDescription>
-                <label class="block space-y-1 text-sm">
-                    <span class="font-medium">Amount received (MYR)</span>
-                    <Input
-                        v-model="remittanceAmount"
-                        inputmode="decimal"
-                        required
-                    />
-                </label>
-                <label class="block space-y-1 text-sm">
-                    <span class="font-medium">Date received</span>
-                    <DateField v-model="remittanceDate" required />
-                </label>
-                <label class="block space-y-1 text-sm">
-                    <span class="font-medium"
-                        >Panel payment reference (optional)</span
+                <div class="form-panel">
+                    <DialogDescription>
+                        Up to {{ myr(claim.outstandingSen) }} remains on the
+                        accepted amount. Remittances do not create patient
+                        receipts or change the Invoice.
+                    </DialogDescription>
+                    <label class="block space-y-1 text-sm">
+                        <span class="font-medium">Amount received (MYR)</span>
+                        <Input
+                            v-model="remittanceAmount"
+                            inputmode="decimal"
+                            required
+                        />
+                    </label>
+                    <label class="block space-y-1 text-sm">
+                        <span class="font-medium">Date received</span>
+                        <DateField v-model="remittanceDate" required />
+                    </label>
+                    <label class="block space-y-1 text-sm">
+                        <span class="font-medium"
+                            >Panel payment reference (optional)</span
+                        >
+                        <Input v-model="remittanceReference" maxlength="100" />
+                    </label>
+                    <p
+                        v-if="error"
+                        role="alert"
+                        class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
                     >
-                    <Input v-model="remittanceReference" maxlength="100" />
-                </label>
-                <Button type="submit" class="w-full" :disabled="busy">
-                    Record remittance
-                </Button>
+                        {{ error }}
+                    </p>
+                </div>
+                <div class="confirm-actions">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :disabled="busy"
+                        @click="closeForm()"
+                        >Cancel</Button
+                    ><Button type="submit" :disabled="busy"
+                        >Record remittance</Button
+                    >
+                </div>
             </form>
 
-            <form
-                v-else-if="openForm === 'amount'"
-                class="space-y-3"
-                @submit.prevent="adjust"
-            >
-                <DialogTitle class="text-lg font-bold">
-                    Edit claim amount
-                </DialogTitle>
-                <DialogDescription>
-                    Starts from the approved Panel share. A change needs a
-                    reason.
-                </DialogDescription>
-                <label class="block space-y-1 text-sm">
-                    <span class="font-medium">Claim amount (MYR)</span>
-                    <Input v-model="amount" inputmode="decimal" />
-                </label>
-                <label class="block space-y-1 text-sm">
-                    <span class="font-medium"
-                        >Reason for changing the approved amount</span
+            <form v-else-if="openForm === 'amount'" @submit.prevent="adjust">
+                <div class="form-panel">
+                    <DialogDescription>
+                        Starts from the approved Panel share. A change needs a
+                        reason.
+                    </DialogDescription>
+                    <label class="block space-y-1 text-sm">
+                        <span class="font-medium">Claim amount (MYR)</span>
+                        <Input v-model="amount" inputmode="decimal" />
+                    </label>
+                    <label class="block space-y-1 text-sm">
+                        <span class="font-medium"
+                            >Reason for changing the approved amount</span
+                        >
+                        <Textarea
+                            v-model="amountReason"
+                            maxlength="500"
+                            required
+                            rows="2"
+                        />
+                    </label>
+                    <label
+                        v-if="aboveInvoice"
+                        class="flex items-start gap-2 text-sm"
                     >
-                    <Textarea
-                        v-model="amountReason"
-                        maxlength="500"
-                        required
-                        rows="2"
-                    />
-                </label>
-                <label
-                    v-if="aboveInvoice"
-                    class="flex items-start gap-2 text-sm"
-                >
-                    <input
-                        v-model="confirmAboveInvoice"
-                        type="checkbox"
-                        required
-                        class="mt-1"
-                    />
-                    <span>
-                        Confirm {{ myr(Number(amountSen ?? '0')) }} exceeds the
-                        invoice total. The excess will be shown as a separate
-                        Panel claim adjustment and will not change the invoice
-                        or approved allocation.
-                    </span>
-                </label>
-                <Button type="submit" class="w-full" :disabled="busy">
-                    Save claim amount
-                </Button>
+                        <input
+                            v-model="confirmAboveInvoice"
+                            type="checkbox"
+                            required
+                            class="mt-1"
+                        />
+                        <span>
+                            Confirm {{ myr(Number(amountSen ?? '0')) }} exceeds
+                            the invoice total. The excess will be shown as a
+                            separate Panel claim adjustment and will not change
+                            the invoice or approved allocation.
+                        </span>
+                    </label>
+                    <p
+                        v-if="error"
+                        role="alert"
+                        class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                    >
+                        {{ error }}
+                    </p>
+                </div>
+                <div class="confirm-actions">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :disabled="busy"
+                        @click="closeForm()"
+                        >Cancel</Button
+                    ><Button type="submit" :disabled="busy"
+                        >Save claim amount</Button
+                    >
+                </div>
             </form>
 
             <form
                 v-else-if="openForm === 'remarks'"
-                class="space-y-3"
                 @submit.prevent="saveRemarks"
             >
-                <DialogTitle class="text-lg font-bold">Remarks</DialogTitle>
-                <DialogDescription>Claim {{ claim.claimNo }}</DialogDescription>
-                <Textarea
-                    v-model="remarksText"
-                    maxlength="500"
-                    rows="3"
-                    aria-label="Remarks"
-                />
-                <Button type="submit" class="w-full" :disabled="busy">
-                    Save remarks
-                </Button>
+                <div class="form-panel">
+                    <DialogDescription
+                        >Claim {{ claim.claimNo }}</DialogDescription
+                    >
+                    <Textarea
+                        v-model="remarksText"
+                        maxlength="500"
+                        rows="3"
+                        aria-label="Remarks"
+                    />
+                    <p
+                        v-if="error"
+                        role="alert"
+                        class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                    >
+                        {{ error }}
+                    </p>
+                </div>
+                <div class="confirm-actions">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :disabled="busy"
+                        @click="closeForm()"
+                        >Cancel</Button
+                    ><Button type="submit" :disabled="busy"
+                        >Save remarks</Button
+                    >
+                </div>
             </form>
 
-            <form
-                v-else-if="openForm === 'note'"
-                class="space-y-3"
-                @submit.prevent="addNote"
-            >
-                <DialogTitle class="text-lg font-bold">Add note</DialogTitle>
-                <DialogDescription>Claim {{ claim.claimNo }}</DialogDescription>
-                <Textarea
-                    v-model="noteText"
-                    maxlength="500"
-                    required
-                    rows="3"
-                    aria-label="Note"
-                />
-                <Button type="submit" class="w-full" :disabled="busy">
-                    Save note
-                </Button>
+            <form v-else-if="openForm === 'note'" @submit.prevent="addNote">
+                <div class="form-panel">
+                    <DialogDescription
+                        >Claim {{ claim.claimNo }}</DialogDescription
+                    >
+                    <Textarea
+                        v-model="noteText"
+                        maxlength="500"
+                        required
+                        rows="3"
+                        aria-label="Note"
+                    />
+                    <p
+                        v-if="error"
+                        role="alert"
+                        class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                    >
+                        {{ error }}
+                    </p>
+                </div>
+                <div class="confirm-actions">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :disabled="busy"
+                        @click="closeForm()"
+                        >Cancel</Button
+                    ><Button type="submit" :disabled="busy">Save note</Button>
+                </div>
             </form>
-            <p
-                v-if="error && openForm"
-                role="alert"
-                class="mt-3 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            >
-                {{ error }}
-            </p>
         </DialogContent>
     </Dialog>
 </template>

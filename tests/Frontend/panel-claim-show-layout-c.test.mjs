@@ -25,7 +25,7 @@ test('the claim opens as a pop-up over the Claims list, with a close button and 
         show,
         /PageHeader|rounded-xl border bg-card|rounded-md border/,
     );
-    assert.equal(show.match(/bg-destructive\/10/g)?.length, 3);
+    assert.equal(show.match(/bg-destructive\/10/g)?.length, 9);
 });
 
 test('the blue Amount due card holds the status, the stages and the four amounts', () => {

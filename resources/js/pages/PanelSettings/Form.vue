@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { X } from '@lucide/vue';
 import { computed, defineAsyncComponent } from 'vue';
 import BoardDialogFrame from '@/components/board/BoardDialogFrame.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { Input } from '@/components/ui/input';
 import type PanelsListPage from '@/pages/PanelSettings/Index.vue';
 
@@ -161,31 +163,28 @@ const submit = () => {
             <PanelsList v-bind="list" backdrop />
         </template>
     </BoardDialogFrame>
-    <main class="p-0!" data-testid="panel-form">
+    <main class="confirm-card form-card" data-testid="panel-form">
+        <h1 data-slot="dialog-title">
+            {{ editing ? 'Edit panel' : 'Add panel' }}
+        </h1>
+        <Link
+            href="/checkout-settings"
+            data-slot="dialog-close"
+            class="absolute grid place-items-center"
+            aria-label="Close"
+            ><X class="size-4" aria-hidden="true"
+        /></Link>
+        <ConfirmHero
+            label="Panel"
+            :value="panel?.name ?? 'New panel'"
+            :detail="
+                panel
+                    ? `Code ${panel.code}`
+                    : 'Panel information · Contact and address · Panel verification · Claim rules'
+            "
+        />
         <form @submit.prevent="submit">
-            <header
-                class="sticky top-0 z-10 flex items-start gap-3 bg-card px-6 pt-5 pb-3"
-            >
-                <div class="min-w-0 flex-1">
-                    <h1 class="text-[20px] font-bold tracking-[-0.01em]">
-                        {{ editing ? 'Edit panel' : 'Add panel' }}
-                    </h1>
-                    <p v-if="panel" class="text-[13.5px] font-medium">
-                        {{ panel.name }} · {{ panel.code }}
-                    </p>
-                    <p class="text-[13.5px] text-muted-foreground">
-                        Panel information · Contact and address · Panel
-                        verification · Claim rules
-                    </p>
-                </div>
-                <Link
-                    href="/checkout-settings"
-                    class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-lg hover:bg-muted/70"
-                    aria-label="Close"
-                    >×</Link
-                >
-            </header>
-            <div class="space-y-3 px-6 pt-1 pb-5">
+            <div class="form-panel">
                 <InputError
                     :message="(form.errors as Record<string, string>).panel"
                 />
@@ -541,22 +540,11 @@ const submit = () => {
                     service.
                 </p>
             </div>
-            <footer
-                class="sticky bottom-0 z-10 flex justify-end gap-2 border-t bg-card px-6 py-4"
-            >
-                <Button
-                    variant="outline"
-                    as-child
-                    class="h-11 rounded-full px-5 font-semibold"
+            <div class="confirm-actions">
+                <Button variant="outline" as-child
                     ><Link href="/checkout-settings">Cancel</Link></Button
-                >
-                <Button
-                    type="submit"
-                    class="h-11 rounded-full px-6 font-semibold"
-                    :disabled="form.processing"
-                    >Save</Button
-                >
-            </footer>
+                ><Button type="submit" :disabled="form.processing">Save</Button>
+            </div>
         </form>
     </main>
 </template>

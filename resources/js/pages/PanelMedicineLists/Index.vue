@@ -3,6 +3,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import PanelHubTabs from '@/components/panel/PanelHubTabs.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -305,80 +306,77 @@ const cell = 'px-2 py-3 max-md:p-0';
             :open="starting"
             @update:open="!form.busy && (starting = $event)"
         >
-            <DialogContent class="rounded-[22px] p-6 sm:max-w-[520px]">
-                <form
-                    class="space-y-4"
-                    data-testid="start-list"
-                    @submit.prevent="start"
-                >
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold"
-                            >Start a list</DialogTitle
-                        >
-                        <DialogDescription class="text-[14px]"
+            <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+                <DialogTitle>Start a list</DialogTitle>
+                <ConfirmHero
+                    label="Panel medicine list"
+                    value="New list"
+                    detail="Then upload its sheets"
+                />
+                <form data-testid="start-list" @submit.prevent="start">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only"
                             >Then upload its sheets.</DialogDescription
                         >
-                    </div>
-                    <p
-                        v-for="message in otherErrors"
-                        :key="message"
-                        class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                        role="alert"
-                    >
-                        {{ message }}
-                    </p>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Panel *</span>
-                        <select v-model="form.panel" :class="box" required>
-                            <option value="">Choose a Panel</option>
-                            <option
-                                v-for="p in panels"
-                                :key="p.id"
-                                :value="String(p.id)"
+                        <p
+                            v-for="message in otherErrors"
+                            :key="message"
+                            class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                            role="alert"
+                        >
+                            {{ message }}
+                        </p>
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Panel *</span>
+                            <select v-model="form.panel" :class="box" required>
+                                <option value="">Choose a Panel</option>
+                                <option
+                                    v-for="p in panels"
+                                    :key="p.id"
+                                    :value="String(p.id)"
+                                >
+                                    {{ p.name }}
+                                </option>
+                            </select>
+                            <span
+                                v-if="errors.panel"
+                                class="text-xs font-normal text-destructive"
+                                >{{ errors.panel }}</span
                             >
-                                {{ p.name }}
-                            </option>
-                        </select>
-                        <span
-                            v-if="errors.panel"
-                            class="text-xs font-normal text-destructive"
-                            >{{ errors.panel }}</span
-                        >
-                    </label>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Month of the list *</span>
-                        <Input
-                            v-model="form.month"
-                            type="month"
-                            required
-                            :class="box"
-                        />
-                        <span
-                            v-if="errors.month"
-                            class="text-xs font-normal text-destructive"
-                            >{{ errors.month }}</span
-                        >
-                    </label>
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                        </label>
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Month of the list *</span>
+                            <Input
+                                v-model="form.month"
+                                type="month"
+                                required
+                                :class="box"
+                            />
+                            <span
+                                v-if="errors.month"
+                                class="text-xs font-normal text-destructive"
+                                >{{ errors.month }}</span
+                            >
+                        </label>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             :disabled="form.busy"
                             @click="starting = false"
                             >Cancel</Button
                         >
                         <Button
                             type="submit"
-                            class="h-11 rounded-full px-6 font-semibold"
                             :disabled="form.busy || form.panel === ''"
                             >{{
                                 form.busy ? 'Starting…' : 'Start a list'
                             }}</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
     </main>
 </template>

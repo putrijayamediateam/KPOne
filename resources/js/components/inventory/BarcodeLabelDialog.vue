@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -125,77 +124,80 @@ const print = (): void => {
         :open="sku !== null"
         @update:open="(open: boolean) => !open && emit('close')"
     >
-        <DialogContent class="sm:max-w-md" data-testid="barcode-label-dialog">
-            <DialogHeader>
-                <DialogTitle>Print barcode label</DialogTitle>
-                <DialogDescription>
-                    For boxes, strips or shelves with no factory barcode.
+        <DialogContent
+            class="confirm-card form-card sm:max-w-[480px]"
+            data-testid="barcode-label-dialog"
+        >
+            <DialogTitle>Print barcode label</DialogTitle>
+            <ConfirmHero
+                label="Barcode label"
+                :value="sku?.skuCode"
+                :detail="sku?.name"
+            />
+            <div class="form-panel">
+                <DialogDescription
+                    >For boxes, strips or shelves with no factory barcode.
                     Scanning it finds this SKU in stock take, receiving and the
-                    Dispensary.
-                </DialogDescription>
-            </DialogHeader>
-            <figure
-                v-if="sku && barcode"
-                class="mx-auto flex w-[15rem] flex-col gap-1 rounded-lg border border-border bg-white p-3 text-black"
-                aria-label="Label preview"
-            >
-                <figcaption class="truncate text-xs font-semibold">
-                    {{ sku.name }}
-                </figcaption>
-                <svg
-                    :viewBox="`0 0 ${barcode.width} 40`"
-                    preserveAspectRatio="none"
-                    class="h-14 w-full"
-                    role="img"
-                    :aria-label="`Code 128 barcode of ${sku.skuCode}`"
+                    Dispensary.</DialogDescription
                 >
-                    <rect
-                        v-for="bar in barcode.bars"
-                        :key="bar.x"
-                        :x="bar.x"
-                        y="0"
-                        :width="bar.w"
-                        height="40"
+                <figure
+                    v-if="sku && barcode"
+                    class="mx-auto flex w-[15rem] flex-col gap-1 rounded-lg border border-border bg-white p-3 text-black"
+                    aria-label="Label preview"
+                >
+                    <figcaption class="truncate text-xs font-semibold">
+                        {{ sku.name }}
+                    </figcaption>
+                    <svg
+                        :viewBox="`0 0 ${barcode.width} 40`"
+                        preserveAspectRatio="none"
+                        class="h-14 w-full"
+                        role="img"
+                        :aria-label="`Code 128 barcode of ${sku.skuCode}`"
+                    >
+                        <rect
+                            v-for="bar in barcode.bars"
+                            :key="bar.x"
+                            :x="bar.x"
+                            y="0"
+                            :width="bar.w"
+                            height="40"
+                        />
+                    </svg>
+                    <p class="text-center text-xs tracking-wide">
+                        {{ sku.skuCode }}
+                    </p>
+                </figure>
+                <label class="grid gap-1 text-sm">
+                    <span>Copies to print</span>
+                    <Input
+                        v-model="copies"
+                        inputmode="numeric"
+                        class="h-11 lg:h-9"
+                        :aria-invalid="error !== ''"
+                        data-testid="barcode-copies"
                     />
-                </svg>
-                <p class="text-center text-xs tracking-wide">
-                    {{ sku.skuCode }}
+                </label>
+                <p class="text-xs text-muted-foreground">
+                    One sticker for each box, strip or shelf. Sticker
+                    {{ LABEL_WIDTH_MM }} × {{ LABEL_HEIGHT_MM }} mm, Code 128.
                 </p>
-            </figure>
-            <label class="grid gap-1 text-sm">
-                <span>Copies to print</span>
-                <Input
-                    v-model="copies"
-                    inputmode="numeric"
-                    class="h-11 lg:h-9"
-                    :aria-invalid="error !== ''"
-                    data-testid="barcode-copies"
-                />
-            </label>
-            <p class="text-xs text-muted-foreground">
-                One sticker for each box, strip or shelf. Sticker
-                {{ LABEL_WIDTH_MM }} × {{ LABEL_HEIGHT_MM }} mm, Code 128.
-            </p>
-            <p v-if="error" class="text-sm text-destructive" role="alert">
-                {{ error }}
-            </p>
-            <DialogFooter>
-                <Button
-                    type="button"
-                    variant="outline"
-                    class="min-h-11 rounded-full lg:min-h-9"
-                    @click="emit('close')"
+                <p v-if="error" class="text-sm text-destructive" role="alert">
+                    {{ error }}
+                </p>
+            </div>
+            <div class="confirm-actions">
+                <Button type="button" variant="outline" @click="emit('close')"
                     >Cancel</Button
                 >
                 <Button
                     type="button"
-                    class="min-h-11 rounded-full lg:min-h-9"
                     :disabled="error !== ''"
                     data-testid="barcode-print"
                     @click="print"
                     >Print</Button
                 >
-            </DialogFooter>
-        </DialogContent>
+            </div></DialogContent
+        >
     </Dialog>
 </template>

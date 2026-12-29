@@ -56,7 +56,7 @@ test('Classic requires-reference checkbox binds modelValue (ticking sends true, 
         assert.match(
             classic,
             new RegExp(
-                `:model-value="${form}\\.requires_reference"\\s+@update:model-value="\\s*${form}\\.requires_reference = \\$event === true\\s*"`,
+                `:model-value="${form}\\.requires_reference"\\s+@update:model-value="\\s*${form}\\.requires_reference =\\s+\\$event === true\\s*"`,
             ),
             `${form} binds modelValue and writes a boolean`,
         );

@@ -179,7 +179,7 @@ const genderOptions = [
                     <div class="grid gap-2">
                         <span
                             id="patient-gender-label"
-                            class="text-sm font-medium"
+                            class="text-[13px] font-semibold"
                             >Gender<ChangedMark
                                 v-if="changedKeys?.includes('sex')"
                                 :was="originalValues?.['sex']"

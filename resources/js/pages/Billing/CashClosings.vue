@@ -7,13 +7,12 @@ import TerminalCheck from '@/components/billing/TerminalCheck.vue';
 import type { TerminalData } from '@/components/billing/TerminalCheck.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -935,147 +934,158 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
         </section>
 
         <Dialog :open="counting" @update:open="(value) => (counting = value)">
-            <DialogContent class="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle
-                        >Count cash ·
-                        {{ formatDate(day.businessDate) }}</DialogTitle
-                    >
-                    <DialogDescription>
-                        Take out the opening float first, then count only the
-                        day's takings. If more was refunded than taken, enter a
-                        minus amount (for example -20.00).
-                    </DialogDescription>
-                </DialogHeader>
+            <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+                <DialogTitle
+                    >Count cash ·
+                    {{ formatDate(day.businessDate) }}</DialogTitle
+                >
+                <ConfirmHero
+                    label="Expected cash"
+                    :value="money(day.expected.cashSen)"
+                    :detail="`${day.branch} · ${formatDate(day.businessDate)}`"
+                />
                 <form
-                    class="grid gap-3"
                     data-testid="cash-count-form"
                     @submit.prevent="recordCount"
                 >
-                    <p class="text-sm">
-                        Expected
-                        <span class="font-semibold tabular-nums">{{
-                            money(day.expected.cashSen)
-                        }}</span>
-                    </p>
-                    <label class="grid gap-1 text-sm font-medium" for="counted">
-                        <span>Counted cash takings (RM)</span>
-                        <Input
-                            id="counted"
-                            v-model="form.counted_cash"
-                            inputmode="text"
-                            placeholder="0.00"
-                            required
-                        />
-                        <InputError :message="form.errors.counted_cash" />
-                    </label>
-                    <p
-                        v-if="difference !== null"
-                        class="text-sm font-medium"
-                        data-testid="cash-difference"
-                    >
-                        Difference:
-                        <span
-                            :class="
-                                difference === 0
-                                    ? 'text-success'
-                                    : 'text-warning-strong'
-                            "
-                            >{{ signed(difference) }}</span
+                    <div class="form-panel">
+                        <DialogDescription
+                            >Take out the opening float first, then count only
+                            the day's takings. If more was refunded than taken,
+                            enter a minus amount (for example
+                            -20.00).</DialogDescription
                         >
-                    </p>
-                    <label
-                        v-if="difference !== null && difference !== 0"
-                        class="grid gap-1 text-sm font-medium"
-                        for="variance-reason"
-                    >
-                        <span>Reason for the difference</span>
-                        <select
-                            id="variance-reason"
-                            v-model="form.variance_reason_code"
-                            class="h-10 rounded-[10px] border border-input bg-field-fill px-3 text-sm max-lg:h-11"
-                            required
+                        <p class="text-sm">
+                            Expected
+                            <span class="font-semibold tabular-nums">{{
+                                money(day.expected.cashSen)
+                            }}</span>
+                        </p>
+                        <label
+                            class="grid gap-1 text-sm font-medium"
+                            for="counted"
                         >
-                            <option value="" disabled>Choose a reason</option>
-                            <option
-                                v-for="reason in day.reasons ?? []"
-                                :key="reason.code"
-                                :value="reason.code"
+                            <span>Counted cash takings (RM)</span>
+                            <Input
+                                id="counted"
+                                v-model="form.counted_cash"
+                                inputmode="text"
+                                placeholder="0.00"
+                                required
+                            />
+                            <InputError :message="form.errors.counted_cash" />
+                        </label>
+                        <p
+                            v-if="difference !== null"
+                            class="text-sm font-medium"
+                            data-testid="cash-difference"
+                        >
+                            Difference:
+                            <span
+                                :class="
+                                    difference === 0
+                                        ? 'text-success'
+                                        : 'text-warning-strong'
+                                "
+                                >{{ signed(difference) }}</span
                             >
-                                {{ reason.label }}
-                            </option>
-                        </select>
+                        </p>
+                        <label
+                            v-if="difference !== null && difference !== 0"
+                            class="grid gap-1 text-sm font-medium"
+                            for="variance-reason"
+                        >
+                            <span>Reason for the difference</span>
+                            <select
+                                id="variance-reason"
+                                v-model="form.variance_reason_code"
+                                class="h-10 rounded-[10px] border border-input bg-field-fill px-3 text-sm max-lg:h-11"
+                                required
+                            >
+                                <option value="" disabled>
+                                    Choose a reason
+                                </option>
+                                <option
+                                    v-for="reason in day.reasons ?? []"
+                                    :key="reason.code"
+                                    :value="reason.code"
+                                >
+                                    {{ reason.label }}
+                                </option>
+                            </select>
+                            <InputError
+                                :message="
+                                    form.errors.variance_reason_code ??
+                                    form.errors.variance_reason
+                                "
+                            />
+                        </label>
+                        <label
+                            class="grid gap-1 text-sm font-medium"
+                            for="count-note"
+                        >
+                            <span
+                                >Note
+                                <span class="font-normal text-muted-foreground"
+                                    >·
+                                    {{
+                                        form.variance_reason_code === 'other' &&
+                                        difference !== null &&
+                                        difference !== 0
+                                            ? 'needed for Other'
+                                            : 'optional'
+                                    }}</span
+                                ></span
+                            >
+                            <textarea
+                                id="count-note"
+                                v-model="form.note"
+                                maxlength="500"
+                                rows="2"
+                                placeholder="Anything the approver should know"
+                                class="rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm"
+                            />
+                            <span
+                                class="text-xs font-normal text-muted-foreground"
+                            >
+                                Do not enter patient names or identifiers.
+                            </span>
+                            <InputError :message="form.errors.note" />
+                        </label>
+                        <!-- Q1 (owner, 9 Dec 2026): keep the rule, but warn before a count is sent while the day is still open. -->
+                        <p
+                            v-if="!day.dayEnded"
+                            class="rounded-xl bg-warning-wash p-3 text-sm text-warning-strong"
+                            role="note"
+                            data-testid="cash-count-pause-warning"
+                        >
+                            Counting now pauses new payments for the rest of
+                            today, until it's approved after midnight or
+                            returned.
+                        </p>
                         <InputError
                             :message="
-                                form.errors.variance_reason_code ??
-                                form.errors.variance_reason
+                                errors.cash_closing ??
+                                form.errors.business_date ??
+                                form.errors.idempotency_key
                             "
                         />
-                    </label>
-                    <label
-                        class="grid gap-1 text-sm font-medium"
-                        for="count-note"
-                    >
-                        <span
-                            >Note
-                            <span class="font-normal text-muted-foreground"
-                                >·
-                                {{
-                                    form.variance_reason_code === 'other' &&
-                                    difference !== null &&
-                                    difference !== 0
-                                        ? 'needed for Other'
-                                        : 'optional'
-                                }}</span
-                            ></span
-                        >
-                        <textarea
-                            id="count-note"
-                            v-model="form.note"
-                            maxlength="500"
-                            rows="2"
-                            placeholder="Anything the approver should know"
-                            class="rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm"
-                        />
-                        <span class="text-xs font-normal text-muted-foreground">
-                            Do not enter patient names or identifiers.
-                        </span>
-                        <InputError :message="form.errors.note" />
-                    </label>
-                    <!-- Q1 (owner, 9 Dec 2026): keep the rule, but warn before a count is sent while the day is still open. -->
-                    <p
-                        v-if="!day.dayEnded"
-                        class="rounded-xl bg-warning-wash p-3 text-sm text-warning-strong"
-                        role="note"
-                        data-testid="cash-count-pause-warning"
-                    >
-                        Counting now pauses new payments for the rest of today,
-                        until it's approved after midnight or returned.
-                    </p>
-                    <InputError
-                        :message="
-                            errors.cash_closing ??
-                            form.errors.business_date ??
-                            form.errors.idempotency_key
-                        "
-                    />
-                    <DialogFooter>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="max-lg:min-h-11"
                             @click="counting = false"
                             >Cancel</Button
                         >
                         <Button
                             type="submit"
-                            class="max-lg:min-h-11"
                             :disabled="form.processing || difference === null"
                             >Record count</Button
                         >
-                    </DialogFooter>
-                </form>
-            </DialogContent>
+                    </div>
+                </form></DialogContent
+            >
         </Dialog>
 
         <OperationalConfirmDialog

@@ -33,12 +33,12 @@ import ReceiptRefunds from '@/components/billing/ReceiptRefunds.vue';
 import PanelMedicineWarnings from '@/components/PanelMedicineWarnings.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
@@ -1769,11 +1769,11 @@ const reverse = (receipt: Receipt) =>
                                     type="button"
                                     role="radio"
                                     :aria-checked="form.method === method.code"
-                                    class="pay-tile flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-[14px] border-[1.5px] px-1 py-2 text-center text-[12.5px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    class="pay-tile kp-option flex min-h-[64px] flex-col items-center justify-center gap-1 px-1 py-2 text-center text-[12.5px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     :class="
                                         form.method === method.code
-                                            ? 'border-primary bg-primary/10 font-semibold text-primary'
-                                            : 'border-[#e5e7eb] bg-white text-foreground hover:bg-muted dark:border-border dark:bg-white/10'
+                                            ? 'text-primary'
+                                            : 'text-foreground'
                                     "
                                     :disabled="busy"
                                     @click="chooseMethod(method)"
@@ -1791,7 +1791,7 @@ const reverse = (receipt: Receipt) =>
                             <button
                                 v-if="billing.can.deferPropose"
                                 type="button"
-                                class="pay-tile flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-[14px] border-[1.5px] border-[#e5e7eb] bg-white px-1 py-2 text-center text-[12.5px] font-semibold text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:border-border dark:bg-white/10"
+                                class="pay-tile kp-option flex min-h-[64px] flex-col items-center justify-center gap-1 px-1 py-2 text-center text-[12.5px] font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 :disabled="busy"
                                 data-testid="billing-pay-later-tile"
                                 @click="openEntry('deferment')"
@@ -1998,112 +1998,137 @@ const reverse = (receipt: Receipt) =>
                 :open="paymentOpen"
                 @update:open="updateDialog('payment', $event)"
                 ><DialogContent
-                    class="billing-entry max-h-[90dvh] overflow-y-auto text-[13px] sm:max-w-2xl"
+                    class="confirm-card form-card sm:max-w-[480px]"
                     :show-close-button="!busy"
                     @escape-key-down="busy && $event.preventDefault()"
                     @interact-outside="busy && $event.preventDefault()"
-                    ><DialogHeader
-                        ><DialogTitle class="text-base"
-                            >Record new payment</DialogTitle
-                        ><DialogDescription class="text-xs"
+                    ><DialogTitle>Record new payment</DialogTitle>
+                    <ConfirmHero
+                        label="Due now"
+                        :value="myr(billing.invoice?.state.due_now ?? 0)"
+                        :detail="
+                            [billing.invoice?.number, billing.patient.name]
+                                .filter(Boolean)
+                                .join(' · ')
+                        "
+                    />
+                    <div class="form-panel">
+                        <DialogDescription
                             >Patient receipts are separate from approved Panel
                             responsibility and pay later.</DialogDescription
-                        ></DialogHeader
-                    >
-                    <dl
-                        v-if="billing.invoice"
-                        class="grid grid-cols-2 gap-2 rounded-[10px] border bg-card-quiet p-3 text-xs"
-                    >
-                        <dt>Invoice Total</dt>
-                        <dd class="text-right">
-                            {{ myr(billing.invoice.state.total) }}
-                        </dd>
-                        <dt>Self-pay received</dt>
-                        <dd class="text-right">
-                            {{ myr(billing.invoice.state.self_pay) }}
-                        </dd>
-                        <dt>Outstanding</dt>
-                        <dd class="text-right">
-                            {{ myr(outstandingSen(billing.invoice.state)) }}
-                        </dd>
-                        <dt>Due Now</dt>
-                        <dd class="text-right font-semibold">
-                            {{ myr(billing.invoice.state.due_now) }}
-                        </dd>
-                    </dl>
-                    <p v-if="error" role="alert" class="text-destructive">
-                        {{ error }}
-                    </p>
-                    <div v-if="billing.can.pay">
-                        <h3 class="text-[13px] font-semibold">
-                            {{
-                                isCompleted
-                                    ? 'Outstanding Receivable'
-                                    : 'Record Payment'
-                            }}
-                        </h3>
-                        <p
-                            v-if="isCompleted"
-                            class="text-xs text-muted-foreground"
                         >
-                            This governed settlement is separate from the
-                            completed Visit record.
+                        <dl
+                            v-if="billing.invoice"
+                            class="grid grid-cols-2 gap-2 rounded-[10px] border bg-card-quiet p-3 text-xs"
+                        >
+                            <dt>Invoice Total</dt>
+                            <dd class="text-right">
+                                {{ myr(billing.invoice.state.total) }}
+                            </dd>
+                            <dt>Self-pay received</dt>
+                            <dd class="text-right">
+                                {{ myr(billing.invoice.state.self_pay) }}
+                            </dd>
+                            <dt>Outstanding</dt>
+                            <dd class="text-right">
+                                {{ myr(outstandingSen(billing.invoice.state)) }}
+                            </dd>
+                            <dt>Due Now</dt>
+                            <dd class="text-right font-semibold">
+                                {{ myr(billing.invoice.state.due_now) }}
+                            </dd>
+                        </dl>
+                        <p v-if="error" role="alert" class="text-destructive">
+                            {{ error }}
                         </p>
+                        <div v-if="billing.can.pay" class="pt-2">
+                            <h3 class="text-[13px] font-semibold">
+                                {{
+                                    isCompleted
+                                        ? 'Outstanding Receivable'
+                                        : 'Record Payment'
+                                }}
+                            </h3>
+                            <p
+                                v-if="isCompleted"
+                                class="text-xs text-muted-foreground"
+                            >
+                                This governed settlement is separate from the
+                                completed Visit record.
+                            </p>
+                        </div>
+                        <template v-if="billing.can.pay"
+                            ><p class="text-xs text-muted-foreground">
+                                For money the patient pays now. Panel
+                                responsibility is recorded separately.
+                            </p>
+                            <label class="block pt-2"
+                                ><span>Amount received (MYR)</span
+                                ><input
+                                    v-model="form.amount"
+                                    inputmode="decimal"
+                                    class="billing-input border"
+                                    autocomplete="off"
+                            /></label>
+                            <Button
+                                v-if="
+                                    dueNowText &&
+                                    (!isCompleted ||
+                                        (billing.invoice?.state.due_now ?? 0) >
+                                            0)
+                                "
+                                type="button"
+                                variant="outline"
+                                class="mt-1 mb-2 h-auto min-h-11 w-fit text-xs text-primary"
+                                @click="form.amount = dueNowText"
+                            >
+                                Use amount due (RM {{ dueNowText }})
+                            </Button>
+                            <label
+                                id="payment-method-label"
+                                class="block pt-2"
+                                for="payment-method"
+                                >Payment method</label
+                            >
+                            <OperationalSelect
+                                id="payment-method"
+                                labelledby="payment-method-label"
+                                v-model="form.method"
+                                :options="methodOptions"
+                                label="Payment method"
+                                placeholder="Select method"
+                            />
+                            <label class="block pt-2"
+                                ><span
+                                    >Transaction reference (no card
+                                    details)</span
+                                ><input
+                                    v-model="form.reference"
+                                    class="billing-input border"
+                                    maxlength="100"
+                                    autocomplete="off"
+                            /></label>
+                            <p
+                                v-if="!form.method"
+                                class="text-xs text-muted-foreground"
+                            >
+                                {{
+                                    isCompleted
+                                        ? 'Choose a payment method to enable Settle Outstanding Balance.'
+                                        : 'Choose a payment method to enable Add Payment.'
+                                }}
+                            </p></template
+                        >
                     </div>
-                    <template v-if="billing.can.pay"
-                        ><p class="text-xs text-muted-foreground">
-                            For money the patient pays now. Panel responsibility
-                            is recorded separately.
-                        </p>
-                        <label class="block"
-                            ><span>Amount received (MYR)</span
-                            ><input
-                                v-model="form.amount"
-                                inputmode="decimal"
-                                class="billing-input"
-                                autocomplete="off"
-                        /></label>
+                    <div class="confirm-actions">
                         <Button
-                            v-if="
-                                dueNowText &&
-                                (!isCompleted ||
-                                    (billing.invoice?.state.due_now ?? 0) > 0)
-                            "
                             type="button"
                             variant="outline"
-                            class="mt-1 h-auto min-h-11 w-fit text-xs text-primary"
-                            @click="form.amount = dueNowText"
-                        >
-                            Use amount due (RM {{ dueNowText }})
-                        </Button>
-                        <label
-                            id="payment-method-label"
-                            class="block"
-                            for="payment-method"
-                            >Payment method</label
-                        >
-                        <OperationalSelect
-                            id="payment-method"
-                            labelledby="payment-method-label"
-                            v-model="form.method"
-                            :options="methodOptions"
-                            label="Payment method"
-                            placeholder="Select method"
-                        />
-                        <label class="block"
-                            ><span>Transaction reference (no card details)</span
-                            ><input
-                                v-model="form.reference"
-                                class="billing-input"
-                                maxlength="100"
-                                autocomplete="off" /></label
+                            :disabled="busy"
+                            @click="updateDialog('payment', false)"
+                            >Cancel</Button
                         ><Button
-                            size="sm"
-                            :variant="
-                                !isCompleted && billing.can.complete
-                                    ? 'secondary'
-                                    : 'default'
-                            "
+                            v-if="billing.can.pay"
                             :disabled="busy || !form.method"
                             @click="payment"
                             >{{
@@ -2112,183 +2137,181 @@ const reverse = (receipt: Receipt) =>
                                     : 'Add Payment'
                             }}</Button
                         >
-                        <p
-                            v-if="!form.method"
-                            class="text-xs text-muted-foreground"
-                        >
-                            {{
-                                isCompleted
-                                    ? 'Choose a payment method to enable Settle Outstanding Balance.'
-                                    : 'Choose a payment method to enable Add Payment.'
-                            }}
-                        </p></template
-                    >
-                    <DialogFooter
-                        ><Button
-                            type="button"
-                            variant="outline"
-                            :disabled="busy"
-                            @click="updateDialog('payment', false)"
-                            >Cancel</Button
-                        ></DialogFooter
-                    ></DialogContent
+                    </div></DialogContent
                 ></Dialog
             >
             <Dialog
                 :open="responsibilityOpen"
                 @update:open="updateDialog('responsibility', $event)"
                 ><DialogContent
-                    class="billing-entry max-h-[90dvh] overflow-y-auto text-[13px] sm:max-w-lg"
+                    class="confirm-card form-card sm:max-w-[640px]"
                     :show-close-button="!busy"
                     @escape-key-down="busy && $event.preventDefault()"
                     @interact-outside="busy && $event.preventDefault()"
-                    ><DialogHeader
-                        ><DialogTitle class="text-base">{{
-                            responsibilityKind === 'panel'
-                                ? 'Panel responsibility'
-                                : 'Pay later'
-                        }}</DialogTitle
-                        ><DialogDescription class="text-xs"
+                    ><DialogTitle>{{
+                        responsibilityKind === 'panel'
+                            ? 'Panel responsibility'
+                            : 'Pay later'
+                    }}</DialogTitle>
+                    <ConfirmHero
+                        label="Bill"
+                        :value="myr(billing.invoice?.state.total ?? 0)"
+                        :detail="
+                            [billing.invoice?.number, billing.patient.name]
+                                .filter(Boolean)
+                                .join(' · ')
+                        "
+                    />
+                    <div class="form-panel">
+                        <DialogDescription
                             >Pay by Panel or pay later. This request needs
                             approval and is not a cash
                             receipt.</DialogDescription
-                        ></DialogHeader
-                    >
-                    <p v-if="error" role="alert" class="text-destructive">
-                        {{ error }}
-                    </p>
-                    <div class="space-y-2">
-                        <details
-                            v-if="
-                                responsibilityKind === 'panel' &&
-                                billing.can.panelPropose
-                            "
-                            class="my-2 text-xs"
                         >
-                            <summary class="cursor-pointer">
-                                Panel approval steps
-                            </summary>
-                            <ol
+                        <p v-if="error" role="alert" class="text-destructive">
+                            {{ error }}
+                        </p>
+                        <div class="space-y-2">
+                            <details
                                 v-if="
                                     responsibilityKind === 'panel' &&
                                     billing.can.panelPropose
                                 "
-                                class="my-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground"
-                                data-testid="panel-steps"
+                                class="my-2 text-xs"
                             >
-                                <li>Enter the amount the Panel will cover.</li>
-                                <li>
-                                    Add the reason or the Panel confirmation
-                                    reference.
-                                </li>
-                                <li>
-                                    Choose the verified Panel and add the member
-                                    reference if the Panel needs one.
-                                </li>
-                                <li>Press Propose Panel responsibility.</li>
-                                <li>
-                                    Someone with Panel approval rights presses
-                                    Approve. Due Now then drops by the Panel
-                                    amount.
-                                </li>
-                                <li>
-                                    Collect any remaining balance under Record
-                                    Payment, then Complete Visitation.
-                                </li>
-                            </ol>
-                        </details>
-                        <label class="block"
-                            ><span
-                                >Amount the Panel or pay later will cover
-                                (MYR)</span
-                            ><input
-                                v-model="form.responsibility_amount"
-                                inputmode="decimal"
-                                class="billing-input"
-                                autocomplete="off"
-                        /></label>
-                        <Button
-                            v-if="dueNowText && !isCompleted"
-                            type="button"
-                            variant="outline"
-                            class="mt-1 mb-2 h-auto min-h-11 w-fit text-xs text-primary"
-                            @click="form.responsibility_amount = dueNowText"
-                        >
-                            Use amount due (RM {{ dueNowText }})
-                        </Button>
-                        <label class="block"
-                            ><span>Reason / verification evidence</span
-                            ><textarea
-                                v-model="form.reason"
-                                maxlength="500"
-                                class="billing-input"
-                            /></label
-                        ><template
-                            v-if="
-                                responsibilityKind === 'panel' &&
-                                billing.can.panelPropose
-                            "
-                            ><label
-                                id="verified-panel-label"
-                                class="block"
-                                for="verified-panel"
-                                >Verified Panel</label
-                            >
-                            <OperationalSelect
-                                id="verified-panel"
-                                labelledby="verified-panel-label"
-                                v-model="form.panel_id"
-                                :options="panelOptions"
-                                label="Verified Panel"
-                                placeholder="Select Panel"
-                            />
+                                <summary class="cursor-pointer">
+                                    Panel approval steps
+                                </summary>
+                                <ol
+                                    v-if="
+                                        responsibilityKind === 'panel' &&
+                                        billing.can.panelPropose
+                                    "
+                                    class="my-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground"
+                                    data-testid="panel-steps"
+                                >
+                                    <li>
+                                        Enter the amount the Panel will cover.
+                                    </li>
+                                    <li>
+                                        Add the reason or the Panel confirmation
+                                        reference.
+                                    </li>
+                                    <li>
+                                        Choose the verified Panel and add the
+                                        member reference if the Panel needs one.
+                                    </li>
+                                    <li>Press Propose Panel responsibility.</li>
+                                    <li>
+                                        Someone with Panel approval rights
+                                        presses Approve. Due Now then drops by
+                                        the Panel amount.
+                                    </li>
+                                    <li>
+                                        Collect any remaining balance under
+                                        Record Payment, then Complete
+                                        Visitation.
+                                    </li>
+                                </ol>
+                            </details>
                             <label class="block"
-                                ><span>Member reference (if required)</span
+                                ><span
+                                    >Amount the Panel or pay later will cover
+                                    (MYR)</span
                                 ><input
-                                    v-model="form.member_reference"
-                                    class="billing-input"
-                                    maxlength="100" /></label
-                            ><Button
-                                variant="secondary"
-                                size="sm"
-                                :disabled="busy"
-                                @click="propose('panel')"
-                                >Propose Panel responsibility</Button
+                                    v-model="form.responsibility_amount"
+                                    inputmode="decimal"
+                                    class="billing-input border"
+                                    autocomplete="off"
+                            /></label>
+                            <Button
+                                v-if="dueNowText && !isCompleted"
+                                type="button"
+                                variant="outline"
+                                class="mt-1 mb-2 h-auto min-h-11 w-fit text-xs text-primary"
+                                @click="form.responsibility_amount = dueNowText"
                             >
-                            <p class="mt-1 text-xs text-muted-foreground">
-                                This only sends the request for approval. The
-                                Panel amount counts after it is approved.
-                            </p></template
-                        ><template
-                            v-if="
-                                responsibilityKind === 'deferment' &&
-                                billing.can.deferPropose
-                            "
-                            ><p class="mt-3 text-xs text-muted-foreground">
-                                Pay later: the patient pays on the due date. It
-                                needs approval and is not a cash receipt.
-                            </p>
-                            <label class="mt-2 block"
-                                ><span>Pay later due date</span
-                                ><DateField v-model="form.due_date" /></label
-                            ><Button
-                                variant="secondary"
-                                size="sm"
-                                :disabled="busy"
-                                @click="propose('deferment')"
-                                >Request pay later</Button
-                            ></template
-                        >
+                                Use amount due (RM {{ dueNowText }})
+                            </Button>
+                            <label class="block"
+                                ><span>Reason / verification evidence</span
+                                ><textarea
+                                    v-model="form.reason"
+                                    maxlength="500"
+                                    class="billing-input border"
+                                /></label
+                            ><template
+                                v-if="
+                                    responsibilityKind === 'panel' &&
+                                    billing.can.panelPropose
+                                "
+                                ><label
+                                    id="verified-panel-label"
+                                    class="block"
+                                    for="verified-panel"
+                                    >Verified Panel</label
+                                >
+                                <OperationalSelect
+                                    id="verified-panel"
+                                    labelledby="verified-panel-label"
+                                    v-model="form.panel_id"
+                                    :options="panelOptions"
+                                    label="Verified Panel"
+                                    placeholder="Select Panel"
+                                />
+                                <label class="block"
+                                    ><span>Member reference (if required)</span
+                                    ><input
+                                        v-model="form.member_reference"
+                                        class="billing-input border"
+                                        maxlength="100"
+                                /></label>
+                                <p class="mt-1 text-xs text-muted-foreground">
+                                    This only sends the request for approval.
+                                    The Panel amount counts after it is
+                                    approved.
+                                </p></template
+                            ><template
+                                v-if="
+                                    responsibilityKind === 'deferment' &&
+                                    billing.can.deferPropose
+                                "
+                                ><p class="mt-3 text-xs text-muted-foreground">
+                                    Pay later: the patient pays on the due date.
+                                    It needs approval and is not a cash receipt.
+                                </p>
+                                <label class="mt-2 block"
+                                    ><span>Pay later due date</span
+                                    ><DateField
+                                        v-model="form.due_date" /></label
+                            ></template>
+                        </div>
                     </div>
-                    <DialogFooter
-                        ><Button
+                    <div class="confirm-actions">
+                        <Button
                             type="button"
                             variant="outline"
                             :disabled="busy"
                             @click="updateDialog('responsibility', false)"
                             >Cancel</Button
-                        ></DialogFooter
-                    ></DialogContent
+                        ><Button
+                            v-if="
+                                responsibilityKind === 'panel' &&
+                                billing.can.panelPropose
+                            "
+                            :disabled="busy"
+                            @click="propose('panel')"
+                            >Propose Panel responsibility</Button
+                        ><Button
+                            v-else-if="
+                                responsibilityKind === 'deferment' &&
+                                billing.can.deferPropose
+                            "
+                            :disabled="busy"
+                            @click="propose('deferment')"
+                            >Request pay later</Button
+                        >
+                    </div></DialogContent
                 ></Dialog
             >
             <OperationalConfirmDialog
@@ -2318,7 +2341,7 @@ const reverse = (receipt: Receipt) =>
                     ><textarea
                         v-model="form.reason"
                         maxlength="500"
-                        class="billing-input"
+                        class="billing-input border"
                     /></label
                 ><label class="flex gap-2 text-sm"
                     ><input
@@ -2381,13 +2404,10 @@ const reverse = (receipt: Receipt) =>
     padding: 0.4rem 0.5rem;
     min-height: 30px;
     border: 1px solid var(--input);
-    /* Owner, 7 Dec 2026: fields are pills and text boxes have soft corners, never square. */
-    border-radius: 9999px;
+    /* Owner, 29 Dec 2026: every field has 10 px corners (app.css), no more pills. */
+    border-radius: 10px;
     background: var(--card);
     font: inherit;
-}
-textarea.billing-input {
-    border-radius: 1rem;
 }
 .billing-input:hover:not(:disabled) {
     border-color: color-mix(in oklab, var(--foreground) 30%, var(--input));

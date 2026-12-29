@@ -17,11 +17,11 @@ import { router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -223,10 +223,6 @@ function pickUsage(label: string, value: string): void {
     reasonLabel.value = label;
     subReason.value = value;
 }
-const chipClass = (on: boolean) =>
-    on
-        ? 'border-[rgba(0,122,255,0.45)] bg-[#e8f0fe] font-semibold text-[#1a4fa0] dark:bg-primary/15 dark:text-primary'
-        : 'border-black/10 bg-card dark:border-white/15';
 function step(by: number): void {
     quantity.value = trimQuantity(
         String(Math.max(0, quantityNumber.value + by)),
@@ -618,443 +614,433 @@ function save(): void {
 <template>
     <Dialog v-model:open="open">
         <DialogContent
-            class="max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-[22px] p-0 sm:max-w-[760px]"
+            class="confirm-card form-card sm:max-w-[760px]"
             data-testid="stock-adjustment-dialog"
         >
-            <DialogHeader class="px-5 pt-5">
-                <DialogTitle class="text-[19px] font-bold"
-                    >Stock adjustment</DialogTitle
-                >
-                <DialogDescription class="sr-only"
-                    >Stock in, stock out or transfer.</DialogDescription
-                >
-            </DialogHeader>
-            <p
-                v-if="loadError"
-                class="px-5 text-sm text-destructive"
-                role="alert"
+            <DialogTitle>Stock adjustment</DialogTitle>
+            <ConfirmHero
+                label="What will be saved"
+                :value="preview.split(' · ')[0]"
+                :detail="preview.split(' · ').slice(1).join(' · ')"
+            />
+            <div
+                v-if="loadError || (options && types.length === 0)"
+                class="form-panel"
             >
-                {{ loadError }}
-            </p>
-            <p
-                v-else-if="options && types.length === 0"
-                class="px-5 pb-5 text-sm text-muted-foreground"
-            >
-                Your role cannot record stock changes at this branch.
-            </p>
-            <form
-                v-else-if="options"
-                class="grid gap-2.5"
-                @submit.prevent="save"
-            >
-                <div
-                    class="mx-5 rounded-2xl bg-gradient-to-br from-primary/15 to-primary/5 px-3.5 py-3"
-                    data-testid="adjustment-preview"
-                >
-                    <p class="text-xs font-semibold text-primary">
-                        What will be saved
-                    </p>
-                    <p class="font-semibold">{{ preview }}</p>
-                </div>
-                <div class="grid gap-2.5 px-5">
-                    <div
-                        class="relative flex gap-0.5 rounded-full bg-muted p-1"
-                        role="group"
-                        aria-label="Type"
+                <p v-if="loadError" class="text-destructive" role="alert">
+                    {{ loadError }}
+                </p>
+                <p v-else>
+                    Your role cannot record stock changes at this branch.
+                </p>
+            </div>
+            <form v-else-if="options" @submit.prevent="save">
+                <div class="form-panel">
+                    <DialogDescription
+                        >Stock in, stock out or transfer.</DialogDescription
                     >
-                        <SlidingPill />
-                        <button
-                            v-for="t in types"
-                            :key="t.key"
-                            type="button"
-                            class="flex-1 rounded-full px-3 py-2 text-sm font-semibold"
-                            :class="
-                                type === t.key
-                                    ? 'bg-card shadow-card'
-                                    : 'text-muted-foreground'
-                            "
-                            :aria-pressed="type === t.key"
-                            @click="pickType(t.key)"
-                        >
-                            {{ t.label }}
-                        </button>
-                    </div>
-                    <div
-                        v-if="!isTransfer"
-                        class="grid gap-1.5"
-                        role="group"
-                        aria-label="Reason"
-                        data-testid="adjustment-reason"
-                    >
-                        <span class="text-xs text-muted-foreground"
-                            >Reason</span
-                        >
+
+                    <div class="grid gap-3">
                         <div
-                            v-for="r in usageReasons"
-                            :key="r.label"
-                            class="grid gap-1.5"
+                            class="relative flex w-fit"
+                            role="group"
+                            aria-label="Type"
                         >
-                            <span class="text-xs font-bold"
-                                >{{ r.label }}
-                                <span class="font-normal text-muted-foreground"
-                                    >·
-                                    {{
-                                        r.usage === 'usage'
-                                            ? 'Purpose'
-                                            : 'Cause'
-                                    }}</span
-                                ></span
-                            >
-                            <div class="flex flex-wrap gap-1.5">
-                                <button
-                                    v-for="(label, value) in USAGE_REASONS[
-                                        r.usage!
-                                    ]"
-                                    :key="value"
-                                    type="button"
-                                    class="rounded-full border px-3 py-1.5 text-[13px] font-medium"
-                                    :class="
-                                        chipClass(
-                                            reasonLabel === r.label &&
-                                                subReason === value,
-                                        )
-                                    "
-                                    :aria-pressed="
-                                        reasonLabel === r.label &&
-                                        subReason === value
-                                    "
-                                    @click="pickUsage(r.label, String(value))"
-                                >
-                                    {{ label }}
-                                </button>
-                            </div>
-                        </div>
-                        <span
-                            v-if="usageReasons.length && plainReasons.length"
-                            class="text-xs font-bold"
-                            >Other reasons</span
-                        >
-                        <div
-                            v-if="plainReasons.length"
-                            class="flex flex-wrap gap-1.5"
-                        >
+                            <SlidingPill />
                             <button
-                                v-for="r in plainReasons"
-                                :key="r.label"
+                                v-for="t in types"
+                                :key="t.key"
                                 type="button"
-                                class="rounded-full border px-3 py-1.5 text-[13px] font-medium"
-                                :class="chipClass(reasonLabel === r.label)"
-                                :aria-pressed="reasonLabel === r.label"
-                                @click="reasonLabel = r.label"
+                                class="flex-1 rounded-full px-3 py-2 text-sm font-semibold"
+                                :class="
+                                    type === t.key
+                                        ? 'bg-card shadow-card'
+                                        : 'text-muted-foreground'
+                                "
+                                :aria-pressed="type === t.key"
+                                @click="pickType(t.key)"
                             >
-                                {{ r.label }}
+                                {{ t.label }}
                             </button>
                         </div>
-                    </div>
-                    <div
-                        v-if="isPatientReturn"
-                        class="grid gap-2 rounded-[18px] bg-muted/60 p-3.5"
-                        data-testid="patient-return-search"
-                    >
-                        <form
-                            class="flex items-end gap-2"
-                            @submit.prevent="searchCases"
-                        >
-                            <label
-                                class="grid flex-1 gap-1 text-[13px] text-muted-foreground"
-                                ><span>Patient</span
-                                ><Input
-                                    v-model="patientQuery"
-                                    maxlength="80"
-                                    placeholder="Name, KP number or visit number"
-                            /></label>
-                            <Button type="submit" variant="outline"
-                                >Search</Button
-                            >
-                        </form>
-                        <p
-                            v-if="casesSearched && cases.length === 0"
-                            class="px-1 text-[13px] text-muted-foreground"
-                        >
-                            No completed visit in the last 90 days matches.
-                        </p>
                         <div
-                            v-if="cases.length"
+                            v-if="!isTransfer"
                             class="grid gap-1.5"
                             role="group"
-                            aria-label="Visits"
+                            aria-label="Reason"
+                            data-testid="adjustment-reason"
                         >
-                            <button
-                                v-for="c in cases"
-                                :key="c.publicId"
-                                type="button"
-                                class="flex items-center justify-between gap-3 rounded-2xl border bg-card px-3.5 py-2.5 text-left text-sm"
-                                :class="
-                                    chosenCase?.publicId === c.publicId
-                                        ? 'border-primary/40 ring-2 ring-primary/30'
-                                        : 'border-transparent'
-                                "
-                                :aria-pressed="
-                                    chosenCase?.publicId === c.publicId
-                                "
-                                @click="chosenCase = c"
+                            <span class="text-xs text-muted-foreground"
+                                >Reason</span
                             >
-                                <span class="grid"
-                                    ><span class="font-semibold">{{
-                                        c.patientName
-                                    }}</span
-                                    ><span class="text-xs text-muted-foreground"
-                                        >{{ c.patientNumber }} ·
-                                        {{ c.visitNumber }}</span
+                            <div
+                                v-for="r in usageReasons"
+                                :key="r.label"
+                                class="grid gap-1.5"
+                            >
+                                <span class="text-xs font-bold"
+                                    >{{ r.label }}
+                                    <span
+                                        class="font-normal text-muted-foreground"
+                                        >·
+                                        {{
+                                            r.usage === 'usage'
+                                                ? 'Purpose'
+                                                : 'Cause'
+                                        }}</span
                                     ></span
                                 >
-                                <span
-                                    class="shrink-0 text-right text-xs text-muted-foreground"
-                                    >{{ c.completedOn }}<br />{{
-                                        c.medicineCount
-                                    }}
-                                    medicine{{
-                                        c.medicineCount === 1 ? '' : 's'
-                                    }}</span
+                                <div
+                                    class="relative flex w-fit max-w-full flex-wrap"
                                 >
-                            </button>
-                        </div>
-                        <p class="px-1 text-xs text-muted-foreground">
-                            Next: the visit's dispensary case opens; press
-                            Record return there. A returned medicine never goes
-                            back into stock; a CA Supervisor checks it there.
-                        </p>
-                    </div>
-                    <template v-else>
-                        <div
-                            class="grid min-w-0 gap-2 rounded-[18px] bg-muted/60 p-3.5"
-                        >
-                            <InventorySearchSelect
-                                :model-value="skuId"
-                                label="Product"
-                                :options="skuOptions"
-                                kind="skus"
-                                context="operations"
-                                :expected-branch-id="expectedBranchId"
-                                @picked="pickSku"
-                                @update:model-value="chooseSku"
-                            />
-                            <div
-                                v-if="savesHere"
-                                class="grid gap-1"
-                                role="group"
-                                aria-label="Batch"
-                                data-testid="adjustment-batches"
-                            >
-                                <span class="text-xs text-muted-foreground"
-                                    >Batch</span
-                                >
-                                <p
-                                    v-if="placeBatches.length === 0"
-                                    class="text-[13px] text-muted-foreground"
-                                >
-                                    {{
-                                        skuId === ''
-                                            ? 'Pick a product first'
-                                            : 'No stock here'
-                                    }}
-                                </p>
-                                <div v-else class="grid grid-cols-2 gap-2">
+                                    <SlidingPill />
                                     <button
-                                        v-for="b in placeBatches"
-                                        :key="b.balanceId"
+                                        v-for="(label, value) in USAGE_REASONS[
+                                            r.usage!
+                                        ]"
+                                        :key="value"
                                         type="button"
-                                        class="rounded-[12px] border bg-card px-2.5 py-1.5 text-left"
-                                        :class="
-                                            balanceId === b.balanceId
-                                                ? 'border-2 border-[#006ae0] bg-[#f5f9ff] dark:bg-primary/10'
-                                                : 'border-black/10 dark:border-white/15'
-                                        "
                                         :aria-pressed="
-                                            balanceId === b.balanceId
+                                            reasonLabel === r.label &&
+                                            subReason === value
                                         "
-                                        @click="balanceId = b.balanceId"
+                                        @click="
+                                            pickUsage(r.label, String(value))
+                                        "
                                     >
-                                        <span
-                                            class="block text-[13px] font-semibold"
-                                            >{{ b.batch }}</span
-                                        >
-                                        <span
-                                            class="block text-xs text-muted-foreground"
-                                            >exp {{ b.expiry }} ·
-                                            {{ trimQuantity(b.quantity) }}
-                                            here<template
-                                                v-if="places.length > 1"
-                                            >
-                                                · {{ b.location }}</template
-                                            ></span
-                                        >
+                                        {{ label }}
                                     </button>
                                 </div>
                             </div>
+                            <span
+                                v-if="
+                                    usageReasons.length && plainReasons.length
+                                "
+                                class="text-xs font-bold"
+                                >Other reasons</span
+                            >
+                            <div
+                                v-if="plainReasons.length"
+                                class="relative flex w-fit max-w-full flex-wrap"
+                            >
+                                <SlidingPill />
+                                <button
+                                    v-for="r in plainReasons"
+                                    :key="r.label"
+                                    type="button"
+                                    :aria-pressed="reasonLabel === r.label"
+                                    @click="reasonLabel = r.label"
+                                >
+                                    {{ r.label }}
+                                </button>
+                            </div>
                         </div>
                         <div
-                            class="grid min-w-0 gap-2 rounded-[18px] bg-muted/60 p-3.5"
+                            v-if="isPatientReturn"
+                            class="grid gap-2 rounded-[18px] bg-muted/60 p-3.5"
+                            data-testid="patient-return-search"
                         >
-                            <div class="flex flex-wrap gap-2.5">
+                            <form
+                                class="flex items-end gap-2"
+                                @submit.prevent="searchCases"
+                            >
                                 <label
-                                    class="grid flex-[1_1_150px] gap-1 text-[13px] text-muted-foreground"
-                                    ><span>{{
-                                        isTransfer ? 'From' : 'Branch'
-                                    }}</span
-                                    ><select
-                                        v-model="place"
-                                        class="min-h-10 rounded-full border border-input bg-field-fill px-3.5 text-[15px] text-foreground disabled:opacity-70"
-                                        :disabled="places.length < 2"
-                                    >
-                                        <option
-                                            v-for="p in places"
-                                            :key="p"
-                                            :value="p"
-                                        >
-                                            {{ p }}
-                                        </option>
-                                    </select></label
+                                    class="grid flex-1 gap-1 text-[13px] text-muted-foreground"
+                                    ><span>Patient</span
+                                    ><Input
+                                        v-model="patientQuery"
+                                        maxlength="80"
+                                        placeholder="Name, KP number or visit number"
+                                /></label>
+                                <Button type="submit" variant="outline"
+                                    >Search</Button
                                 >
-                                <label
-                                    v-if="isTransfer"
-                                    class="grid flex-[1_1_150px] gap-1 text-[13px] text-muted-foreground"
-                                    ><span>To</span
-                                    ><select
-                                        v-model="destination"
-                                        class="min-h-10 rounded-full border border-input bg-field-fill px-3.5 text-[15px] text-foreground"
-                                        :disabled="destinations.length === 0"
-                                    >
-                                        <option
-                                            v-if="destinations.length === 0"
-                                            value=""
-                                        >
-                                            No other place
-                                        </option>
-                                        <option
-                                            v-for="l in destinations"
-                                            :key="l.publicId"
-                                            :value="l.publicId"
-                                        >
-                                            {{ l.name }}
-                                        </option>
-                                    </select></label
+                            </form>
+                            <p
+                                v-if="casesSearched && cases.length === 0"
+                                class="px-1 text-[13px] text-muted-foreground"
+                            >
+                                No completed visit in the last 90 days matches.
+                            </p>
+                            <div
+                                v-if="cases.length"
+                                class="grid gap-1.5"
+                                role="group"
+                                aria-label="Visits"
+                            >
+                                <button
+                                    v-for="c in cases"
+                                    :key="c.publicId"
+                                    type="button"
+                                    class="flex items-center justify-between gap-3 rounded-2xl border bg-card px-3.5 py-2.5 text-left text-sm"
+                                    :class="
+                                        chosenCase?.publicId === c.publicId
+                                            ? 'border-primary/40 ring-2 ring-primary/30'
+                                            : 'border-transparent'
+                                    "
+                                    :aria-pressed="
+                                        chosenCase?.publicId === c.publicId
+                                    "
+                                    @click="chosenCase = c"
                                 >
-                                <label
+                                    <span class="grid"
+                                        ><span class="font-semibold">{{
+                                            c.patientName
+                                        }}</span
+                                        ><span
+                                            class="text-xs text-muted-foreground"
+                                            >{{ c.patientNumber }} ·
+                                            {{ c.visitNumber }}</span
+                                        ></span
+                                    >
+                                    <span
+                                        class="shrink-0 text-right text-xs text-muted-foreground"
+                                        >{{ c.completedOn }}<br />{{
+                                            c.medicineCount
+                                        }}
+                                        medicine{{
+                                            c.medicineCount === 1 ? '' : 's'
+                                        }}</span
+                                    >
+                                </button>
+                            </div>
+                            <p class="px-1 text-xs text-muted-foreground">
+                                Next: the visit's dispensary case opens; press
+                                Record return there. A returned medicine never
+                                goes back into stock; a CA Supervisor checks it
+                                there.
+                            </p>
+                        </div>
+                        <template v-else>
+                            <div
+                                class="grid min-w-0 gap-2 rounded-[18px] bg-muted/60 p-3.5"
+                            >
+                                <InventorySearchSelect
+                                    :model-value="skuId"
+                                    label="Product"
+                                    :options="skuOptions"
+                                    kind="skus"
+                                    context="operations"
+                                    :expected-branch-id="expectedBranchId"
+                                    @picked="pickSku"
+                                    @update:model-value="chooseSku"
+                                />
+                                <div
                                     v-if="savesHere"
-                                    class="grid flex-[1_1_110px] gap-1 text-[13px] text-muted-foreground"
-                                    ><span>Quantity ({{ unit }}s)</span
-                                    ><span
-                                        class="inline-flex w-fit items-center overflow-hidden rounded-full border border-black/15 dark:border-white/20"
-                                        ><button
-                                            type="button"
-                                            class="min-h-11 px-3 text-foreground lg:min-h-[34px]"
-                                            aria-label="Less"
-                                            @click="step(-1)"
-                                        >
-                                            −</button
-                                        ><input
-                                            v-model="quantity"
-                                            inputmode="decimal"
-                                            maxlength="16"
-                                            class="h-11 w-16 border-x border-black/10 bg-transparent text-center text-[13px] font-semibold text-foreground lg:h-[34px] dark:border-white/15"
-                                        /><button
-                                            type="button"
-                                            class="min-h-11 px-3 text-foreground lg:min-h-[34px]"
-                                            aria-label="More"
-                                            @click="step(1)"
-                                        >
-                                            +
-                                        </button></span
-                                    ></label
+                                    class="grid gap-1"
+                                    role="group"
+                                    aria-label="Batch"
+                                    data-testid="adjustment-batches"
                                 >
+                                    <span class="text-xs text-muted-foreground"
+                                        >Batch</span
+                                    >
+                                    <p
+                                        v-if="placeBatches.length === 0"
+                                        class="text-[13px] text-muted-foreground"
+                                    >
+                                        {{
+                                            skuId === ''
+                                                ? 'Pick a product first'
+                                                : 'No stock here'
+                                        }}
+                                    </p>
+                                    <div v-else class="grid grid-cols-2 gap-2">
+                                        <button
+                                            v-for="b in placeBatches"
+                                            :key="b.balanceId"
+                                            type="button"
+                                            class="rounded-[12px] border bg-card px-2.5 py-1.5 text-left"
+                                            :class="
+                                                balanceId === b.balanceId
+                                                    ? 'border-2 border-[#006ae0] bg-[#f5f9ff] dark:bg-primary/10'
+                                                    : 'border-black/10 dark:border-white/15'
+                                            "
+                                            :aria-pressed="
+                                                balanceId === b.balanceId
+                                            "
+                                            @click="balanceId = b.balanceId"
+                                        >
+                                            <span
+                                                class="block text-[13px] font-semibold"
+                                                >{{ b.batch }}</span
+                                            >
+                                            <span
+                                                class="block text-xs text-muted-foreground"
+                                                >exp {{ b.expiry }} ·
+                                                {{ trimQuantity(b.quantity) }}
+                                                here<template
+                                                    v-if="places.length > 1"
+                                                >
+                                                    · {{ b.location }}</template
+                                                ></span
+                                            >
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div
+                                class="grid min-w-0 gap-2 rounded-[18px] bg-muted/60 p-3.5"
+                            >
+                                <div class="flex flex-wrap gap-2.5">
+                                    <label
+                                        class="grid flex-[1_1_150px] gap-1 text-[13px] text-muted-foreground"
+                                        ><span>{{
+                                            isTransfer ? 'From' : 'Branch'
+                                        }}</span
+                                        ><select
+                                            v-model="place"
+                                            class="min-h-10 rounded-full border border-input bg-field-fill px-3.5 text-[15px] text-foreground disabled:opacity-70"
+                                            :disabled="places.length < 2"
+                                        >
+                                            <option
+                                                v-for="p in places"
+                                                :key="p"
+                                                :value="p"
+                                            >
+                                                {{ p }}
+                                            </option>
+                                        </select></label
+                                    >
+                                    <label
+                                        v-if="isTransfer"
+                                        class="grid flex-[1_1_150px] gap-1 text-[13px] text-muted-foreground"
+                                        ><span>To</span
+                                        ><select
+                                            v-model="destination"
+                                            class="min-h-10 rounded-full border border-input bg-field-fill px-3.5 text-[15px] text-foreground"
+                                            :disabled="
+                                                destinations.length === 0
+                                            "
+                                        >
+                                            <option
+                                                v-if="destinations.length === 0"
+                                                value=""
+                                            >
+                                                No other place
+                                            </option>
+                                            <option
+                                                v-for="l in destinations"
+                                                :key="l.publicId"
+                                                :value="l.publicId"
+                                            >
+                                                {{ l.name }}
+                                            </option>
+                                        </select></label
+                                    >
+                                    <label
+                                        v-if="savesHere"
+                                        class="grid flex-[1_1_110px] gap-1 text-[13px] text-muted-foreground"
+                                        ><span>Quantity ({{ unit }}s)</span
+                                        ><span
+                                            class="inline-flex w-fit items-center overflow-hidden rounded-full border border-black/15 dark:border-white/20"
+                                            ><button
+                                                type="button"
+                                                class="min-h-11 px-3 text-foreground lg:min-h-[34px]"
+                                                aria-label="Less"
+                                                @click="step(-1)"
+                                            >
+                                                −</button
+                                            ><input
+                                                v-model="quantity"
+                                                inputmode="decimal"
+                                                maxlength="16"
+                                                class="h-11 w-16 border-x border-black/10 bg-transparent text-center text-[13px] font-semibold text-foreground lg:h-[34px] dark:border-white/15"
+                                            /><button
+                                                type="button"
+                                                class="min-h-11 px-3 text-foreground lg:min-h-[34px]"
+                                                aria-label="More"
+                                                @click="step(1)"
+                                            >
+                                                +
+                                            </button></span
+                                        ></label
+                                    >
+                                </div>
+                                <p
+                                    v-if="savesHere && batch"
+                                    class="text-xs text-muted-foreground"
+                                    data-testid="adjustment-balance"
+                                >
+                                    {{ balanceLine }}
+                                    <template v-if="isWriteoff">
+                                        Stock leaves only after another person
+                                        approves.</template
+                                    >
+                                    <template
+                                        v-else-if="reason?.supplierReturn"
+                                    >
+                                        Another person approves; stock leaves
+                                        when it is sent.</template
+                                    >
+                                </p>
+                                <label
+                                    v-if="reason?.supplierReturn"
+                                    class="grid gap-1 text-[13px] text-muted-foreground"
+                                    ><span>{{ 'Cause' }}</span
+                                    ><select
+                                        v-model="subReason"
+                                        class="min-h-10 rounded-full border border-input bg-field-fill px-3.5 text-[15px] text-foreground"
+                                    >
+                                        <option
+                                            v-for="(label, value) in subReasons"
+                                            :key="value"
+                                            :value="value"
+                                        >
+                                            {{ label }}
+                                        </option>
+                                    </select></label
+                                >
+                                <label
+                                    v-if="!reason?.usage"
+                                    class="grid gap-1 text-[13px] text-muted-foreground"
+                                    ><span>{{ noteLabel }}</span
+                                    ><Input
+                                        v-model="reference"
+                                        maxlength="100"
+                                        :placeholder="notePlaceholder"
+                                /></label>
                             </div>
                             <p
-                                v-if="savesHere && batch"
-                                class="text-xs text-muted-foreground"
-                                data-testid="adjustment-balance"
+                                v-if="isTransfer && !savesHere"
+                                class="px-1 text-xs text-muted-foreground"
                             >
-                                {{ balanceLine }}
-                                <template v-if="isWriteoff">
-                                    Stock leaves only after another person
-                                    approves.</template
-                                >
-                                <template v-else-if="reason?.supplierReturn">
-                                    Another person approves; stock leaves when
-                                    it is sent.</template
-                                >
+                                Next: the transfers page, where stock is
+                                requested or sent on a transfer DO and counted
+                                on arrival.
                             </p>
-                            <label
-                                v-if="reason?.supplierReturn"
-                                class="grid gap-1 text-[13px] text-muted-foreground"
-                                ><span>{{ 'Cause' }}</span
-                                ><select
-                                    v-model="subReason"
-                                    class="min-h-10 rounded-full border border-input bg-field-fill px-3.5 text-[15px] text-foreground"
-                                >
-                                    <option
-                                        v-for="(label, value) in subReasons"
-                                        :key="value"
-                                        :value="value"
-                                    >
-                                        {{ label }}
-                                    </option>
-                                </select></label
+                            <p
+                                v-else-if="!savesHere"
+                                class="px-1 text-xs text-muted-foreground"
                             >
-                            <label
-                                v-if="!reason?.usage"
-                                class="grid gap-1 text-[13px] text-muted-foreground"
-                                ><span>{{ noteLabel }}</span
-                                ><Input
-                                    v-model="reference"
-                                    maxlength="100"
-                                    :placeholder="notePlaceholder"
-                            /></label>
-                        </div>
-                        <p
-                            v-if="isTransfer && !savesHere"
-                            class="px-1 text-xs text-muted-foreground"
+                                Next: the delivery is counted against its
+                                purchase order on the receiving page, with this
+                                number carried over.
+                            </p>
+                        </template>
+                        <ul
+                            v-if="errors.length"
+                            class="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive"
+                            role="alert"
                         >
-                            Next: the transfers page, where stock is requested
-                            or sent on a transfer DO and counted on arrival.
-                        </p>
-                        <p
-                            v-else-if="!savesHere"
-                            class="px-1 text-xs text-muted-foreground"
-                        >
-                            Next: the delivery is counted against its purchase
-                            order on the receiving page, with this number
-                            carried over.
-                        </p>
-                    </template>
-                    <ul
-                        v-if="errors.length"
-                        class="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive"
-                        role="alert"
-                    >
-                        <li v-for="message in errors" :key="message">
-                            {{ message }}
-                        </li>
-                    </ul>
+                            <li v-for="message in errors" :key="message">
+                                {{ message }}
+                            </li>
+                        </ul>
+                    </div>
                 </div>
-                <div
-                    class="sticky bottom-0 flex gap-2.5 border-t bg-card px-5 py-3"
-                >
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="secondary"
-                        class="flex-1 rounded-full"
                         @click="open = false"
                         >Cancel</Button
                     >
-                    <Button
-                        type="submit"
-                        class="flex-[2] rounded-full"
-                        :disabled="saving || !reason"
-                        >{{ saveLabel }}</Button
-                    >
+                    <Button type="submit" :disabled="saving || !reason">{{
+                        saveLabel
+                    }}</Button>
                 </div>
-            </form>
-        </DialogContent>
+            </form></DialogContent
+        >
     </Dialog>
 </template>

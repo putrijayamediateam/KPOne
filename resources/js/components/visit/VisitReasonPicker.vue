@@ -347,12 +347,7 @@ const onKeydown = (event: KeyboardEvent) => {
                     (!modelValue.includes(reason.publicId) &&
                         selected.length >= 5)
                 "
-                :class="
-                    modelValue.includes(reason.publicId)
-                        ? 'border-[#007aff] bg-[#007aff] text-white'
-                        : 'border-black/15 bg-card text-foreground hover:bg-black/[0.035] dark:border-white/20'
-                "
-                class="rounded-full border-[1px] border-solid px-3 py-1.5 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007aff] disabled:opacity-50"
+                class="kp-multi disabled:opacity-50"
                 @click="toggleChip(reason)"
             >
                 {{

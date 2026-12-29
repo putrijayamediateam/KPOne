@@ -51,14 +51,13 @@ test('BIL-30: branch and doctor rows share one grid so the columns line up', () 
     assert.match(page, /class="min-w-0 pl-4 font-medium break-words"/);
 });
 
-test('BIL-30: the dialog says what is missing directly under the Save button', () => {
+test('BIL-30: the dialog says what is missing directly above the Save button', () => {
     const page = read('resources/js/pages/Billing/SalesTargets.vue');
     assert.match(page, /'Write the target in RM\.'/);
     const save = page.indexOf('data-testid="target-save"');
     const hint = page.indexOf('data-testid="target-missing"');
-    const footerEnd = page.indexOf('</DialogFooter>');
     assert.ok(
-        save < hint && hint < footerEnd,
-        'hint inside the footer, after Save',
+        hint > 0 && hint < save,
+        'hint at the end of the form, before Save',
     );
 });

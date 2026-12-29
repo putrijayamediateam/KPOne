@@ -12,6 +12,7 @@ import {
 import InputError from '@/components/InputError.vue';
 import SettingsFrame from '@/components/settings/SettingsFrame.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -56,6 +57,7 @@ watch(
     },
 );
 const renaming = ref(false);
+const renamingName = ref('');
 const selected = ref<Option | null>(null);
 const batch = computed(() => ['precaution', 'indication'].includes(props.type));
 const title = computed(() => props.tabs[props.type]);
@@ -187,6 +189,7 @@ const openRename = (option: Option) => {
     dialogType.value = props.type;
     renameForm.clearErrors();
     renameForm.label = option.label;
+    renamingName.value = option.label;
     renameForm.lock_version = option.lockVersion;
     renameForm.expected_branch_id = props.branchId;
     renameForm.idempotency_key = crypto.randomUUID();
@@ -264,8 +267,6 @@ const statusChip = (option: Option) =>
           };
 const inputClass =
     'mt-1.5 h-10 w-full rounded-[10px] border-0 !border-[1px] border-solid !border-[#c7c7cc] !bg-white px-3 text-[14px] font-normal shadow-none dark:!border-white/20 dark:!bg-card';
-const closeClass =
-    'grid size-[34px] shrink-0 place-items-center rounded-full bg-black/[0.06] text-[18px] dark:bg-white/10';
 const labelError = (index: number) =>
     (addForm.errors as Record<string, string>)[`labels.${index}`];
 </script>
@@ -542,75 +543,74 @@ const labelError = (index: number) =>
         </section>
         <Dialog :open="adding" @update:open="adding = $event">
             <DialogContent
-                class="max-h-[92dvh] overflow-y-auto p-5 sm:max-w-[480px]"
-                :show-close-button="false"
+                class="confirm-card form-card sm:max-w-[480px]"
                 data-testid="add-option-dialog"
             >
-                <form class="grid gap-3" @submit.prevent="save">
-                    <div class="flex items-start justify-between gap-2">
-                        <DialogTitle as="h2" class="text-[19px] font-bold">
-                            Add {{ title?.toLowerCase() }}
-                        </DialogTitle>
-                        <button
-                            type="button"
-                            :class="closeClass"
-                            aria-label="Close"
-                            @click="adding = false"
-                        >
-                            ×
-                        </button>
-                    </div>
-                    <DialogDescription class="text-sm text-muted-foreground">
-                        {{
+                <DialogTitle>Add {{ title?.toLowerCase() }}</DialogTitle>
+                <ConfirmHero
+                    label="Medicine details"
+                    :value="`New ${title?.toLowerCase()}`"
+                    :detail="
+                        batch
+                            ? 'Add more than one at a time'
+                            : 'For future selections'
+                    "
+                />
+                <form @submit.prevent="save">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only">{{
                             batch
                                 ? `You can add more than one ${title?.toLowerCase()} at one time`
                                 : 'Add an option for future selections.'
-                        }}
-                    </DialogDescription>
-                    <label
-                        v-for="(_, index) in addForm.labels"
-                        :key="index"
-                        class="block text-[12px] font-semibold"
-                        ><span>{{ title }} name</span
-                        ><input
-                            v-model="addForm.labels[index]"
-                            required
-                            maxlength="200"
-                            :placeholder="`Enter ${title?.toLowerCase()} name`"
-                            class="mt-1.5"
-                            :class="inputClass" /><InputError
-                            :message="labelError(index)"
-                    /></label>
-                    <InputError :message="addForm.errors.labels" /><InputError
-                        :message="generalError"
-                    /><Button
-                        v-if="batch"
-                        type="button"
-                        variant="outline"
-                        class="w-fit"
-                        :disabled="
-                            addForm.labels.length >= 20 || addForm.processing
-                        "
-                        @click="addForm.labels.push('')"
-                        >Add more {{ title?.toLowerCase() }}</Button
-                    >
-                    <p class="text-xs text-muted-foreground">
-                        A name that already exists, active or archived, is
-                        refused.
-                    </p>
-                    <div class="flex justify-end gap-2">
+                        }}</DialogDescription>
+
+                        <label
+                            v-for="(_, index) in addForm.labels"
+                            :key="index"
+                            class="block text-[12px] font-semibold"
+                            ><span>{{ title }} name</span
+                            ><input
+                                v-model="addForm.labels[index]"
+                                required
+                                maxlength="200"
+                                :placeholder="`Enter ${title?.toLowerCase()} name`"
+                                class="mt-1.5"
+                                :class="inputClass" /><InputError
+                                :message="labelError(index)"
+                        /></label>
+                        <InputError
+                            :message="addForm.errors.labels"
+                        /><InputError :message="generalError" /><Button
+                            v-if="batch"
+                            type="button"
+                            variant="outline"
+                            class="w-fit"
+                            :disabled="
+                                addForm.labels.length >= 20 ||
+                                addForm.processing
+                            "
+                            @click="addForm.labels.push('')"
+                            >Add more {{ title?.toLowerCase() }}</Button
+                        >
+                        <p class="text-xs text-muted-foreground">
+                            A name that already exists, active or archived, is
+                            refused.
+                        </p>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
                             :disabled="addForm.processing"
                             @click="adding = false"
                             >Cancel</Button
-                        ><Button type="submit" :disabled="addForm.processing"
+                        >
+                        <Button type="submit" :disabled="addForm.processing"
                             >Add new</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
         <OperationalConfirmDialog
             :open="archiving !== null"
@@ -633,51 +633,45 @@ const labelError = (index: number) =>
     </PageFrame>
     <Dialog v-model:open="renaming">
         <DialogContent
-            class="p-5 sm:max-w-[480px]"
-            :show-close-button="false"
+            class="confirm-card form-card sm:max-w-[480px]"
             data-testid="rename-option-dialog"
         >
-            <div class="flex items-start justify-between gap-2">
-                <DialogTitle as="h2" class="text-[19px] font-bold"
-                    >Rename {{ title?.toLowerCase() }}</DialogTitle
-                >
-                <button
-                    type="button"
-                    :class="closeClass"
-                    aria-label="Close"
-                    @click="renaming = false"
-                >
-                    ×
-                </button>
-            </div>
-            <DialogDescription class="text-sm text-muted-foreground"
-                >Changes future selections only. Saved medicines and
-                prescriptions keep their text.</DialogDescription
-            >
-            <form class="grid gap-4" @submit.prevent="rename">
-                <label class="block text-[12px] font-semibold"
-                    ><span>{{ title }} name</span
-                    ><input
-                        v-model="renameForm.label"
-                        required
-                        maxlength="200"
-                        class="mt-1.5"
-                        :class="inputClass" /></label
-                ><InputError :message="renameForm.errors.label" /><InputError
-                    :message="generalError"
-                />
-                <div class="flex justify-end gap-2">
+            <DialogTitle>Rename {{ title?.toLowerCase() }}</DialogTitle>
+            <ConfirmHero
+                :label="title"
+                :value="renamingName"
+                detail="Saved medicines and prescriptions keep their text"
+            />
+            <form @submit.prevent="rename">
+                <div class="form-panel">
+                    <DialogDescription
+                        >Changes future selections only. Saved medicines and
+                        prescriptions keep their text.</DialogDescription
+                    ><label class="block text-[12px] font-semibold"
+                        ><span>{{ title }} name</span
+                        ><input
+                            v-model="renameForm.label"
+                            required
+                            maxlength="200"
+                            class="mt-1.5"
+                            :class="inputClass" /></label
+                    ><InputError
+                        :message="renameForm.errors.label"
+                    /><InputError :message="generalError" />
+                </div>
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="outline"
                         :disabled="renameForm.processing"
                         @click="renaming = false"
                         >Cancel</Button
-                    ><Button type="submit" :disabled="renameForm.processing"
+                    >
+                    <Button type="submit" :disabled="renameForm.processing"
                         >Save</Button
                     >
                 </div>
-            </form>
-        </DialogContent>
+            </form></DialogContent
+        >
     </Dialog>
 </template>

@@ -3,6 +3,8 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { AlertTriangle, Check } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import PatientsFrame from '@/components/patient/PatientsFrame.vue';
+import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -829,138 +831,141 @@ onBeforeUnmount(() => compareRequest?.abort());
         <!-- Ask for a merge: the prototype's pop-up. Two records and a reason, checked before it is sent. -->
         <Dialog :open="askOpen" @update:open="(open) => (askOpen = open)">
             <DialogContent
-                class="max-h-[calc(100vh-48px)] gap-3 overflow-y-auto rounded-[20px] p-5 sm:max-w-[600px]"
+                class="confirm-card form-card sm:max-w-[640px]"
                 data-testid="ask-merge"
             >
-                <div>
-                    <DialogTitle class="text-[19px] font-bold"
-                        >Ask for a merge</DialogTitle
-                    >
-                    <DialogDescription
-                        class="mt-0.5 text-[13px] text-[#6e6e73] dark:text-zinc-400"
-                        >Another person approves</DialogDescription
-                    >
-                </div>
-                <form class="flex flex-col gap-3" @submit.prevent="submitAsk">
-                    <div class="grid grid-cols-2 gap-x-2.5 gap-y-3">
-                        <label
-                            class="flex flex-col gap-1.5 text-[12px] font-semibold"
+                <DialogTitle>Ask for a merge</DialogTitle>
+                <ConfirmHero
+                    label="Patient records"
+                    value="Join two records"
+                    detail="Another person approves"
+                />
+                <form @submit.prevent="submitAsk">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only"
+                            >Another person approves</DialogDescription
                         >
-                            Record to keep *
-                            <input
-                                v-model="askKeep"
-                                required
-                                autocomplete="off"
-                                placeholder="KP number, e.g. KP-00000877"
-                                class="h-10 rounded-[10px] border-0 px-3 text-[14px] font-normal ring-1 ring-[#c7c7cc] dark:bg-card dark:ring-white/20"
-                                @input="askCompare = null"
-                            />
-                        </label>
-                        <label
-                            class="flex flex-col gap-1.5 text-[12px] font-semibold"
-                        >
-                            Record to merge into it *
-                            <input
-                                v-model="askOther"
-                                required
-                                autocomplete="off"
-                                placeholder="KP number of the duplicate"
-                                class="h-10 rounded-[10px] border-0 px-3 text-[14px] font-normal ring-1 ring-[#c7c7cc] dark:bg-card dark:ring-white/20"
-                                @input="askCompare = null"
-                            />
-                        </label>
-                        <div
-                            class="flex flex-col gap-1.5 text-[12px] font-semibold"
-                        >
-                            <span id="ask-merge-reason">Reason *</span>
-                            <OperationalSelect
-                                v-model="askForm.reason_code"
-                                label="Reason"
-                                labelledby="ask-merge-reason"
-                                placeholder="Choose a reason"
-                                :options="mergeReasons ?? []"
-                                :invalid="!!askForm.errors.reason_code"
-                                trigger-class="!h-10 !rounded-[10px] border-0 bg-white px-3 text-[14px] font-normal shadow-none ring-1 ring-[#c7c7cc] dark:bg-card dark:ring-white/20"
-                            />
-                        </div>
-                    </div>
-                    <p
-                        v-for="message in [
-                            askError,
-                            ...Object.values(askForm.errors),
-                        ].filter(Boolean)"
-                        :key="message"
-                        role="alert"
-                        class="text-[13px] text-[#a3121c] dark:text-red-400"
-                    >
-                        {{ message }}
-                    </p>
-                    <template v-if="askCompare">
-                        <div class="text-[13px]">
-                            <div
-                                class="border-b border-black/10 pb-1 text-[12px] font-bold dark:border-white/10"
+                        <div class="grid grid-cols-2 gap-x-2.5 gap-y-3">
+                            <label
+                                class="flex flex-col gap-1.5 text-[12px] font-semibold"
                             >
-                                {{ askCompare.kept.fullName }} ·
-                                {{ askCompare.kept.patientNumber }} and
-                                {{ askCompare.other.fullName }} ·
-                                {{ askCompare.other.patientNumber }}
-                            </div>
-                            <div
-                                v-for="row in askRows.filter(
-                                    (r) => r.same !== null,
-                                )"
-                                :key="row.label"
-                                class="flex justify-between gap-3 border-b border-black/5 py-1 dark:border-white/5"
+                                Record to keep *
+                                <input
+                                    v-model="askKeep"
+                                    required
+                                    autocomplete="off"
+                                    placeholder="KP number, e.g. KP-00000877"
+                                    class="h-10 rounded-[10px] border-0 px-3 text-[14px] font-normal ring-1 ring-[#c7c7cc] dark:bg-card dark:ring-white/20"
+                                    @input="askCompare = null"
+                                />
+                            </label>
+                            <label
+                                class="flex flex-col gap-1.5 text-[12px] font-semibold"
                             >
-                                <span>{{ row.label }}</span>
-                                <b>{{ row.same ? 'Same' : 'Differs' }}</b>
+                                Record to merge into it *
+                                <input
+                                    v-model="askOther"
+                                    required
+                                    autocomplete="off"
+                                    placeholder="KP number of the duplicate"
+                                    class="h-10 rounded-[10px] border-0 px-3 text-[14px] font-normal ring-1 ring-[#c7c7cc] dark:bg-card dark:ring-white/20"
+                                    @input="askCompare = null"
+                                />
+                            </label>
+                            <div
+                                class="flex flex-col gap-1.5 text-[12px] font-semibold"
+                            >
+                                <span id="ask-merge-reason">Reason *</span>
+                                <OperationalSelect
+                                    v-model="askForm.reason_code"
+                                    label="Reason"
+                                    labelledby="ask-merge-reason"
+                                    placeholder="Choose a reason"
+                                    :options="mergeReasons ?? []"
+                                    :invalid="!!askForm.errors.reason_code"
+                                    trigger-class="!h-10 !rounded-[10px] border-0 bg-white px-3 text-[14px] font-normal shadow-none ring-1 ring-[#c7c7cc] dark:bg-card dark:ring-white/20"
+                                />
                             </div>
                         </div>
-                        <ul
-                            v-if="askCompare.blockers.length"
-                            class="flex flex-col gap-1.5 text-[13px] text-[#a3121c] dark:text-red-300"
-                            data-testid="ask-merge-blockers"
-                        >
-                            <li
-                                v-for="blocker in askCompare.blockers"
-                                :key="blocker"
-                                class="flex items-start gap-2"
-                            >
-                                <AlertTriangle
-                                    aria-hidden="true"
-                                    class="mt-0.5 size-4 shrink-0"
-                                />{{ blocker }}
-                            </li>
-                        </ul>
                         <p
-                            v-else
-                            class="flex items-center gap-1.5 text-[13px] font-semibold text-[#1d6b34] dark:text-green-400"
+                            v-for="message in [
+                                askError,
+                                ...Object.values(askForm.errors),
+                            ].filter(Boolean)"
+                            :key="message"
+                            role="alert"
+                            class="text-[13px] text-[#a3121c] dark:text-red-400"
                         >
-                            <Check aria-hidden="true" class="size-4 shrink-0" />
-                            Ready to send: no blocks found
+                            {{ message }}
                         </p>
-                    </template>
-                    <div class="flex justify-end gap-2">
-                        <button
+                        <template v-if="askCompare">
+                            <div class="text-[13px]">
+                                <div
+                                    class="border-b border-black/10 pb-1 text-[12px] font-bold dark:border-white/10"
+                                >
+                                    {{ askCompare.kept.fullName }} ·
+                                    {{ askCompare.kept.patientNumber }} and
+                                    {{ askCompare.other.fullName }} ·
+                                    {{ askCompare.other.patientNumber }}
+                                </div>
+                                <div
+                                    v-for="row in askRows.filter(
+                                        (r) => r.same !== null,
+                                    )"
+                                    :key="row.label"
+                                    class="flex justify-between gap-3 border-b border-black/5 py-1 dark:border-white/5"
+                                >
+                                    <span>{{ row.label }}</span>
+                                    <b>{{ row.same ? 'Same' : 'Differs' }}</b>
+                                </div>
+                            </div>
+                            <ul
+                                v-if="askCompare.blockers.length"
+                                class="flex flex-col gap-1.5 text-[13px] text-[#a3121c] dark:text-red-300"
+                                data-testid="ask-merge-blockers"
+                            >
+                                <li
+                                    v-for="blocker in askCompare.blockers"
+                                    :key="blocker"
+                                    class="flex items-start gap-2"
+                                >
+                                    <AlertTriangle
+                                        aria-hidden="true"
+                                        class="mt-0.5 size-4 shrink-0"
+                                    />{{ blocker }}
+                                </li>
+                            </ul>
+                            <p
+                                v-else
+                                class="flex items-center gap-1.5 text-[13px] font-semibold text-[#1d6b34] dark:text-green-400"
+                            >
+                                <Check
+                                    aria-hidden="true"
+                                    class="size-4 shrink-0"
+                                />
+                                Ready to send: no blocks found
+                            </p>
+                        </template>
+                    </div>
+                    <div class="confirm-actions">
+                        <Button
                             type="button"
-                            class="rounded-full border border-black/15 px-4 py-2 text-[13px] font-bold dark:border-white/20"
+                            variant="outline"
                             @click="askOpen = false"
                         >
                             Cancel
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             v-if="!askCompare"
                             type="button"
-                            class="rounded-full bg-[#006ae0] px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50"
                             :disabled="askChecking"
                             @click="checkAsk"
                         >
                             {{ askChecking ? 'Checking…' : 'Check records' }}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             v-else
                             type="submit"
-                            class="rounded-full bg-[#006ae0] px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50"
                             :disabled="
                                 askForm.processing ||
                                 askCompare.blockers.length > 0 ||
@@ -968,10 +973,10 @@ onBeforeUnmount(() => compareRequest?.abort());
                             "
                         >
                             Send request
-                        </button>
+                        </Button>
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
 
         <OperationalConfirmDialog

@@ -4,12 +4,11 @@ import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -918,262 +917,275 @@ const confirmToggle = () => {
         </div>
 
         <Dialog v-model:open="dialogOpen">
-            <DialogContent
-                class="max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-w-3xl sm:p-6"
-            >
-                <DialogHeader>
-                    <DialogTitle>{{
-                        editing ? `Edit ${editing.code}` : 'New package'
-                    }}</DialogTitle>
+            <DialogContent class="confirm-card form-card sm:max-w-[768px]">
+                <DialogTitle>{{
+                    editing ? `Edit ${editing.code}` : 'New package'
+                }}</DialogTitle>
+                <ConfirmHero
+                    label="Package"
+                    :value="form.display_name || 'New package'"
+                    detail="Only doctors see suggestions"
+                />
+                <div class="form-panel">
                     <DialogDescription
                         >What is inside, and when doctors are shown it. Only
                         doctors see suggestions.</DialogDescription
                     >
-                </DialogHeader>
-                <form
-                    id="package-form"
-                    class="grid gap-5"
-                    @submit.prevent="submit"
-                >
-                    <div class="grid gap-3 sm:grid-cols-[160px_1fr]">
-                        <div class="grid gap-1.5">
-                            <Label for="package-code">Code</Label>
-                            <Input
-                                id="package-code"
-                                v-model="form.code"
-                                placeholder="PKG-HTN"
-                                maxlength="32"
-                            />
-                            <InputError :message="form.errors.code" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label for="package-name">Package name</Label>
-                            <Input
-                                id="package-name"
-                                v-model="form.display_name"
-                                placeholder="Hypertension check package"
-                                maxlength="120"
-                            />
-                            <InputError :message="form.errors.display_name" />
-                        </div>
-                    </div>
-
-                    <fieldset class="grid gap-2">
-                        <legend class="mb-1 text-sm font-semibold">
-                            Contents
-                        </legend>
-                        <div
-                            v-for="(item, index) in form.items"
-                            :key="`${item.type}:${item.public_id}`"
-                            class="grid gap-1"
-                        >
-                            <div class="flex items-center gap-2">
-                                <span class="min-w-0 flex-1 truncate text-sm"
-                                    >{{
-                                        optionFor(item.type, item.public_id)
-                                            ?.name ?? 'No longer active'
-                                    }}
-                                    <span class="text-xs text-muted-foreground"
-                                        >·
-                                        {{
-                                            item.type === 'service'
-                                                ? 'Service'
-                                                : 'Medicine'
-                                        }}</span
-                                    ></span
-                                >
-                                <Label
-                                    :for="`package-qty-${index}`"
-                                    class="sr-only"
-                                    >Quantity</Label
-                                >
+                    <form
+                        id="package-form"
+                        class="grid gap-5"
+                        @submit.prevent="submit"
+                    >
+                        <div class="grid gap-3 sm:grid-cols-[160px_1fr]">
+                            <div class="grid gap-1.5">
+                                <Label for="package-code">Code</Label>
                                 <Input
-                                    :id="`package-qty-${index}`"
-                                    v-model="item.quantity"
-                                    class="w-20"
-                                    inputmode="decimal"
+                                    id="package-code"
+                                    v-model="form.code"
+                                    placeholder="PKG-HTN"
+                                    maxlength="32"
                                 />
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    :aria-label="`Remove ${optionFor(item.type, item.public_id)?.name ?? 'item'}`"
-                                    @click="form.items.splice(index, 1)"
-                                    >Remove</Button
-                                >
+                                <InputError :message="form.errors.code" />
                             </div>
+                            <div class="grid gap-1.5">
+                                <Label for="package-name">Package name</Label>
+                                <Input
+                                    id="package-name"
+                                    v-model="form.display_name"
+                                    placeholder="Hypertension check package"
+                                    maxlength="120"
+                                />
+                                <InputError
+                                    :message="form.errors.display_name"
+                                />
+                            </div>
+                        </div>
+
+                        <fieldset class="grid gap-2">
+                            <legend class="mb-1 text-sm font-semibold">
+                                Contents
+                            </legend>
                             <div
-                                v-if="item.type === 'medicine'"
-                                class="grid grid-cols-2 gap-1.5 sm:grid-cols-6"
-                                :data-testid="`package-directions-${index}`"
+                                v-for="(item, index) in form.items"
+                                :key="`${item.type}:${item.public_id}`"
+                                class="grid gap-1"
                             >
-                                <Input
-                                    v-model="item.dosage_amount"
-                                    aria-label="Dose amount"
-                                    placeholder="Dose"
-                                    inputmode="decimal"
-                                />
-                                <Input
-                                    v-model="item.dosage_unit"
-                                    aria-label="Dose unit"
-                                    placeholder="Unit (tablet)"
-                                />
-                                <Input
-                                    v-model="item.frequency"
-                                    class="sm:col-span-2"
-                                    aria-label="How often"
-                                    placeholder="How often"
-                                />
-                                <Input
-                                    v-model="item.duration"
-                                    class="sm:col-span-2"
-                                    aria-label="How long"
-                                    placeholder="How long"
-                                />
-                                <Input
-                                    v-model="item.instruction"
-                                    class="col-span-2 sm:col-span-6"
-                                    aria-label="Instruction"
-                                    placeholder="Instruction (empty uses the medicine's own default)"
-                                />
+                                <div class="flex items-center gap-2">
+                                    <span
+                                        class="min-w-0 flex-1 truncate text-sm"
+                                        >{{
+                                            optionFor(item.type, item.public_id)
+                                                ?.name ?? 'No longer active'
+                                        }}
+                                        <span
+                                            class="text-xs text-muted-foreground"
+                                            >·
+                                            {{
+                                                item.type === 'service'
+                                                    ? 'Service'
+                                                    : 'Medicine'
+                                            }}</span
+                                        ></span
+                                    >
+                                    <Label
+                                        :for="`package-qty-${index}`"
+                                        class="sr-only"
+                                        >Quantity</Label
+                                    >
+                                    <Input
+                                        :id="`package-qty-${index}`"
+                                        v-model="item.quantity"
+                                        class="w-20"
+                                        inputmode="decimal"
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        :aria-label="`Remove ${optionFor(item.type, item.public_id)?.name ?? 'item'}`"
+                                        @click="form.items.splice(index, 1)"
+                                        >Remove</Button
+                                    >
+                                </div>
+                                <div
+                                    v-if="item.type === 'medicine'"
+                                    class="grid grid-cols-2 gap-1.5 sm:grid-cols-6"
+                                    :data-testid="`package-directions-${index}`"
+                                >
+                                    <Input
+                                        v-model="item.dosage_amount"
+                                        aria-label="Dose amount"
+                                        placeholder="Dose"
+                                        inputmode="decimal"
+                                    />
+                                    <Input
+                                        v-model="item.dosage_unit"
+                                        aria-label="Dose unit"
+                                        placeholder="Unit (tablet)"
+                                    />
+                                    <Input
+                                        v-model="item.frequency"
+                                        class="sm:col-span-2"
+                                        aria-label="How often"
+                                        placeholder="How often"
+                                    />
+                                    <Input
+                                        v-model="item.duration"
+                                        class="sm:col-span-2"
+                                        aria-label="How long"
+                                        placeholder="How long"
+                                    />
+                                    <Input
+                                        v-model="item.instruction"
+                                        class="col-span-2 sm:col-span-6"
+                                        aria-label="Instruction"
+                                        placeholder="Instruction (empty uses the medicine's own default)"
+                                    />
+                                </div>
+                                <InputError :message="itemError(index)" />
                             </div>
-                            <InputError :message="itemError(index)" />
-                        </div>
-                        <OperationalSelect
-                            id="package-add-item"
-                            v-model="addChoice"
-                            label="Add a service or medicine"
-                            :options="addChoices"
-                            @update:model-value="addItem"
-                        />
-                        <InputError :message="form.errors.items" />
-                    </fieldset>
+                            <OperationalSelect
+                                id="package-add-item"
+                                v-model="addChoice"
+                                label="Add a service or medicine"
+                                :options="addChoices"
+                                @update:model-value="addItem"
+                            />
+                            <InputError :message="form.errors.items" />
+                        </fieldset>
 
-                    <fieldset class="grid gap-3">
-                        <legend class="mb-1 text-sm font-semibold">
-                            Suggest to doctors when
-                        </legend>
-                        <p class="-mt-2 text-xs text-muted-foreground">
-                            Every rule you fill in must match. With no rules the
-                            package is never suggested automatically.
-                        </p>
-                        <div class="grid gap-3 sm:grid-cols-5">
+                        <fieldset class="grid gap-3">
+                            <legend class="mb-1 text-sm font-semibold">
+                                Suggest to doctors when
+                            </legend>
+                            <p class="-mt-2 text-xs text-muted-foreground">
+                                Every rule you fill in must match. With no rules
+                                the package is never suggested automatically.
+                            </p>
+                            <div class="grid gap-3 sm:grid-cols-5">
+                                <div class="grid gap-1.5">
+                                    <Label for="package-min-age"
+                                        >Age from</Label
+                                    >
+                                    <Input
+                                        id="package-min-age"
+                                        v-model="form.rule_min_age"
+                                        inputmode="numeric"
+                                    />
+                                </div>
+                                <div class="grid gap-1.5">
+                                    <Label for="package-max-age">Age to</Label>
+                                    <Input
+                                        id="package-max-age"
+                                        v-model="form.rule_max_age"
+                                        inputmode="numeric"
+                                    />
+                                </div>
+                                <div class="grid gap-1.5">
+                                    <Label id="package-sex-label">Sex</Label>
+                                    <OperationalSelect
+                                        id="package-sex"
+                                        v-model="form.rule_sex"
+                                        label="Sex"
+                                        labelledby="package-sex-label"
+                                        :options="sexOptions"
+                                    />
+                                </div>
+                                <div class="grid gap-1.5">
+                                    <Label for="package-min-bmi"
+                                        >BMI from</Label
+                                    >
+                                    <Input
+                                        id="package-min-bmi"
+                                        v-model="form.rule_min_bmi"
+                                        inputmode="decimal"
+                                    />
+                                </div>
+                                <div class="grid gap-1.5">
+                                    <Label for="package-max-bmi">BMI to</Label>
+                                    <Input
+                                        id="package-max-bmi"
+                                        v-model="form.rule_max_bmi"
+                                        inputmode="decimal"
+                                    />
+                                </div>
+                            </div>
+                            <InputError
+                                :message="
+                                    form.errors.rule_min_age ??
+                                    form.errors.rule_max_age ??
+                                    form.errors.rule_sex ??
+                                    form.errors.rule_min_bmi ??
+                                    form.errors.rule_max_bmi
+                                "
+                            />
                             <div class="grid gap-1.5">
-                                <Label for="package-min-age">Age from</Label>
-                                <Input
-                                    id="package-min-age"
-                                    v-model="form.rule_min_age"
-                                    inputmode="numeric"
+                                <span class="text-sm font-medium"
+                                    >Diagnoses (any one of them)</span
+                                >
+                                <p
+                                    v-if="options.diagnoses.length === 0"
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    No approved diagnoses yet. They come from
+                                    Consultation settings.
+                                </p>
+                                <div
+                                    v-else
+                                    class="flex max-h-40 flex-wrap gap-2 overflow-y-auto"
+                                >
+                                    <label
+                                        v-for="diagnosis in options.diagnoses"
+                                        :key="diagnosis.id"
+                                        class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm"
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            :checked="
+                                                form.diagnosis_ids.includes(
+                                                    diagnosis.id,
+                                                )
+                                            "
+                                            @change="
+                                                toggleDiagnosis(
+                                                    diagnosis.id,
+                                                    (
+                                                        $event.target as HTMLInputElement
+                                                    ).checked,
+                                                )
+                                            "
+                                        />
+                                        {{ diagnosis.name }}
+                                    </label>
+                                </div>
+                                <InputError
+                                    :message="form.errors.diagnosis_ids"
                                 />
                             </div>
-                            <div class="grid gap-1.5">
-                                <Label for="package-max-age">Age to</Label>
-                                <Input
-                                    id="package-max-age"
-                                    v-model="form.rule_max_age"
-                                    inputmode="numeric"
-                                />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label id="package-sex-label">Sex</Label>
-                                <OperationalSelect
-                                    id="package-sex"
-                                    v-model="form.rule_sex"
-                                    label="Sex"
-                                    labelledby="package-sex-label"
-                                    :options="sexOptions"
-                                />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="package-min-bmi">BMI from</Label>
-                                <Input
-                                    id="package-min-bmi"
-                                    v-model="form.rule_min_bmi"
-                                    inputmode="decimal"
-                                />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="package-max-bmi">BMI to</Label>
-                                <Input
-                                    id="package-max-bmi"
-                                    v-model="form.rule_max_bmi"
-                                    inputmode="decimal"
-                                />
-                            </div>
+                        </fieldset>
+
+                        <div class="grid gap-1.5">
+                            <Label for="package-note"
+                                >Note for the doctor (optional)</Label
+                            >
+                            <Input
+                                id="package-note"
+                                v-model="form.doctor_note"
+                                maxlength="500"
+                                placeholder="Fasting 8 hours before the blood test"
+                            />
+                            <InputError :message="form.errors.doctor_note" />
                         </div>
                         <InputError
                             :message="
-                                form.errors.rule_min_age ??
-                                form.errors.rule_max_age ??
-                                form.errors.rule_sex ??
-                                form.errors.rule_min_bmi ??
-                                form.errors.rule_max_bmi
+                                (form.errors as Record<string, string>)
+                                    .lock_version ??
+                                (form.errors as Record<string, string>).package
                             "
                         />
-                        <div class="grid gap-1.5">
-                            <span class="text-sm font-medium"
-                                >Diagnoses (any one of them)</span
-                            >
-                            <p
-                                v-if="options.diagnoses.length === 0"
-                                class="text-xs text-muted-foreground"
-                            >
-                                No approved diagnoses yet. They come from
-                                Consultation settings.
-                            </p>
-                            <div
-                                v-else
-                                class="flex max-h-40 flex-wrap gap-2 overflow-y-auto"
-                            >
-                                <label
-                                    v-for="diagnosis in options.diagnoses"
-                                    :key="diagnosis.id"
-                                    class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm"
-                                >
-                                    <input
-                                        type="checkbox"
-                                        :checked="
-                                            form.diagnosis_ids.includes(
-                                                diagnosis.id,
-                                            )
-                                        "
-                                        @change="
-                                            toggleDiagnosis(
-                                                diagnosis.id,
-                                                (
-                                                    $event.target as HTMLInputElement
-                                                ).checked,
-                                            )
-                                        "
-                                    />
-                                    {{ diagnosis.name }}
-                                </label>
-                            </div>
-                            <InputError :message="form.errors.diagnosis_ids" />
-                        </div>
-                    </fieldset>
-
-                    <div class="grid gap-1.5">
-                        <Label for="package-note"
-                            >Note for the doctor (optional)</Label
-                        >
-                        <Input
-                            id="package-note"
-                            v-model="form.doctor_note"
-                            maxlength="500"
-                            placeholder="Fasting 8 hours before the blood test"
-                        />
-                        <InputError :message="form.errors.doctor_note" />
-                    </div>
-                    <InputError
-                        :message="
-                            (form.errors as Record<string, string>)
-                                .lock_version ??
-                            (form.errors as Record<string, string>).package
-                        "
-                    />
-                </form>
-                <DialogFooter>
+                    </form>
+                </div>
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="outline"
@@ -1189,8 +1201,8 @@ const confirmToggle = () => {
                             form.processing ? 'Saving…' : 'Save package'
                         }}</Button
                     >
-                </DialogFooter>
-            </DialogContent>
+                </div></DialogContent
+            >
         </Dialog>
 
         <OperationalConfirmDialog

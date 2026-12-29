@@ -66,7 +66,7 @@ test('each line is entered, with 0 for a line not on the invoice', () => {
         page,
         /:aria-describedby="`invoice-line-\$\{index\}-quantity-error`"/,
     );
-    assert.match(page, /Checked against the sum of the lines\./);
+    assert.match(page, /Checked against the sum of the\s+lines\./);
 });
 
 test('design round 2: our error pattern, no browser bubbles, money that never wraps', () => {

@@ -4,11 +4,11 @@ import { ChevronRight, Info, Search, TriangleAlert } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
@@ -916,7 +916,7 @@ watch(
         "
     >
         <DialogContent
-            class="max-h-[90vh] gap-3 overflow-y-auto rounded-[18px] p-5 sm:max-w-[420px] [&>button]:size-11"
+            class="confirm-card form-card sm:max-w-[480px]"
             data-testid="hand-cost-sheet"
             @escape-key-down="
                 (event) => {
@@ -929,116 +929,112 @@ watch(
                 }
             "
         >
-            <!-- Prototype pop-up (owner, 23 Dec 2026): "Cost for <SKU>", the cost box, one line, Back / Save.
-                 The server still needs a reason, so it sits as one small box; reference and note stay optional. -->
-            <DialogHeader class="pr-8"
-                ><DialogTitle class="text-base font-bold"
-                    >{{
-                        selected?.acceptedId ? 'Replace cost for' : 'Cost for'
-                    }}
-                    {{ selected?.skuCode }}</DialogTitle
-                ><DialogDescription class="text-xs"
-                    >{{ selected?.item }} · Batch {{ selected?.batch }} ·
-                    {{ trimQuantity(selected?.quantity ?? '') }}
-                    {{ selected?.unit }}</DialogDescription
-                ></DialogHeader
+            <DialogTitle
+                >{{ selected?.acceptedId ? 'Replace cost for' : 'Cost for' }}
+                {{ selected?.skuCode }}</DialogTitle
             >
-            <form
-                v-if="selected"
-                id="hand-cost-form"
-                class="flex flex-col gap-3"
-                @submit.prevent="send"
-            >
-                <p
-                    v-if="entry.hasErrors"
-                    role="alert"
-                    tabindex="-1"
-                    class="rounded-[10px] bg-[#fdecec] p-2.5 text-xs text-[#c7141f] dark:bg-red-500/15 dark:text-red-200"
-                >
-                    {{ Object.values(entry.errors).join(' ') }}
-                </p>
-                <label class="flex flex-col gap-1 text-xs">
-                    <span class="block font-medium">Total paid (RM)</span>
-                    <input
-                        id="hand-total"
-                        v-model="amount"
-                        inputmode="decimal"
-                        autocomplete="off"
-                        class="h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] tabular-nums lg:h-[34px] dark:border-white/25"
-                        :disabled="entry.processing"
-                        :aria-invalid="!!entry.errors.cost_total_sen"
-                        aria-describedby="hand-unit"
-                        required
-                    />
-                </label>
-                <div class="flex flex-col gap-1 text-xs">
-                    <span id="hand-reason-label" class="block font-medium"
-                        >Why</span
+            <ConfirmHero
+                :label="selected?.skuCode ?? ''"
+                :value="selected?.item"
+                :detail="`Batch ${selected?.batch} · ${trimQuantity(selected?.quantity ?? '')} ${selected?.unit}`"
+            />
+            <form v-if="selected" id="hand-cost-form" @submit.prevent="send">
+                <div class="form-panel">
+                    <DialogDescription class="sr-only"
+                        >{{ selected?.item }} · Batch {{ selected?.batch }} ·
+                        {{ trimQuantity(selected?.quantity ?? '') }}
+                        {{ selected?.unit }}</DialogDescription
                     >
-                    <OperationalSelect
-                        v-model="entry.reason_code"
-                        :options="reasonOptions"
-                        label="Why"
-                        labelledby="hand-reason-label"
-                        placeholder="Pick a reason"
-                        :invalid="!!entry.errors.reason_code"
-                        data-testid="hand-cost-reasons"
-                        trigger-class="h-11 rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-11 lg:h-[34px] lg:data-[size=default]:h-[34px] dark:border-white/25"
-                        :disabled="entry.processing"
-                    />
+                    <p
+                        v-if="entry.hasErrors"
+                        role="alert"
+                        tabindex="-1"
+                        class="rounded-[10px] bg-[#fdecec] p-2.5 text-xs text-[#c7141f] dark:bg-red-500/15 dark:text-red-200"
+                    >
+                        {{ Object.values(entry.errors).join(' ') }}
+                    </p>
+                    <label class="flex flex-col gap-1 text-xs">
+                        <span class="block font-medium">Total paid (RM)</span>
+                        <input
+                            id="hand-total"
+                            v-model="amount"
+                            inputmode="decimal"
+                            autocomplete="off"
+                            class="h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] tabular-nums lg:h-[34px] dark:border-white/25"
+                            :disabled="entry.processing"
+                            :aria-invalid="!!entry.errors.cost_total_sen"
+                            aria-describedby="hand-unit"
+                            required
+                        />
+                    </label>
+                    <div class="flex flex-col gap-1 text-xs">
+                        <span id="hand-reason-label" class="block font-medium"
+                            >Why</span
+                        >
+                        <OperationalSelect
+                            v-model="entry.reason_code"
+                            :options="reasonOptions"
+                            label="Why"
+                            labelledby="hand-reason-label"
+                            placeholder="Pick a reason"
+                            :invalid="!!entry.errors.reason_code"
+                            data-testid="hand-cost-reasons"
+                            trigger-class="h-11 rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-11 lg:h-[34px] lg:data-[size=default]:h-[34px] dark:border-white/25"
+                            :disabled="entry.processing"
+                        />
+                    </div>
+                    <label class="flex flex-col gap-1 text-xs">
+                        <span class="block font-medium"
+                            >Invoice no. (optional)</span
+                        >
+                        <input
+                            id="hand-reference"
+                            v-model="entry.reference"
+                            maxlength="200"
+                            class="h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25"
+                            :disabled="entry.processing"
+                            :aria-invalid="!!entry.errors.reference"
+                        />
+                    </label>
+                    <label
+                        v-if="entry.reason_code === 'other'"
+                        class="flex flex-col gap-1 text-xs"
+                    >
+                        <span class="block font-medium">Note (required)</span>
+                        <input
+                            id="hand-note"
+                            v-model="entry.note"
+                            maxlength="200"
+                            required
+                            class="h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25"
+                            :disabled="entry.processing"
+                            :aria-invalid="!!entry.errors.note"
+                        />
+                    </label>
+                    <p
+                        id="hand-unit"
+                        class="text-xs text-muted-foreground tabular-nums"
+                        aria-live="polite"
+                        data-testid="hand-cost-preview"
+                    >
+                        <template v-if="perUnit !== null"
+                            >= RM {{ perUnit }} per {{ selected.unit
+                            }}<template v-if="parsedSen === 0"> (free)</template
+                            >. </template
+                        >From the supplier invoice. Another person checks it.
+                    </p>
                 </div>
-                <label class="flex flex-col gap-1 text-xs">
-                    <span class="block font-medium"
-                        >Invoice no. (optional)</span
-                    >
-                    <input
-                        id="hand-reference"
-                        v-model="entry.reference"
-                        maxlength="200"
-                        class="h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25"
-                        :disabled="entry.processing"
-                        :aria-invalid="!!entry.errors.reference"
-                    />
-                </label>
-                <label
-                    v-if="entry.reason_code === 'other'"
-                    class="flex flex-col gap-1 text-xs"
-                >
-                    <span class="block font-medium">Note (required)</span>
-                    <input
-                        id="hand-note"
-                        v-model="entry.note"
-                        maxlength="200"
-                        required
-                        class="h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25"
-                        :disabled="entry.processing"
-                        :aria-invalid="!!entry.errors.note"
-                    />
-                </label>
-                <p
-                    id="hand-unit"
-                    class="text-xs text-muted-foreground tabular-nums"
-                    aria-live="polite"
-                    data-testid="hand-cost-preview"
-                >
-                    <template v-if="perUnit !== null"
-                        >= RM {{ perUnit }} per {{ selected.unit
-                        }}<template v-if="parsedSen === 0"> (free)</template
-                        >. </template
-                    >From the supplier invoice. Another person checks it.
-                </p>
-                <div class="flex gap-2" data-testid="hand-cost-foot">
-                    <button
+                <div class="confirm-actions">
+                    <Button
+                        variant="outline"
                         type="button"
-                        class="min-h-11 flex-1 rounded-full bg-muted text-[13px] font-semibold"
                         :disabled="entry.processing"
                         @click="selected = null"
                     >
                         Back
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                         type="submit"
-                        class="min-h-11 flex-[1.5] rounded-full bg-[#006ae0] text-[13px] font-semibold text-white disabled:opacity-50"
                         :disabled="
                             entry.processing ||
                             parsedSen === null ||
@@ -1046,10 +1042,10 @@ watch(
                         "
                     >
                         {{ entry.processing ? 'Saving…' : 'Save' }}
-                    </button>
+                    </Button>
                 </div>
-            </form>
-        </DialogContent>
+            </form></DialogContent
+        >
     </Dialog>
 
     <Dialog
@@ -1061,7 +1057,7 @@ watch(
         "
     >
         <DialogContent
-            class="max-h-[90dvh] gap-3 overflow-y-auto rounded-[18px] p-5 sm:max-w-[420px] [&>button]:size-11"
+            class="confirm-card form-card sm:max-w-[480px]"
             data-testid="hand-cost-check"
             @escape-key-down="
                 (event) => {
@@ -1074,128 +1070,137 @@ watch(
                 }
             "
         >
-            <DialogHeader class="pr-8"
-                ><DialogTitle class="text-base font-bold"
-                    >Check cost for {{ checking?.row.skuCode }}</DialogTitle
-                ><DialogDescription class="text-xs"
-                    >{{ checking?.row.item }} · Batch
-                    {{ checking?.row.batch }} ·
-                    {{ trimQuantity(checking?.row.quantity ?? '') }}
-                    {{ checking?.row.unit }}</DialogDescription
-                ></DialogHeader
+            <DialogTitle
+                >Check cost for {{ checking?.row.skuCode }}</DialogTitle
             >
-            <form
-                v-if="checking"
-                class="flex flex-col gap-3"
-                @submit.prevent="decide"
-            >
-                <dl class="grid grid-cols-3 gap-2 text-xs">
-                    <div class="rounded-[10px] bg-muted/60 p-2.5">
-                        <dt class="text-[#6e6e73] dark:text-muted-foreground">
-                            Cost entered
-                        </dt>
-                        <dd class="font-semibold tabular-nums">
-                            RM {{ shortRm(checking.cost.perUnit) }} /
-                            {{ singular(checking.row.unit) }}
-                        </dd>
-                    </div>
-                    <div class="rounded-[10px] bg-muted/60 p-2.5">
-                        <dt class="text-[#6e6e73] dark:text-muted-foreground">
-                            Invoice
-                        </dt>
-                        <dd class="font-semibold break-words">
-                            {{ checking.cost.reference ?? '—' }}
-                        </dd>
-                    </div>
-                    <div class="rounded-[10px] bg-muted/60 p-2.5">
-                        <dt class="text-[#6e6e73] dark:text-muted-foreground">
-                            Last paid
-                        </dt>
-                        <dd class="font-semibold tabular-nums">
-                            {{
-                                checking.row.lastPaid
-                                    ? `RM ${checking.row.lastPaid}`
-                                    : '—'
-                            }}
-                        </dd>
-                    </div>
-                </dl>
-                <p class="text-xs text-[#6e6e73] dark:text-muted-foreground">
-                    Total RM {{ checking.cost.total }} · entered by
-                    {{ checking.cost.enteredBy }}
-                </p>
-                <div
-                    class="relative grid grid-cols-2 gap-1 rounded-full bg-muted p-[3px]"
-                    role="radiogroup"
-                    aria-label="Your check"
-                >
-                    <SlidingPill />
-                    <button
-                        v-for="[value, label] in [
-                            ['accepted', 'Matches invoice'],
-                            ['rejected', 'Send back'],
-                        ] as const"
-                        :key="value"
-                        type="button"
-                        role="radio"
-                        :aria-checked="checking.status === value"
-                        class="min-h-11 rounded-full text-[13px] font-semibold lg:min-h-[34px]"
-                        :class="
-                            checking.status === value
-                                ? 'text-foreground'
-                                : 'text-muted-foreground'
-                        "
-                        :disabled="decision.processing"
-                        @click="
-                            checking.status = value;
-                            decision.status = value;
-                        "
+            <ConfirmHero
+                label="Cost entered"
+                :value="`RM ${checking?.cost.total}`"
+                :detail="`${checking?.row.item} · batch ${checking?.row.batch}`"
+            />
+            <form v-if="checking" @submit.prevent="decide">
+                <div class="form-panel">
+                    <DialogDescription class="sr-only"
+                        >{{ checking?.row.item }} · Batch
+                        {{ checking?.row.batch }} ·
+                        {{ trimQuantity(checking?.row.quantity ?? '') }}
+                        {{ checking?.row.unit }}</DialogDescription
                     >
-                        {{ label }}
-                    </button>
+                    <dl class="grid grid-cols-3 gap-2 text-xs">
+                        <div class="rounded-[10px] bg-muted/60 p-2.5">
+                            <dt
+                                class="text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Cost entered
+                            </dt>
+                            <dd class="font-semibold tabular-nums">
+                                RM {{ shortRm(checking.cost.perUnit) }} /
+                                {{ singular(checking.row.unit) }}
+                            </dd>
+                        </div>
+                        <div class="rounded-[10px] bg-muted/60 p-2.5">
+                            <dt
+                                class="text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Invoice
+                            </dt>
+                            <dd class="font-semibold break-words">
+                                {{ checking.cost.reference ?? '—' }}
+                            </dd>
+                        </div>
+                        <div class="rounded-[10px] bg-muted/60 p-2.5">
+                            <dt
+                                class="text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Last paid
+                            </dt>
+                            <dd class="font-semibold tabular-nums">
+                                {{
+                                    checking.row.lastPaid
+                                        ? `RM ${checking.row.lastPaid}`
+                                        : '—'
+                                }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <p
+                        class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                    >
+                        Total RM {{ checking.cost.total }} · entered by
+                        {{ checking.cost.enteredBy }}
+                    </p>
+                    <div
+                        class="relative grid grid-cols-2 gap-1 rounded-full bg-muted p-[3px]"
+                        role="radiogroup"
+                        aria-label="Your check"
+                    >
+                        <SlidingPill />
+                        <button
+                            v-for="[value, label] in [
+                                ['accepted', 'Matches invoice'],
+                                ['rejected', 'Send back'],
+                            ] as const"
+                            :key="value"
+                            type="button"
+                            role="radio"
+                            :aria-checked="checking.status === value"
+                            class="min-h-11 rounded-full text-[13px] font-semibold lg:min-h-[34px]"
+                            :class="
+                                checking.status === value
+                                    ? 'text-foreground'
+                                    : 'text-muted-foreground'
+                            "
+                            :disabled="decision.processing"
+                            @click="
+                                checking.status = value;
+                                decision.status = value;
+                            "
+                        >
+                            {{ label }}
+                        </button>
+                    </div>
+                    <p
+                        v-if="checking.status === 'accepted'"
+                        class="flex gap-1.5 text-xs text-[#8a5a00] dark:text-amber-200"
+                    >
+                        <TriangleAlert
+                            class="mt-px size-3.5 shrink-0"
+                            aria-hidden="true"
+                        />This changes earlier months: the average is worked out
+                        again from the start.
+                    </p>
+                    <label v-else class="flex flex-col gap-1 text-xs"
+                        ><span class="block font-medium">Why send it back?</span
+                        ><textarea
+                            v-model="decision.reason"
+                            required
+                            maxlength="200"
+                            rows="2"
+                            class="w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 py-2 text-[13px] dark:border-white/25"
+                            :disabled="decision.processing"
+                            :aria-invalid="!!decision.errors.reason"
+                        />
+                    </label>
+                    <p
+                        v-if="decision.hasErrors"
+                        role="alert"
+                        tabindex="-1"
+                        class="rounded-[10px] bg-[#fdecec] p-2.5 text-xs text-[#c7141f] dark:bg-red-500/15 dark:text-red-200"
+                    >
+                        {{ Object.values(decision.errors).join(' ') }}
+                    </p>
                 </div>
-                <p
-                    v-if="checking.status === 'accepted'"
-                    class="flex gap-1.5 text-xs text-[#8a5a00] dark:text-amber-200"
-                >
-                    <TriangleAlert
-                        class="mt-px size-3.5 shrink-0"
-                        aria-hidden="true"
-                    />This changes earlier months: the average is worked out
-                    again from the start.
-                </p>
-                <label v-else class="flex flex-col gap-1 text-xs"
-                    ><span class="block font-medium">Why send it back?</span
-                    ><textarea
-                        v-model="decision.reason"
-                        required
-                        maxlength="200"
-                        rows="2"
-                        class="w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 py-2 text-[13px] dark:border-white/25"
-                        :disabled="decision.processing"
-                        :aria-invalid="!!decision.errors.reason"
-                    />
-                </label>
-                <p
-                    v-if="decision.hasErrors"
-                    role="alert"
-                    tabindex="-1"
-                    class="rounded-[10px] bg-[#fdecec] p-2.5 text-xs text-[#c7141f] dark:bg-red-500/15 dark:text-red-200"
-                >
-                    {{ Object.values(decision.errors).join(' ') }}
-                </p>
-                <div class="flex gap-2">
-                    <button
+                <div class="confirm-actions">
+                    <Button
+                        variant="outline"
                         type="button"
-                        class="min-h-11 flex-1 rounded-full bg-muted text-[13px] font-semibold"
                         :disabled="decision.processing"
                         @click="checking = null"
                     >
                         Back
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                         type="submit"
-                        class="min-h-11 flex-[1.5] rounded-full bg-[#006ae0] text-[13px] font-semibold text-white disabled:opacity-50"
                         :disabled="
                             decision.processing ||
                             (checking.status === 'rejected' &&
@@ -1203,9 +1208,9 @@ watch(
                         "
                     >
                         {{ decision.processing ? 'Saving…' : 'Save' }}
-                    </button>
+                    </Button>
                 </div>
-            </form>
-        </DialogContent>
+            </form></DialogContent
+        >
     </Dialog>
 </template>

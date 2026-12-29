@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -266,42 +267,39 @@ const cell = 'px-2 py-3 align-top max-md:p-0';
         </div>
 
         <Dialog v-model:open="open">
-            <DialogContent class="rounded-[22px] p-6 sm:max-w-[520px]">
-                <form class="space-y-4" role="search" @submit.prevent="find">
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold"
-                            >Search medicines</DialogTitle
-                        >
-                        <DialogDescription class="text-[14px]"
+            <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+                <DialogTitle>Search medicines</DialogTitle>
+                <ConfirmHero
+                    label="Panel medicine lookup"
+                    value="Search medicines"
+                    detail="By our name, or a Panel's name or code"
+                />
+                <form role="search" @submit.prevent="find">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only"
                             >Panel medicine lookup</DialogDescription
                         >
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Our medicine, or a Panel's name or code</span>
+                            <Input
+                                v-model="term"
+                                type="search"
+                                maxlength="80"
+                                class="h-11 w-full rounded-[10px] !border-[1px] border-0 border-[#d2d2d7] bg-card px-3 text-[15px] font-normal dark:border-white/15"
+                            />
+                        </label>
                     </div>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Our medicine, or a Panel's name or code</span>
-                        <Input
-                            v-model="term"
-                            type="search"
-                            maxlength="80"
-                            class="h-11 w-full rounded-[10px] !border-[1px] border-0 border-[#d2d2d7] bg-card px-3 text-[15px] font-normal dark:border-white/15"
-                        />
-                    </label>
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             @click="open = false"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="h-11 rounded-full px-6 font-semibold"
-                            :disabled="busy"
-                            >Look up</Button
-                        >
+                        <Button type="submit" :disabled="busy">Look up</Button>
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
     </section>
 </template>

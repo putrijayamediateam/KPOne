@@ -41,6 +41,6 @@ test('the three choices are select boxes with an accessible name', () => {
 
 test('one Save, in a bar that stays in view, with Cancel beside it', () => {
     assert.equal(form.match(/type="submit"/g)?.length, 1);
-    assert.match(form, /sticky bottom-0/);
+    assert.match(form, /confirm-actions/);
     assert.match(form, /<Link href="\/checkout-settings">Cancel<\/Link>/);
 });

@@ -71,11 +71,17 @@ test('STK-47: requests to the store are links only, grouped by branch', () => {
     assert.match(requests, /v-for="group in store\.requests"/);
     // Page 50 (owner pick B, 9 Dec 2026, assertion change approved): the whole row opens the request.
     // Page 10 (23 Dec 2026, changed assertion for her OK): Open shows when the row has no action of its own.
-    assert.match(requests, /<Link\s+v-if="\s*!row\.canDispatch &&\s+!row\.canDecide\s*"\s+:href="row\.href"/);
+    assert.match(
+        requests,
+        /<Link\s+v-if="\s*!row\.canDispatch &&\s+!row\.canDecide\s*"\s+:href="row\.href"/,
+    );
     // Page 10 (owner, 22 Dec 2026, changed assertion for her OK): Approve and Reject on the row, through the
     // existing stock request routes, only where the server says the viewer may decide.
     assert.match(page, /v-if="row\.canDecide"/);
-    assert.match(page, /`\/inventory\/stock-requests\/\$\{row\.publicId\}\/\$\{action\}`/);
+    assert.match(
+        page,
+        /`\/inventory\/stock-requests\/\$\{row\.publicId\}\/\$\{action\}`/,
+    );
 });
 
 test('STK-60: the request-day sheet has weekday radios, the sentence and one Save', () => {
@@ -107,10 +113,7 @@ test('STK-60: the off-day warning is a warning wash at the top of the request fo
         panel,
         /The store's request day is \$\{props\.storeDay\.dayName\}\. You can still send this; the store may pack it with next \$\{props\.storeDay\.dayName\}'s requests\./,
     );
-    assert.match(
-        panel,
-        /<Button type="submit" :disabled="busy" class="sm:col-span-2"/,
-    );
+    assert.match(panel, /<Button type="submit" :disabled="busy">Send request</);
     assert.doesNotMatch(panel, /:disabled="[^"]*storeOffDayWarning/);
 });
 

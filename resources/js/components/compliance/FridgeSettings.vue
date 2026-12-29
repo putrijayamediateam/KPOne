@@ -5,26 +5,19 @@ import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { OperationalSelect } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import type { FridgeSetting } from './fridgeTypes';
-import {
-    panelBand,
-    panelContent,
-    panelFoot,
-    panelForm,
-    panelGroup,
-    panelLabel,
-} from './panel';
+import { panelGroup, panelContent, panelLabel } from './panel';
 import PanelPills from './PanelPills.vue';
 
 const props = defineProps<{
@@ -197,163 +190,161 @@ const archive = (f: FridgeSetting) =>
             </li>
         </ul>
 
-        <Sheet
+        <Dialog
             :open="sheet.open"
             @update:open="(v: boolean) => (sheet.open = v)"
         >
-            <SheetContent :class="panelContent" data-test="fridge-sheet">
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle>{{
-                        sheet.fridge ? 'Edit fridge' : 'Add a fridge'
-                    }}</SheetTitle>
-                    <SheetDescription>
-                        Hint: many vaccines are kept at 2 to 8 °C. Confirm the
+            <DialogContent
+                class="confirm-card form-card sm:max-w-[640px]"
+                :class="panelContent"
+                data-test="fridge-sheet"
+            >
+                <DialogTitle>{{
+                    sheet.fridge ? 'Edit fridge' : 'Add a fridge'
+                }}</DialogTitle>
+                <ConfirmHero
+                    label="Fridge"
+                    :value="preview.title"
+                    :detail="preview.line"
+                />
+                <div class="form-panel">
+                    <DialogDescription
+                        >Hint: many vaccines are kept at 2 to 8 °C. Confirm the
                         range with your pharmacist or vaccine supplier. A change
-                        of range applies to new readings only.
-                    </SheetDescription>
-                </SheetHeader>
-                <form
-                    id="fridge-form"
-                    :class="panelForm"
-                    @submit.prevent="send"
-                >
-                    <ErrorState
-                        v-if="errors.compliance"
-                        :message="errors.compliance"
-                    />
-                    <!-- The fridge as it will be saved; it follows the form. -->
-                    <div
-                        :class="panelBand"
-                        aria-live="polite"
-                        data-test="fridge-preview"
+                        of range applies to new readings
+                        only.</DialogDescription
                     >
-                        <p class="text-base font-semibold">
-                            {{ preview.title }}
-                        </p>
-                        <p class="text-[12.5px] text-white/85 tabular-nums">
-                            {{ preview.line }}
-                        </p>
-                    </div>
-                    <section :class="panelGroup">
-                        <h3 class="text-sm font-semibold">Fridge</h3>
-                        <div v-if="!sheet.fridge" class="grid gap-1.5">
-                            <p id="fridge-branch-label" :class="panelLabel">
-                                Branch *
-                            </p>
-                            <PanelPills
-                                v-if="branchOptions.length <= 4"
-                                v-model="sheet.branch"
-                                :options="branchOptions"
-                                labelledby="fridge-branch-label"
-                            />
-                            <OperationalSelect
-                                v-else
-                                id="fridge-branch"
-                                v-model="sheet.branch"
-                                labelledby="fridge-branch-label"
-                                trigger-class="max-lg:h-11"
-                                label="Branch"
-                                placeholder="Choose"
-                                :options="branchOptions"
-                                :invalid="!!errors.branch_id"
-                            />
-                            <InputError :message="errors.branch_id" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label for="fridge-name">Name *</Label>
-                            <Input
-                                id="fridge-name"
-                                v-model="sheet.name"
-                                maxlength="80"
-                                class="max-lg:h-11"
-                                :aria-invalid="!!errors.name"
-                            />
-                            <InputError :message="errors.name" />
-                        </div>
-                    </section>
-                    <section :class="panelGroup">
-                        <h3 class="text-sm font-semibold">Allowed range</h3>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div class="grid gap-1.5">
-                                <Label for="fridge-min"
-                                    >Lowest allowed (°C) *</Label
-                                >
-                                <Input
-                                    id="fridge-min"
-                                    v-model="sheet.min"
-                                    inputmode="decimal"
-                                    class="max-lg:h-11"
-                                    :aria-invalid="!!errors.min"
+                    <form
+                        id="fridge-form"
+                        class="grid gap-4"
+                        @submit.prevent="send"
+                    >
+                        <ErrorState
+                            v-if="errors.compliance"
+                            :message="errors.compliance"
+                        />
+
+                        <section :class="panelGroup">
+                            <h3 class="text-sm font-semibold">Fridge</h3>
+                            <div v-if="!sheet.fridge" class="grid gap-1.5">
+                                <p id="fridge-branch-label" :class="panelLabel">
+                                    Branch *
+                                </p>
+                                <PanelPills
+                                    v-if="branchOptions.length <= 4"
+                                    v-model="sheet.branch"
+                                    :options="branchOptions"
+                                    labelledby="fridge-branch-label"
                                 />
-                                <InputError :message="errors.min" />
+                                <OperationalSelect
+                                    v-else
+                                    id="fridge-branch"
+                                    v-model="sheet.branch"
+                                    labelledby="fridge-branch-label"
+                                    trigger-class="max-lg:h-11"
+                                    label="Branch"
+                                    placeholder="Choose"
+                                    :options="branchOptions"
+                                    :invalid="!!errors.branch_id"
+                                />
+                                <InputError :message="errors.branch_id" />
                             </div>
                             <div class="grid gap-1.5">
-                                <Label for="fridge-max"
-                                    >Highest allowed (°C) *</Label
-                                >
+                                <Label for="fridge-name">Name *</Label>
                                 <Input
-                                    id="fridge-max"
-                                    v-model="sheet.max"
-                                    inputmode="decimal"
+                                    id="fridge-name"
+                                    v-model="sheet.name"
+                                    maxlength="80"
                                     class="max-lg:h-11"
-                                    :aria-invalid="!!errors.max"
+                                    :aria-invalid="!!errors.name"
                                 />
-                                <InputError :message="errors.max" />
+                                <InputError :message="errors.name" />
                             </div>
-                        </div>
-                    </section>
-                    <section :class="panelGroup">
-                        <h3 class="text-sm font-semibold">Readings</h3>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <div class="grid gap-1.5">
-                                <Label for="fridge-per-day"
-                                    >Readings expected a day *</Label
-                                >
-                                <Input
-                                    id="fridge-per-day"
-                                    v-model="sheet.perDay"
-                                    inputmode="numeric"
-                                    class="max-lg:h-11"
-                                    :aria-invalid="!!errors.readings_per_day"
-                                />
-                                <InputError
-                                    :message="errors.readings_per_day"
-                                />
+                        </section>
+                        <section :class="panelGroup">
+                            <h3 class="text-sm font-semibold">Allowed range</h3>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="grid gap-1.5">
+                                    <Label for="fridge-min"
+                                        >Lowest allowed (°C) *</Label
+                                    >
+                                    <Input
+                                        id="fridge-min"
+                                        v-model="sheet.min"
+                                        inputmode="decimal"
+                                        class="max-lg:h-11"
+                                        :aria-invalid="!!errors.min"
+                                    />
+                                    <InputError :message="errors.min" />
+                                </div>
+                                <div class="grid gap-1.5">
+                                    <Label for="fridge-max"
+                                        >Highest allowed (°C) *</Label
+                                    >
+                                    <Input
+                                        id="fridge-max"
+                                        v-model="sheet.max"
+                                        inputmode="decimal"
+                                        class="max-lg:h-11"
+                                        :aria-invalid="!!errors.max"
+                                    />
+                                    <InputError :message="errors.max" />
+                                </div>
                             </div>
-                            <div class="grid gap-1.5">
-                                <Label for="fridge-expect-by"
-                                    >Expect the readings by (optional,
-                                    hh:mm)</Label
-                                >
-                                <Input
-                                    id="fridge-expect-by"
-                                    v-model="sheet.expectBy"
-                                    placeholder="10:00"
-                                    class="max-lg:h-11"
-                                    :aria-invalid="!!errors.expect_by"
-                                />
-                                <InputError :message="errors.expect_by" />
+                        </section>
+                        <section :class="panelGroup">
+                            <h3 class="text-sm font-semibold">Readings</h3>
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <div class="grid gap-1.5">
+                                    <Label for="fridge-per-day"
+                                        >Readings expected a day *</Label
+                                    >
+                                    <Input
+                                        id="fridge-per-day"
+                                        v-model="sheet.perDay"
+                                        inputmode="numeric"
+                                        class="max-lg:h-11"
+                                        :aria-invalid="
+                                            !!errors.readings_per_day
+                                        "
+                                    />
+                                    <InputError
+                                        :message="errors.readings_per_day"
+                                    />
+                                </div>
+                                <div class="grid gap-1.5">
+                                    <Label for="fridge-expect-by"
+                                        >Expect the readings by (optional,
+                                        hh:mm)</Label
+                                    >
+                                    <Input
+                                        id="fridge-expect-by"
+                                        v-model="sheet.expectBy"
+                                        placeholder="10:00"
+                                        class="max-lg:h-11"
+                                        :aria-invalid="!!errors.expect_by"
+                                    />
+                                    <InputError :message="errors.expect_by" />
+                                </div>
                             </div>
-                        </div>
-                    </section>
-                </form>
-                <div :class="panelFoot">
+                        </section>
+                    </form>
+                </div>
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="secondary"
-                        class="min-h-11 flex-1"
                         @click="sheet.open = false"
                         >Cancel</Button
                     >
                     <Button
                         type="submit"
                         form="fridge-form"
-                        class="min-h-11 flex-[2]"
                         :disabled="sheet.processing"
                         >Save fridge</Button
                     >
-                </div>
-            </SheetContent>
-        </Sheet>
+                </div></DialogContent
+            >
+        </Dialog>
     </section>
 </template>

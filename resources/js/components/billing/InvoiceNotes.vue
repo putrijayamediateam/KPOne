@@ -2,12 +2,11 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { requestJson } from '@/lib/json-client';
@@ -323,177 +322,189 @@ const reasons: Record<string, string> = {
     </div>
     <Dialog v-model:open="open">
         <DialogContent
-            class="max-h-[90dvh] w-[calc(100%-2rem)] max-w-[560px] overflow-y-auto"
+            class="confirm-card form-card sm:max-w-[480px]"
             data-testid="invoice-notes-dialog"
         >
-            <DialogHeader>
-                <DialogTitle>{{ title }}</DialogTitle>
+            <DialogTitle>{{ title }}</DialogTitle>
+            <ConfirmHero
+                label="Invoice"
+                :value="context?.invoiceNumber"
+                detail="Internal note · not printed"
+            />
+            <div class="form-panel">
                 <DialogDescription
                     >Invoice {{ context?.invoiceNumber }}. Internal billing
                     administration only. Do not enter diagnoses, medicines,
                     clinical notes or identity-document numbers. Notes are
                     excluded from prints, claims and reports.</DialogDescription
                 >
-            </DialogHeader>
-            <p
-                v-if="error"
-                role="alert"
-                class="rounded border border-destructive/40 p-3 text-sm text-destructive"
-            >
-                {{ error }}
-            </p>
-            <p v-if="loading && !loaded" role="status">Loading note history…</p>
-            <template v-if="mode === 'history' && loaded">
                 <p
-                    v-if="!entries.length"
-                    role="status"
-                    class="rounded border p-4 text-sm text-muted-foreground"
+                    v-if="error"
+                    role="alert"
+                    class="rounded border border-destructive/40 p-3 text-sm text-destructive"
                 >
-                    No invoice notes yet.
+                    {{ error }}
                 </p>
-                <ol class="grid gap-3" aria-label="Invoice note history">
-                    <li
-                        v-for="note in entries"
-                        :key="note.id"
-                        class="rounded-lg border p-3 text-sm"
+                <p v-if="loading && !loaded" role="status">
+                    Loading note history…
+                </p>
+                <template v-if="mode === 'history' && loaded">
+                    <p
+                        v-if="!entries.length"
+                        role="status"
+                        class="rounded border p-4 text-sm text-muted-foreground"
                     >
-                        <div
-                            class="flex flex-wrap justify-between gap-1 text-xs text-muted-foreground"
+                        No invoice notes yet.
+                    </p>
+                    <ol class="grid gap-3" aria-label="Invoice note history">
+                        <li
+                            v-for="note in entries"
+                            :key="note.id"
+                            class="rounded-lg border p-3 text-sm"
                         >
-                            <span>{{ note.actor }}</span
-                            ><time>{{ note.occurredAt }}</time>
-                        </div>
-                        <p class="mt-2 font-medium">
-                            {{
-                                note.kind === 'retracted'
-                                    ? 'Note retracted'
-                                    : note.kind === 'corrected'
-                                      ? 'Note corrected'
-                                      : 'Note added'
-                            }}<span
-                                v-if="note.resolved"
-                                class="ml-2 text-xs font-normal text-muted-foreground"
-                                >{{
-                                    note.resolution === 'corrected'
-                                        ? 'Replaced'
-                                        : 'Retracted'
-                                }}</span
+                            <div
+                                class="flex flex-wrap justify-between gap-1 text-xs text-muted-foreground"
                             >
-                        </p>
-                        <details v-if="note.resolved && note.body" class="mt-2">
-                            <summary class="cursor-pointer text-xs">
-                                View retained original
-                            </summary>
-                            <p class="mt-2 break-words whitespace-pre-wrap">
+                                <span>{{ note.actor }}</span
+                                ><time>{{ note.occurredAt }}</time>
+                            </div>
+                            <p class="mt-2 font-medium">
+                                {{
+                                    note.kind === 'retracted'
+                                        ? 'Note retracted'
+                                        : note.kind === 'corrected'
+                                          ? 'Note corrected'
+                                          : 'Note added'
+                                }}<span
+                                    v-if="note.resolved"
+                                    class="ml-2 text-xs font-normal text-muted-foreground"
+                                    >{{
+                                        note.resolution === 'corrected'
+                                            ? 'Replaced'
+                                            : 'Retracted'
+                                    }}</span
+                                >
+                            </p>
+                            <details
+                                v-if="note.resolved && note.body"
+                                class="mt-2"
+                            >
+                                <summary class="cursor-pointer text-xs">
+                                    View retained original
+                                </summary>
+                                <p class="mt-2 break-words whitespace-pre-wrap">
+                                    {{ note.body }}
+                                </p>
+                            </details>
+                            <p
+                                v-else-if="note.body"
+                                class="mt-2 break-words whitespace-pre-wrap"
+                            >
                                 {{ note.body }}
                             </p>
-                        </details>
-                        <p
-                            v-else-if="note.body"
-                            class="mt-2 break-words whitespace-pre-wrap"
-                        >
-                            {{ note.body }}
-                        </p>
-                        <p
-                            v-if="note.reasonCode"
-                            class="mt-2 text-xs text-muted-foreground"
-                        >
-                            {{ reasons[note.reasonCode] }}
-                        </p>
-                        <div class="mt-2 flex flex-wrap gap-2">
-                            <Button
-                                v-if="note.canCorrect"
-                                type="button"
-                                variant="outline"
-                                class="h-7 text-xs"
-                                @click="prepare('corrected', note)"
-                                >Correct</Button
-                            ><Button
-                                v-if="note.canRetract"
-                                type="button"
-                                variant="outline"
-                                class="h-7 text-xs"
-                                @click="prepare('retracted', note)"
-                                >Retract</Button
+                            <p
+                                v-if="note.reasonCode"
+                                class="mt-2 text-xs text-muted-foreground"
                             >
-                        </div>
-                    </li>
-                </ol>
-                <Button
-                    v-if="nextCursor"
-                    type="button"
-                    variant="outline"
-                    :disabled="loading"
-                    @click="load(true)"
-                    >Load more</Button
-                >
-            </template>
-            <form
-                v-else-if="loaded"
-                id="invoice-note-form"
-                @submit.prevent="save"
-            >
-                <template v-if="mode !== 'retracted'"
-                    ><label
-                        for="invoice-note-body"
-                        class="mb-2 block text-sm font-medium"
-                        >Billing note</label
-                    ><textarea
-                        id="invoice-note-body"
-                        v-model="body"
-                        rows="5"
-                        maxlength="500"
-                        :disabled="busy"
-                        class="w-full rounded border bg-background p-3 text-sm"
-                        aria-describedby="invoice-note-limit"
-                    />
-                    <p
-                        id="invoice-note-limit"
-                        class="mt-1 text-xs text-muted-foreground"
+                                {{ reasons[note.reasonCode] }}
+                            </p>
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                <Button
+                                    v-if="note.canCorrect"
+                                    type="button"
+                                    variant="outline"
+                                    class="h-7 text-xs"
+                                    @click="prepare('corrected', note)"
+                                    >Correct</Button
+                                ><Button
+                                    v-if="note.canRetract"
+                                    type="button"
+                                    variant="outline"
+                                    class="h-7 text-xs"
+                                    @click="prepare('retracted', note)"
+                                    >Retract</Button
+                                >
+                            </div>
+                        </li>
+                    </ol>
+                    <Button
+                        v-if="nextCursor"
+                        type="button"
+                        variant="outline"
+                        :disabled="loading"
+                        @click="load(true)"
+                        >Load more</Button
                     >
-                        {{ body.length }}/500 characters. Original content is
-                        retained after correction or retraction.
-                    </p></template
+                </template>
+                <form
+                    v-else-if="loaded"
+                    id="invoice-note-form"
+                    @submit.prevent="save"
                 >
-                <template v-if="mode !== 'added'"
-                    ><label
-                        for="invoice-note-reason"
-                        class="mt-3 mb-2 block text-sm"
-                        >Reason</label
-                    ><select
-                        id="invoice-note-reason"
-                        v-model="reason"
-                        class="w-full rounded border bg-background p-2 text-sm"
-                        :disabled="busy"
-                    >
-                        <option
-                            v-for="(label, value) in reasons"
-                            :key="value"
-                            :value="value"
+                    <template v-if="mode !== 'retracted'"
+                        ><label
+                            for="invoice-note-body"
+                            class="mb-2 block text-sm font-medium"
+                            >Billing note</label
+                        ><textarea
+                            id="invoice-note-body"
+                            v-model="body"
+                            rows="5"
+                            maxlength="500"
+                            :disabled="busy"
+                            class="w-full rounded border bg-background p-3 text-sm"
+                            aria-describedby="invoice-note-limit"
+                        />
+                        <p
+                            id="invoice-note-limit"
+                            class="mt-1 text-xs text-muted-foreground"
                         >
-                            {{ label }}
-                        </option>
-                    </select>
-                    <p class="mt-2 text-xs text-muted-foreground">
-                        This records a correction or retraction; the original is
-                        never deleted.
-                    </p></template
-                >
-            </form>
-            <DialogFooter class="flex-wrap gap-2">
-                <Button
-                    type="button"
-                    variant="outline"
-                    :disabled="busy || loading"
-                    @click="load()"
-                    >Refresh</Button
-                >
+                            {{ body.length }}/500 characters. Original content
+                            is retained after correction or retraction.
+                        </p></template
+                    >
+                    <template v-if="mode !== 'added'"
+                        ><label
+                            for="invoice-note-reason"
+                            class="mt-3 mb-2 block text-sm"
+                            >Reason</label
+                        ><select
+                            id="invoice-note-reason"
+                            v-model="reason"
+                            class="w-full rounded border bg-background p-2 text-sm"
+                            :disabled="busy"
+                        >
+                            <option
+                                v-for="(label, value) in reasons"
+                                :key="value"
+                                :value="value"
+                            >
+                                {{ label }}
+                            </option>
+                        </select>
+                        <p class="mt-2 text-xs text-muted-foreground">
+                            This records a correction or retraction; the
+                            original is never deleted.
+                        </p></template
+                    >
+                </form>
+                <div class="form-more">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :disabled="busy || loading"
+                        @click="load()"
+                        >Refresh</Button
+                    >
+                </div>
+            </div>
+            <div class="confirm-actions">
                 <Button
                     type="button"
                     variant="outline"
                     :disabled="busy"
                     @click="open = false"
-                    >Close</Button
+                    >{{ mode === 'history' ? 'Close' : 'Cancel' }}</Button
                 >
                 <Button
                     v-if="mode !== 'history' && loaded"
@@ -513,7 +524,7 @@ const reasons: Record<string, string> = {
                               : 'Save note'
                     }}</Button
                 >
-            </DialogFooter>
-        </DialogContent>
+            </div></DialogContent
+        >
     </Dialog>
 </template>

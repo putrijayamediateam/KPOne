@@ -12,6 +12,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import BoardDialogFrame from '@/components/board/BoardDialogFrame.vue';
 import InputError from '@/components/InputError.vue';
 import RegistrationContactFields from '@/components/patient/RegistrationContactFields.vue';
+import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import OperationalSelect from '@/components/ui/select/OperationalSelect.vue';
 import type { GuardianInput } from '@/lib/guardian-contact';
@@ -1488,85 +1490,84 @@ const missing = computed(() => {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="review-note-title"
-                class="flex w-full max-w-[600px] flex-col gap-3 rounded-[22px] bg-card p-5 shadow-xl"
+                class="confirm-card form-card relative w-full max-w-[480px] shadow-xl"
                 data-testid="review-note-form"
                 @submit.prevent="sendNote"
             >
-                <div class="flex items-start justify-between gap-3">
-                    <div>
+                <h2 id="review-note-title" data-slot="dialog-title">
+                    {{
+                        noteForm === 'fix'
+                            ? 'Ask the patient to fix the form'
+                            : 'Reject this check-in'
+                    }}
+                </h2>
+                <button
+                    type="button"
+                    aria-label="Close"
+                    data-slot="dialog-close"
+                    class="absolute grid place-items-center"
+                    @click="noteForm = null"
+                >
+                    <X class="size-4" aria-hidden="true" />
+                </button>
+                <ConfirmHero
+                    label="Check-in"
+                    :value="intake.fields.full_name"
+                    :detail="
+                        noteForm === 'fix'
+                            ? 'The patient sees your message'
+                            : null
+                    "
+                    :destructive="noteForm !== 'fix'"
+                />
+                <div class="form-panel">
+                    <label class="grid gap-1"
+                        ><span class="text-[13px] font-semibold">{{
+                            noteForm === 'fix'
+                                ? 'What to fix (the patient sees this) *'
+                                : 'Reject reason *'
+                        }}</span
+                        ><textarea
+                            v-model="noteText"
+                            rows="3"
+                            maxlength="500"
+                            required
+                            autofocus
+                            class="border px-3 py-2"
+                        ></textarea>
+                    </label>
+                    <div class="form-more">
                         <button
                             type="button"
-                            class="mb-1 inline-flex items-center gap-1 text-[13px] text-muted-foreground"
+                            class="inline-flex items-center gap-1"
                             @click="noteForm = null"
                         >
                             <ArrowLeft
-                                class="size-3.5 text-[#006ae0] dark:text-primary"
+                                class="size-3.5"
                                 aria-hidden="true"
-                            /><b class="text-[#006ae0] dark:text-primary"
-                                >Back</b
-                            >
-                            to Check-in review
+                            />Back to Check-in review
                         </button>
-                        <h2
-                            id="review-note-title"
-                            class="m-0 text-[19px] font-bold"
-                        >
-                            {{
-                                noteForm === 'fix'
-                                    ? 'Ask the patient to fix the form'
-                                    : 'Reject this check-in'
-                            }}
-                        </h2>
-                        <p class="m-0 text-[13px] text-muted-foreground">
-                            {{ intake.fields.full_name }}
-                        </p>
                     </div>
-                    <button
-                        type="button"
-                        aria-label="Close"
-                        class="flex size-[34px] items-center justify-center rounded-full bg-black/[0.06] dark:bg-white/10"
-                        @click="noteForm = null"
-                    >
-                        <X class="size-4" aria-hidden="true" />
-                    </button>
                 </div>
-                <label class="grid gap-1"
-                    ><span class="text-[12px] font-semibold">{{
-                        noteForm === 'fix'
-                            ? 'What to fix (the patient sees this) *'
-                            : 'Reject reason *'
-                    }}</span
-                    ><textarea
-                        v-model="noteText"
-                        rows="3"
-                        maxlength="500"
-                        required
-                        autofocus
-                        class="rounded-[10px] border-[1px] border-solid border-[#c7c7cc] bg-card px-3 py-2 dark:border-white/20"
-                    ></textarea>
-                </label>
-                <div class="flex justify-end gap-2">
-                    <button
+                <div class="confirm-actions">
+                    <Button
                         type="button"
-                        class="rounded-full border border-solid border-black/15 bg-white px-4 py-2.5 text-[13px] font-semibold dark:border-white/20 dark:bg-card"
+                        variant="outline"
                         @click="noteForm = null"
+                        >Cancel</Button
                     >
-                        Cancel
-                    </button>
-                    <button
+                    <Button
                         type="submit"
-                        class="rounded-full px-[18px] py-2.5 font-bold text-white disabled:opacity-50"
-                        :class="
-                            noteForm === 'fix' ? 'bg-[#006ae0]' : 'bg-[#c7141f]'
+                        :variant="
+                            noteForm === 'fix' ? 'default' : 'destructive'
                         "
                         :disabled="actionProcessing || !noteText.trim()"
-                    >
-                        {{
+                        >{{
                             noteForm === 'fix'
                                 ? 'Send to the patient'
                                 : 'Reject'
-                        }}
-                    </button>
+                        }}</Button
+                    >
                 </div>
             </form>
         </div>

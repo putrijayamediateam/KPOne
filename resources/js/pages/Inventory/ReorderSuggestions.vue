@@ -6,6 +6,13 @@ import AgentRestockCard from '@/components/inventory/AgentRestockCard.vue';
 import InventoryEmpty from '@/components/inventory/InventoryEmpty.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
@@ -973,54 +980,57 @@ const allEnough = computed(
             </div>
         </section>
     </main>
-    <div
-        v-if="budgetEditing && budget"
-        class="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Change weekly budget"
-        data-testid="reorder-budget-popup"
-        @keydown.esc="budgetEditing = false"
-        @click.self="budgetEditing = false"
+    <Dialog
+        :open="budgetEditing && budget !== null"
+        @update:open="(open) => (budgetEditing = open)"
     >
-        <form
-            class="mx-auto mt-16 flex max-w-md flex-col gap-4 rounded-[18px] bg-card p-5 shadow-card"
-            @submit.prevent="saveBudget"
-        >
-            <div>
-                <h2 class="text-base font-bold">Weekly purchase budget</h2>
-                <p class="text-xs text-muted-foreground">
-                    Approved orders count from Monday ({{ budget.weekFrom }}).
-                    The budget warns before an approval; it never blocks.
-                </p>
-            </div>
-            <label class="grid gap-1 text-sm" for="weekly-budget-rm">
-                <span>Weekly budget (RM)</span>
-                <Input
-                    id="weekly-budget-rm"
-                    v-model="budgetForm.weeklyBudgetRm"
-                    inputmode="decimal"
-                    required
-                />
-            </label>
-            <label class="grid gap-1 text-sm" for="branch-target-days">
-                <span>Branch target (days of use)</span>
-                <Input
-                    id="branch-target-days"
-                    v-model="budgetForm.branchTargetDays"
-                    inputmode="numeric"
-                    required
-                />
-            </label>
-            <div class="flex justify-end gap-2">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    @click="budgetEditing = false"
-                    >Cancel</Button
-                >
-                <Button type="submit" :disabled="budgetSaving">Save</Button>
-            </div>
-        </form>
-    </div>
+        <DialogContent
+            v-if="budget"
+            class="confirm-card form-card sm:max-w-[480px]"
+            data-testid="reorder-budget-popup"
+            ><DialogTitle>Weekly purchase budget</DialogTitle>
+            <ConfirmHero
+                label="Budget this week"
+                :value="rm(budget.weeklySen)"
+                detail="Counts approved orders from Monday · never blocks"
+            />
+            <form @submit.prevent="saveBudget">
+                <div class="form-panel">
+                    <DialogDescription
+                        >Approved orders count from Monday ({{
+                            budget.weekFrom
+                        }}). The budget warns before an approval; it never
+                        blocks.</DialogDescription
+                    >
+                    <label class="grid gap-1.5" for="weekly-budget-rm">
+                        <span>Weekly budget (RM)</span>
+                        <Input
+                            id="weekly-budget-rm"
+                            v-model="budgetForm.weeklyBudgetRm"
+                            inputmode="decimal"
+                            required
+                        />
+                    </label>
+                    <label class="grid gap-1.5" for="branch-target-days">
+                        <span>Branch target (days of use)</span>
+                        <Input
+                            id="branch-target-days"
+                            v-model="budgetForm.branchTargetDays"
+                            inputmode="numeric"
+                            required
+                        />
+                    </label>
+                </div>
+                <div class="confirm-actions">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="budgetEditing = false"
+                        >Cancel</Button
+                    >
+                    <Button type="submit" :disabled="budgetSaving">Save</Button>
+                </div>
+            </form></DialogContent
+        ></Dialog
+    >
 </template>
