@@ -7,6 +7,7 @@ use App\Domain\Access\ClinicManagementNavigation;
 use App\Domain\Approvals\ApprovalInbox;
 use App\Domain\Identity\Services\ClinicianCredentialService;
 use App\Domain\MyDay\MyRoutineService;
+use App\Domain\Organisation\Compliance\CompliancePermissions;
 use App\Domain\Organisation\Inventory\Services\CentralStoreService;
 use App\Domain\Queue\Display\DoctorRoomService;
 use App\Models\User;
@@ -185,8 +186,12 @@ final class MyDayPage
         if ($actor->can('hr.attendance.clock.own')) {
             $links[] = ['title' => 'My attendance', 'href' => route('hr.attendance.index', absolute: false), 'space' => null];
         }
+        // Owner, 29 Dec 2026: the fridge is read every day, but its page sits under Settings, where the floor does not look.
+        if ($actor->can(CompliancePermissions::FRIDGE_RECORD)) {
+            $links[] = ['title' => 'Vaccine fridge log', 'href' => route('clinic-compliance.index', ['tab' => 'fridge'], absolute: false), 'space' => null];
+        }
 
-        return array_slice($links, 0, 3);
+        return $links;
     }
 
     /**
