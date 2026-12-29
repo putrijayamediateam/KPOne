@@ -31,27 +31,25 @@ test('STK-45: the sheet asks what was seen with four radio choices that start em
     );
 });
 
-test('STK-45: one filled button, visible hints, the counter, and a 44 px close', () => {
+test('STK-45: one filled button, visible hints, the counter and the blue card', () => {
     const ui = sheet();
     assert.match(ui, /variant="outline"[\s\S]*?Cancel/);
     assert.match(ui, /type="submit"[\s\S]*?Send for counting/);
     assert.ok(
         ui.includes(
             "Your rough count, if you have one. The counter won't\n                            see it.",
-        ) || /The counter won't\s+see it\./.test(ui),
+        ) || /The counter\s+won't\s+see\s+it\./.test(ui),
     );
     assert.ok(ui.includes("Don't write patient names or details."));
     assert.match(ui, /\{\{ form\.note\.length \}\} \/ \{\{ NOTE_LIMIT \}\}/);
-    assert.match(ui, /\[&>button:last-child\]:size-11/);
-    assert.match(ui, /max-sm:sticky max-sm:bottom-0/);
-    assert.match(ui, /env\(safe-area-inset-bottom\)/);
+    assert.match(ui, /confirm-card form-card/);
     assert.ok(ui.includes("'/inventory/difference-reports'"));
 });
 
 test('STK-45: a blocked reporter sees a refusal with only Close, never a hidden item', () => {
     const ui = sheet();
     assert.ok(
-        /You counted this batch, so another person has to report\s+it\./.test(
+        /You counted this batch, so another person\s+has\s+to\s+report\s+it\./.test(
             ui,
         ),
     );

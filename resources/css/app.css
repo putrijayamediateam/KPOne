@@ -1440,3 +1440,45 @@ body:has(#main-content[data-board-dialog])
         min-height: 2.75rem;
     }
 }
+/* The foot of the big forms (Register visit, Create and Edit patient): what will be saved, Cancel, then the main button. */
+.form-foot {
+    display: flex;
+    flex: none;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.625rem;
+    border-top: 1px solid var(--border);
+    padding-top: 0.875rem;
+}
+.form-foot > p {
+    min-width: 0;
+    flex: 1 1 8rem;
+    font-size: 13px;
+    color: var(--muted-foreground);
+}
+.form-foot > :is(a, button) {
+    height: auto;
+    min-width: 9rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+}
+.form-foot > :is(a, button):not(:last-child) {
+    border: 1px solid var(--border);
+    background-color: var(--card);
+}
+.form-foot > :is(a, button):last-child {
+    min-width: 15rem;
+}
+@media (max-width: 639px) {
+    .form-foot > p {
+        flex-basis: 100%;
+    }
+    .form-foot > :is(a, button) {
+        min-width: 0;
+        flex: 1 1 0;
+    }
+    .form-foot > :is(a, button):last-child {
+        min-width: 0;
+        flex-grow: 1.7;
+    }
+}

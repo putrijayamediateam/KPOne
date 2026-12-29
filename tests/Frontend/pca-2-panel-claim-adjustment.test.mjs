@@ -143,7 +143,7 @@ test('PCA-2 (Daniel): a supplementary claim page shows only that claim, one card
     );
     assert.doesNotMatch(classicClaim, /<PanelAdjustmentPanel[^>]*\bv2\b/);
     // Add and Deduct show which one is chosen.
-    assert.match(panel, /direction === choice\.value/);
+    assert.match(panel, /<SlidingPill \/>[\s\S]{0,900}v-model="direction"/);
 });
 
 test('PCA-2: the versions block draws nothing when it has nothing to show', () => {

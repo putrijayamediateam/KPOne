@@ -14,6 +14,7 @@ import InputError from '@/components/InputError.vue';
 import FamilyPanel from '@/components/patient/FamilyPanel.vue';
 import MergedFromNote from '@/components/patient/MergedFromNote.vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
+import { Button } from '@/components/ui/button';
 import LeavePageDialog from '@/components/ui/LeavePageDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
@@ -1260,13 +1261,7 @@ const footerSummary = computed(() =>
                                         form.assigned_doctor_user_id ===
                                         option.value
                                     "
-                                    :class="
-                                        form.assigned_doctor_user_id ===
-                                        option.value
-                                            ? 'border-[#007aff] bg-[#007aff]/[0.06]'
-                                            : 'border-black/[0.08] bg-card dark:border-white/15'
-                                    "
-                                    class="rounded-[12px] border-2 border-solid px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007aff]"
+                                    class="kp-option block! min-h-0! px-3! py-2.5!"
                                     @click="
                                         form.assigned_doctor_user_id =
                                             option.value
@@ -1505,15 +1500,9 @@ const footerSummary = computed(() =>
                         <InputError :message="errorFor('expected_branch_id')" />
                     </form>
                 </div>
-                <!-- Redesign round 2 (owner, 9 Dec 2026, layout B): what will be saved, in the dark island with Register visit. -->
-                <div
-                    v-if="visitReady"
-                    class="flex items-center gap-2.5 rounded-[26px] bg-[#1c1c1e] py-1 pr-1 pl-4 text-[#f5f5f7] dark:bg-[#2c2c2e]"
-                >
-                    <p
-                        data-testid="register-visit-summary"
-                        class="min-w-0 flex-1 truncate text-[13px]"
-                    >
+                <!-- What will be saved, then Cancel and Register visit (owner, 29 Dec 2026: no black bar). -->
+                <div v-if="visitReady" class="form-foot">
+                    <p data-testid="register-visit-summary" class="truncate">
                         {{ footerSummary
                         }}<template v-if="form.priority === 'urgent'">
                             · Urgent</template
@@ -1526,10 +1515,12 @@ const footerSummary = computed(() =>
                             · Not ready to call</template
                         >
                     </p>
-                    <button
+                    <Button variant="outline" as-child
+                        ><Link :href="closeHref">Cancel</Link></Button
+                    >
+                    <Button
                         type="submit"
                         form="register-visit-form"
-                        class="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#007aff] px-5 py-2.5 font-bold text-white disabled:opacity-50"
                         :disabled="form.processing"
                     >
                         <LoaderCircle
@@ -1539,7 +1530,7 @@ const footerSummary = computed(() =>
                         {{
                             form.processing ? 'Registering…' : 'Register visit'
                         }}
-                    </button>
+                    </Button>
                 </div>
             </div>
         </main>

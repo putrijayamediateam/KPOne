@@ -65,7 +65,7 @@ test('ticked reorder rows go to a request, quote, purchase order or transfer req
     );
     assert.match(
         read('resources/js/pages/Inventory/Rfqs.vue'),
-        /:options="line\.option \? \[line\.option\] : \[\]"/,
+        /:options="\s*line\.option \? \[line\.option\] : \[\]\s*"/,
     );
 });
 

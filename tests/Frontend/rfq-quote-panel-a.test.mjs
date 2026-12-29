@@ -23,7 +23,7 @@ const list = readFileSync(
 test('the quote pop-up is one table row per item with a live total line', () => {
     assert.match(sheet, /data-testid="rfq-quote-sheet"/);
     assert.match(sheet, /data-testid="rfq-quote-line"/);
-    assert.match(sheet, />Units \/ pack</);
+    assert.match(sheet, />\s*Units \/ pack\s*</);
     assert.match(sheet, /Can't supply/);
     assert.match(sheet, /data-testid="rfq-quote-preview"/);
     assert.match(sheet, /aria-live="polite"/);

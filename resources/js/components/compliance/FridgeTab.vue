@@ -608,6 +608,14 @@ const sendMistake = () => {
                     "
                     :destructive="!!outside"
                 />
+                <p
+                    v-if="outside"
+                    class="sr-only"
+                    role="status"
+                    data-test="outside-range"
+                >
+                    Warning: {{ outside }} Saving it will raise an alert.
+                </p>
                 <div class="form-panel">
                     <DialogDescription
                         >The time is saved automatically. Type the numbers from

@@ -3321,7 +3321,7 @@ const saveReorder = () =>
                                                 line, index
                                             ) in purchaseOrder.lines"
                                             :key="line.key"
-                                            class="grid min-w-0 gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto] sm:items-start"
+                                            class="grid min-w-0 gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto] sm:items-end"
                                         >
                                             <p
                                                 class="text-[13px] font-semibold sm:col-span-4"

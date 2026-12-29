@@ -449,15 +449,7 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
                             :aria-checked="
                                 form.assigned_doctor_user_id === option.value
                             "
-                            :class="[
-                                form.assigned_doctor_user_id === option.value
-                                    ? 'bg-primary/8 ring-1 ring-primary ring-inset'
-                                    : 'bg-card ring-1 ring-border/70 ring-inset hover:bg-muted/40',
-                                option.value === ''
-                                    ? 'min-h-11'
-                                    : 'min-h-[52px]',
-                            ]"
-                            class="flex w-full items-center gap-3 rounded-[10px] px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            class="kp-option min-h-0! px-3! py-2.5!"
                             @click="form.assigned_doctor_user_id = option.value"
                         >
                             <span class="min-w-0 flex-1">
@@ -595,45 +587,30 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
                 errorFor('queue')
             "
         />
-        <footer
-            class="flex shrink-0 flex-wrap items-center gap-3 border-t border-border/70 pt-4"
-            data-testid="edit-visit-summary"
-        >
-            <!-- Redesign round 2 (owner, 9 Dec 2026, layout B): the changes and Save visit in the dark island. -->
-            <Button
-                variant="ghost"
-                size="lg"
-                as-child
-                class="ml-auto rounded-full bg-muted hover:bg-muted/70"
+        <!-- What changed, then Cancel and the save button (owner, 29 Dec 2026: no black bar). -->
+        <footer class="form-foot" data-testid="edit-visit-summary">
+            <p>
+                <template v-if="changes.length">
+                    {{ changes.length }}
+                    {{ changes.length === 1 ? 'change' : 'changes' }} ·
+                    <button
+                        type="button"
+                        class="font-medium text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        @click="undoAll"
+                    >
+                        Undo all
+                    </button>
+                </template>
+                <span v-else>No changes yet</span>
+            </p>
+            <Button variant="outline" as-child
                 ><Link :href="visitUrl">Cancel</Link></Button
+            ><Button
+                type="submit"
+                form="edit-visit-form"
+                :disabled="form.processing"
+                >Save visit</Button
             >
-            <div
-                class="flex max-w-full items-center gap-3 rounded-[26px] bg-[#1c1c1e] py-1 pr-1 pl-4 text-[13px] text-[#f5f5f7] shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-1 ring-white/10 max-sm:w-full max-sm:justify-between dark:bg-[#2c2c2e]"
-                data-testid="edit-visit-island"
-            >
-                <p class="whitespace-nowrap">
-                    <template v-if="changes.length">
-                        {{ changes.length }}
-                        {{ changes.length === 1 ? 'change' : 'changes' }} ·
-                        <button
-                            type="button"
-                            class="font-medium text-[#64b5ff] underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
-                            @click="undoAll"
-                        >
-                            Undo all
-                        </button>
-                    </template>
-                    <span v-else class="text-white/60">No changes yet</span>
-                </p>
-                <Button
-                    type="submit"
-                    form="edit-visit-form"
-                    size="lg"
-                    class="min-h-11 rounded-full lg:min-h-9"
-                    :disabled="form.processing"
-                    >Save visit</Button
-                >
-            </div>
         </footer>
     </main>
 </template>

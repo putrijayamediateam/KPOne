@@ -98,8 +98,8 @@ const emergencyStarted = computed(
         !!form.emergency_contact_relationship ||
         !!form.emergency_contact_phone.trim(),
 );
-// Redesign round 2 (owner, 9 Dec 2026, layout B): a one-line summary beside Create patient in the dark island.
-const islandSummary = computed(() => {
+// Redesign round 2 (owner, 9 Dec 2026, layout B): a one-line summary beside Create patient.
+const footSummary = computed(() => {
     const identifier = form.identifiers[0];
     const value = identifier?.value.trim() ?? '';
 
@@ -1041,36 +1041,19 @@ const moreDetailsOpen = computed(
                     </label>
                 </form>
             </div>
-            <div
-                class="flex shrink-0 flex-wrap items-center justify-end gap-2 pt-1"
-            >
-                <Button
-                    as-child
-                    variant="ghost"
-                    size="lg"
-                    class="min-h-11 rounded-full bg-muted px-[18px] hover:bg-muted/70"
+            <!-- The summary, then Cancel and the save button (owner, 29 Dec 2026: no black bar). -->
+            <div class="form-foot">
+                <p class="truncate" aria-live="polite">{{ footSummary }}</p>
+                <Button variant="outline" as-child
                     ><Link :href="closeHref">Cancel</Link></Button
+                ><Button
+                    type="submit"
+                    form="create-patient-form"
+                    :disabled="form.processing"
+                    >{{
+                        thenRegister ? 'Save patient' : 'Create patient'
+                    }}</Button
                 >
-                <!-- Round 2 B: the summary and the save button sit in the dark island, as on Register visit. -->
-                <div
-                    data-testid="create-patient-island"
-                    class="flex max-w-full min-w-0 items-center gap-3 rounded-[26px] bg-[#1c1c1e] py-1 pr-1 pl-4 text-[13px] text-[#f5f5f7] shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-1 ring-white/10 max-sm:w-full max-sm:justify-between dark:bg-[#2c2c2e]"
-                >
-                    <span
-                        class="min-w-0 truncate text-white/70"
-                        aria-live="polite"
-                        >{{ islandSummary }}</span
-                    >
-                    <Button
-                        type="submit"
-                        form="create-patient-form"
-                        class="min-h-11 shrink-0 rounded-full px-5 font-semibold lg:min-h-9"
-                        :disabled="form.processing"
-                        >{{
-                            thenRegister ? 'Save patient' : 'Create patient'
-                        }}</Button
-                    >
-                </div>
             </div>
         </main>
         <LeavePageDialog v-model:open="leaving" @leave="leaveGuard.leave" />

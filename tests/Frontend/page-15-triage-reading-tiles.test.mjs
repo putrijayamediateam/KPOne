@@ -49,7 +49,7 @@ test('the pop-up goes back to the visit and is titled Triage · queue number · 
         /Triage<template v-if="visit\.queueNumber"> · \{\{ visit\.queueNumber \}\}<\/template > · \{\{ visit\.patientName \}\}/,
     );
     // Rebuild page 4 (owner, 22 Dec 2026): "← Back to Visit A-002" as in the prototype; no allergies line in the pop-up.
-    assert.match(loose, />Back<\/span > to Visit/);
+    assert.match(loose, />Back to Visit/);
     assert.doesNotMatch(page, /data-testid="triage-patient-card"/);
 });
 

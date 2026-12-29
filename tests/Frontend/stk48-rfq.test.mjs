@@ -102,7 +102,7 @@ test('STK-48: Record quote has one row per line with a live price per stock unit
     assert.equal(
         [
             ...quoteDialog.matchAll(
-                /KPJaya does not\s+send\s+or receive anything\./g,
+                /KPJaya does\s+not\s+send\s+or\s+receive\s+anything\./g,
             ),
         ].length,
         1,
@@ -139,11 +139,11 @@ test('STK-48: the order form shows estimated cost only with cost view and links 
     // The New purchase order dialog: the cost field and its help show only with cost view.
     assert.match(
         panel,
-        /<div\s+v-if="\s*operations\.permissions\.viewCost\s*"\s+class="space-y-1"\s*>\s*<label\s+:for="`po-cost-\$\{index\}`"/,
+        /<div\s+v-if="\s*operations\.permissions\s*\.viewCost\s*"\s+class="space-y-1"\s*>\s*<label\s+:for="`po-cost-\$\{index\}`"/,
     );
     assert.match(
         panel,
-        /v-if="operations\.permissions\.viewCost"\s+id="po-estimate-help"/,
+        /v-if="\s*operations\.permissions\.viewCost\s*"\s+id="po-estimate-help"/,
     );
     assert.match(panel, /href="\/inventory\/rfqs"/);
     assert.match(panel, /From quote \{\{ row\.fromRfq \}\}/);

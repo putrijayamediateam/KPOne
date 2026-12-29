@@ -377,51 +377,34 @@ const submit = () => {
                 </div>
             </form>
         </div>
-        <footer
-            class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t pt-4"
-        >
-            <Button
-                variant="ghost"
-                size="lg"
-                as-child
-                class="rounded-full bg-muted hover:bg-muted/70"
+        <!-- What changed, then Cancel and the save button (owner, 29 Dec 2026: no black bar). -->
+        <footer class="form-foot">
+            <p aria-live="polite" data-testid="patient-edit-changes">
+                <template v-if="changes.length">
+                    <span class="font-medium"
+                        >{{ changes.length }}
+                        {{ changes.length === 1 ? 'change' : 'changes' }}
+                        not saved</span
+                    >
+                    ·
+                    <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-0"
+                        @click="undoAll"
+                    >
+                        Undo all
+                    </button>
+                </template>
+                <span v-else>No changes yet</span>
+            </p>
+            <Button variant="outline" as-child
                 ><Link :href="patientPageUrl">Cancel</Link></Button
+            ><Button
+                type="submit"
+                form="edit-patient-form"
+                :disabled="form.processing"
+                >Save changes</Button
             >
-            <!-- Round 2 B: the change count, Undo all and Save changes in the dark island, as on Edit visit. -->
-            <div
-                data-testid="patient-edit-island"
-                class="flex max-w-full items-center gap-3 rounded-[26px] bg-[#1c1c1e] py-1 pr-1 pl-4 text-[13px] text-[#f5f5f7] shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-1 ring-white/10 max-sm:w-full max-sm:justify-between dark:bg-[#2c2c2e]"
-            >
-                <p
-                    class="text-[13px]"
-                    aria-live="polite"
-                    data-testid="patient-edit-changes"
-                >
-                    <template v-if="changes.length">
-                        <span class="font-medium"
-                            >{{ changes.length }}
-                            {{ changes.length === 1 ? 'change' : 'changes' }}
-                            not saved</span
-                        >
-                        ·
-                        <button
-                            type="button"
-                            class="inline-flex min-h-11 items-center font-medium text-[#64b5ff] hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-0"
-                            @click="undoAll"
-                        >
-                            Undo all
-                        </button>
-                    </template>
-                    <span v-else class="text-white/60">No changes yet</span>
-                </p>
-                <Button
-                    type="submit"
-                    form="edit-patient-form"
-                    class="min-h-11 shrink-0 rounded-full px-5 lg:min-h-9"
-                    :disabled="form.processing"
-                    >Save changes</Button
-                >
-            </div>
         </footer>
     </main>
 </template>
