@@ -5,6 +5,7 @@ import InvoiceAdjustmentThreshold from '@/components/billing/InvoiceAdjustmentTh
 import MoneySetupTabs from '@/components/billing/MoneySetupTabs.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -306,116 +307,122 @@ const clearLimit = () => {
             @update:open="!$event && !saving && (editing = null)"
         >
             <DialogContent
+                class="confirm-card form-card sm:max-w-[480px]"
                 v-if="editing"
-                class="rounded-[22px] p-6 sm:max-w-[520px]"
             >
-                <form
-                    class="space-y-4"
-                    @submit.prevent="canSave && saveLimits()"
-                >
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold">{{
-                            editing.name
-                        }}</DialogTitle>
-                        <DialogDescription class="text-[14px]">{{
+                <DialogTitle>{{ editing.name }}</DialogTitle>
+                <ConfirmHero
+                    label="Approval limit"
+                    :value="editing.name"
+                    :detail="
+                        [editing.role, branch.name].filter(Boolean).join(' · ')
+                    "
+                />
+                <form @submit.prevent="canSave && saveLimits()">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only">{{
                             [editing.role, branch.name]
                                 .filter(Boolean)
                                 .join(' · ')
                         }}</DialogDescription>
-                    </div>
-                    <div
-                        v-if="editing.canPanelApprove"
-                        class="grid gap-1 text-[13px] font-medium"
-                    >
-                        <div class="flex items-center justify-between gap-3">
-                            <label for="limit-panel"
-                                >Panel approval limit (RM)</label
+                        <div
+                            v-if="editing.canPanelApprove"
+                            class="grid gap-1 text-[13px] font-medium"
+                        >
+                            <div
+                                class="flex items-center justify-between gap-3"
                             >
-                            <button
-                                v-if="currentLimit(editing, 'panel') !== null"
-                                type="button"
-                                class="font-semibold text-destructive hover:underline max-lg:min-h-11"
-                                @click="askClear(editing, 'panel')"
-                            >
-                                Clear limit
-                            </button>
+                                <label for="limit-panel"
+                                    >Panel approval limit (RM)</label
+                                >
+                                <button
+                                    v-if="
+                                        currentLimit(editing, 'panel') !== null
+                                    "
+                                    type="button"
+                                    class="font-semibold text-destructive hover:underline max-lg:min-h-11"
+                                    @click="askClear(editing, 'panel')"
+                                >
+                                    Clear limit
+                                </button>
+                            </div>
+                            <input
+                                id="limit-panel"
+                                v-model="amounts.panel"
+                                :class="box"
+                                inputmode="decimal"
+                                autocomplete="off"
+                                placeholder="0.00"
+                                :aria-label="`Panel approval limit (RM) for ${editing.name}`"
+                            />
+                            <InputError
+                                :message="fieldErrors.panel ?? hintFor('panel')"
+                            />
                         </div>
-                        <input
-                            id="limit-panel"
-                            v-model="amounts.panel"
-                            :class="box"
-                            inputmode="decimal"
-                            autocomplete="off"
-                            placeholder="0.00"
-                            :aria-label="`Panel approval limit (RM) for ${editing.name}`"
-                        />
-                        <InputError
-                            :message="fieldErrors.panel ?? hintFor('panel')"
-                        />
-                    </div>
-                    <p
-                        v-else
-                        class="rounded-[14px] bg-[#f5f6f8] px-3 py-2.5 text-[13px] text-muted-foreground dark:bg-white/5"
-                    >
-                        No Panel approval permission.
-                    </p>
-                    <div
-                        v-if="editing.canDefermentApprove"
-                        class="grid gap-1 text-[13px] font-medium"
-                    >
-                        <div class="flex items-center justify-between gap-3">
-                            <label for="limit-deferment"
-                                >Pay later approval limit (RM)</label
+                        <p
+                            v-else
+                            class="rounded-[14px] bg-[#f5f6f8] px-3 py-2.5 text-[13px] text-muted-foreground dark:bg-white/5"
+                        >
+                            No Panel approval permission.
+                        </p>
+                        <div
+                            v-if="editing.canDefermentApprove"
+                            class="grid gap-1 text-[13px] font-medium"
+                        >
+                            <div
+                                class="flex items-center justify-between gap-3"
                             >
-                            <button
-                                v-if="
-                                    currentLimit(editing, 'deferment') !== null
+                                <label for="limit-deferment"
+                                    >Pay later approval limit (RM)</label
+                                >
+                                <button
+                                    v-if="
+                                        currentLimit(editing, 'deferment') !==
+                                        null
+                                    "
+                                    type="button"
+                                    class="font-semibold text-destructive hover:underline max-lg:min-h-11"
+                                    @click="askClear(editing, 'deferment')"
+                                >
+                                    Clear limit
+                                </button>
+                            </div>
+                            <input
+                                id="limit-deferment"
+                                v-model="amounts.deferment"
+                                :class="box"
+                                inputmode="decimal"
+                                autocomplete="off"
+                                placeholder="0.00"
+                                :aria-label="`Pay later approval limit (RM) for ${editing.name}`"
+                            />
+                            <InputError
+                                :message="
+                                    fieldErrors.deferment ??
+                                    hintFor('deferment')
                                 "
-                                type="button"
-                                class="font-semibold text-destructive hover:underline max-lg:min-h-11"
-                                @click="askClear(editing, 'deferment')"
-                            >
-                                Clear limit
-                            </button>
+                            />
                         </div>
-                        <input
-                            id="limit-deferment"
-                            v-model="amounts.deferment"
-                            :class="box"
-                            inputmode="decimal"
-                            autocomplete="off"
-                            placeholder="0.00"
-                            :aria-label="`Pay later approval limit (RM) for ${editing.name}`"
-                        />
-                        <InputError
-                            :message="
-                                fieldErrors.deferment ?? hintFor('deferment')
-                            "
-                        />
+                        <p
+                            v-else
+                            class="rounded-[14px] bg-[#f5f6f8] px-3 py-2.5 text-[13px] text-muted-foreground dark:bg-white/5"
+                        >
+                            No Pay later approval permission.
+                        </p>
                     </div>
-                    <p
-                        v-else
-                        class="rounded-[14px] bg-[#f5f6f8] px-3 py-2.5 text-[13px] text-muted-foreground dark:bg-white/5"
-                    >
-                        No Pay later approval permission.
-                    </p>
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             @click="editing = null"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="h-11 rounded-full px-5 font-semibold"
-                            :disabled="!canSave"
+                        <Button type="submit" :disabled="!canSave"
                             >Save limit</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
         <OperationalConfirmDialog
             :open="clearing !== null"

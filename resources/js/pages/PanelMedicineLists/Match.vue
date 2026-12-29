@@ -3,6 +3,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, defineAsyncComponent, ref } from 'vue';
 import BoardDialogFrame from '@/components/board/BoardDialogFrame.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -451,101 +452,67 @@ const cell = 'px-2 py-3 max-md:p-0';
             @update:open="!$event && busy === null && (picking = null)"
         >
             <DialogContent
+                class="confirm-card form-card sm:max-w-[640px]"
                 v-if="picking"
-                class="max-h-[92dvh] overflow-y-auto rounded-[22px] p-6 sm:max-w-[560px]"
                 data-testid="match-pane"
             >
-                <div>
-                    <DialogTitle class="text-[20px] font-bold">{{
-                        picking.medicine ? 'Change to' : 'Find our medicine'
-                    }}</DialogTitle>
-                    <DialogDescription class="text-[14px]"
+                <DialogTitle>{{
+                    picking.medicine ? 'Change to' : 'Find our medicine'
+                }}</DialogTitle>
+                <ConfirmHero
+                    label="Panel line"
+                    :value="picking.name"
+                    :detail="
+                        picking.medicine
+                            ? `${list.panel} · matched by ${picking.matchedBy}`
+                            : list.panel
+                    "
+                />
+                <div class="form-panel">
+                    <DialogDescription
                         >{{ picking.name }} ·
                         {{ facts(picking).join(' · ') }}</DialogDescription
                     >
-                </div>
-                <p
-                    v-for="message in errors"
-                    :key="message"
-                    class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                    role="alert"
-                >
-                    {{ message }}
-                </p>
-                <p
-                    v-if="picking.medicine"
-                    class="rounded-[14px] bg-muted/60 px-3 py-2 text-[13.5px]"
-                >
-                    Matched to
-                    <span class="font-semibold">{{
-                        label(picking.medicine)
-                    }}</span>
-                    · {{ picking.medicine.code }} · by {{ picking.matchedBy }}
-                </p>
-                <div v-if="picking.suggestions.length > 0" class="grid gap-2">
-                    <h3 class="text-[13px] font-semibold">Suggested</h3>
-                    <button
-                        v-for="s in picking.suggestions"
-                        :key="s.id"
-                        type="button"
-                        class="flex min-h-11 items-center gap-3 rounded-[14px] bg-muted/50 px-3 py-2 text-left text-[13.5px] hover:bg-primary/10 disabled:opacity-60"
-                        :disabled="busy !== null"
-                        data-testid="suggestion"
-                        @click="save(picking, 'medicine', s)"
-                    >
-                        <span class="min-w-0 flex-1">
-                            <span class="font-medium wrap-anywhere">{{
-                                label(s)
-                            }}</span>
-                            <span
-                                class="block text-[12.5px] text-muted-foreground"
-                                >{{ s.code }}</span
-                            >
-                        </span>
-                        <span class="shrink-0 font-semibold text-primary"
-                            >Match</span
-                        >
-                    </button>
-                </div>
-                <div class="grid gap-2" data-testid="medicine-picker">
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Search our medicines</span>
-                        <Input
-                            v-model="term"
-                            type="search"
-                            placeholder="Type our medicine's name or code"
-                            class="h-11 w-full rounded-[10px] !border-[1px] border-0 border-[#d2d2d7] bg-card px-3 text-[15px] font-normal dark:border-white/15"
-                            @input="find"
-                        />
-                    </label>
                     <p
-                        v-if="results.length === 0"
-                        class="text-[12.5px] text-muted-foreground"
+                        v-for="message in errors"
+                        :key="message"
+                        class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                        role="alert"
                     >
-                        {{
-                            term.trim().length < 2
-                                ? 'Type at least 2 letters.'
-                                : searching
-                                  ? 'Searching…'
-                                  : 'No matches. Try another name or code.'
-                        }}
+                        {{ message }}
                     </p>
-                    <div v-else class="max-h-72 overflow-y-auto">
+                    <p
+                        v-if="picking.medicine"
+                        class="rounded-[14px] bg-muted/60 px-3 py-2 text-[13.5px]"
+                    >
+                        Matched to
+                        <span class="font-semibold">{{
+                            label(picking.medicine)
+                        }}</span>
+                        · {{ picking.medicine.code }} · by
+                        {{ picking.matchedBy }}
+                    </p>
+                    <div
+                        v-if="picking.suggestions.length > 0"
+                        class="grid gap-2"
+                    >
+                        <h3 class="text-[13px] font-semibold">Suggested</h3>
                         <button
-                            v-for="m in results"
-                            :key="m.id"
+                            v-for="s in picking.suggestions"
+                            :key="s.id"
                             type="button"
-                            class="flex min-h-11 w-full items-center gap-3 rounded-[14px] px-3 py-2 text-left text-[13.5px] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none disabled:opacity-60"
+                            class="flex min-h-11 items-center gap-3 rounded-[14px] bg-muted/50 px-3 py-2 text-left text-[13.5px] hover:bg-primary/10 disabled:opacity-60"
                             :disabled="busy !== null"
-                            @click="save(picking, 'medicine', m)"
+                            data-testid="suggestion"
+                            @click="save(picking, 'medicine', s)"
                         >
                             <span class="min-w-0 flex-1">
                                 <span class="font-medium wrap-anywhere">{{
-                                    label(m)
+                                    label(s)
                                 }}</span>
                                 <span
                                     class="block text-[12.5px] text-muted-foreground"
-                                    >{{ m.code }}</span
+                                    >{{ s.code }}</span
                                 >
                             </span>
                             <span class="shrink-0 font-semibold text-primary"
@@ -553,18 +520,65 @@ const cell = 'px-2 py-3 max-md:p-0';
                             >
                         </button>
                     </div>
+                    <div class="grid gap-2" data-testid="medicine-picker">
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Search our medicines</span>
+                            <Input
+                                v-model="term"
+                                type="search"
+                                placeholder="Type our medicine's name or code"
+                                class="h-11 w-full rounded-[10px] !border-[1px] border-0 border-[#d2d2d7] bg-card px-3 text-[15px] font-normal dark:border-white/15"
+                                @input="find"
+                            />
+                        </label>
+                        <p
+                            v-if="results.length === 0"
+                            class="text-[12.5px] text-muted-foreground"
+                        >
+                            {{
+                                term.trim().length < 2
+                                    ? 'Type at least 2 letters.'
+                                    : searching
+                                      ? 'Searching…'
+                                      : 'No matches. Try another name or code.'
+                            }}
+                        </p>
+                        <div v-else class="max-h-72 overflow-y-auto">
+                            <button
+                                v-for="m in results"
+                                :key="m.id"
+                                type="button"
+                                class="flex min-h-11 w-full items-center gap-3 rounded-[14px] px-3 py-2 text-left text-[13.5px] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none disabled:opacity-60"
+                                :disabled="busy !== null"
+                                @click="save(picking, 'medicine', m)"
+                            >
+                                <span class="min-w-0 flex-1">
+                                    <span class="font-medium wrap-anywhere">{{
+                                        label(m)
+                                    }}</span>
+                                    <span
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >{{ m.code }}</span
+                                    >
+                                </span>
+                                <span
+                                    class="shrink-0 font-semibold text-primary"
+                                    >Match</span
+                                >
+                            </button>
+                        </div>
+                    </div>
                 </div>
-                <div class="flex justify-end border-t pt-4">
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="outline"
-                        class="h-11 rounded-full px-5 font-semibold"
                         :disabled="busy !== null"
                         @click="picking = null"
                         >Cancel</Button
                     >
-                </div>
-            </DialogContent>
+                </div></DialogContent
+            >
         </Dialog>
     </main>
 </template>

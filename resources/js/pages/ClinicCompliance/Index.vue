@@ -30,7 +30,14 @@ import PanelPills from '@/components/compliance/PanelPills.vue';
 import { dateLabel } from '@/components/hr/records/types';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PageFrame } from '@/components/ui/page-frame';
@@ -1307,196 +1314,193 @@ const unusedSuggestions = computed(() => {
         </div>
 
         <!-- Add or renew -->
-        <Sheet
+        <Dialog
             :open="sheet.open"
             @update:open="(v: boolean) => (sheet.open = v)"
         >
-            <SheetContent :class="panelContent" data-test="licence-sheet">
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle>{{
-                        sheet.row
-                            ? `Renew ${sheet.row.typeName}`
-                            : 'Add a licence'
-                    }}</SheetTitle>
-                    <SheetDescription
+            <DialogContent
+                class="confirm-card form-card sm:max-w-[640px]"
+                :class="panelContent"
+                data-test="licence-sheet"
+            >
+                <DialogTitle>{{
+                    sheet.row ? `Renew ${sheet.row.typeName}` : 'Add a licence'
+                }}</DialogTitle>
+                <ConfirmHero
+                    label="Licence"
+                    :value="licencePreview.title"
+                    :detail="
+                        [licencePreview.line, ...licencePreview.chips]
+                            .filter(Boolean)
+                            .join(' · ')
+                    "
+                />
+                <div class="form-panel">
+                    <DialogDescription
                         >Type the dates from the licence. Add up to 3 scans or
-                        photos (PDF, JPG or PNG).</SheetDescription
+                        photos (PDF, JPG or PNG).</DialogDescription
                     >
-                </SheetHeader>
-                <form
-                    id="licence-form"
-                    :class="panelForm"
-                    @submit.prevent="sendLicence"
-                >
-                    <ErrorState
-                        v-if="errors.compliance"
-                        :message="errors.compliance"
-                    />
-                    <!-- The licence as it will be saved; it follows the form. -->
-                    <div
-                        :class="panelBand"
-                        aria-live="polite"
-                        data-test="licence-preview"
+                    <form
+                        id="licence-form"
+                        class="grid gap-4"
+                        @submit.prevent="sendLicence"
                     >
-                        <p class="text-base font-semibold">
-                            {{ licencePreview.title }}
-                        </p>
-                        <p class="text-[12.5px] text-white/85">
-                            {{ licencePreview.line }}
-                        </p>
-                        <p
-                            v-if="licencePreview.chips.length"
-                            class="mt-1 flex flex-wrap gap-1.5"
-                        >
-                            <span
-                                v-for="c in licencePreview.chips"
-                                :key="c"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >{{ c }}</span
-                            >
-                        </p>
-                    </div>
-                    <section :class="panelGroup">
-                        <h3 class="text-sm font-semibold">Licence</h3>
-                        <div class="grid gap-1.5">
-                            <Label for="lic-type"
-                                ><span id="lic-type-label"
-                                    >Licence type *</span
-                                ></Label
-                            >
-                            <OperationalSelect
-                                id="lic-type"
-                                v-model="sheet.typeId"
-                                labelledby="lic-type-label"
-                                trigger-class="max-lg:h-11"
-                                label="Licence type"
-                                placeholder="Choose"
-                                :options="typeOptions"
-                                :disabled="!!sheet.row"
-                                :invalid="!!errors.type_id"
-                            />
-                            <InputError :message="errors.type_id" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <p id="lic-branch-label" :class="panelLabel">
-                                Applies to *
-                            </p>
-                            <PanelPills
-                                v-if="branchOptions.length <= 4"
-                                v-model="sheet.branch"
-                                :options="branchOptions"
-                                labelledby="lic-branch-label"
-                                :disabled="!!sheet.row"
-                            />
-                            <OperationalSelect
-                                v-else
-                                id="lic-branch"
-                                v-model="sheet.branch"
-                                labelledby="lic-branch-label"
-                                trigger-class="max-lg:h-11"
-                                label="Applies to"
-                                :options="branchOptions"
-                                :disabled="!!sheet.row"
-                                :invalid="!!errors.branch_id"
-                            />
-                            <InputError :message="errors.branch_id" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label for="lic-ref"
-                                >Licence number or reference</Label
-                            >
-                            <Input
-                                id="lic-ref"
-                                v-model="sheet.reference"
-                                class="max-lg:h-11"
-                                maxlength="120"
-                                :aria-invalid="!!errors.reference"
-                            />
-                            <InputError :message="errors.reference" />
-                        </div>
-                    </section>
-                    <section :class="panelGroup">
-                        <h3 class="text-sm font-semibold">Dates</h3>
-                        <div
-                            class="grid gap-3"
-                            :class="sheetType?.expires && 'sm:grid-cols-2'"
-                        >
+                        <ErrorState
+                            v-if="errors.compliance"
+                            :message="errors.compliance"
+                        />
+
+                        <section :class="panelGroup">
+                            <h3 class="text-sm font-semibold">Licence</h3>
                             <div class="grid gap-1.5">
-                                <Label for="lic-issued">Issue date</Label>
-                                <DateField
-                                    id="lic-issued"
-                                    v-model="sheet.issuedOn"
-                                    :aria-invalid="
-                                        errors.issued_on ? 'true' : undefined
-                                    "
+                                <Label for="lic-type"
+                                    ><span id="lic-type-label"
+                                        >Licence type *</span
+                                    ></Label
+                                >
+                                <OperationalSelect
+                                    id="lic-type"
+                                    v-model="sheet.typeId"
+                                    labelledby="lic-type-label"
+                                    trigger-class="max-lg:h-11"
+                                    label="Licence type"
+                                    placeholder="Choose"
+                                    :options="typeOptions"
+                                    :disabled="!!sheet.row"
+                                    :invalid="!!errors.type_id"
                                 />
-                                <InputError :message="errors.issued_on" />
+                                <InputError :message="errors.type_id" />
                             </div>
-                            <div v-if="sheetType?.expires" class="grid gap-1.5">
-                                <Label for="lic-expires">Expiry date *</Label>
-                                <DateField
-                                    id="lic-expires"
-                                    v-model="sheet.expiresOn"
-                                    :aria-invalid="
-                                        errors.expires_on ? 'true' : undefined
-                                    "
+                            <div class="grid gap-1.5">
+                                <p id="lic-branch-label" :class="panelLabel">
+                                    Applies to *
+                                </p>
+                                <PanelPills
+                                    v-if="branchOptions.length <= 4"
+                                    v-model="sheet.branch"
+                                    :options="branchOptions"
+                                    labelledby="lic-branch-label"
+                                    :disabled="!!sheet.row"
                                 />
-                                <InputError :message="errors.expires_on" />
+                                <OperationalSelect
+                                    v-else
+                                    id="lic-branch"
+                                    v-model="sheet.branch"
+                                    labelledby="lic-branch-label"
+                                    trigger-class="max-lg:h-11"
+                                    label="Applies to"
+                                    :options="branchOptions"
+                                    :disabled="!!sheet.row"
+                                    :invalid="!!errors.branch_id"
+                                />
+                                <InputError :message="errors.branch_id" />
                             </div>
-                        </div>
-                    </section>
-                    <section :class="panelGroup">
-                        <h3 class="text-sm font-semibold">Note and files</h3>
-                        <div class="grid gap-1.5">
-                            <Label for="lic-note">Note (optional)</Label>
-                            <Input
-                                id="lic-note"
-                                v-model="sheet.note"
-                                class="max-lg:h-11"
-                                maxlength="300"
-                                :aria-invalid="!!errors.note"
-                            />
-                            <InputError :message="errors.note" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <FileChooseButton
-                                id="lic-file"
-                                ref="chooser"
-                                accept="application/pdf,image/jpeg,image/png"
-                                label="Add a scan or photo"
-                                :status="
-                                    sheet.files.length
-                                        ? sheet.files
-                                              .map((f) => f.name)
-                                              .join(', ')
-                                        : 'No file chosen'
-                                "
-                                status-id="lic-file-state"
-                                :disabled="sheet.files.length >= 3"
-                                @change="addFile"
-                            />
-                            <InputError :message="errors.files" />
-                        </div>
-                    </section>
-                </form>
-                <div :class="panelFoot">
+                            <div class="grid gap-1.5">
+                                <Label for="lic-ref"
+                                    >Licence number or reference</Label
+                                >
+                                <Input
+                                    id="lic-ref"
+                                    v-model="sheet.reference"
+                                    class="max-lg:h-11"
+                                    maxlength="120"
+                                    :aria-invalid="!!errors.reference"
+                                />
+                                <InputError :message="errors.reference" />
+                            </div>
+                        </section>
+                        <section :class="panelGroup">
+                            <h3 class="text-sm font-semibold">Dates</h3>
+                            <div
+                                class="grid gap-3"
+                                :class="sheetType?.expires && 'sm:grid-cols-2'"
+                            >
+                                <div class="grid gap-1.5">
+                                    <Label for="lic-issued">Issue date</Label>
+                                    <DateField
+                                        id="lic-issued"
+                                        v-model="sheet.issuedOn"
+                                        :aria-invalid="
+                                            errors.issued_on
+                                                ? 'true'
+                                                : undefined
+                                        "
+                                    />
+                                    <InputError :message="errors.issued_on" />
+                                </div>
+                                <div
+                                    v-if="sheetType?.expires"
+                                    class="grid gap-1.5"
+                                >
+                                    <Label for="lic-expires"
+                                        >Expiry date *</Label
+                                    >
+                                    <DateField
+                                        id="lic-expires"
+                                        v-model="sheet.expiresOn"
+                                        :aria-invalid="
+                                            errors.expires_on
+                                                ? 'true'
+                                                : undefined
+                                        "
+                                    />
+                                    <InputError :message="errors.expires_on" />
+                                </div>
+                            </div>
+                        </section>
+                        <section :class="panelGroup">
+                            <h3 class="text-sm font-semibold">
+                                Note and files
+                            </h3>
+                            <div class="grid gap-1.5">
+                                <Label for="lic-note">Note (optional)</Label>
+                                <Input
+                                    id="lic-note"
+                                    v-model="sheet.note"
+                                    class="max-lg:h-11"
+                                    maxlength="300"
+                                    :aria-invalid="!!errors.note"
+                                />
+                                <InputError :message="errors.note" />
+                            </div>
+                            <div class="grid gap-1.5">
+                                <FileChooseButton
+                                    id="lic-file"
+                                    ref="chooser"
+                                    accept="application/pdf,image/jpeg,image/png"
+                                    label="Add a scan or photo"
+                                    :status="
+                                        sheet.files.length
+                                            ? sheet.files
+                                                  .map((f) => f.name)
+                                                  .join(', ')
+                                            : 'No file chosen'
+                                    "
+                                    status-id="lic-file-state"
+                                    :disabled="sheet.files.length >= 3"
+                                    @change="addFile"
+                                />
+                                <InputError :message="errors.files" />
+                            </div>
+                        </section>
+                    </form>
+                </div>
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="secondary"
-                        class="min-h-11 flex-1"
                         @click="sheet.open = false"
                         >Cancel</Button
                     >
                     <Button
                         type="submit"
                         form="licence-form"
-                        class="min-h-11 flex-[2]"
                         :disabled="sheet.processing"
                         >Save licence</Button
                     >
-                </div>
-            </SheetContent>
-        </Sheet>
+                </div></DialogContent
+            >
+        </Dialog>
 
         <!-- Entered in error -->
         <Sheet
@@ -1567,109 +1571,103 @@ const unusedSuggestions = computed(() => {
         </Sheet>
 
         <!-- Licence type -->
-        <Sheet
+        <Dialog
             :open="typeSheet.open"
             @update:open="(v: boolean) => (typeSheet.open = v)"
         >
-            <SheetContent :class="panelContent" data-test="type-sheet">
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle>{{
-                        typeSheet.type
-                            ? 'Edit licence type'
-                            : 'Add a licence type'
-                    }}</SheetTitle>
-                    <SheetDescription
+            <DialogContent
+                class="confirm-card form-card sm:max-w-[480px]"
+                :class="panelContent"
+                data-test="type-sheet"
+            >
+                <DialogTitle>{{
+                    typeSheet.type ? 'Edit licence type' : 'Add a licence type'
+                }}</DialogTitle>
+                <ConfirmHero
+                    label="Licence type"
+                    :value="typeSheet.name.trim() || 'New licence type'"
+                    :detail="
+                        typeSheet.expires === 'yes'
+                            ? typeSheet.warn.trim()
+                                ? `Expires · reminder ${typeSheet.warn.trim()} days before`
+                                : 'Expires · reminder days not typed yet'
+                            : 'Does not expire'
+                    "
+                />
+                <div class="form-panel">
+                    <DialogDescription
                         >Warning days are a reminder inside KPJaya only.
                         Suggestion:
                         {{ compliance.options.suggestedWarnDays }}
-                        days.</SheetDescription
+                        days.</DialogDescription
                     >
-                </SheetHeader>
-                <form
-                    id="licence-type-form"
-                    :class="panelForm"
-                    @submit.prevent="sendType"
-                >
-                    <ErrorState
-                        v-if="errors.compliance"
-                        :message="errors.compliance"
-                    />
-                    <div
-                        :class="panelBand"
-                        aria-live="polite"
-                        data-test="type-preview"
+                    <form
+                        id="licence-type-form"
+                        class="grid gap-4"
+                        @submit.prevent="sendType"
                     >
-                        <p class="text-base font-semibold">
-                            {{ typeSheet.name.trim() || 'New licence type' }}
-                        </p>
-                        <p class="text-[12.5px] text-white/85">
-                            {{
-                                typeSheet.expires === 'yes'
-                                    ? typeSheet.warn.trim()
-                                        ? `Expires · reminder ${typeSheet.warn.trim()} days before`
-                                        : 'Expires · reminder days not typed yet'
-                                    : 'Does not expire'
-                            }}
-                        </p>
-                    </div>
-                    <section :class="panelGroup">
-                        <div class="grid gap-1.5">
-                            <Label for="type-name">Name *</Label>
-                            <Input
-                                id="type-name"
-                                v-model="typeSheet.name"
-                                class="max-lg:h-11"
-                                maxlength="120"
-                                :aria-invalid="!!errors.name"
-                            />
-                            <InputError :message="errors.name" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <p id="type-expires-label" :class="panelLabel">
-                                Does it expire? *
-                            </p>
-                            <PanelPills
-                                v-model="typeSheet.expires"
-                                :options="yesNo"
-                                labelledby="type-expires-label"
-                            />
-                            <InputError :message="errors.expires" />
-                        </div>
-                        <div
-                            v-if="typeSheet.expires === 'yes'"
-                            class="grid gap-1.5"
-                        >
-                            <Label for="type-warn"
-                                >Warn this many days before *</Label
+                        <ErrorState
+                            v-if="errors.compliance"
+                            :message="errors.compliance"
+                        />
+
+                        <section :class="panelGroup">
+                            <div class="grid gap-1.5">
+                                <Label for="type-name">Name *</Label>
+                                <Input
+                                    id="type-name"
+                                    v-model="typeSheet.name"
+                                    class="max-lg:h-11"
+                                    maxlength="120"
+                                    :aria-invalid="!!errors.name"
+                                />
+                                <InputError :message="errors.name" />
+                            </div>
+                            <div class="grid gap-1.5">
+                                <p id="type-expires-label" :class="panelLabel">
+                                    Does it expire? *
+                                </p>
+                                <PanelPills
+                                    v-model="typeSheet.expires"
+                                    :options="yesNo"
+                                    labelledby="type-expires-label"
+                                />
+                                <InputError :message="errors.expires" />
+                            </div>
+                            <div
+                                v-if="typeSheet.expires === 'yes'"
+                                class="grid gap-1.5"
                             >
-                            <Input
-                                id="type-warn"
-                                v-model="typeSheet.warn"
-                                inputmode="numeric"
-                                class="max-lg:h-11"
-                                :aria-invalid="!!errors.warn_from_days"
-                            />
-                            <InputError :message="errors.warn_from_days" />
-                        </div>
-                    </section>
-                </form>
-                <div :class="panelFoot">
+                                <Label for="type-warn"
+                                    >Warn this many days before *</Label
+                                >
+                                <Input
+                                    id="type-warn"
+                                    v-model="typeSheet.warn"
+                                    inputmode="numeric"
+                                    class="max-lg:h-11"
+                                    :aria-invalid="!!errors.warn_from_days"
+                                />
+                                <InputError :message="errors.warn_from_days" />
+                            </div>
+                        </section>
+                    </form>
+                </div>
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="secondary"
-                        class="min-h-11 flex-1"
                         @click="typeSheet.open = false"
                         >Cancel</Button
                     >
                     <Button
                         type="submit"
                         form="licence-type-form"
-                        class="min-h-11 flex-[2]"
                         :disabled="typeSheet.processing"
                         >Save licence type</Button
                     >
-                </div>
-            </SheetContent>
-        </Sheet>
+                </div></DialogContent
+            >
+        </Dialog>
     </PageFrame>
 </template>

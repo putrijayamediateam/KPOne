@@ -4,11 +4,11 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
@@ -313,239 +313,246 @@ async function voidAttendance() {
             :open="editing && !branchChanged"
             @update:open="(value) => !value && clear()"
         >
-            <DialogContent
-                class="max-h-[90dvh] overflow-y-auto sm:max-w-xl md:max-w-5xl"
-            >
-                <DialogHeader
-                    class="flex flex-row flex-wrap items-center gap-2.5"
-                >
-                    <DialogTitle
-                        class="text-[19px] font-semibold tracking-[-0.01em]"
-                        >Time slip</DialogTitle
-                    >
-                    <DialogDescription class="sr-only"
+            <DialogContent class="confirm-card form-card sm:max-w-[1024px]">
+                <DialogTitle>Time slip</DialogTitle>
+                <ConfirmHero
+                    label="Time slip"
+                    :value="source?.patient.name"
+                    :detail="source?.patient.number"
+                />
+                <div class="form-panel">
+                    <DialogDescription
                         >Doctor-approved wording. Only the original issuer may
                         correct or void.</DialogDescription
                     >
-                </DialogHeader>
-                <section
-                    aria-label="Compose attendance"
-                    class="grid min-w-0 gap-6 lg:grid-cols-2 max-lg:[&_button]:min-h-11 max-lg:[&_label:has(input[type=checkbox])]:min-h-11 max-lg:[&_label:has(input[type=checkbox])]:items-center"
-                >
-                    <form
-                        class="min-w-0 space-y-4 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                        @submit.prevent="prepare"
-                    >
-                        <h2 class="text-lg font-semibold">
-                            {{
-                                form.action === 'replace'
-                                    ? 'Replace attendance'
-                                    : 'Issue attendance'
-                            }}
-                        </h2>
-                        <p class="text-sm">
-                            Only SAVED source data is used. Unsaved clinical
-                            work is not copied. No medical details are included.
-                            This confirms attendance on a date only; it is not a
-                            medical certificate.
-                        </p>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            :disabled="busy"
-                            @click="compose()"
-                            >Reload saved source (clears draft)</Button
-                        >
-                        <template v-if="source">
-                            <p class="font-semibold">
-                                {{ source.patient.name }} ·
-                                {{ source.patient.number }}
-                            </p>
-                            <div class="block">
-                                <span id="language-label">Language</span>
-                                <div
-                                    role="group"
-                                    aria-labelledby="language-label"
-                                    class="mt-1 flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
-                                >
-                                    <SlidingPill />
-                                    <button
-                                        type="button"
-                                        class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
-                                        :class="
-                                            form.language === 'en'
-                                                ? 'bg-card font-semibold text-foreground shadow-card'
-                                                : 'text-foreground'
-                                        "
-                                        :aria-pressed="form.language === 'en'"
-                                        @click="form.language = 'en'"
-                                    >
-                                        English
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
-                                        :class="
-                                            form.language === 'bm'
-                                                ? 'bg-card font-semibold text-foreground shadow-card'
-                                                : 'text-foreground'
-                                        "
-                                        :aria-pressed="form.language === 'bm'"
-                                        @click="form.language = 'bm'"
-                                    >
-                                        Bahasa Melayu
-                                    </button>
-                                </div>
-                            </div>
-                            <label class="block"
-                                ><span
-                                    >Intended recipient (optional, maximum 200
-                                    characters)</span
-                                >
-                                <input
-                                    v-model="form.recipient"
-                                    maxlength="200"
-                                    class="mt-1 w-full rounded-[14px] border-0 bg-background p-3"
-                                />
-                            </label>
-                            <p class="text-sm font-semibold">
-                                Do not enter a diagnosis, symptoms or medical
-                                details here.
-                            </p>
-                            <label
-                                v-if="form.recipient.trim()"
-                                class="flex items-start gap-2"
-                                ><input
-                                    v-model="form.consent"
-                                    type="checkbox"
-                                    required
-                                    class="mt-1"
-                                /><span
-                                    >I explicitly acknowledge the patient's
-                                    agreement to disclosure to the stated
-                                    recipient.</span
-                                ></label
-                            >
-                            <p class="text-sm text-muted-foreground">
-                                A tick does not prove the clinic's
-                                written-consent or guardian procedure was
-                                followed.
-                            </p>
-                            <label
-                                v-if="form.action === 'replace'"
-                                class="block"
-                                ><span>Correction category</span
-                                ><select
-                                    v-model="form.change_reason"
-                                    class="mt-1 w-full rounded-[14px] border-0 bg-background p-3"
-                                >
-                                    <option value="details_corrected">
-                                        Details corrected
-                                    </option>
-                                    <option value="entered_in_error">
-                                        Entered in error
-                                    </option>
-                                    <option value="patient_request">
-                                        Patient request
-                                    </option>
-                                </select></label
-                            >
-                            <div class="flex flex-wrap gap-2">
-                                <Button
-                                    type="submit"
-                                    :variant="preview ? 'outline' : 'default'"
-                                    :disabled="busy"
-                                    >Preview selected content</Button
-                                ><Button
-                                    type="button"
-                                    variant="outline"
-                                    @click="clear"
-                                    >Cancel</Button
-                                >
-                            </div>
-                        </template>
-                    </form>
                     <section
-                        aria-label="Attendance preview"
-                        class="min-w-0 space-y-3 rounded-2xl bg-muted/50 p-4"
+                        aria-label="Compose attendance"
+                        class="grid min-w-0 gap-6 lg:grid-cols-2 max-lg:[&_button]:min-h-11 max-lg:[&_label:has(input[type=checkbox])]:min-h-11 max-lg:[&_label:has(input[type=checkbox])]:items-center"
                     >
-                        <h2 class="text-lg font-semibold">Preview</h2>
-                        <p v-if="!preview" class="text-sm">
-                            Preview the exact saved selections and wording
-                            before issue.
-                        </p>
-                        <template v-if="preview"
-                            ><article
-                                v-for="(lines, index) in preview.pages"
-                                :key="index"
-                                class="space-y-2 bg-white p-4 text-zinc-900"
-                            >
-                                <img
-                                    v-if="preview.letterhead.logo"
-                                    :src="preview.letterhead.logo.url"
-                                    alt="Captured clinic logo"
-                                    class="max-h-14 max-w-20 object-contain"
-                                />
-                                <p class="font-bold">
-                                    {{
-                                        preview.productionApproved
-                                            ? ''
-                                            : 'DRAFT · '
-                                    }}{{ preview.title }}
-                                </p>
-                                <p class="text-xs">
-                                    {{ preview.letterhead.details.clinic_name
-                                    }}<br />{{
-                                        Object.values(
-                                            preview.letterhead.details,
-                                        )
-                                            .filter(Boolean)
-                                            .join(' · ')
-                                    }}
-                                </p>
-                                <p class="text-xs">
-                                    Attendance date: {{ preview.examDate }} ·
-                                    Issue date: {{ preview.issueDate }}<br />{{
-                                        preview.doctor.name
-                                    }}
-                                    · MMC {{ preview.doctor.mmc }}
-                                </p>
-                                <p>
-                                    {{ preview.patient.name }} ·
-                                    {{ preview.patient.number }}
-                                </p>
-                                <p class="text-xs">
-                                    Visit: {{ preview.visit }}
-                                </p>
-                                <p>
-                                    PREVIEW — not issued · Page
-                                    {{ index + 1 }} /
-                                    {{ preview.pages.length }}
-                                </p>
-                                <div
-                                    v-for="(line, n) in lines"
-                                    :key="n"
-                                    class="min-h-4 text-sm break-words whitespace-pre-wrap"
-                                    :class="line.heading ? 'font-semibold' : ''"
-                                >
-                                    {{ line.text }}
-                                </div>
-                            </article>
-                            <Button
-                                :disabled="busy || !form.review_token"
-                                @click="issue"
-                                >{{
-                                    form.action === 'replace'
-                                        ? 'Issue replacement'
-                                        : 'Issue attendance'
-                                }}</Button
-                            ></template
-                        ><Button v-else type="button" disabled
-                            >Issue attendance</Button
+                        <form
+                            class="min-w-0 space-y-4"
+                            @submit.prevent="prepare"
                         >
+                            <h2 class="text-lg font-semibold">
+                                {{
+                                    form.action === 'replace'
+                                        ? 'Replace attendance'
+                                        : 'Issue attendance'
+                                }}
+                            </h2>
+                            <p class="text-sm">
+                                Only SAVED source data is used. Unsaved clinical
+                                work is not copied. No medical details are
+                                included. This confirms attendance on a date
+                                only; it is not a medical certificate.
+                            </p>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                :disabled="busy"
+                                @click="compose()"
+                                >Reload saved source (clears draft)</Button
+                            >
+                            <template v-if="source">
+                                <p class="font-semibold">
+                                    {{ source.patient.name }} ·
+                                    {{ source.patient.number }}
+                                </p>
+                                <div class="block">
+                                    <span id="language-label">Language</span>
+                                    <div
+                                        role="group"
+                                        aria-labelledby="language-label"
+                                        class="mt-1 flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
+                                    >
+                                        <SlidingPill />
+                                        <button
+                                            type="button"
+                                            class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
+                                            :class="
+                                                form.language === 'en'
+                                                    ? 'bg-card font-semibold text-foreground shadow-card'
+                                                    : 'text-foreground'
+                                            "
+                                            :aria-pressed="
+                                                form.language === 'en'
+                                            "
+                                            @click="form.language = 'en'"
+                                        >
+                                            English
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
+                                            :class="
+                                                form.language === 'bm'
+                                                    ? 'bg-card font-semibold text-foreground shadow-card'
+                                                    : 'text-foreground'
+                                            "
+                                            :aria-pressed="
+                                                form.language === 'bm'
+                                            "
+                                            @click="form.language = 'bm'"
+                                        >
+                                            Bahasa Melayu
+                                        </button>
+                                    </div>
+                                </div>
+                                <label class="block"
+                                    ><span
+                                        >Intended recipient (optional, maximum
+                                        200 characters)</span
+                                    >
+                                    <input
+                                        v-model="form.recipient"
+                                        maxlength="200"
+                                        class="mt-1 w-full rounded-[10px] border border-input bg-field-fill p-3"
+                                    />
+                                </label>
+                                <p class="text-sm font-semibold">
+                                    Do not enter a diagnosis, symptoms or
+                                    medical details here.
+                                </p>
+                                <label
+                                    v-if="form.recipient.trim()"
+                                    class="flex items-start gap-2"
+                                    ><input
+                                        v-model="form.consent"
+                                        type="checkbox"
+                                        required
+                                        class="mt-1"
+                                    /><span
+                                        >I explicitly acknowledge the patient's
+                                        agreement to disclosure to the stated
+                                        recipient.</span
+                                    ></label
+                                >
+                                <p class="text-sm text-muted-foreground">
+                                    A tick does not prove the clinic's
+                                    written-consent or guardian procedure was
+                                    followed.
+                                </p>
+                                <label
+                                    v-if="form.action === 'replace'"
+                                    class="block"
+                                    ><span>Correction category</span
+                                    ><select
+                                        v-model="form.change_reason"
+                                        class="mt-1 w-full rounded-[10px] border border-input bg-field-fill p-3"
+                                    >
+                                        <option value="details_corrected">
+                                            Details corrected
+                                        </option>
+                                        <option value="entered_in_error">
+                                            Entered in error
+                                        </option>
+                                        <option value="patient_request">
+                                            Patient request
+                                        </option>
+                                    </select></label
+                                >
+                                <div class="flex flex-wrap gap-2">
+                                    <Button
+                                        type="submit"
+                                        :variant="
+                                            preview ? 'outline' : 'default'
+                                        "
+                                        :disabled="busy"
+                                        >Preview selected content</Button
+                                    >
+                                </div>
+                            </template>
+                        </form>
+                        <section
+                            aria-label="Attendance preview"
+                            class="min-w-0 space-y-3 rounded-2xl bg-muted/50 p-4"
+                        >
+                            <h2 class="text-lg font-semibold">Preview</h2>
+                            <p v-if="!preview" class="text-sm">
+                                Preview the exact saved selections and wording
+                                before issue.
+                            </p>
+                            <template v-if="preview"
+                                ><article
+                                    v-for="(lines, index) in preview.pages"
+                                    :key="index"
+                                    class="space-y-2 bg-white p-4 text-zinc-900"
+                                >
+                                    <img
+                                        v-if="preview.letterhead.logo"
+                                        :src="preview.letterhead.logo.url"
+                                        alt="Captured clinic logo"
+                                        class="max-h-14 max-w-20 object-contain"
+                                    />
+                                    <p class="font-bold">
+                                        {{
+                                            preview.productionApproved
+                                                ? ''
+                                                : 'DRAFT · '
+                                        }}{{ preview.title }}
+                                    </p>
+                                    <p class="text-xs">
+                                        {{
+                                            preview.letterhead.details
+                                                .clinic_name
+                                        }}<br />{{
+                                            Object.values(
+                                                preview.letterhead.details,
+                                            )
+                                                .filter(Boolean)
+                                                .join(' · ')
+                                        }}
+                                    </p>
+                                    <p class="text-xs">
+                                        Attendance date:
+                                        {{ preview.examDate }} · Issue date:
+                                        {{ preview.issueDate }}<br />{{
+                                            preview.doctor.name
+                                        }}
+                                        · MMC {{ preview.doctor.mmc }}
+                                    </p>
+                                    <p>
+                                        {{ preview.patient.name }} ·
+                                        {{ preview.patient.number }}
+                                    </p>
+                                    <p class="text-xs">
+                                        Visit: {{ preview.visit }}
+                                    </p>
+                                    <p>
+                                        PREVIEW — not issued · Page
+                                        {{ index + 1 }} /
+                                        {{ preview.pages.length }}
+                                    </p>
+                                    <div
+                                        v-for="(line, n) in lines"
+                                        :key="n"
+                                        class="min-h-4 text-sm break-words whitespace-pre-wrap"
+                                        :class="
+                                            line.heading ? 'font-semibold' : ''
+                                        "
+                                    >
+                                        {{ line.text }}
+                                    </div>
+                                </article>
+                            </template>
+                        </section>
                     </section>
-                </section>
-            </DialogContent>
+                </div>
+                <div class="confirm-actions">
+                    <Button type="button" variant="outline" @click="clear()"
+                        >Cancel</Button
+                    ><Button
+                        type="button"
+                        :disabled="busy || !preview || !form.review_token"
+                        @click="issue"
+                        >{{
+                            form.action === 'replace'
+                                ? 'Issue replacement'
+                                : 'Issue attendance'
+                        }}</Button
+                    >
+                </div></DialogContent
+            >
         </Dialog>
         <template v-if="!branchChanged">
             <section
@@ -724,7 +731,7 @@ async function voidAttendance() {
                 ><span>Category</span
                 ><select
                     v-model="form.change_reason"
-                    class="mt-1 block w-full rounded-xl border-0 bg-muted p-3"
+                    class="mt-1 block w-full rounded-[10px] border border-input bg-field-fill p-3"
                 >
                     <option value="details_corrected">Details corrected</option>
                     <option value="entered_in_error">Entered in error</option>

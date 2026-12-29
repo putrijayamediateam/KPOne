@@ -5,6 +5,7 @@ import InputError from '@/components/InputError.vue';
 import TvLivePreview from '@/components/queue-display/TvLivePreview.vue';
 import SettingsFrame from '@/components/settings/SettingsFrame.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -714,132 +715,111 @@ const removePoster = (posterId: string) => {
             "
         >
             <DialogContent
-                class="p-5 sm:max-w-[480px]"
-                :show-close-button="false"
+                class="confirm-card form-card sm:max-w-[480px]"
                 data-testid="tv-room-dialog"
             >
-                <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                        <DialogTitle as="h2" class="text-[19px] font-bold">{{
-                            editingId !== null ? 'Edit room' : 'Add room'
-                        }}</DialogTitle>
+                <DialogTitle>{{
+                    editingId !== null ? 'Edit room' : 'Add room'
+                }}</DialogTitle>
+                <ConfirmHero
+                    label="Room"
+                    :value="
+                        (editingId !== null ? editForm.name : roomForm.name) ||
+                        'New room'
+                    "
+                    detail="The TV shows and reads this name aloud"
+                />
+                <form v-if="editingId !== null" @submit.prevent="saveEdit">
+                    <div class="form-panel">
                         <DialogDescription
-                            class="text-[12px] text-muted-foreground"
                             >{{ branch.name }} · the TV shows and reads this
                             name aloud</DialogDescription
                         >
+                        <label class="grid gap-1.5 text-[13px]">
+                            <span>Name shown on the TV</span>
+                            <Input
+                                v-model="editForm.name"
+                                maxlength="60"
+                                :class="boxInput"
+                            />
+                            <InputError :message="editForm.errors.name" />
+                        </label>
+                        <label class="grid gap-1.5 text-[13px]">
+                            <span>Order</span>
+                            <Input
+                                v-model.number="editForm.sort_order"
+                                type="number"
+                                min="0"
+                                max="999"
+                                :class="boxInput"
+                            />
+                        </label>
+                        <InputError :message="editForm.errors.lock_version" />
                     </div>
-                    <button
-                        type="button"
-                        :class="closeClass"
-                        aria-label="Close"
-                        @click="
-                            addingRoom = false;
-                            editingId = null;
-                        "
-                    >
-                        ×
-                    </button>
-                </div>
-                <form
-                    v-if="editingId !== null"
-                    class="grid gap-3"
-                    @submit.prevent="saveEdit"
-                >
-                    <label
-                        class="grid gap-1.5 text-[12px] text-muted-foreground"
-                    >
-                        <span>Name shown on the TV</span>
-                        <Input
-                            v-model="editForm.name"
-                            maxlength="60"
-                            :class="boxInput"
-                        />
-                        <InputError :message="editForm.errors.name" />
-                    </label>
-                    <label
-                        class="grid gap-1.5 text-[12px] text-muted-foreground"
-                    >
-                        <span>Order</span>
-                        <Input
-                            v-model.number="editForm.sort_order"
-                            type="number"
-                            min="0"
-                            max="999"
-                            :class="boxInput"
-                        />
-                    </label>
-                    <InputError :message="editForm.errors.lock_version" />
-                    <div class="flex justify-end gap-2">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="rounded-full"
                             @click="editingId = null"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="rounded-full"
-                            :disabled="editForm.processing"
+                        <Button type="submit" :disabled="editForm.processing"
                             >Save</Button
                         >
                     </div>
                 </form>
-                <form v-else class="grid gap-3" @submit.prevent="addRoom">
-                    <!-- Page review 19 (owner, 8 Dec 2026): the app's own dropdown; the native arrow clipped the round edge. -->
-                    <div class="grid gap-1.5 text-[12px] text-muted-foreground">
-                        <span id="room-kind-label">Type</span>
-                        <OperationalSelect
-                            :model-value="roomForm.kind"
-                            label="Type"
-                            labelledby="room-kind-label"
-                            :options="kindOptions"
-                            trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] text-foreground shadow-none dark:!border-white/20 dark:!bg-card"
-                            @update:model-value="
-                                roomForm.kind = $event as RoomKind
-                            "
-                        />
-                        <InputError :message="roomForm.errors.kind" />
+                <form v-else @submit.prevent="addRoom">
+                    <div class="form-panel">
+                        <DialogDescription
+                            >{{ branch.name }} · the TV shows and reads this
+                            name aloud</DialogDescription
+                        >
+                        <!-- Page review 19 (owner, 8 Dec 2026): the app's own dropdown; the native arrow clipped the round edge. -->
+                        <div class="grid gap-1.5 text-[13px]">
+                            <span id="room-kind-label">Type</span>
+                            <OperationalSelect
+                                :model-value="roomForm.kind"
+                                label="Type"
+                                labelledby="room-kind-label"
+                                :options="kindOptions"
+                                trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] text-foreground shadow-none dark:!border-white/20 dark:!bg-card"
+                                @update:model-value="
+                                    roomForm.kind = $event as RoomKind
+                                "
+                            />
+                            <InputError :message="roomForm.errors.kind" />
+                        </div>
+                        <label class="grid gap-1.5 text-[13px]">
+                            <span>Name shown on the TV</span>
+                            <Input
+                                v-model="roomForm.name"
+                                maxlength="60"
+                                autocomplete="off"
+                                :class="boxInput"
+                                placeholder="e.g. Consultation Room 1"
+                            />
+                            <InputError :message="roomForm.errors.name" />
+                        </label>
+                        <label class="grid gap-1.5 text-[13px]">
+                            <span>Order</span>
+                            <Input
+                                v-model.number="roomForm.sort_order"
+                                type="number"
+                                min="0"
+                                max="999"
+                                :class="boxInput"
+                            />
+                            <InputError :message="roomForm.errors.sort_order" />
+                        </label>
                     </div>
-                    <label
-                        class="grid gap-1.5 text-[12px] text-muted-foreground"
-                    >
-                        <span>Name shown on the TV</span>
-                        <Input
-                            v-model="roomForm.name"
-                            maxlength="60"
-                            autocomplete="off"
-                            :class="boxInput"
-                            placeholder="e.g. Consultation Room 1"
-                        />
-                        <InputError :message="roomForm.errors.name" />
-                    </label>
-                    <label
-                        class="grid gap-1.5 text-[12px] text-muted-foreground"
-                    >
-                        <span>Order</span>
-                        <Input
-                            v-model.number="roomForm.sort_order"
-                            type="number"
-                            min="0"
-                            max="999"
-                            :class="boxInput"
-                        />
-                        <InputError :message="roomForm.errors.sort_order" />
-                    </label>
-                    <div class="flex justify-end gap-2">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="rounded-full"
                             @click="addingRoom = false"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="rounded-full"
-                            :disabled="roomForm.processing"
+                        <Button type="submit" :disabled="roomForm.processing"
                             >Add room</Button
                         >
                     </div>

@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import SettingsFrame from '@/components/settings/SettingsFrame.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -213,8 +214,6 @@ const statusChip = (phrase: Phrase) =>
             };
 const inputClass =
     'h-10 w-full rounded-[10px] border-0 !border-[1px] border-solid !border-[#c7c7cc] !bg-white px-3 text-[14px] font-normal shadow-none dark:!border-white/20 dark:!bg-card';
-const closeClass =
-    'grid size-[34px] shrink-0 place-items-center rounded-full bg-black/[0.06] text-[18px] dark:bg-white/10';
 </script>
 
 <template>
@@ -453,37 +452,24 @@ const closeClass =
             @update:open="(open) => !open && (editingId = null)"
         >
             <DialogContent
-                class="max-h-[92dvh] overflow-y-auto p-5 sm:max-w-[480px]"
-                :show-close-button="false"
+                class="confirm-card form-card sm:max-w-[480px]"
+                v-if="editing"
                 data-testid="edit-phrase-dialog"
             >
-                <section v-if="editing" aria-labelledby="phrase-edit-title">
-                    <div class="flex items-start justify-between gap-2">
-                        <DialogTitle
-                            id="phrase-edit-title"
-                            as="h2"
-                            class="text-[19px] font-bold"
-                        >
-                            Edit phrase
-                        </DialogTitle>
-                        <button
-                            type="button"
-                            :class="closeClass"
-                            aria-label="Close"
-                            @click="editingId = null"
-                        >
-                            ×
-                        </button>
-                    </div>
-                    <DialogDescription
-                        class="mt-1 text-sm text-muted-foreground"
-                    >
-                        {{ editing.kindLabel }}. A changed wording goes back to
-                        a doctor for review before it is offered while typing.
-                        Saved orders keep their text.
-                    </DialogDescription>
-                    <form class="mt-3 grid gap-4" @submit.prevent="saveEdit">
-                        <label class="block text-[12px] font-semibold"
+                <DialogTitle>Edit phrase</DialogTitle>
+                <ConfirmHero
+                    :label="editing.kindLabel"
+                    :value="editing.label_en"
+                    detail="Goes back to a doctor for review"
+                />
+                <form @submit.prevent="saveEdit">
+                    <div class="form-panel">
+                        <DialogDescription
+                            >{{ editing.kindLabel }}. A changed wording goes
+                            back to a doctor for review before it is offered
+                            while typing. Saved orders keep their
+                            text.</DialogDescription
+                        ><label class="block text-[12px] font-semibold"
                             >English<span
                                 class="text-destructive"
                                 aria-hidden="true"
@@ -524,62 +510,55 @@ const closeClass =
                         >
                             Enter both English and Bahasa Melayu to continue.
                         </p>
-                        <div class="flex flex-wrap justify-end gap-2">
+                        <div class="form-more">
                             <Button
                                 type="button"
                                 variant="outline"
-                                class="min-h-11 lg:min-h-9"
+                                :class="
+                                    editing.active ? 'text-destructive' : ''
+                                "
                                 :disabled="busy !== null"
                                 @click="toggle(editing)"
                                 >{{
                                     editing.active ? 'Archive' : 'Restore'
                                 }}</Button
                             >
-                            <Button
-                                type="submit"
-                                class="min-h-11 lg:min-h-9"
-                                :disabled="
-                                    editForm.processing || editIncomplete
-                                "
-                                >Save</Button
-                            >
                         </div>
-                    </form>
-                </section>
-            </DialogContent>
+                    </div>
+                    <div class="confirm-actions">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="editingId = null"
+                            >Cancel</Button
+                        >
+                        <Button
+                            type="submit"
+                            :disabled="editForm.processing || editIncomplete"
+                            >Save</Button
+                        >
+                    </div>
+                </form></DialogContent
+            >
         </Dialog>
 
         <Dialog :open="adding" @update:open="adding = $event">
             <DialogContent
-                class="max-h-[92dvh] overflow-y-auto p-5 sm:max-w-[480px]"
-                :show-close-button="false"
+                class="confirm-card form-card sm:max-w-[480px]"
                 data-testid="add-phrase-dialog"
             >
-                <section aria-labelledby="phrase-add-title">
-                    <div class="flex items-start justify-between gap-2">
-                        <DialogTitle
-                            id="phrase-add-title"
-                            as="h2"
-                            class="text-[19px] font-bold"
+                <DialogTitle>Add phrase</DialogTitle>
+                <ConfirmHero
+                    label="Prescribing phrase"
+                    value="New phrase"
+                    detail="Keep it short so it fits the drug label"
+                />
+                <form @submit.prevent="save">
+                    <div class="form-panel">
+                        <DialogDescription
+                            >Keep each wording to {{ MAX }} characters so it
+                            fits the drug label.</DialogDescription
                         >
-                            Add phrase
-                        </DialogTitle>
-                        <button
-                            type="button"
-                            :class="closeClass"
-                            aria-label="Close"
-                            @click="adding = false"
-                        >
-                            ×
-                        </button>
-                    </div>
-                    <DialogDescription
-                        class="mt-1 text-sm text-muted-foreground"
-                    >
-                        Keep each wording to {{ MAX }} characters so it fits the
-                        drug label.
-                    </DialogDescription>
-                    <form class="mt-3 grid gap-4" @submit.prevent="save">
                         <div>
                             <label
                                 for="phrase-kind"
@@ -643,25 +622,23 @@ const closeClass =
                         >
                             Enter both English and Bahasa Melayu to continue.
                         </p>
-                        <div class="flex flex-wrap justify-end gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                class="min-h-11 lg:min-h-9"
-                                :disabled="addForm.processing"
-                                @click="adding = false"
-                                >Cancel</Button
-                            >
-                            <Button
-                                type="submit"
-                                class="min-h-11 lg:min-h-9"
-                                :disabled="addForm.processing || addIncomplete"
-                                >Add phrase</Button
-                            >
-                        </div>
-                    </form>
-                </section>
-            </DialogContent>
+                    </div>
+                    <div class="confirm-actions">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            :disabled="addForm.processing"
+                            @click="adding = false"
+                            >Cancel</Button
+                        >
+                        <Button
+                            type="submit"
+                            :disabled="addForm.processing || addIncomplete"
+                            >Add phrase</Button
+                        >
+                    </div>
+                </form></DialogContent
+            >
         </Dialog>
     </PageFrame>
 </template>

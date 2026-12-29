@@ -14,6 +14,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PanelMedicineWarnings from '@/components/PanelMedicineWarnings.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -28,6 +29,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { usePanelMedicineWarnings } from '@/composables/usePanelMedicineWarnings';
 import { formatDate } from '@/lib/presentation';
 import { quantityProblem } from '@/lib/quantity-check';
@@ -895,10 +897,6 @@ watch(
 // The typed fields under "Or type it" are 40px boxes like the chips' pop-up, not the tall global pill.
 const typeBox =
     'h-10 w-full min-w-0 rounded-[10px] border-0 !border-[1px] border-solid !border-[#c7c7cc] !bg-white px-3 text-[14px] shadow-none outline-none focus-visible:!border-[#006ae0] focus-visible:ring-3 focus-visible:ring-[#006ae0]/20 aria-invalid:!border-destructive dark:!border-white/20 dark:!bg-card';
-const chipClass = (on: boolean) =>
-    on
-        ? 'border-[#006ae0] bg-[#006ae0] text-white'
-        : 'border-[#d2d2d7] bg-white text-[#1d1d1f] hover:bg-black/[0.03] dark:border-white/20 dark:bg-card dark:text-foreground';
 const syncMedicine = (item: MedicineFormRow) => {
     item.dosage = composeAmountUnit(item.dosage_composer);
     item.frequency =
@@ -1542,543 +1540,550 @@ defineExpose({
                         "
                     >
                         <DialogContent
-                            class="max-h-[90vh] overflow-y-auto p-5 sm:max-w-[560px]"
-                            :show-close-button="false"
+                            class="confirm-card form-card sm:max-w-[640px]"
                             data-testid="medicine-edit-dialog"
                         >
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="min-w-0">
-                                    <DialogTitle
-                                        as="h2"
-                                        class="text-[19px] font-bold"
-                                        >Edit
-                                        {{ item.display_name }}</DialogTitle
-                                    >
-                                    <DialogDescription
-                                        class="text-[12px] text-muted-foreground"
-                                        >{{ item.code
-                                        }}{{
-                                            item.strength
-                                                ? ` · ${item.strength}`
-                                                : ''
-                                        }}</DialogDescription
-                                    >
-                                </div>
-                                <button
-                                    type="button"
-                                    class="grid size-[34px] shrink-0 cursor-pointer place-items-center rounded-full bg-black/[0.06] text-[18px] dark:bg-white/10"
-                                    aria-label="Close"
-                                    @click="cancelMedicineEdit(item)"
-                                >
-                                    ×
-                                </button>
-                            </div>
-                            <div
-                                v-show="
-                                    expandedOrders[orderKey(item)] ||
-                                    Object.keys(form.errors).some((key) =>
-                                        key.startsWith(`medicines.${index}.`),
-                                    )
-                                "
-                                class="space-y-2"
+                            <DialogTitle
+                                >Edit {{ item.display_name }}</DialogTitle
                             >
-                                <div class="space-y-3">
-                                    <div>
-                                        <div
-                                            class="text-[12px] text-[#6e6e73] dark:text-zinc-400"
-                                        >
-                                            Dose
+                            <ConfirmHero
+                                label="Medicine order"
+                                :value="item.display_name"
+                                :detail="
+                                    [item.code, item.strength]
+                                        .filter(Boolean)
+                                        .join(' · ')
+                                "
+                            />
+                            <div class="form-panel">
+                                <DialogDescription class="sr-only"
+                                    >{{ item.code
+                                    }}{{
+                                        item.strength
+                                            ? ` · ${item.strength}`
+                                            : ''
+                                    }}</DialogDescription
+                                >
+                                <div
+                                    v-show="
+                                        expandedOrders[orderKey(item)] ||
+                                        Object.keys(form.errors).some((key) =>
+                                            key.startsWith(
+                                                `medicines.${index}.`,
+                                            ),
+                                        )
+                                    "
+                                    class="space-y-2"
+                                >
+                                    <div class="space-y-3">
+                                        <div>
+                                            <div
+                                                class="text-[13px] font-semibold"
+                                            >
+                                                Dose
+                                            </div>
+                                            <div
+                                                class="mt-1 flex flex-wrap items-center gap-1.5"
+                                            >
+                                                <div
+                                                    class="relative flex w-fit flex-wrap"
+                                                >
+                                                    <SlidingPill />
+                                                    <button
+                                                        v-for="chip in DOSE_CHIPS"
+                                                        :key="chip.label"
+                                                        type="button"
+                                                        :aria-pressed="
+                                                            isDose(
+                                                                item,
+                                                                chip.value,
+                                                            )
+                                                        "
+                                                        @click="
+                                                            pickDose(
+                                                                item,
+                                                                chip.value,
+                                                            )
+                                                        "
+                                                    >
+                                                        {{ chip.label }}
+                                                    </button>
+                                                </div>
+                                                <span
+                                                    class="text-[13px] text-muted-foreground"
+                                                    >{{
+                                                        item.dosage_composer
+                                                            .unit || item.unit
+                                                    }}</span
+                                                >
+                                            </div>
                                         </div>
-                                        <div
-                                            class="mt-1 flex flex-wrap items-center gap-1.5"
-                                        >
-                                            <button
-                                                v-for="chip in DOSE_CHIPS"
-                                                :key="chip.label"
-                                                type="button"
-                                                :aria-pressed="
-                                                    isDose(item, chip.value)
-                                                "
-                                                class="min-h-9 rounded-full border px-3.5 text-[13px] font-semibold"
-                                                :class="
-                                                    chipClass(
-                                                        isDose(
+                                        <div>
+                                            <div
+                                                class="text-[13px] font-semibold"
+                                            >
+                                                How often
+                                            </div>
+                                            <div
+                                                class="relative mt-1 flex w-fit flex-wrap"
+                                            >
+                                                <SlidingPill />
+                                                <button
+                                                    v-for="chip in FREQUENCY_CHIPS"
+                                                    :key="chip.value"
+                                                    type="button"
+                                                    :aria-pressed="
+                                                        item.frequency ===
+                                                        chip.value
+                                                    "
+                                                    @click="
+                                                        pickFrequency(
                                                             item,
                                                             chip.value,
-                                                        ),
-                                                    )
-                                                "
-                                                @click="
-                                                    pickDose(item, chip.value)
-                                                "
+                                                        )
+                                                    "
+                                                >
+                                                    {{ chip.label }}
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <div
+                                                class="text-[13px] font-semibold"
                                             >
-                                                {{ chip.label }}
-                                            </button>
-                                            <span
-                                                class="text-[13px] text-muted-foreground"
-                                                >{{
-                                                    item.dosage_composer.unit ||
-                                                    item.unit
-                                                }}</span
+                                                For how long
+                                            </div>
+                                            <div
+                                                class="relative mt-1 flex w-fit flex-wrap"
                                             >
+                                                <SlidingPill />
+                                                <button
+                                                    v-for="days in DAY_CHIPS"
+                                                    :key="days"
+                                                    type="button"
+                                                    :aria-pressed="
+                                                        isDays(item, days)
+                                                    "
+                                                    @click="
+                                                        pickDays(item, days)
+                                                    "
+                                                >
+                                                    {{ days }} days
+                                                </button>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div>
-                                        <div
-                                            class="text-[12px] text-[#6e6e73] dark:text-zinc-400"
-                                        >
-                                            How often
-                                        </div>
-                                        <div
-                                            class="mt-1 flex flex-wrap gap-1.5"
-                                        >
-                                            <button
-                                                v-for="chip in FREQUENCY_CHIPS"
-                                                :key="chip.value"
-                                                type="button"
-                                                :aria-pressed="
-                                                    item.frequency ===
-                                                    chip.value
-                                                "
-                                                class="min-h-9 rounded-full border px-3.5 text-[13px] font-semibold"
-                                                :class="
-                                                    chipClass(
-                                                        item.frequency ===
-                                                            chip.value,
-                                                    )
-                                                "
-                                                @click="
-                                                    pickFrequency(
-                                                        item,
-                                                        chip.value,
-                                                    )
-                                                "
+                                        <div>
+                                            <div
+                                                class="text-[13px] font-semibold"
                                             >
-                                                {{ chip.label }}
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div
-                                            class="text-[12px] text-[#6e6e73] dark:text-zinc-400"
-                                        >
-                                            For how long
-                                        </div>
-                                        <div
-                                            class="mt-1 flex flex-wrap gap-1.5"
-                                        >
-                                            <button
-                                                v-for="days in DAY_CHIPS"
-                                                :key="days"
-                                                type="button"
-                                                :aria-pressed="
-                                                    isDays(item, days)
-                                                "
-                                                class="min-h-9 rounded-full border px-3.5 text-[13px] font-semibold"
-                                                :class="
-                                                    chipClass(
-                                                        isDays(item, days),
-                                                    )
-                                                "
-                                                @click="pickDays(item, days)"
+                                                Instruction
+                                            </div>
+                                            <div
+                                                class="relative mt-1 flex w-fit flex-wrap"
                                             >
-                                                {{ days }} days
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div
-                                            class="text-[12px] text-[#6e6e73] dark:text-zinc-400"
-                                        >
-                                            Instruction
-                                        </div>
-                                        <div
-                                            class="mt-1 flex flex-wrap gap-1.5"
-                                        >
-                                            <button
-                                                v-for="chip in INSTRUCTION_CHIPS"
-                                                :key="chip"
-                                                type="button"
-                                                :aria-pressed="
-                                                    item.administration_instruction ===
-                                                    chip
-                                                "
-                                                class="min-h-9 rounded-full border px-3.5 text-[13px] font-semibold"
-                                                :class="
-                                                    chipClass(
+                                                <SlidingPill />
+                                                <button
+                                                    v-for="chip in INSTRUCTION_CHIPS"
+                                                    :key="chip"
+                                                    type="button"
+                                                    :aria-pressed="
                                                         item.administration_instruction ===
+                                                        chip
+                                                    "
+                                                    @click="
+                                                        pickInstruction(
+                                                            item,
                                                             chip,
-                                                    )
+                                                        )
+                                                    "
+                                                >
+                                                    {{ chip }}
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div
+                                            v-if="
+                                                suggestedQuantity(item) !== null
+                                            "
+                                            class="flex items-center justify-between gap-2 rounded-[10px] bg-[#e9f8ee] px-3 py-2 text-[13px] font-semibold text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300"
+                                            data-testid="plan-suggested-quantity"
+                                        >
+                                            <span
+                                                >Quantity
+                                                {{ suggestedQuantity(item) }}
+                                                {{ item.unit }}</span
+                                            >
+                                            <button
+                                                v-if="
+                                                    Number(
+                                                        item.quantity_ordered,
+                                                    ) !==
+                                                    suggestedQuantity(item)
                                                 "
+                                                type="button"
+                                                class="cursor-pointer underline"
                                                 @click="
-                                                    pickInstruction(item, chip)
+                                                    item.quantity_ordered =
+                                                        String(
+                                                            suggestedQuantity(
+                                                                item,
+                                                            ),
+                                                        )
                                                 "
                                             >
-                                                {{ chip }}
+                                                Use this
                                             </button>
+                                            <span v-else>✓ Used</span>
+                                        </div>
+                                        <div
+                                            class="border-t border-black/5 pt-3 text-[12px] font-semibold text-[#6e6e73] dark:border-white/10 dark:text-zinc-400"
+                                        >
+                                            Or type it
                                         </div>
                                     </div>
-                                    <div
-                                        v-if="suggestedQuantity(item) !== null"
-                                        class="flex items-center justify-between gap-2 rounded-[10px] bg-[#e9f8ee] px-3 py-2 text-[13px] font-semibold text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300"
-                                        data-testid="plan-suggested-quantity"
-                                    >
-                                        <span
-                                            >Quantity
-                                            {{ suggestedQuantity(item) }}
-                                            {{ item.unit }}</span
-                                        >
-                                        <button
-                                            v-if="
-                                                Number(
-                                                    item.quantity_ordered,
-                                                ) !== suggestedQuantity(item)
-                                            "
-                                            type="button"
-                                            class="cursor-pointer underline"
-                                            @click="
-                                                item.quantity_ordered = String(
-                                                    suggestedQuantity(item),
-                                                )
-                                            "
-                                        >
-                                            Use this
-                                        </button>
-                                        <span v-else>✓ Used</span>
-                                    </div>
-                                    <div
-                                        class="border-t border-black/5 pt-3 text-[12px] font-semibold text-[#6e6e73] dark:border-white/10 dark:text-zinc-400"
-                                    >
-                                        Or type it
-                                    </div>
-                                </div>
 
-                                <div class="grid gap-2 sm:grid-cols-2">
-                                    <label class="text-xs"
-                                        ><span>Quantity ({{ item.unit }})</span
-                                        ><input
-                                            v-model="item.quantity_ordered"
-                                            type="number"
-                                            min="0.001"
-                                            step="0.001"
-                                            :aria-invalid="
+                                    <div class="grid gap-2 sm:grid-cols-2">
+                                        <label class="text-xs"
+                                            ><span
+                                                >Quantity ({{
+                                                    item.unit
+                                                }})</span
+                                            ><input
+                                                v-model="item.quantity_ordered"
+                                                type="number"
+                                                min="0.001"
+                                                step="0.001"
+                                                :aria-invalid="
+                                                    orderedQuantityProblem(
+                                                        item.quantity_ordered,
+                                                    ) !== ''
+                                                "
+                                                class="mt-1 border-input bg-card focus-visible:ring-3"
+                                                :class="typeBox"
+                                        /></label>
+                                        <span
+                                            v-if="
                                                 orderedQuantityProblem(
                                                     item.quantity_ordered,
-                                                ) !== ''
-                                            "
-                                            class="mt-1 border-input bg-card focus-visible:ring-3"
-                                            :class="typeBox"
-                                    /></label>
-                                    <span
-                                        v-if="
-                                            orderedQuantityProblem(
-                                                item.quantity_ordered,
-                                            )
-                                        "
-                                        class="mt-1 block text-xs text-destructive"
-                                        data-testid="plan-quantity-problem"
-                                        >{{
-                                            orderedQuantityProblem(
-                                                item.quantity_ordered,
-                                            )
-                                        }}</span
-                                    >
-                                    <fieldset class="text-xs">
-                                        <legend>Dosage</legend>
-                                        <div
-                                            v-if="
-                                                item.dosage_composer.mode ===
-                                                'structured'
-                                            "
-                                            class="mt-1 grid grid-cols-[minmax(70px,1fr)_minmax(105px,1.3fr)] gap-1"
-                                        >
-                                            <input
-                                                v-model="
-                                                    item.dosage_composer.amount
-                                                "
-                                                type="number"
-                                                step="any"
-                                                inputmode="decimal"
-                                                aria-label="Dosage amount"
-                                                class="border-input bg-card focus-visible:ring-3"
-                                                :class="typeBox"
-                                                @input="syncMedicine(item)"
-                                            />
-                                            <OperationalSelect
-                                                trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] dark:!border-white/20 dark:!bg-card"
-                                                v-model="
-                                                    item.dosage_composer.unit
-                                                "
-                                                label="Dosage unit"
-                                                :options="dosageUnitOptions"
-                                                @update:model-value="
-                                                    selectDosageUnit(item)
-                                                "
-                                            />
-                                        </div>
-                                        <div v-else class="mt-1 flex gap-1">
-                                            <input
-                                                v-model="
-                                                    item.dosage_composer.custom
-                                                "
-                                                maxlength="255"
-                                                aria-label="Custom dosage"
-                                                class="flex-1 border-input bg-card focus-visible:ring-3"
-                                                :class="typeBox"
-                                                @input="syncMedicine(item)"
-                                            />
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant="outline"
-                                                class="h-10 px-2"
-                                                @click="
-                                                    useStructuredDosage(item)
-                                                "
-                                                >Units</Button
-                                            >
-                                        </div>
-                                        <span
-                                            v-if="
-                                                composerAmountProblem(
-                                                    item.dosage_composer,
                                                 )
                                             "
                                             class="mt-1 block text-xs text-destructive"
-                                            data-testid="plan-amount-problem"
+                                            data-testid="plan-quantity-problem"
                                             >{{
-                                                composerAmountProblem(
-                                                    item.dosage_composer,
+                                                orderedQuantityProblem(
+                                                    item.quantity_ordered,
                                                 )
                                             }}</span
                                         >
-                                    </fieldset>
-                                    <div class="text-xs">
-                                        <label
-                                            :for="`medicine-frequency-${index}`"
-                                            >Frequency</label
-                                        ><OperationalSelect
-                                            trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] dark:!border-white/20 dark:!bg-card"
-                                            :id="`medicine-frequency-${index}`"
-                                            v-model="item.frequency_choice"
-                                            class="mt-1"
-                                            label="Frequency"
-                                            :options="frequencyOptions"
-                                            @update:model-value="
-                                                syncMedicine(item)
-                                            "
-                                        />
-                                        <input
-                                            v-if="
-                                                item.frequency_choice ===
-                                                customChoice
-                                            "
-                                            v-model="item.frequency_custom"
-                                            maxlength="255"
-                                            aria-label="Custom frequency"
-                                            class="mt-1 border-input bg-card focus-visible:ring-3"
-                                            :class="typeBox"
-                                            @input="syncMedicine(item)"
-                                        />
+                                        <fieldset class="text-xs">
+                                            <legend>Dosage</legend>
+                                            <div
+                                                v-if="
+                                                    item.dosage_composer
+                                                        .mode === 'structured'
+                                                "
+                                                class="mt-1 grid grid-cols-[minmax(70px,1fr)_minmax(105px,1.3fr)] gap-1"
+                                            >
+                                                <input
+                                                    v-model="
+                                                        item.dosage_composer
+                                                            .amount
+                                                    "
+                                                    type="number"
+                                                    step="any"
+                                                    inputmode="decimal"
+                                                    aria-label="Dosage amount"
+                                                    class="border-input bg-card focus-visible:ring-3"
+                                                    :class="typeBox"
+                                                    @input="syncMedicine(item)"
+                                                />
+                                                <OperationalSelect
+                                                    trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] dark:!border-white/20 dark:!bg-card"
+                                                    v-model="
+                                                        item.dosage_composer
+                                                            .unit
+                                                    "
+                                                    label="Dosage unit"
+                                                    :options="dosageUnitOptions"
+                                                    @update:model-value="
+                                                        selectDosageUnit(item)
+                                                    "
+                                                />
+                                            </div>
+                                            <div v-else class="mt-1 flex gap-1">
+                                                <input
+                                                    v-model="
+                                                        item.dosage_composer
+                                                            .custom
+                                                    "
+                                                    maxlength="255"
+                                                    aria-label="Custom dosage"
+                                                    class="flex-1 border-input bg-card focus-visible:ring-3"
+                                                    :class="typeBox"
+                                                    @input="syncMedicine(item)"
+                                                />
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    class="h-10 px-2"
+                                                    @click="
+                                                        useStructuredDosage(
+                                                            item,
+                                                        )
+                                                    "
+                                                    >Units</Button
+                                                >
+                                            </div>
+                                            <span
+                                                v-if="
+                                                    composerAmountProblem(
+                                                        item.dosage_composer,
+                                                    )
+                                                "
+                                                class="mt-1 block text-xs text-destructive"
+                                                data-testid="plan-amount-problem"
+                                                >{{
+                                                    composerAmountProblem(
+                                                        item.dosage_composer,
+                                                    )
+                                                }}</span
+                                            >
+                                        </fieldset>
+                                        <div class="text-xs">
+                                            <label
+                                                :for="`medicine-frequency-${index}`"
+                                                >Frequency</label
+                                            ><OperationalSelect
+                                                trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] dark:!border-white/20 dark:!bg-card"
+                                                :id="`medicine-frequency-${index}`"
+                                                v-model="item.frequency_choice"
+                                                class="mt-1"
+                                                label="Frequency"
+                                                :options="frequencyOptions"
+                                                @update:model-value="
+                                                    syncMedicine(item)
+                                                "
+                                            />
+                                            <input
+                                                v-if="
+                                                    item.frequency_choice ===
+                                                    customChoice
+                                                "
+                                                v-model="item.frequency_custom"
+                                                maxlength="255"
+                                                aria-label="Custom frequency"
+                                                class="mt-1 border-input bg-card focus-visible:ring-3"
+                                                :class="typeBox"
+                                                @input="syncMedicine(item)"
+                                            />
+                                        </div>
+                                        <fieldset class="text-xs">
+                                            <legend>
+                                                Duration
+                                                <span
+                                                    class="text-muted-foreground"
+                                                    >(optional)</span
+                                                >
+                                            </legend>
+                                            <div
+                                                v-if="
+                                                    item.duration_composer
+                                                        .mode === 'structured'
+                                                "
+                                                class="mt-1 grid grid-cols-[minmax(70px,1fr)_minmax(105px,1.3fr)] gap-1"
+                                            >
+                                                <input
+                                                    v-model="
+                                                        item.duration_composer
+                                                            .amount
+                                                    "
+                                                    type="number"
+                                                    step="any"
+                                                    inputmode="decimal"
+                                                    aria-label="Duration amount"
+                                                    class="border-input bg-card focus-visible:ring-3"
+                                                    :class="typeBox"
+                                                    @input="syncMedicine(item)"
+                                                />
+                                                <OperationalSelect
+                                                    trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] dark:!border-white/20 dark:!bg-card"
+                                                    v-model="
+                                                        item.duration_composer
+                                                            .unit
+                                                    "
+                                                    label="Duration unit"
+                                                    :options="
+                                                        durationUnitOptions
+                                                    "
+                                                    @update:model-value="
+                                                        selectDurationUnit(item)
+                                                    "
+                                                />
+                                            </div>
+                                            <div v-else class="mt-1 flex gap-1">
+                                                <input
+                                                    v-model="
+                                                        item.duration_composer
+                                                            .custom
+                                                    "
+                                                    maxlength="255"
+                                                    aria-label="Custom duration"
+                                                    class="flex-1 border-input bg-card focus-visible:ring-3"
+                                                    :class="typeBox"
+                                                    @input="syncMedicine(item)"
+                                                />
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    class="h-10 px-2"
+                                                    @click="
+                                                        useStructuredDuration(
+                                                            item,
+                                                        )
+                                                    "
+                                                    >Units</Button
+                                                >
+                                            </div>
+                                            <span
+                                                v-if="
+                                                    composerAmountProblem(
+                                                        item.duration_composer,
+                                                    )
+                                                "
+                                                class="mt-1 block text-xs text-destructive"
+                                                data-testid="plan-amount-problem"
+                                                >{{
+                                                    composerAmountProblem(
+                                                        item.duration_composer,
+                                                    )
+                                                }}</span
+                                            >
+                                        </fieldset>
                                     </div>
-                                    <fieldset class="text-xs">
-                                        <legend>
-                                            Duration
+                                    <div class="grid gap-2 sm:grid-cols-2">
+                                        <div class="text-xs">
+                                            <label
+                                                :for="`medicine-route-${index}`"
+                                                >Route</label
+                                            >
+                                            <span class="text-muted-foreground">
+                                                (optional)</span
+                                            >
+                                            <OperationalSelect
+                                                trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] dark:!border-white/20 dark:!bg-card"
+                                                :id="`medicine-route-${index}`"
+                                                v-model="item.route_choice"
+                                                class="mt-1"
+                                                label="Route"
+                                                :options="routeOptions"
+                                                @update:model-value="
+                                                    syncMedicine(item)
+                                                "
+                                            />
+                                            <input
+                                                v-if="
+                                                    item.route_choice ===
+                                                    customChoice
+                                                "
+                                                v-model="item.route_custom"
+                                                maxlength="255"
+                                                aria-label="Custom route"
+                                                class="mt-1 border-input bg-card focus-visible:ring-3"
+                                                :class="typeBox"
+                                                @input="syncMedicine(item)"
+                                            />
+                                        </div>
+                                        <label class="text-xs"
+                                            >Instruction
                                             <span class="text-muted-foreground"
                                                 >(optional)</span
-                                            >
-                                        </legend>
-                                        <div
-                                            v-if="
-                                                item.duration_composer.mode ===
-                                                'structured'
-                                            "
-                                            class="mt-1 grid grid-cols-[minmax(70px,1fr)_minmax(105px,1.3fr)] gap-1"
-                                        >
-                                            <input
+                                            ><input
                                                 v-model="
-                                                    item.duration_composer
-                                                        .amount
+                                                    item.administration_instruction
                                                 "
-                                                type="number"
-                                                step="any"
-                                                inputmode="decimal"
-                                                aria-label="Duration amount"
-                                                class="border-input bg-card focus-visible:ring-3"
+                                                maxlength="2000"
+                                                placeholder="e.g. After meals"
+                                                class="mt-1 border-input bg-card focus-visible:ring-3"
                                                 :class="typeBox"
-                                                @input="syncMedicine(item)"
-                                            />
-                                            <OperationalSelect
-                                                trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] dark:!border-white/20 dark:!bg-card"
-                                                v-model="
-                                                    item.duration_composer.unit
-                                                "
-                                                label="Duration unit"
-                                                :options="durationUnitOptions"
-                                                @update:model-value="
-                                                    selectDurationUnit(item)
-                                                "
-                                            />
-                                        </div>
-                                        <div v-else class="mt-1 flex gap-1">
-                                            <input
-                                                v-model="
-                                                    item.duration_composer
-                                                        .custom
-                                                "
-                                                maxlength="255"
-                                                aria-label="Custom duration"
-                                                class="flex-1 border-input bg-card focus-visible:ring-3"
-                                                :class="typeBox"
-                                                @input="syncMedicine(item)"
-                                            />
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant="outline"
-                                                class="h-10 px-2"
-                                                @click="
-                                                    useStructuredDuration(item)
-                                                "
-                                                >Units</Button
-                                            >
-                                        </div>
-                                        <span
-                                            v-if="
-                                                composerAmountProblem(
-                                                    item.duration_composer,
-                                                )
-                                            "
-                                            class="mt-1 block text-xs text-destructive"
-                                            data-testid="plan-amount-problem"
-                                            >{{
-                                                composerAmountProblem(
-                                                    item.duration_composer,
-                                                )
-                                            }}</span
-                                        >
-                                    </fieldset>
-                                </div>
-                                <div class="grid gap-2 sm:grid-cols-2">
-                                    <div class="text-xs">
-                                        <label :for="`medicine-route-${index}`"
-                                            >Route</label
-                                        >
-                                        <span class="text-muted-foreground">
-                                            (optional)</span
-                                        >
-                                        <OperationalSelect
-                                            trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] dark:!border-white/20 dark:!bg-card"
-                                            :id="`medicine-route-${index}`"
-                                            v-model="item.route_choice"
-                                            class="mt-1"
-                                            label="Route"
-                                            :options="routeOptions"
-                                            @update:model-value="
-                                                syncMedicine(item)
-                                            "
-                                        />
-                                        <input
-                                            v-if="
-                                                item.route_choice ===
-                                                customChoice
-                                            "
-                                            v-model="item.route_custom"
-                                            maxlength="255"
-                                            aria-label="Custom route"
-                                            class="mt-1 border-input bg-card focus-visible:ring-3"
-                                            :class="typeBox"
-                                            @input="syncMedicine(item)"
-                                        />
+                                        /></label>
                                     </div>
-                                    <label class="text-xs"
-                                        >Instruction
-                                        <span class="text-muted-foreground"
-                                            >(optional)</span
-                                        ><input
-                                            v-model="
-                                                item.administration_instruction
-                                            "
-                                            maxlength="2000"
-                                            placeholder="e.g. After meals"
-                                            class="mt-1 border-input bg-card focus-visible:ring-3"
-                                            :class="typeBox"
-                                    /></label>
-                                </div>
-                                <details
-                                    class="group text-xs text-muted-foreground"
-                                >
-                                    <summary
-                                        class="flex w-fit cursor-pointer list-none items-center gap-1 rounded px-1 py-0.5 font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    <details
+                                        class="group text-xs text-muted-foreground"
                                     >
-                                        <ChevronDown
-                                            class="size-3.5 transition-transform group-open:rotate-180"
-                                        />
-                                        More details
-                                        <span
-                                            v-if="
-                                                item.indication ||
-                                                item.precaution
-                                            "
-                                            class="text-muted-foreground"
-                                            >· Added</span
+                                        <summary
+                                            class="flex w-fit cursor-pointer list-none items-center gap-1 rounded px-1 py-0.5 font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                         >
-                                    </summary>
-                                    <div class="mt-2 grid gap-2 md:grid-cols-2">
-                                        <label
-                                            ><span>Indication</span
-                                            ><textarea
-                                                v-model="item.indication"
-                                                :aria-describedby="
-                                                    prefilledOrders[
-                                                        orderKey(item)
-                                                    ]?.indicationTooLong
-                                                        ? `prefill-note-${orderKey(item)}`
-                                                        : undefined
-                                                "
-                                                maxlength="2000"
-                                                rows="2"
-                                                class="mt-1 w-full rounded-md border border-input bg-card p-2 text-sm text-foreground outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                            /></label
-                                        ><label
-                                            ><span
-                                                >Precaution / additional
-                                                instruction</span
-                                            ><textarea
-                                                v-model="item.precaution"
-                                                maxlength="2000"
-                                                rows="2"
-                                                class="mt-1 w-full rounded-md border border-input bg-card p-2 text-sm text-foreground outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                            <ChevronDown
+                                                class="size-3.5 transition-transform group-open:rotate-180"
                                             />
-                                        </label>
-                                    </div>
-                                </details>
+                                            More details
+                                            <span
+                                                v-if="
+                                                    item.indication ||
+                                                    item.precaution
+                                                "
+                                                class="text-muted-foreground"
+                                                >· Added</span
+                                            >
+                                        </summary>
+                                        <div
+                                            class="mt-2 grid gap-2 md:grid-cols-2"
+                                        >
+                                            <label
+                                                ><span>Indication</span
+                                                ><textarea
+                                                    v-model="item.indication"
+                                                    :aria-describedby="
+                                                        prefilledOrders[
+                                                            orderKey(item)
+                                                        ]?.indicationTooLong
+                                                            ? `prefill-note-${orderKey(item)}`
+                                                            : undefined
+                                                    "
+                                                    maxlength="2000"
+                                                    rows="2"
+                                                    class="mt-1 w-full rounded-md border border-input bg-card p-2 text-sm text-foreground outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                                /></label
+                                            ><label
+                                                ><span
+                                                    >Precaution / additional
+                                                    instruction</span
+                                                ><textarea
+                                                    v-model="item.precaution"
+                                                    maxlength="2000"
+                                                    rows="2"
+                                                    class="mt-1 w-full rounded-md border border-input bg-card p-2 text-sm text-foreground outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                                />
+                                            </label>
+                                        </div>
+                                    </details>
+                                </div>
+                                <p
+                                    v-if="form.errors.medicines"
+                                    class="text-[12px] text-destructive"
+                                >
+                                    {{ form.errors.medicines }}
+                                </p>
                             </div>
-                            <p
-                                v-if="form.errors.medicines"
-                                class="text-[12px] text-destructive"
-                            >
-                                {{ form.errors.medicines }}
-                            </p>
-                            <div class="flex justify-end gap-2">
+                            <div class="confirm-actions">
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    class="rounded-full"
                                     @click="cancelMedicineEdit(item)"
                                     >Cancel</Button
                                 >
                                 <Button
                                     type="button"
-                                    class="rounded-full"
                                     :disabled="form.processing"
                                     @click="saveMedicineEdit(item)"
                                     >{{
                                         form.processing ? 'Saving…' : 'Save'
                                     }}</Button
                                 >
-                            </div>
-                        </DialogContent>
+                            </div></DialogContent
+                        >
                     </Dialog>
                 </div>
             </div>

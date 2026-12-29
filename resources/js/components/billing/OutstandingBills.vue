@@ -2,12 +2,11 @@
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { requestJson } from '@/lib/json-client';
@@ -186,102 +185,103 @@ onBeforeUnmount(() => {
     </section>
     <Dialog v-model:open="open">
         <DialogContent
-            class="max-h-[90dvh] overflow-y-auto text-[13px] sm:max-w-lg"
+            class="confirm-card form-card sm:max-w-[480px]"
             data-testid="outstanding-dialog"
         >
-            <DialogHeader
-                ><DialogTitle class="text-sm">{{
-                    titles[selectedGroup]
-                }}</DialogTitle
-                ><DialogDescription class="text-xs"
+            <DialogTitle>{{ titles[selectedGroup] }}</DialogTitle>
+            <ConfirmHero
+                :label="titles[selectedGroup]"
+                :value="result ? myr(result.totalSen) : 'RM …'"
+                :detail="result ? `${result.count} invoices` : null"
+            />
+            <div class="form-panel">
+                <DialogDescription
                     >Which invoice would you like to open? Confirm opens Billing
                     without recording anything.</DialogDescription
-                ></DialogHeader
-            >
-            <p v-if="loading" role="status">Loading outstanding bills…</p>
-            <div v-else-if="error" role="alert" class="space-y-2">
-                <p>{{ error }}</p>
-                <Button
-                    type="button"
-                    variant="outline"
-                    class="h-[30px] text-xs"
-                    @click="load()"
-                    >Try again</Button
                 >
-            </div>
-            <template v-else-if="result">
-                <p class="text-xs text-muted-foreground">
-                    {{ result.count }} invoices · {{ myr(result.totalSen) }}
-                </p>
-                <fieldset class="grid max-h-[45dvh] gap-2 overflow-y-auto">
-                    <legend class="sr-only">Select an invoice</legend>
-                    <label
-                        v-for="row in result.data"
-                        :key="row.url"
-                        class="flex cursor-pointer items-center gap-3 rounded-lg border p-3 hover:bg-muted"
-                    >
-                        <input
-                            v-model="selectedUrl"
-                            type="radio"
-                            name="outstanding-invoice"
-                            :value="row.url"
-                            class="shrink-0 accent-primary"
-                        />
-                        <span class="grid min-w-0 gap-1"
-                            ><span class="font-semibold tabular-nums">{{
-                                myr(row.amountSen)
-                            }}</span
-                            ><span class="text-xs text-muted-foreground">{{
-                                row.visitDate
-                            }}</span
-                            ><span>{{ row.invoiceNumber }}</span
-                            ><span
-                                v-if="row.reviewRequired"
-                                class="text-xs text-muted-foreground"
-                                >Review required before settlement</span
-                            ></span
-                        >
-                    </label>
-                </fieldset>
-                <p v-if="!result.data.length" class="text-muted-foreground">
-                    No outstanding invoices in this group.
-                </p>
-                <div class="flex items-center justify-between gap-2 text-xs">
+                <p v-if="loading" role="status">Loading outstanding bills…</p>
+                <div v-else-if="error" role="alert" class="space-y-2">
+                    <p>{{ error }}</p>
                     <Button
                         type="button"
                         variant="outline"
                         class="h-[30px] text-xs"
-                        :disabled="result.currentPage <= 1"
-                        @click="load(result.currentPage - 1)"
-                        >Previous</Button
-                    ><span
-                        >Page {{ result.currentPage }} of
-                        {{ result.lastPage }}</span
-                    ><Button
-                        type="button"
-                        variant="outline"
-                        class="h-[30px] text-xs"
-                        :disabled="result.currentPage >= result.lastPage"
-                        @click="load(result.currentPage + 1)"
-                        >Next</Button
+                        @click="load()"
+                        >Try again</Button
                     >
                 </div>
-            </template>
-            <DialogFooter
-                ><Button
-                    type="button"
-                    variant="outline"
-                    class="h-[30px] text-xs"
-                    @click="open = false"
+                <template v-else-if="result">
+                    <p class="text-xs text-muted-foreground">
+                        {{ result.count }} invoices · {{ myr(result.totalSen) }}
+                    </p>
+                    <fieldset class="grid max-h-[45dvh] gap-2 overflow-y-auto">
+                        <legend class="sr-only">Select an invoice</legend>
+                        <label
+                            v-for="row in result.data"
+                            :key="row.url"
+                            class="flex cursor-pointer items-center gap-3 rounded-lg border p-3 hover:bg-muted"
+                        >
+                            <input
+                                v-model="selectedUrl"
+                                type="radio"
+                                name="outstanding-invoice"
+                                :value="row.url"
+                                class="shrink-0 accent-primary"
+                            />
+                            <span class="grid min-w-0 gap-1"
+                                ><span class="font-semibold tabular-nums">{{
+                                    myr(row.amountSen)
+                                }}</span
+                                ><span class="text-xs text-muted-foreground">{{
+                                    row.visitDate
+                                }}</span
+                                ><span>{{ row.invoiceNumber }}</span
+                                ><span
+                                    v-if="row.reviewRequired"
+                                    class="text-xs text-muted-foreground"
+                                    >Review required before settlement</span
+                                ></span
+                            >
+                        </label>
+                    </fieldset>
+                    <p v-if="!result.data.length" class="text-muted-foreground">
+                        No outstanding invoices in this group.
+                    </p>
+                    <div
+                        class="flex items-center justify-between gap-2 text-xs"
+                    >
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="h-[30px] text-xs"
+                            :disabled="result.currentPage <= 1"
+                            @click="load(result.currentPage - 1)"
+                            >Previous</Button
+                        ><span
+                            >Page {{ result.currentPage }} of
+                            {{ result.lastPage }}</span
+                        ><Button
+                            type="button"
+                            variant="outline"
+                            class="h-[30px] text-xs"
+                            :disabled="result.currentPage >= result.lastPage"
+                            @click="load(result.currentPage + 1)"
+                            >Next</Button
+                        >
+                    </div>
+                </template>
+            </div>
+            <div class="confirm-actions">
+                <Button type="button" variant="outline" @click="open = false"
                     >Cancel</Button
-                ><Button
+                >
+                <Button
                     type="button"
-                    class="h-[30px] text-xs"
                     :disabled="loading || !selectedUrl || !!error"
                     @click="confirm"
                     >Confirm</Button
-                ></DialogFooter
-            >
-        </DialogContent>
+                >
+            </div></DialogContent
+        >
     </Dialog>
 </template>

@@ -6,12 +6,11 @@ import InputError from '@/components/InputError.vue';
 import CountNotes from '@/components/insights/CountNotes.vue';
 import InsightsTabs from '@/components/insights/InsightsTabs.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -501,62 +500,57 @@ const submit = () => {
 
         <Dialog v-model:open="open">
             <DialogContent
-                class="w-[calc(100%-2rem)] max-w-[480px]"
+                class="confirm-card form-card sm:max-w-[480px]"
                 data-testid="target-dialog"
             >
-                <DialogHeader>
-                    <DialogTitle>{{
-                        changing ? 'Change target' : 'Set target'
-                    }}</DialogTitle>
-                    <DialogDescription
-                        >{{ editing?.title }}, {{ monthTitle(view.month) }}.
-                        <template v-if="changing"
-                            >Leave the amount empty to clear the
-                            target.</template
-                        ></DialogDescription
-                    >
-                </DialogHeader>
-                <form class="grid gap-3" @submit.prevent="submit">
-                    <label class="grid gap-1 text-sm"
-                        ><span>Target (RM)</span>
-                        <Input
-                            v-model="form.amount"
-                            inputmode="decimal"
-                            autocomplete="off"
-                            class="h-11 lg:h-9"
-                            data-testid="target-amount"
-                        />
-                    </label>
-                    <InputError :message="form.errors.amount" />
-                    <label v-if="changing" class="grid gap-1 text-sm"
-                        ><span>{{
-                            clearing
-                                ? 'Why is it cleared?'
-                                : 'Why is it changed?'
-                        }}</span>
-                        <textarea
-                            v-model="form.reason"
-                            maxlength="200"
-                            rows="2"
-                            class="rounded-md border border-input bg-background px-3 py-2 text-sm"
-                            data-testid="target-reason"
-                        />
-                    </label>
-                    <InputError :message="form.errors.reason" />
-                    <InputError :message="form.errors.idempotency_key" />
-                    <InputError :message="form.errors.expected_branch_id" />
-                    <DialogFooter
-                        class="flex-col gap-1 sm:flex-col sm:items-end"
-                    >
-                        <Button
-                            type="submit"
-                            class="h-11 lg:h-9"
-                            :disabled="Boolean(missing) || form.processing"
-                            data-testid="target-save"
-                            >{{
-                                clearing ? 'Clear target' : 'Save target'
-                            }}</Button
-                        >
+                <DialogTitle>{{
+                    changing ? 'Change target' : 'Set target'
+                }}</DialogTitle>
+                <ConfirmHero
+                    :label="
+                        editing?.current === null
+                            ? 'Sales target'
+                            : 'Target now'
+                    "
+                    :value="editing?.current ? myr(editing.current) : 'Not set'"
+                    :detail="`${editing?.title} · ${monthTitle(view.month)}`"
+                />
+                <form @submit.prevent="submit">
+                    <div class="form-panel">
+                        <DialogDescription
+                            >{{ editing?.title }}, {{ monthTitle(view.month) }}.
+                            <template v-if="changing"
+                                >Leave the amount empty to clear the
+                                target.</template
+                            ></DialogDescription
+                        ><label class="grid gap-1 text-sm"
+                            ><span>Target (RM)</span>
+                            <Input
+                                v-model="form.amount"
+                                inputmode="decimal"
+                                autocomplete="off"
+                                class="h-11 lg:h-9"
+                                data-testid="target-amount"
+                            />
+                        </label>
+                        <InputError :message="form.errors.amount" />
+                        <label v-if="changing" class="grid gap-1 text-sm"
+                            ><span>{{
+                                clearing
+                                    ? 'Why is it cleared?'
+                                    : 'Why is it changed?'
+                            }}</span>
+                            <textarea
+                                v-model="form.reason"
+                                maxlength="200"
+                                rows="2"
+                                class="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                data-testid="target-reason"
+                            />
+                        </label>
+                        <InputError :message="form.errors.reason" />
+                        <InputError :message="form.errors.idempotency_key" />
+                        <InputError :message="form.errors.expected_branch_id" />
                         <p
                             v-if="missing"
                             class="text-xs text-muted-foreground"
@@ -564,9 +558,25 @@ const submit = () => {
                         >
                             {{ missing }}
                         </p>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
+                    </div>
+                    <div class="confirm-actions">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="open = false"
+                            >Cancel</Button
+                        >
+                        <Button
+                            type="submit"
+                            :disabled="Boolean(missing) || form.processing"
+                            data-testid="target-save"
+                            >{{
+                                clearing ? 'Clear target' : 'Save target'
+                            }}</Button
+                        >
+                    </div>
+                </form></DialogContent
+            >
         </Dialog>
     </main>
 </template>

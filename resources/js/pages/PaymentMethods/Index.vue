@@ -5,6 +5,7 @@ import MoneySetupTabs from '@/components/billing/MoneySetupTabs.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -317,177 +318,193 @@ const confirmDeactivate = () => {
         </section>
 
         <Dialog :open="showAdd" @update:open="!$event && (showAdd = false)">
-            <DialogContent class="rounded-[22px] p-6 sm:max-w-[520px]">
-                <form class="space-y-4" @submit.prevent="create">
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold"
-                            >Add payment method</DialogTitle
-                        >
-                        <DialogDescription class="text-[14px]"
+            <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+                <DialogTitle>Add payment method</DialogTitle>
+                <ConfirmHero
+                    label="Payment method"
+                    value="New method"
+                    detail="Inactive until published · the code cannot change later"
+                />
+                <form @submit.prevent="create">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only"
                             >New methods are inactive until published. Codes
                             cannot be changed after creation.</DialogDescription
                         >
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Code *</span>
+                            <input
+                                v-model="createForm.code"
+                                required
+                                autocomplete="off"
+                                maxlength="40"
+                                placeholder="e.g. CASH or BANK_TRANSFER"
+                                :class="box"
+                            />
+                            <InputError :message="createForm.errors.code" />
+                        </label>
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Name *</span>
+                            <input
+                                v-model="createForm.name"
+                                required
+                                autocomplete="off"
+                                maxlength="100"
+                                :class="box"
+                            />
+                            <InputError :message="createForm.errors.name" />
+                        </label>
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Description (optional)</span>
+                            <input
+                                v-model="createForm.description"
+                                autocomplete="off"
+                                maxlength="500"
+                                :class="box"
+                            />
+                            <InputError
+                                :message="createForm.errors.description"
+                            />
+                        </label>
+                        <label
+                            class="flex min-h-11 items-center gap-2 text-[14px]"
+                        >
+                            <Checkbox
+                                :model-value="createForm.requires_reference"
+                                @update:model-value="
+                                    createForm.requires_reference =
+                                        $event === true
+                                "
+                            />
+                            Requires a transaction reference
+                        </label>
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Display order</span>
+                            <input
+                                v-model.number="createForm.sort_order"
+                                type="number"
+                                min="0"
+                                max="32767"
+                                :class="box"
+                            />
+                            <InputError
+                                :message="createForm.errors.sort_order"
+                            />
+                        </label>
                     </div>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Code *</span>
-                        <input
-                            v-model="createForm.code"
-                            required
-                            autocomplete="off"
-                            maxlength="40"
-                            placeholder="e.g. CASH or BANK_TRANSFER"
-                            :class="box"
-                        />
-                        <InputError :message="createForm.errors.code" />
-                    </label>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Name *</span>
-                        <input
-                            v-model="createForm.name"
-                            required
-                            autocomplete="off"
-                            maxlength="100"
-                            :class="box"
-                        />
-                        <InputError :message="createForm.errors.name" />
-                    </label>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Description (optional)</span>
-                        <input
-                            v-model="createForm.description"
-                            autocomplete="off"
-                            maxlength="500"
-                            :class="box"
-                        />
-                        <InputError :message="createForm.errors.description" />
-                    </label>
-                    <label class="flex min-h-11 items-center gap-2 text-[14px]">
-                        <Checkbox
-                            :model-value="createForm.requires_reference"
-                            @update:model-value="
-                                createForm.requires_reference = $event === true
-                            "
-                        />
-                        Requires a transaction reference
-                    </label>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Display order</span>
-                        <input
-                            v-model.number="createForm.sort_order"
-                            type="number"
-                            min="0"
-                            max="32767"
-                            :class="box"
-                        />
-                        <InputError :message="createForm.errors.sort_order" />
-                    </label>
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             @click="showAdd = false"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="h-11 rounded-full px-5 font-semibold"
-                            :disabled="createForm.processing"
+                        <Button type="submit" :disabled="createForm.processing"
                             >Add payment method</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
 
         <Dialog
             :open="editingId !== null"
             @update:open="!$event && cancelEdit()"
         >
-            <DialogContent class="rounded-[22px] p-6 sm:max-w-[520px]">
-                <form class="space-y-4" @submit.prevent="saveEdit">
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold"
-                            >Edit payment method</DialogTitle
-                        >
-                        <DialogDescription class="text-[14px]"
+            <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+                <DialogTitle>Edit payment method</DialogTitle>
+                <ConfirmHero
+                    label="Payment method"
+                    :value="editing?.name"
+                    :detail="`Code ${editing?.code}`"
+                />
+                <form @submit.prevent="saveEdit">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only"
                             >Code is retained as the immutable transaction
                             identifier. {{ editing?.code }}</DialogDescription
                         >
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Name *</span>
+                            <input
+                                v-model="editForm.name"
+                                required
+                                autocomplete="off"
+                                maxlength="100"
+                                :class="box"
+                            />
+                            <InputError :message="editForm.errors.name" />
+                        </label>
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Counts in reports as</span>
+                            <select
+                                v-model="classificationForm.classification"
+                                :class="box"
+                            >
+                                <option value="cash">Cash</option>
+                                <option value="non_cash">Non-cash</option>
+                                <option :value="null">Not classified</option>
+                            </select>
+                            <span
+                                class="text-[12.5px] font-normal text-muted-foreground"
+                                >{{ classificationHelp }}</span
+                            >
+                            <InputError
+                                :message="
+                                    classificationForm.errors.classification
+                                "
+                            />
+                            <InputError
+                                :message="
+                                    classificationForm.errors.lock_version
+                                "
+                            />
+                        </label>
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Description (optional)</span>
+                            <input
+                                v-model="editForm.description"
+                                autocomplete="off"
+                                maxlength="500"
+                                :class="box"
+                            />
+                            <InputError
+                                :message="editForm.errors.description"
+                            />
+                        </label>
+                        <label
+                            class="flex min-h-11 items-center gap-2 text-[14px]"
+                        >
+                            <Checkbox
+                                :model-value="editForm.requires_reference"
+                                @update:model-value="
+                                    editForm.requires_reference =
+                                        $event === true
+                                "
+                            />
+                            Requires a transaction reference
+                        </label>
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Display order</span>
+                            <input
+                                v-model.number="editForm.sort_order"
+                                type="number"
+                                min="0"
+                                max="32767"
+                                :class="box"
+                            />
+                            <InputError :message="editForm.errors.sort_order" />
+                        </label>
                     </div>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Name *</span>
-                        <input
-                            v-model="editForm.name"
-                            required
-                            autocomplete="off"
-                            maxlength="100"
-                            :class="box"
-                        />
-                        <InputError :message="editForm.errors.name" />
-                    </label>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Counts in reports as</span>
-                        <select
-                            v-model="classificationForm.classification"
-                            :class="box"
-                        >
-                            <option value="cash">Cash</option>
-                            <option value="non_cash">Non-cash</option>
-                            <option :value="null">Not classified</option>
-                        </select>
-                        <span
-                            class="text-[12.5px] font-normal text-muted-foreground"
-                            >{{ classificationHelp }}</span
-                        >
-                        <InputError
-                            :message="classificationForm.errors.classification"
-                        />
-                        <InputError
-                            :message="classificationForm.errors.lock_version"
-                        />
-                    </label>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Description (optional)</span>
-                        <input
-                            v-model="editForm.description"
-                            autocomplete="off"
-                            maxlength="500"
-                            :class="box"
-                        />
-                        <InputError :message="editForm.errors.description" />
-                    </label>
-                    <label class="flex min-h-11 items-center gap-2 text-[14px]">
-                        <Checkbox
-                            :model-value="editForm.requires_reference"
-                            @update:model-value="
-                                editForm.requires_reference = $event === true
-                            "
-                        />
-                        Requires a transaction reference
-                    </label>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Display order</span>
-                        <input
-                            v-model.number="editForm.sort_order"
-                            type="number"
-                            min="0"
-                            max="32767"
-                            :class="box"
-                        />
-                        <InputError :message="editForm.errors.sort_order" />
-                    </label>
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             @click="cancelEdit()"
                             >Cancel</Button
                         >
                         <Button
                             type="submit"
-                            class="h-11 rounded-full px-5 font-semibold"
                             :disabled="
                                 editForm.processing ||
                                 classificationForm.processing
@@ -495,8 +512,8 @@ const confirmDeactivate = () => {
                             >Save changes</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
         <OperationalConfirmDialog
             :open="deactivating !== null"

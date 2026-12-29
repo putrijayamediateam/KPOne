@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PanelHubTabs from '@/components/panel/PanelHubTabs.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -413,41 +414,39 @@ const saveMessage = () =>
         </section>
 
         <Dialog v-if="!backdrop" v-model:open="searchOpen">
-            <DialogContent class="rounded-[22px] p-6 sm:max-w-[520px]">
-                <form class="space-y-4" @submit.prevent="applySearch">
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold"
-                            >Search Panel</DialogTitle
-                        >
-                        <DialogDescription class="text-[14px]"
+            <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+                <DialogTitle>Search Panel</DialogTitle>
+                <ConfirmHero
+                    label="Panels"
+                    value="Search"
+                    detail="By Panel name or code"
+                />
+                <form @submit.prevent="applySearch">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only"
                             >Type a Panel name or code.</DialogDescription
                         >
+                        <label class="grid gap-1 text-[13px] font-semibold">
+                            <span>Search</span>
+                            <input
+                                v-model="search"
+                                type="search"
+                                maxlength="100"
+                                class="h-11 w-full rounded-[10px] !border-[1px] border-0 border-[#d2d2d7] bg-card px-3 text-[15px] outline-none focus-visible:border-primary dark:border-white/15"
+                            />
+                        </label>
                     </div>
-                    <label class="grid gap-1 text-[13px] font-semibold">
-                        <span>Search</span>
-                        <input
-                            v-model="search"
-                            type="search"
-                            maxlength="100"
-                            class="h-11 w-full rounded-[10px] !border-[1px] border-0 border-[#d2d2d7] bg-card px-3 text-[15px] outline-none focus-visible:border-primary dark:border-white/15"
-                        />
-                    </label>
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             @click="searchOpen = false"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="h-11 rounded-full px-6 font-semibold"
-                            >Search</Button
-                        >
+                        <Button type="submit">Search</Button>
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
 
         <Dialog
@@ -455,68 +454,70 @@ const saveMessage = () =>
             :open="messageOpen"
             @update:open="!messageForm.processing && (messageOpen = $event)"
         >
-            <DialogContent
-                class="max-h-[92dvh] overflow-y-auto rounded-[22px] p-6 sm:max-w-[600px]"
-            >
-                <form class="space-y-4" @submit.prevent="saveMessage">
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold"
-                            >Claim message</DialogTitle
-                        >
-                        <DialogDescription class="text-[14px]"
+            <DialogContent class="confirm-card form-card sm:max-w-[640px]">
+                <DialogTitle>Claim message</DialogTitle>
+                <ConfirmHero
+                    label="Claim message"
+                    :value="branchName"
+                    detail="Type the message, then insert smart fields"
+                />
+                <form @submit.prevent="saveMessage">
+                    <div class="form-panel">
+                        <DialogDescription
                             >Type the message, then insert smart fields
                             below</DialogDescription
                         >
-                    </div>
-                    <Textarea
-                        ref="messageBox"
-                        v-model="messageForm.body"
-                        rows="7"
-                        :maxlength="claimMessage.maxLength"
-                        placeholder="Type the message, then insert smart fields below"
-                        aria-label="Claim message"
-                        class="rounded-[10px]! text-[15px]"
-                    />
-                    <div
-                        class="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"
-                    >
-                        <span>These fields are filled in from the claim:</span>
-                        <span class="tabular-nums"
-                            >Characters: {{ messageForm.body.length }} /
-                            {{ claimMessage.maxLength }}</span
+                        <Textarea
+                            ref="messageBox"
+                            v-model="messageForm.body"
+                            rows="7"
+                            :maxlength="claimMessage.maxLength"
+                            placeholder="Type the message, then insert smart fields below"
+                            aria-label="Claim message"
+                            class="rounded-[10px]! text-[15px]"
+                        />
+                        <div
+                            class="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"
                         >
+                            <span
+                                >These fields are filled in from the
+                                claim:</span
+                            >
+                            <span class="tabular-nums"
+                                >Characters: {{ messageForm.body.length }} /
+                                {{ claimMessage.maxLength }}</span
+                            >
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button
+                                v-for="field in claimMessage.fields"
+                                :key="field.key"
+                                type="button"
+                                class="min-h-11 rounded-full bg-muted px-3.5 text-[13px] transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                                @click="insertField(field.key)"
+                            >
+                                {{ field.label }}
+                            </button>
+                        </div>
+                        <InputError :message="messageForm.errors.body" />
+                        <InputError
+                            :message="messageForm.errors.lock_version"
+                        />
                     </div>
-                    <div class="flex flex-wrap gap-1.5">
-                        <button
-                            v-for="field in claimMessage.fields"
-                            :key="field.key"
-                            type="button"
-                            class="min-h-11 rounded-full bg-muted px-3.5 text-[13px] transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                            @click="insertField(field.key)"
-                        >
-                            {{ field.label }}
-                        </button>
-                    </div>
-                    <InputError :message="messageForm.errors.body" />
-                    <InputError :message="messageForm.errors.lock_version" />
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             :disabled="messageForm.processing"
                             @click="messageOpen = false"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="h-11 rounded-full px-6 font-semibold"
-                            :disabled="messageForm.processing"
+                        <Button type="submit" :disabled="messageForm.processing"
                             >Save message</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
 
         <OperationalConfirmDialog

@@ -797,247 +797,243 @@ const turnPage = (value: number) =>
             :open="proposing"
             @update:open="!form.busy && (proposing = $event)"
         >
-            <DialogContent
-                class="max-h-[92dvh] overflow-y-auto rounded-[22px] p-6 sm:max-w-[600px]"
-            >
-                <form
-                    class="space-y-4"
-                    data-testid="propose-form"
-                    @submit.prevent="propose"
-                >
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold"
-                            >Propose a Panel price</DialogTitle
-                        >
-                        <DialogDescription class="text-[14px]"
+            <DialogContent class="confirm-card form-card sm:max-w-[640px]">
+                <DialogTitle>Propose a Panel price</DialogTitle>
+                <ConfirmHero
+                    label="Panel price"
+                    value="New price"
+                    detail="Pick a Panel and a charge to see its current price"
+                />
+                <form data-testid="propose-form" @submit.prevent="propose">
+                    <div class="form-panel">
+                        <DialogDescription
                             >Pick a Panel and a charge to see its current price
                             and history.</DialogDescription
                         >
-                    </div>
-                    <p
-                        v-for="message in errorMessages"
-                        :key="message"
-                        :class="
-                            message.startsWith('The price changed')
-                                ? 'bg-warning-wash text-warning-strong'
-                                : 'bg-destructive/10 text-destructive'
-                        "
-                        class="rounded-xl px-3 py-2 text-sm"
-                        role="alert"
-                    >
-                        {{ message }}
-                    </p>
-                    <div class="grid items-start gap-3 sm:grid-cols-2">
-                        <label
-                            class="grid min-w-0 gap-1 text-[13px] font-medium"
-                        >
-                            <span>Panel *</span>
-                            <select
-                                v-model="form.book"
-                                :class="box"
-                                @change="loadSelection"
-                            >
-                                <option value="">Choose a Panel</option>
-                                <option
-                                    v-for="b in panels"
-                                    :key="b.id"
-                                    :value="b.id"
-                                >
-                                    {{ b.name }}
-                                </option>
-                            </select>
-                            <span
-                                v-if="selection && !selection.hasPriceList"
-                                class="text-xs font-normal text-muted-foreground"
-                                data-testid="no-price-list"
-                                >{{ noPriceListNote }}</span
-                            >
-                        </label>
-                        <label
-                            class="grid min-w-0 gap-1 text-[13px] font-medium"
-                        >
-                            <span>Charge *</span>
-                            <select
-                                v-model="form.charge"
-                                :class="box"
-                                @change="loadSelection"
-                            >
-                                <option value="">Choose a charge</option>
-                                <option
-                                    v-for="c in charges"
-                                    :key="c.id"
-                                    :value="c.id"
-                                >
-                                    {{ c.name }} ({{ c.code }})
-                                </option>
-                            </select>
-                        </label>
-                    </div>
-                    <section
-                        v-if="selection && form.book && form.charge"
-                        aria-label="Current Panel price"
-                        class="space-y-2 rounded-[12px] bg-[#f5f6f8] px-3.5 py-3 text-[13.5px] dark:bg-white/5"
-                        data-testid="current-price"
-                    >
-                        <p>
-                            Current Panel price:
-                            <strong class="tabular-nums">{{
-                                selection.currentAmountSen === null
-                                    ? 'No price yet'
-                                    : myr(selection.currentAmountSen)
-                            }}</strong>
-                        </p>
                         <p
-                            v-if="change"
-                            class="tabular-nums"
-                            data-testid="price-change-line"
+                            v-for="message in errorMessages"
+                            :key="message"
+                            :class="
+                                message.startsWith('The price changed')
+                                    ? 'bg-warning-wash text-warning-strong'
+                                    : 'bg-destructive/10 text-destructive'
+                            "
+                            class="rounded-xl px-3 py-2 text-sm"
+                            role="alert"
                         >
-                            {{ myr(change.before) }} →
-                            {{ myr(priceSen ?? 0) }} ({{ sign(change.diff)
-                            }}{{ myr(Math.abs(change.diff))
-                            }}<template v-if="change.pct !== null"
-                                >, {{ sign(change.diff)
-                                }}{{
-                                    Math.abs(change.pct).toFixed(1)
-                                }}%</template
-                            >)
+                            {{ message }}
                         </p>
-                        <p
-                            v-if="change?.large"
-                            class="rounded-[8px] bg-warning-wash px-2.5 py-1.5 text-warning-strong"
-                        >
-                            Large change. Check the agreement reference.
-                        </p>
-                        <ul
-                            v-if="selection.history.length"
-                            class="space-y-1 border-t pt-2 text-[12.5px] text-muted-foreground"
-                            aria-label="Price history"
-                        >
-                            <li
-                                v-for="h in selection.history"
-                                :key="h.version"
-                                class="flex justify-between gap-2"
+                        <div class="grid items-start gap-3 sm:grid-cols-2">
+                            <label
+                                class="grid min-w-0 gap-1 text-[13px] font-medium"
                             >
+                                <span>Panel *</span>
+                                <select
+                                    v-model="form.book"
+                                    :class="box"
+                                    @change="loadSelection"
+                                >
+                                    <option value="">Choose a Panel</option>
+                                    <option
+                                        v-for="b in panels"
+                                        :key="b.id"
+                                        :value="b.id"
+                                    >
+                                        {{ b.name }}
+                                    </option>
+                                </select>
                                 <span
-                                    >Version {{ h.version }} · from
-                                    {{ h.effectiveLabel
-                                    }}<template v-if="h.scheduled">
-                                        (scheduled)</template
-                                    ></span
+                                    v-if="selection && !selection.hasPriceList"
+                                    class="text-xs font-normal text-muted-foreground"
+                                    data-testid="no-price-list"
+                                    >{{ noPriceListNote }}</span
                                 >
-                                <span class="tabular-nums">{{
-                                    myr(h.amountSen)
-                                }}</span>
-                            </li>
-                        </ul>
-                    </section>
-                    <div class="grid items-start gap-3 sm:grid-cols-2">
-                        <label
-                            class="grid min-w-0 gap-1 text-[13px] font-medium"
+                            </label>
+                            <label
+                                class="grid min-w-0 gap-1 text-[13px] font-medium"
+                            >
+                                <span>Charge *</span>
+                                <select
+                                    v-model="form.charge"
+                                    :class="box"
+                                    @change="loadSelection"
+                                >
+                                    <option value="">Choose a charge</option>
+                                    <option
+                                        v-for="c in charges"
+                                        :key="c.id"
+                                        :value="c.id"
+                                    >
+                                        {{ c.name }} ({{ c.code }})
+                                    </option>
+                                </select>
+                            </label>
+                        </div>
+                        <section
+                            v-if="selection && form.book && form.charge"
+                            aria-label="Current Panel price"
+                            class="space-y-2 rounded-[12px] bg-[#f5f6f8] px-3.5 py-3 text-[13.5px] dark:bg-white/5"
+                            data-testid="current-price"
                         >
-                            <span>New price (RM) *</span>
-                            <Input
-                                v-model="form.price"
-                                inputmode="decimal"
-                                autocomplete="off"
-                                placeholder="0.00"
+                            <p>
+                                Current Panel price:
+                                <strong class="tabular-nums">{{
+                                    selection.currentAmountSen === null
+                                        ? 'No price yet'
+                                        : myr(selection.currentAmountSen)
+                                }}</strong>
+                            </p>
+                            <p
+                                v-if="change"
                                 class="tabular-nums"
-                                :class="box"
-                                :aria-invalid="
-                                    errors.amount_sen ? 'true' : undefined
-                                "
-                            />
-                        </label>
-                        <label
-                            class="grid min-w-0 gap-1 text-[13px] font-medium"
+                                data-testid="price-change-line"
+                            >
+                                {{ myr(change.before) }} →
+                                {{ myr(priceSen ?? 0) }} ({{ sign(change.diff)
+                                }}{{ myr(Math.abs(change.diff))
+                                }}<template v-if="change.pct !== null"
+                                    >, {{ sign(change.diff)
+                                    }}{{
+                                        Math.abs(change.pct).toFixed(1)
+                                    }}%</template
+                                >)
+                            </p>
+                            <p
+                                v-if="change?.large"
+                                class="rounded-[8px] bg-warning-wash px-2.5 py-1.5 text-warning-strong"
+                            >
+                                Large change. Check the agreement reference.
+                            </p>
+                            <ul
+                                v-if="selection.history.length"
+                                class="space-y-1 border-t pt-2 text-[12.5px] text-muted-foreground"
+                                aria-label="Price history"
+                            >
+                                <li
+                                    v-for="h in selection.history"
+                                    :key="h.version"
+                                    class="flex justify-between gap-2"
+                                >
+                                    <span
+                                        >Version {{ h.version }} · from
+                                        {{ h.effectiveLabel
+                                        }}<template v-if="h.scheduled">
+                                            (scheduled)</template
+                                        ></span
+                                    >
+                                    <span class="tabular-nums">{{
+                                        myr(h.amountSen)
+                                    }}</span>
+                                </li>
+                            </ul>
+                        </section>
+                        <div class="grid items-start gap-3 sm:grid-cols-2">
+                            <label
+                                class="grid min-w-0 gap-1 text-[13px] font-medium"
+                            >
+                                <span>New price (RM) *</span>
+                                <Input
+                                    v-model="form.price"
+                                    inputmode="decimal"
+                                    autocomplete="off"
+                                    placeholder="0.00"
+                                    class="tabular-nums"
+                                    :class="box"
+                                    :aria-invalid="
+                                        errors.amount_sen ? 'true' : undefined
+                                    "
+                                />
+                            </label>
+                            <label
+                                class="grid min-w-0 gap-1 text-[13px] font-medium"
+                            >
+                                <span>Agreement reference *</span>
+                                <Input
+                                    v-model="form.reference"
+                                    maxlength="120"
+                                    autocomplete="off"
+                                    :class="box"
+                                    :aria-invalid="
+                                        errors.agreement_reference
+                                            ? 'true'
+                                            : undefined
+                                    "
+                                />
+                                <span
+                                    class="text-xs font-normal text-muted-foreground"
+                                    >{{
+                                        errors.agreement_reference ||
+                                        'Plain text, 3 to 120 characters. Do not enter patient details.'
+                                    }}</span
+                                >
+                            </label>
+                            <div
+                                class="grid min-w-0 gap-1 text-[13px] font-medium"
+                            >
+                                <label for="price-start-date"
+                                    >Starts on *</label
+                                >
+                                <DateField
+                                    id="price-start-date"
+                                    v-model="form.date"
+                                    look="box"
+                                />
+                                <span
+                                    v-if="datePast"
+                                    class="text-xs font-normal text-destructive"
+                                    >{{ 'Choose today or a later date.' }}</span
+                                >
+                                <span
+                                    class="text-xs font-normal text-muted-foreground"
+                                    >{{ branch.name }} time ({{
+                                        branch.timezone
+                                    }}). If the start has already passed when it
+                                    is approved, the price starts at
+                                    approval.</span
+                                >
+                            </div>
+                            <label
+                                class="grid min-w-0 content-start gap-1 text-[13px] font-medium"
+                            >
+                                <span>Time</span>
+                                <Input
+                                    v-model="form.time"
+                                    type="time"
+                                    :class="box"
+                                />
+                            </label>
+                        </div>
+                        <p
+                            v-if="missing"
+                            class="text-[13px] text-muted-foreground"
+                            data-testid="propose-missing"
                         >
-                            <span>Agreement reference *</span>
-                            <Input
-                                v-model="form.reference"
-                                maxlength="120"
-                                autocomplete="off"
-                                :class="box"
-                                :aria-invalid="
-                                    errors.agreement_reference
-                                        ? 'true'
-                                        : undefined
-                                "
-                            />
-                            <span
-                                class="text-xs font-normal text-muted-foreground"
-                                >{{
-                                    errors.agreement_reference ||
-                                    'Plain text, 3 to 120 characters. Do not enter patient details.'
-                                }}</span
-                            >
-                        </label>
-                        <div class="grid min-w-0 gap-1 text-[13px] font-medium">
-                            <label for="price-start-date">Starts on *</label>
-                            <DateField
-                                id="price-start-date"
-                                v-model="form.date"
-                                look="box"
-                            />
-                            <span
-                                v-if="datePast"
-                                class="text-xs font-normal text-destructive"
-                                >{{ 'Choose today or a later date.' }}</span
-                            >
-                            <span
-                                class="text-xs font-normal text-muted-foreground"
-                                >{{ branch.name }} time ({{ branch.timezone }}).
-                                If the start has already passed when it is
-                                approved, the price starts at approval.</span
+                            {{ missing }}
+                        </p>
+                        <div class="form-more">
+                            <Button
+                                v-if="stale"
+                                type="button"
+                                variant="outline"
+                                @click="loadSelection"
+                                >Propose again</Button
                             >
                         </div>
-                        <label
-                            class="grid min-w-0 content-start gap-1 text-[13px] font-medium"
-                        >
-                            <span>Time</span>
-                            <Input
-                                v-model="form.time"
-                                type="time"
-                                :class="box"
-                            />
-                        </label>
                     </div>
-                    <p
-                        v-if="missing"
-                        class="text-[13px] text-muted-foreground"
-                        data-testid="propose-missing"
-                    >
-                        {{ missing }}
-                    </p>
-                    <div class="flex flex-wrap justify-end gap-2 border-t pt-4">
-                        <Button
-                            v-if="stale"
-                            type="button"
-                            variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
-                            @click="loadSelection"
-                            >Propose again</Button
-                        >
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             :disabled="form.busy"
                             @click="proposing = false"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="h-11 rounded-full px-6 font-semibold"
-                            :disabled="!canSubmit"
-                            >{{
-                                form.busy
-                                    ? 'Proposing…'
-                                    : 'Propose price change'
-                            }}</Button
-                        >
+                        <Button type="submit" :disabled="!canSubmit">{{
+                            form.busy ? 'Proposing…' : 'Propose price change'
+                        }}</Button>
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
 
         <Dialog
@@ -1045,61 +1041,61 @@ const turnPage = (value: number) =>
             @update:open="!$event && close()"
         >
             <DialogContent
+                class="confirm-card form-card sm:max-w-[480px]"
                 v-if="open"
-                class="rounded-[22px] p-6 sm:max-w-[520px]"
             >
-                <form class="space-y-4" @submit.prevent="act">
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold"
-                            >Reject this price change?</DialogTitle
-                        >
-                        <DialogDescription class="text-[14px]"
+                <DialogTitle>Reject this price change?</DialogTitle>
+                <ConfirmHero
+                    :label="`${open.row.panelName} · ${open.row.chargeName}`"
+                    :value="myr(open.row.newAmountSen)"
+                    :detail="`From ${open.row.effectiveLabel} · the Panel Officer sees your reason`"
+                    destructive
+                />
+                <form @submit.prevent="act">
+                    <div class="form-panel">
+                        <DialogDescription
                             >The Panel Officer sees your
                             reason.</DialogDescription
                         >
-                    </div>
-                    <ConfirmHero
-                        v-if="priceHero"
-                        v-bind="priceHero"
-                        destructive
-                    />
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Reason *</span>
-                        <select v-model="rejectReason" :class="box">
-                            <option value="" disabled>Choose a reason</option>
-                            <option
-                                v-for="(label, code) in rejectReasons"
-                                :key="code"
-                                :value="code"
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Reason *</span>
+                            <select v-model="rejectReason" :class="box">
+                                <option value="" disabled>
+                                    Choose a reason
+                                </option>
+                                <option
+                                    v-for="(label, code) in rejectReasons"
+                                    :key="code"
+                                    :value="code"
+                                >
+                                    {{ label }}
+                                </option>
+                            </select>
+                        </label>
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>{{
+                                rejectReason === 'other'
+                                    ? 'Note *'
+                                    : 'Note (optional)'
+                            }}</span>
+                            <Textarea
+                                v-model="rejectNote"
+                                maxlength="200"
+                                rows="3"
+                                class="rounded-[10px]! !border-[1px] border-0 border-[#d2d2d7] text-[15px] dark:border-white/15"
+                            />
+                            <span
+                                v-if="errors.note || errors.reason_code"
+                                role="alert"
+                                class="text-xs font-normal text-destructive"
+                                >{{ errors.note || errors.reason_code }}</span
                             >
-                                {{ label }}
-                            </option>
-                        </select>
-                    </label>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>{{
-                            rejectReason === 'other'
-                                ? 'Note *'
-                                : 'Note (optional)'
-                        }}</span>
-                        <Textarea
-                            v-model="rejectNote"
-                            maxlength="200"
-                            rows="3"
-                            class="rounded-[10px]! !border-[1px] border-0 border-[#d2d2d7] text-[15px] dark:border-white/15"
-                        />
-                        <span
-                            v-if="errors.note || errors.reason_code"
-                            role="alert"
-                            class="text-xs font-normal text-destructive"
-                            >{{ errors.note || errors.reason_code }}</span
-                        >
-                    </label>
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                        </label>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             :disabled="acting"
                             @click="close"
                             >Cancel</Button
@@ -1107,13 +1103,12 @@ const turnPage = (value: number) =>
                         <Button
                             type="submit"
                             variant="destructive"
-                            class="h-11 rounded-full px-6 font-semibold"
                             :disabled="acting || rejectReason === ''"
                             >Reject</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
 
         <OperationalConfirmDialog

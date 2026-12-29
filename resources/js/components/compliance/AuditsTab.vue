@@ -7,6 +7,13 @@ import { computed, reactive, ref, watch } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -871,70 +878,72 @@ const statusLabel = (s: string) =>
             </li>
         </ul>
 
-        <Sheet :open="done.open" @update:open="(v: boolean) => (done.open = v)">
-            <SheetContent :class="panelContent" data-test="task-done-sheet">
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle>Mark done</SheetTitle>
-                    <SheetDescription
+        <Dialog
+            :open="done.open"
+            @update:open="(v: boolean) => (done.open = v)"
+        >
+            <DialogContent
+                class="confirm-card form-card sm:max-w-[480px]"
+                :class="panelContent"
+                data-test="task-done-sheet"
+            >
+                <DialogTitle>Mark done</DialogTitle>
+                <ConfirmHero
+                    label="Audit item"
+                    :value="done.task?.itemTitle"
+                    :detail="
+                        done.task
+                            ? `${done.task.branchName} · ${done.task.monthLabel} audit`
+                            : null
+                    "
+                />
+                <div class="form-panel">
+                    <DialogDescription
                         >Say briefly what was done. Add photos of the fix from
                         the task afterwards. Do not photograph patients or
-                        papers.</SheetDescription
+                        papers.</DialogDescription
                     >
-                </SheetHeader>
-                <form
-                    id="task-done-form"
-                    :class="panelForm"
-                    @submit.prevent="sendDone"
-                >
-                    <ErrorState
-                        v-if="errors.compliance"
-                        :message="errors.compliance"
-                    />
-                    <div
-                        v-if="done.task"
-                        :class="panelBand"
-                        data-test="task-done-preview"
+                    <form
+                        id="task-done-form"
+                        class="grid gap-4"
+                        @submit.prevent="sendDone"
                     >
-                        <p class="text-base font-semibold">
-                            {{ done.task.itemTitle }}
-                        </p>
-                        <p class="text-[12.5px] text-white/85">
-                            {{ done.task.branchName }} ·
-                            {{ done.task.monthLabel }} audit
-                        </p>
-                    </div>
-                    <section :class="panelGroup">
-                        <div class="grid gap-1.5">
-                            <Label for="task-note">Note (optional)</Label>
-                            <Input
-                                id="task-note"
-                                v-model="done.note"
-                                maxlength="300"
-                                class="max-lg:h-11"
-                                :aria-invalid="!!errors.note"
-                            />
-                            <InputError :message="errors.note" />
-                        </div>
-                    </section>
-                </form>
-                <div :class="panelFoot">
+                        <ErrorState
+                            v-if="errors.compliance"
+                            :message="errors.compliance"
+                        />
+
+                        <section :class="panelGroup">
+                            <div class="grid gap-1.5">
+                                <Label for="task-note">Note (optional)</Label>
+                                <Input
+                                    id="task-note"
+                                    v-model="done.note"
+                                    maxlength="300"
+                                    class="max-lg:h-11"
+                                    :aria-invalid="!!errors.note"
+                                />
+                                <InputError :message="errors.note" />
+                            </div>
+                        </section>
+                    </form>
+                </div>
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="secondary"
-                        class="min-h-11 flex-1"
                         @click="done.open = false"
                         >Cancel</Button
                     >
                     <Button
                         type="submit"
                         form="task-done-form"
-                        class="min-h-11 flex-[2]"
                         :disabled="done.processing"
                         >Mark done</Button
                     >
-                </div>
-            </SheetContent>
-        </Sheet>
+                </div></DialogContent
+            >
+        </Dialog>
 
         <Sheet
             :open="cancel.open"

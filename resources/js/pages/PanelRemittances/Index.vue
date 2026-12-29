@@ -966,416 +966,297 @@ const fieldBox =
             @update:open="!form.busy && !$event && (recordOpen = false)"
         >
             <DialogContent
-                class="max-h-[92dvh] overflow-y-auto rounded-[22px] p-6"
+                class="confirm-card form-card"
                 :class="
-                    step === 'split' ? 'sm:max-w-[980px]' : 'sm:max-w-[600px]'
+                    step === 'split' ? 'sm:max-w-[980px]' : 'sm:max-w-[640px]'
                 "
             >
+                <DialogTitle>{{
+                    step === 'details'
+                        ? 'Record a Panel payment'
+                        : 'Split the payment'
+                }}</DialogTitle>
+                <ConfirmHero
+                    label="Payment received"
+                    :value="amountSen === null ? 'New payment' : myr(amountSen)"
+                    :detail="`${panelName || branch.name} · split across accepted claims`"
+                />
                 <form
                     v-if="step === 'details'"
-                    class="space-y-4"
                     data-testid="payment-details"
                     @submit.prevent="toSplit"
                 >
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold">
-                            Record a Panel payment
-                        </DialogTitle>
-                        <DialogDescription class="text-[14px]">{{
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only">{{
                             branch.name
                         }}</DialogDescription>
-                    </div>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <label class="grid gap-1 text-[13px] font-semibold">
-                            <span>Panel *</span>
-                            <select
-                                :value="filters.panel"
-                                :class="fieldBox"
-                                @change="
-                                    choosePanel(
-                                        ($event.target as HTMLSelectElement)
-                                            .value,
-                                    )
-                                "
-                            >
-                                <option value="">Select a Panel</option>
-                                <option
-                                    v-for="panel in panels"
-                                    :key="panel.code"
-                                    :value="panel.code"
-                                >
-                                    {{ panel.name }}
-                                </option>
-                            </select>
-                        </label>
-                        <label class="grid gap-1 text-[13px] font-semibold">
-                            <span>Amount received (RM) *</span>
-                            <input
-                                v-model="form.amount"
-                                inputmode="decimal"
-                                placeholder="0.00"
-                                :class="fieldBox"
-                            />
-                        </label>
-                        <label class="grid gap-1 text-[13px] font-semibold">
-                            <span>Date received *</span>
-                            <DateField
-                                v-model="form.receivedDate"
-                                :max="branch.today"
-                                look="box"
-                            />
-                        </label>
-                        <label class="grid gap-1 text-[13px] font-semibold">
-                            <span>Payment reference (optional)</span>
-                            <input
-                                v-model="form.reference"
-                                maxlength="100"
-                                :class="fieldBox"
-                            />
-                        </label>
-                    </div>
-                    <div class="grid gap-1">
-                        <span class="text-[13px] font-semibold"
-                            >Remittance advice (optional)</span
-                        >
-                        <div
-                            class="flex items-center gap-3 rounded-[12px] border border-[#d2d2d7] p-3 dark:border-white/15"
-                        >
-                            <span
-                                class="grid size-10 shrink-0 place-items-center rounded-[10px] text-[18px]"
-                                :class="
-                                    advice
-                                        ? 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-success/15 dark:text-success'
-                                        : 'bg-[#f5f6f8] text-muted-foreground dark:bg-white/5'
-                                "
-                                aria-hidden="true"
-                                >{{ advice ? '✓' : '📄' }}</span
-                            >
-                            <span class="min-w-0 flex-1">
-                                <span
-                                    class="block truncate text-[15px] font-semibold"
-                                    >{{
-                                        advice ? advice.name : 'No file chosen'
-                                    }}</span
-                                >
-                                <span
-                                    class="block text-[13px] text-muted-foreground"
-                                    >{{
-                                        advice
-                                            ? `${fileKind(advice)} · ready to upload`
-                                            : 'PDF, JPG or PNG'
-                                    }}</span
-                                >
-                            </span>
-                            <label
-                                class="inline-flex h-10 cursor-pointer items-center rounded-full border px-4 text-[14px] font-semibold hover:bg-muted"
-                            >
-                                {{ advice ? 'Change' : 'Choose file' }}
-                                <input
-                                    type="file"
-                                    class="sr-only"
-                                    accept="application/pdf,image/jpeg,image/png"
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <label class="grid gap-1 text-[13px] font-semibold">
+                                <span>Panel *</span>
+                                <select
+                                    :value="filters.panel"
+                                    :class="fieldBox"
                                     @change="
-                                        pickFile(
-                                            $event,
-                                            (file) => (advice = file),
+                                        choosePanel(
+                                            ($event.target as HTMLSelectElement)
+                                                .value,
                                         )
                                     "
+                                >
+                                    <option value="">Select a Panel</option>
+                                    <option
+                                        v-for="panel in panels"
+                                        :key="panel.code"
+                                        :value="panel.code"
+                                    >
+                                        {{ panel.name }}
+                                    </option>
+                                </select>
+                            </label>
+                            <label class="grid gap-1 text-[13px] font-semibold">
+                                <span>Amount received (RM) *</span>
+                                <input
+                                    v-model="form.amount"
+                                    inputmode="decimal"
+                                    placeholder="0.00"
+                                    :class="fieldBox"
+                                />
+                            </label>
+                            <label class="grid gap-1 text-[13px] font-semibold">
+                                <span>Date received *</span>
+                                <DateField
+                                    v-model="form.receivedDate"
+                                    :max="branch.today"
+                                    look="box"
+                                />
+                            </label>
+                            <label class="grid gap-1 text-[13px] font-semibold">
+                                <span>Payment reference (optional)</span>
+                                <input
+                                    v-model="form.reference"
+                                    maxlength="100"
+                                    :class="fieldBox"
                                 />
                             </label>
                         </div>
-                        <p class="text-[13px] text-muted-foreground">
-                            The Panel's payment advice or statement: PDF, JPG or
-                            PNG, up to 5 MB. Kept with this payment and never
-                            deleted.
+                        <div class="grid gap-1">
+                            <span class="text-[13px] font-semibold"
+                                >Remittance advice (optional)</span
+                            >
+                            <div
+                                class="flex items-center gap-3 rounded-[12px] border border-[#d2d2d7] p-3 dark:border-white/15"
+                            >
+                                <span
+                                    class="grid size-10 shrink-0 place-items-center rounded-[10px] text-[18px]"
+                                    :class="
+                                        advice
+                                            ? 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-success/15 dark:text-success'
+                                            : 'bg-[#f5f6f8] text-muted-foreground dark:bg-white/5'
+                                    "
+                                    aria-hidden="true"
+                                    >{{ advice ? '✓' : '📄' }}</span
+                                >
+                                <span class="min-w-0 flex-1">
+                                    <span
+                                        class="block truncate text-[15px] font-semibold"
+                                        >{{
+                                            advice
+                                                ? advice.name
+                                                : 'No file chosen'
+                                        }}</span
+                                    >
+                                    <span
+                                        class="block text-[13px] text-muted-foreground"
+                                        >{{
+                                            advice
+                                                ? `${fileKind(advice)} · ready to upload`
+                                                : 'PDF, JPG or PNG'
+                                        }}</span
+                                    >
+                                </span>
+                                <label
+                                    class="inline-flex h-10 cursor-pointer items-center rounded-full border px-4 text-[14px] font-semibold hover:bg-muted"
+                                >
+                                    {{ advice ? 'Change' : 'Choose file' }}
+                                    <input
+                                        type="file"
+                                        class="sr-only"
+                                        accept="application/pdf,image/jpeg,image/png"
+                                        @change="
+                                            pickFile(
+                                                $event,
+                                                (file) => (advice = file),
+                                            )
+                                        "
+                                    />
+                                </label>
+                            </div>
+                            <p class="text-[13px] text-muted-foreground">
+                                The Panel's payment advice or statement: PDF,
+                                JPG or PNG, up to 5 MB. Kept with this payment
+                                and never deleted.
+                            </p>
+                        </div>
+                        <p
+                            v-if="detailsError"
+                            role="alert"
+                            class="rounded-[12px] bg-destructive/10 px-3 py-2 text-[13px] text-destructive"
+                        >
+                            {{ detailsError }}
                         </p>
                     </div>
-                    <p
-                        v-if="detailsError"
-                        role="alert"
-                        class="rounded-[12px] bg-destructive/10 px-3 py-2 text-[13px] text-destructive"
-                    >
-                        {{ detailsError }}
-                    </p>
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             @click="recordOpen = false"
+                            >Cancel</Button
                         >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="submit"
-                            class="h-11 rounded-full px-6 font-semibold"
-                        >
-                            Split the payment
-                        </Button>
+                        <Button type="submit">Split the payment</Button>
                     </div>
                 </form>
 
-                <div
-                    v-else
-                    class="min-w-0 space-y-4"
-                    aria-label="Split the payment"
-                >
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold">
-                            Split the payment
-                        </DialogTitle>
-                        <DialogDescription class="text-[14px]"
+                <div v-else class="form-body" aria-label="Split the payment">
+                    <div class="form-panel">
+                        <DialogDescription
                             >{{ panelName }} ·
                             {{ myr(amountSen ?? 0) }} received {{ receivedLabel
                             }}{{
                                 form.reference ? ` · ${form.reference}` : ''
                             }}</DialogDescription
                         >
-                    </div>
-                    <section
-                        class="space-y-3 rounded-[16px] bg-[#f5f6f8] p-4 dark:bg-white/5"
-                    >
-                        <div
-                            class="flex flex-wrap items-center justify-between gap-2"
-                        >
-                            <div>
-                                <h3 class="text-[15px] font-semibold">
-                                    Accepted claims waiting for payment
-                                </h3>
-                                <p class="text-[13px] text-muted-foreground">
-                                    {{
-                                        openClaims.length > 0
-                                            ? 'Split across accepted claims'
-                                            : 'This Panel has no accepted claims waiting for payment at this branch.'
-                                    }}
-                                </p>
-                            </div>
+                        <section class="space-y-3">
                             <div
-                                v-if="openClaims.length > 0"
-                                class="flex flex-wrap gap-2"
+                                class="flex flex-wrap items-center justify-between gap-2"
                             >
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    class="h-9 rounded-full bg-card px-4 font-semibold"
-                                    :disabled="!amountSen"
-                                    @click="fillOldestFirst"
-                                >
-                                    Fill oldest claims first
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    class="h-9 rounded-full bg-card px-4 font-semibold"
-                                    @click="clearSplit"
-                                >
-                                    Clear split
-                                </Button>
-                            </div>
-                        </div>
-                        <template v-if="openClaims.length > 0">
-                            <p
-                                v-if="openClaimsTruncated"
-                                class="rounded-xl bg-warning-wash px-3 py-2 text-sm text-warning-strong"
-                                role="status"
-                            >
-                                Only the 200 oldest claims are listed. Record
-                                this payment, then the next claims will appear.
-                            </p>
-                            <dl
-                                class="divide-y rounded-xl bg-card text-[13.5px]"
-                            >
-                                <div class="flex justify-between px-3 py-2.5">
-                                    <dt>Amount received</dt>
-                                    <dd class="tabular-nums">
-                                        {{ myr(amountSen ?? 0) }}
-                                    </dd>
-                                </div>
-                                <div class="flex justify-between px-3 py-2.5">
-                                    <dt>Split so far</dt>
-                                    <dd
-                                        class="font-semibold tabular-nums"
-                                        :class="
-                                            leftSen === 0
-                                                ? ''
-                                                : 'text-[#c7141f] dark:text-destructive'
-                                        "
-                                    >
-                                        {{ myr(splitTotalSen) }}
-                                    </dd>
-                                </div>
-                            </dl>
-                            <!-- Phones and tablets: one card per claim so the amount box is always on screen (PNL-14: at 768 px the table cut the amount box off). -->
-                            <ul
-                                class="divide-y rounded-xl border lg:hidden"
-                                aria-label="Accepted claims waiting for payment"
-                            >
-                                <li
-                                    v-for="claim in openClaims"
-                                    :key="claim.publicId"
-                                    class="grid gap-2 bg-card p-3 text-sm"
-                                >
-                                    <div
-                                        class="flex flex-wrap justify-between gap-2"
-                                    >
-                                        <span class="font-medium">
-                                            Claim {{ claim.claimNo }}
-                                        </span>
-                                        <span
-                                            class="font-mono text-xs text-muted-foreground"
-                                        >
-                                            {{ claim.invoiceNumber }}
-                                        </span>
-                                    </div>
-                                    <p class="wrap-anywhere">
-                                        {{ claim.patientName }} ·
-                                        {{ claim.visitDate }}
-                                    </p>
+                                <div>
+                                    <h3 class="text-[15px] font-semibold">
+                                        Accepted claims waiting for payment
+                                    </h3>
                                     <p
-                                        class="text-xs text-muted-foreground tabular-nums"
+                                        class="text-[13px] text-muted-foreground"
                                     >
-                                        Accepted {{ myr(claim.acceptedSen) }} ·
-                                        Received {{ myr(claim.receivedSen) }}
+                                        {{
+                                            openClaims.length > 0
+                                                ? 'Split across accepted claims'
+                                                : 'This Panel has no accepted claims waiting for payment at this branch.'
+                                        }}
                                     </p>
-                                    <div
-                                        class="flex flex-wrap items-end justify-between gap-2"
-                                    >
-                                        <span class="font-medium tabular-nums">
-                                            Unpaid
-                                            {{ myr(claim.outstandingSen) }}
-                                            <span
-                                                v-if="isPart(claim)"
-                                                class="ml-1 inline-flex items-center rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold text-warning-strong"
-                                                >Part</span
-                                            >
-                                        </span>
-                                        <!-- PNL-14 (Daniel): the box carries the same visible label as the table column. -->
-                                        <label
-                                            class="grid w-48 gap-1 text-xs font-medium text-muted-foreground"
-                                            data-testid="split-card-payment-label"
-                                        >
-                                            <span>This payment (RM)</span>
-                                            <input
-                                                v-model="parts[claim.publicId]"
-                                                inputmode="decimal"
-                                                placeholder="0.00"
-                                                :aria-label="`Amount of this payment for claim ${claim.claimNo}`"
-                                                :aria-invalid="
-                                                    invalidParts.includes(claim)
-                                                "
-                                                :aria-describedby="
-                                                    invalidParts.includes(claim)
-                                                        ? 'split-amount-error'
-                                                        : undefined
-                                                "
-                                                class="h-9 w-32 rounded-full border bg-background px-3 text-right text-sm text-foreground tabular-nums aria-invalid:border-destructive max-lg:h-11"
-                                            />
-                                        </label>
-                                    </div>
-                                </li>
-                            </ul>
-                            <div
-                                class="relative hidden max-w-full overflow-x-auto rounded-xl border lg:block"
-                                role="region"
-                                aria-label="Accepted claims waiting for payment"
-                                tabindex="0"
-                            >
-                                <table
-                                    class="w-full bg-card text-left text-[13.5px]"
+                                </div>
+                                <div
+                                    v-if="openClaims.length > 0"
+                                    class="flex flex-wrap gap-2"
                                 >
-                                    <thead
-                                        class="border-b text-[12.5px] text-muted-foreground"
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        class="h-9 rounded-full bg-card px-4 font-semibold"
+                                        :disabled="!amountSen"
+                                        @click="fillOldestFirst"
                                     >
-                                        <tr
-                                            class="[&_th]:px-3 [&_th]:py-2.5 [&_th]:font-medium"
+                                        Fill oldest claims first
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        class="h-9 rounded-full bg-card px-4 font-semibold"
+                                        @click="clearSplit"
+                                    >
+                                        Clear split
+                                    </Button>
+                                </div>
+                            </div>
+                            <template v-if="openClaims.length > 0">
+                                <p
+                                    v-if="openClaimsTruncated"
+                                    class="rounded-xl bg-warning-wash px-3 py-2 text-sm text-warning-strong"
+                                    role="status"
+                                >
+                                    Only the 200 oldest claims are listed.
+                                    Record this payment, then the next claims
+                                    will appear.
+                                </p>
+                                <dl
+                                    class="divide-y rounded-xl bg-card text-[13.5px]"
+                                >
+                                    <div
+                                        class="flex justify-between px-3 py-2.5"
+                                    >
+                                        <dt>Amount received</dt>
+                                        <dd class="tabular-nums">
+                                            {{ myr(amountSen ?? 0) }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex justify-between px-3 py-2.5"
+                                    >
+                                        <dt>Split so far</dt>
+                                        <dd
+                                            class="font-semibold tabular-nums"
+                                            :class="
+                                                leftSen === 0
+                                                    ? ''
+                                                    : 'text-[#c7141f] dark:text-destructive'
+                                            "
                                         >
-                                            <th scope="col" class="w-12">
-                                                Part
-                                            </th>
-                                            <th scope="col">Claim · invoice</th>
-                                            <th scope="col">
-                                                Patient · visit date
-                                            </th>
-                                            <th scope="col" class="text-right">
-                                                Accepted
-                                            </th>
-                                            <th scope="col" class="text-right">
-                                                Received
-                                            </th>
-                                            <th scope="col" class="text-right">
+                                            {{ myr(splitTotalSen) }}
+                                        </dd>
+                                    </div>
+                                </dl>
+                                <!-- Phones and tablets: one card per claim so the amount box is always on screen (PNL-14: at 768 px the table cut the amount box off). -->
+                                <ul
+                                    class="divide-y rounded-xl border lg:hidden"
+                                    aria-label="Accepted claims waiting for payment"
+                                >
+                                    <li
+                                        v-for="claim in openClaims"
+                                        :key="claim.publicId"
+                                        class="grid gap-2 bg-card p-3 text-sm"
+                                    >
+                                        <div
+                                            class="flex flex-wrap justify-between gap-2"
+                                        >
+                                            <span class="font-medium">
+                                                Claim {{ claim.claimNo }}
+                                            </span>
+                                            <span
+                                                class="font-mono text-xs text-muted-foreground"
+                                            >
+                                                {{ claim.invoiceNumber }}
+                                            </span>
+                                        </div>
+                                        <p class="wrap-anywhere">
+                                            {{ claim.patientName }} ·
+                                            {{ claim.visitDate }}
+                                        </p>
+                                        <p
+                                            class="text-xs text-muted-foreground tabular-nums"
+                                        >
+                                            Accepted
+                                            {{ myr(claim.acceptedSen) }} ·
+                                            Received
+                                            {{ myr(claim.receivedSen) }}
+                                        </p>
+                                        <div
+                                            class="flex flex-wrap items-end justify-between gap-2"
+                                        >
+                                            <span
+                                                class="font-medium tabular-nums"
+                                            >
                                                 Unpaid
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                class="w-44 text-right"
-                                            >
-                                                This payment (RM)
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody
-                                        class="[&_td]:px-3 [&_td]:py-2.5 [&_tr]:border-b [&_tr:last-child]:border-0"
-                                    >
-                                        <tr
-                                            v-for="claim in openClaims"
-                                            :key="claim.publicId"
-                                        >
-                                            <td>
-                                                <input
-                                                    type="checkbox"
-                                                    class="size-4 accent-primary"
-                                                    :checked="
-                                                        (partSen(claim) ?? 0) >
-                                                        0
-                                                    "
-                                                    :aria-label="`Pay all that is unpaid on claim ${claim.claimNo}`"
-                                                    @change="tickClaim(claim)"
-                                                />
-                                            </td>
-                                            <td class="whitespace-nowrap">
-                                                <div class="font-medium">
-                                                    Claim {{ claim.claimNo }}
-                                                </div>
-                                                <div
-                                                    class="font-mono text-xs text-muted-foreground"
-                                                >
-                                                    {{ claim.invoiceNumber }}
-                                                </div>
-                                            </td>
-                                            <td class="min-w-0">
-                                                <div class="wrap-anywhere">
-                                                    {{ claim.patientName }}
-                                                </div>
-                                                <div
-                                                    class="text-xs text-muted-foreground"
-                                                >
-                                                    {{ claim.visitDate }}
-                                                </div>
-                                            </td>
-                                            <td
-                                                class="text-right whitespace-nowrap tabular-nums"
-                                            >
-                                                {{ myr(claim.acceptedSen) }}
-                                            </td>
-                                            <td
-                                                class="text-right whitespace-nowrap tabular-nums"
-                                            >
-                                                {{ myr(claim.receivedSen) }}
-                                            </td>
-                                            <td
-                                                class="text-right font-medium whitespace-nowrap tabular-nums"
-                                            >
                                                 {{ myr(claim.outstandingSen) }}
-                                            </td>
-                                            <td
-                                                class="text-right whitespace-nowrap"
-                                            >
                                                 <span
                                                     v-if="isPart(claim)"
-                                                    class="mr-2 inline-flex items-center rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold text-warning-strong"
-                                                    data-testid="split-part-chip"
+                                                    class="ml-1 inline-flex items-center rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold text-warning-strong"
                                                     >Part</span
                                                 >
+                                            </span>
+                                            <!-- PNL-14 (Daniel): the box carries the same visible label as the table column. -->
+                                            <label
+                                                class="grid w-48 gap-1 text-xs font-medium text-muted-foreground"
+                                                data-testid="split-card-payment-label"
+                                            >
+                                                <span>This payment (RM)</span>
                                                 <input
                                                     v-model="
                                                         parts[claim.publicId]
@@ -1395,97 +1276,246 @@ const fieldBox =
                                                             ? 'split-amount-error'
                                                             : undefined
                                                     "
-                                                    class="h-9 w-28 rounded-[10px] !border-[1px] border-0 border-input bg-card! px-3 text-right text-sm tabular-nums aria-invalid:border-destructive"
+                                                    class="h-9 w-32 rounded-full border bg-background px-3 text-right text-sm text-foreground tabular-nums aria-invalid:border-destructive max-lg:h-11"
                                                 />
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p
-                                v-if="invalidParts.length > 0"
-                                id="split-amount-error"
-                                class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                                role="alert"
-                            >
-                                Check the amounts for claim
-                                {{
-                                    invalidParts
-                                        .map((claim) => claim.claimNo)
-                                        .join(', ')
-                                }}: enter RM with up to two decimals, no more
-                                than what is still unpaid.
-                            </p>
-                            <p
-                                v-if="splitRows.length > maxSplits"
-                                class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                                role="alert"
-                            >
-                                Split one payment across at most
-                                {{ maxSplits }} claims.
-                            </p>
-                        </template>
-                    </section>
-                    <PanelStatementHelper
-                        v-if="openClaims.length > 0"
-                        class="rounded-[16px] border-transparent bg-[#f5f6f8] dark:bg-white/5"
-                        :branch-id="branch.id"
-                        :panel="filters.panel"
-                        :statement="statement ?? null"
-                        :max-rows="statementLimits?.maxRows ?? 500"
-                        :retention-days="statementLimits?.retentionDays ?? 30"
-                        :error="errors.statement"
-                        @use="useStatement"
-                    />
-                    <p
-                        v-for="message in errorMessages"
-                        :key="message"
-                        role="alert"
-                        class="rounded-xl bg-destructive/10 px-3 py-2 text-sm wrap-anywhere text-destructive"
-                    >
-                        {{ message }}
-                    </p>
-                    <!-- The running total and Record payment sit right under the amounts being typed. -->
-                    <div
-                        id="split-summary"
-                        tabindex="-1"
-                        class="flex flex-wrap items-center justify-end gap-3 border-t pt-4 text-sm"
-                        data-testid="split-summary"
-                    >
-                        <p
+                                            </label>
+                                        </div>
+                                    </li>
+                                </ul>
+                                <div
+                                    class="relative hidden max-w-full overflow-x-auto rounded-xl border lg:block"
+                                    role="region"
+                                    aria-label="Accepted claims waiting for payment"
+                                    tabindex="0"
+                                >
+                                    <table
+                                        class="w-full bg-card text-left text-[13.5px]"
+                                    >
+                                        <thead
+                                            class="border-b text-[12.5px] text-muted-foreground"
+                                        >
+                                            <tr
+                                                class="[&_th]:px-3 [&_th]:py-2.5 [&_th]:font-medium"
+                                            >
+                                                <th scope="col" class="w-12">
+                                                    Part
+                                                </th>
+                                                <th scope="col">
+                                                    Claim · invoice
+                                                </th>
+                                                <th scope="col">
+                                                    Patient · visit date
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    class="text-right"
+                                                >
+                                                    Accepted
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    class="text-right"
+                                                >
+                                                    Received
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    class="text-right"
+                                                >
+                                                    Unpaid
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    class="w-44 text-right"
+                                                >
+                                                    This payment (RM)
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody
+                                            class="[&_td]:px-3 [&_td]:py-2.5 [&_tr]:border-b [&_tr:last-child]:border-0"
+                                        >
+                                            <tr
+                                                v-for="claim in openClaims"
+                                                :key="claim.publicId"
+                                            >
+                                                <td>
+                                                    <input
+                                                        type="checkbox"
+                                                        class="size-4 accent-primary"
+                                                        :checked="
+                                                            (partSen(claim) ??
+                                                                0) > 0
+                                                        "
+                                                        :aria-label="`Pay all that is unpaid on claim ${claim.claimNo}`"
+                                                        @change="
+                                                            tickClaim(claim)
+                                                        "
+                                                    />
+                                                </td>
+                                                <td class="whitespace-nowrap">
+                                                    <div class="font-medium">
+                                                        Claim
+                                                        {{ claim.claimNo }}
+                                                    </div>
+                                                    <div
+                                                        class="font-mono text-xs text-muted-foreground"
+                                                    >
+                                                        {{
+                                                            claim.invoiceNumber
+                                                        }}
+                                                    </div>
+                                                </td>
+                                                <td class="min-w-0">
+                                                    <div class="wrap-anywhere">
+                                                        {{ claim.patientName }}
+                                                    </div>
+                                                    <div
+                                                        class="text-xs text-muted-foreground"
+                                                    >
+                                                        {{ claim.visitDate }}
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    class="text-right whitespace-nowrap tabular-nums"
+                                                >
+                                                    {{ myr(claim.acceptedSen) }}
+                                                </td>
+                                                <td
+                                                    class="text-right whitespace-nowrap tabular-nums"
+                                                >
+                                                    {{ myr(claim.receivedSen) }}
+                                                </td>
+                                                <td
+                                                    class="text-right font-medium whitespace-nowrap tabular-nums"
+                                                >
+                                                    {{
+                                                        myr(
+                                                            claim.outstandingSen,
+                                                        )
+                                                    }}
+                                                </td>
+                                                <td
+                                                    class="text-right whitespace-nowrap"
+                                                >
+                                                    <span
+                                                        v-if="isPart(claim)"
+                                                        class="mr-2 inline-flex items-center rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold text-warning-strong"
+                                                        data-testid="split-part-chip"
+                                                        >Part</span
+                                                    >
+                                                    <input
+                                                        v-model="
+                                                            parts[
+                                                                claim.publicId
+                                                            ]
+                                                        "
+                                                        inputmode="decimal"
+                                                        placeholder="0.00"
+                                                        :aria-label="`Amount of this payment for claim ${claim.claimNo}`"
+                                                        :aria-invalid="
+                                                            invalidParts.includes(
+                                                                claim,
+                                                            )
+                                                        "
+                                                        :aria-describedby="
+                                                            invalidParts.includes(
+                                                                claim,
+                                                            )
+                                                                ? 'split-amount-error'
+                                                                : undefined
+                                                        "
+                                                        class="h-9 w-28 rounded-[10px] !border-[1px] border-0 border-input bg-card! px-3 text-right text-sm tabular-nums aria-invalid:border-destructive"
+                                                    />
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <p
+                                    v-if="invalidParts.length > 0"
+                                    id="split-amount-error"
+                                    class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                                    role="alert"
+                                >
+                                    Check the amounts for claim
+                                    {{
+                                        invalidParts
+                                            .map((claim) => claim.claimNo)
+                                            .join(', ')
+                                    }}: enter RM with up to two decimals, no
+                                    more than what is still unpaid.
+                                </p>
+                                <p
+                                    v-if="splitRows.length > maxSplits"
+                                    class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                                    role="alert"
+                                >
+                                    Split one payment across at most
+                                    {{ maxSplits }} claims.
+                                </p>
+                            </template>
+                        </section>
+                        <PanelStatementHelper
                             v-if="openClaims.length > 0"
-                            class="mr-auto min-w-0 tabular-nums"
+                            class="rounded-[16px] border-transparent bg-[#f5f6f8] dark:bg-white/5"
+                            :branch-id="branch.id"
+                            :panel="filters.panel"
+                            :statement="statement ?? null"
+                            :max-rows="statementLimits?.maxRows ?? 500"
+                            :retention-days="
+                                statementLimits?.retentionDays ?? 30
+                            "
+                            :error="errors.statement"
+                            @use="useStatement"
+                        />
+                        <p
+                            v-for="message in errorMessages"
+                            :key="message"
+                            role="alert"
+                            class="rounded-xl bg-destructive/10 px-3 py-2 text-sm wrap-anywhere text-destructive"
                         >
-                            <span
-                                class="font-semibold"
-                                :class="
-                                    !amountSen
-                                        ? 'text-muted-foreground'
-                                        : leftSen === 0
-                                          ? 'text-success'
-                                          : 'text-warning-strong'
-                                "
-                                data-testid="split-left-strip"
-                                >{{ splitMessage }}</span
-                            >
+                            {{ message }}
                         </p>
+                        <!-- The running total stays right under the amounts being typed. -->
+                        <div
+                            id="split-summary"
+                            tabindex="-1"
+                            data-testid="split-summary"
+                        >
+                            <p
+                                v-if="openClaims.length > 0"
+                                class="mr-auto min-w-0 tabular-nums"
+                            >
+                                <span
+                                    class="font-semibold"
+                                    :class="
+                                        !amountSen
+                                            ? 'text-muted-foreground'
+                                            : leftSen === 0
+                                              ? 'text-success'
+                                              : 'text-warning-strong'
+                                    "
+                                    data-testid="split-left-strip"
+                                    >{{ splitMessage }}</span
+                                >
+                            </p>
+                        </div>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             :disabled="form.busy"
                             @click="step = 'details'"
+                            >Back</Button
                         >
-                            Back
-                        </Button>
                         <Button
                             type="button"
-                            class="h-11 rounded-full px-6 font-semibold"
                             :disabled="!canRecord"
                             @click="record"
+                            >Record payment</Button
                         >
-                            Record payment
-                        </Button>
                     </div>
                 </div>
             </DialogContent>
@@ -1496,81 +1526,93 @@ const fieldBox =
             :open="listOpen !== null"
             @update:open="!$event && (listOpen = null)"
         >
-            <DialogContent class="rounded-[22px] p-6 sm:max-w-[520px]">
-                <form class="space-y-4" @submit.prevent="applyList">
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold">{{
-                            listOpen === 'dates'
-                                ? 'Recorded Panel payments'
-                                : 'Search recorded payments'
-                        }}</DialogTitle>
-                        <DialogDescription class="text-[14px]">{{
+            <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+                <DialogTitle>{{
+                    listOpen === 'dates'
+                        ? 'Recorded Panel payments'
+                        : 'Search recorded payments'
+                }}</DialogTitle>
+                <ConfirmHero
+                    label="Panel payments"
+                    :value="listOpen === 'dates' ? 'Choose dates' : 'Search'"
+                    :detail="
+                        listOpen === 'dates'
+                            ? 'Show payments received in'
+                            : 'Payment reference, payment number or claim number'
+                    "
+                />
+                <form @submit.prevent="applyList">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only">{{
                             listOpen === 'dates'
                                 ? 'Show payments received in'
                                 : 'Payment reference, payment number or claim number'
                         }}</DialogDescription>
-                    </div>
-                    <template v-if="listOpen === 'dates'">
-                        <label class="grid gap-1 text-[13px] font-semibold">
-                            <span>Date received *</span>
-                            <select v-model="listDraft.dates" :class="fieldBox">
-                                <option
-                                    v-for="(label, value) in datesLabel"
-                                    :key="value"
-                                    :value="value"
+                        <template v-if="listOpen === 'dates'">
+                            <label class="grid gap-1 text-[13px] font-semibold">
+                                <span>Date received *</span>
+                                <select
+                                    v-model="listDraft.dates"
+                                    :class="fieldBox"
                                 >
-                                    {{ label }}
-                                </option>
-                            </select>
+                                    <option
+                                        v-for="(label, value) in datesLabel"
+                                        :key="value"
+                                        :value="value"
+                                    >
+                                        {{ label }}
+                                    </option>
+                                </select>
+                            </label>
+                            <div
+                                v-if="listDraft.dates === 'custom'"
+                                class="grid gap-3 sm:grid-cols-2"
+                            >
+                                <label
+                                    class="grid gap-1 text-[13px] font-semibold"
+                                >
+                                    <span>From</span>
+                                    <DateField
+                                        v-model="listDraft.from"
+                                        :max="branch.today"
+                                        look="box"
+                                    />
+                                </label>
+                                <label
+                                    class="grid gap-1 text-[13px] font-semibold"
+                                >
+                                    <span>To</span>
+                                    <DateField
+                                        v-model="listDraft.to"
+                                        :max="branch.today"
+                                        look="box"
+                                    />
+                                </label>
+                            </div>
+                        </template>
+                        <label class="grid gap-1 text-[13px] font-semibold">
+                            <span>{{
+                                listOpen === 'dates'
+                                    ? 'Search payment reference or claim number'
+                                    : 'Search'
+                            }}</span>
+                            <input
+                                v-model="listDraft.q"
+                                type="search"
+                                maxlength="100"
+                                :class="fieldBox"
+                            />
                         </label>
-                        <div
-                            v-if="listDraft.dates === 'custom'"
-                            class="grid gap-3 sm:grid-cols-2"
-                        >
-                            <label class="grid gap-1 text-[13px] font-semibold">
-                                <span>From</span>
-                                <DateField
-                                    v-model="listDraft.from"
-                                    :max="branch.today"
-                                    look="box"
-                                />
-                            </label>
-                            <label class="grid gap-1 text-[13px] font-semibold">
-                                <span>To</span>
-                                <DateField
-                                    v-model="listDraft.to"
-                                    :max="branch.today"
-                                    look="box"
-                                />
-                            </label>
-                        </div>
-                    </template>
-                    <label class="grid gap-1 text-[13px] font-semibold">
-                        <span>{{
-                            listOpen === 'dates'
-                                ? 'Search payment reference or claim number'
-                                : 'Search'
-                        }}</span>
-                        <input
-                            v-model="listDraft.q"
-                            type="search"
-                            maxlength="100"
-                            :class="fieldBox"
-                        />
-                    </label>
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             @click="listOpen = null"
                         >
                             Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            class="h-11 rounded-full px-6 font-semibold"
-                        >
+                        <Button type="submit">
                             {{
                                 listOpen === 'dates'
                                     ? 'Show payments'
@@ -1578,8 +1620,8 @@ const fieldBox =
                             }}
                         </Button>
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
 
         <!-- View a remittance advice. -->
@@ -1646,88 +1688,89 @@ const fieldBox =
             @update:open="!attachBusy && !$event && (attaching = null)"
         >
             <DialogContent
+                class="confirm-card form-card sm:max-w-[480px]"
                 v-if="attaching"
-                class="rounded-[22px] p-6 sm:max-w-[560px]"
             >
-                <form class="space-y-4" @submit.prevent="attach">
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold"
-                            >Attach remittance advice</DialogTitle
-                        >
-                        <DialogDescription class="text-[14px]"
+                <DialogTitle>Attach remittance advice</DialogTitle>
+                <ConfirmHero
+                    label="Panel payment"
+                    :value="myr(attaching.amountSen)"
+                    :detail="`${attaching.panelName} · ${attaching.number}`"
+                />
+                <form @submit.prevent="attach">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only"
                             >{{ attaching.number }} ·
                             {{ attaching.panelName }} ·
                             {{ myr(attaching.amountSen) }}</DialogDescription
                         >
-                    </div>
-                    <div
-                        class="flex items-center gap-3 rounded-[12px] border border-[#d2d2d7] p-3 dark:border-white/15"
-                    >
-                        <span class="min-w-0 flex-1">
-                            <span
-                                class="block truncate text-[15px] font-semibold"
-                                >{{
-                                    attachFile
-                                        ? attachFile.name
-                                        : 'No file chosen'
-                                }}</span
-                            >
-                            <span
-                                class="block text-[13px] text-muted-foreground"
-                                >{{
-                                    attachFile
-                                        ? `${fileKind(attachFile)} · ready to upload`
-                                        : 'PDF, JPG or PNG'
-                                }}</span
-                            >
-                        </span>
-                        <label
-                            class="inline-flex h-10 cursor-pointer items-center rounded-full border px-4 text-[14px] font-semibold hover:bg-muted"
+                        <div
+                            class="flex items-center gap-3 rounded-[12px] border border-[#d2d2d7] p-3 dark:border-white/15"
                         >
-                            {{ attachFile ? 'Change' : 'Choose file' }}
-                            <input
-                                type="file"
-                                class="sr-only"
-                                accept="application/pdf,image/jpeg,image/png"
-                                @change="
-                                    pickFile(
-                                        $event,
-                                        (file) => (attachFile = file),
-                                    )
-                                "
-                            />
-                        </label>
+                            <span class="min-w-0 flex-1">
+                                <span
+                                    class="block truncate text-[15px] font-semibold"
+                                    >{{
+                                        attachFile
+                                            ? attachFile.name
+                                            : 'No file chosen'
+                                    }}</span
+                                >
+                                <span
+                                    class="block text-[13px] text-muted-foreground"
+                                    >{{
+                                        attachFile
+                                            ? `${fileKind(attachFile)} · ready to upload`
+                                            : 'PDF, JPG or PNG'
+                                    }}</span
+                                >
+                            </span>
+                            <label
+                                class="inline-flex h-10 cursor-pointer items-center rounded-full border px-4 text-[14px] font-semibold hover:bg-muted"
+                            >
+                                {{ attachFile ? 'Change' : 'Choose file' }}
+                                <input
+                                    type="file"
+                                    class="sr-only"
+                                    accept="application/pdf,image/jpeg,image/png"
+                                    @change="
+                                        pickFile(
+                                            $event,
+                                            (file) => (attachFile = file),
+                                        )
+                                    "
+                                />
+                            </label>
+                        </div>
+                        <p class="text-[13px] text-muted-foreground">
+                            PDF, JPG or PNG, up to 5 MB. Once attached it cannot
+                            be removed; attach the right file.
+                        </p>
+                        <p
+                            v-if="errors.advice"
+                            role="alert"
+                            class="rounded-[12px] bg-destructive/10 px-3 py-2 text-[13px] text-destructive"
+                        >
+                            {{ errors.advice }}
+                        </p>
                     </div>
-                    <p class="text-[13px] text-muted-foreground">
-                        PDF, JPG or PNG, up to 5 MB. Once attached it cannot be
-                        removed; attach the right file.
-                    </p>
-                    <p
-                        v-if="errors.advice"
-                        role="alert"
-                        class="rounded-[12px] bg-destructive/10 px-3 py-2 text-[13px] text-destructive"
-                    >
-                        {{ errors.advice }}
-                    </p>
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             @click="attaching = null"
                         >
                             Cancel
                         </Button>
                         <Button
                             type="submit"
-                            class="h-11 rounded-full px-6 font-semibold"
                             :disabled="!attachFile || attachBusy"
                         >
                             Attach
                         </Button>
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
 
         <!-- Reverse a whole Panel payment (Finance Officer; never the person who recorded it). -->
@@ -1736,89 +1779,89 @@ const fieldBox =
             @update:open="!reverse.busy && !$event && (reversing = false)"
         >
             <DialogContent
+                class="confirm-card form-card sm:max-w-[560px]"
                 v-if="picked"
-                class="rounded-[22px] p-6 sm:max-w-[560px]"
             >
-                <form class="space-y-4" @submit.prevent="sendReverse">
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold"
-                            >Reverse this Panel payment?</DialogTitle
-                        >
-                        <DialogDescription class="text-[14px]"
+                <DialogTitle>Reverse this Panel payment?</DialogTitle>
+                <ConfirmHero
+                    label="Panel payment"
+                    :value="myr(picked.amountSen)"
+                    :detail="`${picked.panelName} · ${picked.number}`"
+                    destructive
+                />
+                <form @submit.prevent="sendReverse">
+                    <div class="form-panel">
+                        <DialogDescription
                             >The payment stays listed as reversed and no longer
                             counts as received.</DialogDescription
                         >
-                    </div>
-                    <ConfirmHero
-                        label="Panel payment"
-                        :value="myr(picked.amountSen)"
-                        :detail="picked.number"
-                        destructive
-                    />
-                    <label class="grid gap-1 text-[13px] font-semibold">
-                        <span>Reason *</span>
-                        <select v-model="reverse.reason" :class="fieldBox">
-                            <option value="" disabled>Choose a reason</option>
-                            <option
-                                v-for="reason in reasons"
-                                :key="reason.code"
-                                :value="reason.code"
+
+                        <label class="grid gap-1 text-[13px] font-semibold">
+                            <span>Reason *</span>
+                            <select v-model="reverse.reason" :class="fieldBox">
+                                <option value="" disabled>
+                                    Choose a reason
+                                </option>
+                                <option
+                                    v-for="reason in reasons"
+                                    :key="reason.code"
+                                    :value="reason.code"
+                                >
+                                    {{ reason.label }}
+                                </option>
+                            </select>
+                        </label>
+                        <label class="grid gap-1 text-[13px] font-semibold">
+                            <span>What was wrong *</span>
+                            <Textarea
+                                v-model="reverse.note"
+                                maxlength="200"
+                                rows="3"
+                                class="rounded-[10px] !border-[1px] border-0 border-[#d2d2d7]"
+                            />
+                            <span
+                                class="text-[12.5px] font-normal text-muted-foreground"
+                                >Do not type patient or clinical details.</span
                             >
-                                {{ reason.label }}
-                            </option>
-                        </select>
-                    </label>
-                    <label class="grid gap-1 text-[13px] font-semibold">
-                        <span>What was wrong *</span>
-                        <Textarea
-                            v-model="reverse.note"
-                            maxlength="200"
-                            rows="3"
-                            class="rounded-[10px] !border-[1px] border-0 border-[#d2d2d7]"
-                        />
-                        <span
-                            class="text-[12.5px] font-normal text-muted-foreground"
-                            >Do not type patient or clinical details.</span
+                        </label>
+                        <label class="flex items-start gap-2 text-[13.5px]">
+                            <input
+                                v-model="reverse.ok"
+                                type="checkbox"
+                                class="mt-0.5 size-4 accent-primary"
+                            />
+                            <span
+                                >This corrects a recording mistake. It is not a
+                                refund.</span
+                            >
+                        </label>
+                        <p
+                            class="rounded-[12px] bg-[#f5f6f8] px-3.5 py-2.5 text-[13px] text-muted-foreground dark:bg-white/5"
                         >
-                    </label>
-                    <label class="flex items-start gap-2 text-[13.5px]">
-                        <input
-                            v-model="reverse.ok"
-                            type="checkbox"
-                            class="mt-0.5 size-4 accent-primary"
-                        />
-                        <span
-                            >This corrects a recording mistake. It is not a
-                            refund.</span
+                            Nothing is paid back to the Panel. The payment stays
+                            listed as reversed, with all of its claims.
+                        </p>
+                        <p
+                            v-for="key in [
+                                'reason_code',
+                                'note',
+                                'recording_error_only',
+                                'target',
+                                'reversal',
+                                'expected_branch_id',
+                            ]"
+                            v-show="errors[key]"
+                            :key="key"
+                            role="alert"
+                            class="rounded-[12px] bg-destructive/10 px-3 py-2 text-[13px] text-destructive"
                         >
-                    </label>
-                    <p
-                        class="rounded-[12px] bg-[#f5f6f8] px-3.5 py-2.5 text-[13px] text-muted-foreground dark:bg-white/5"
-                    >
-                        Nothing is paid back to the Panel. The payment stays
-                        listed as reversed, with all of its claims.
-                    </p>
-                    <p
-                        v-for="key in [
-                            'reason_code',
-                            'note',
-                            'recording_error_only',
-                            'target',
-                            'reversal',
-                            'expected_branch_id',
-                        ]"
-                        v-show="errors[key]"
-                        :key="key"
-                        role="alert"
-                        class="rounded-[12px] bg-destructive/10 px-3 py-2 text-[13px] text-destructive"
-                    >
-                        {{ errors[key] }}
-                    </p>
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                            {{ errors[key] }}
+                        </p>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             @click="reversing = false"
                         >
                             Cancel
@@ -1826,7 +1869,6 @@ const fieldBox =
                         <Button
                             type="submit"
                             variant="destructive"
-                            class="h-11 rounded-full px-6 font-semibold"
                             :disabled="
                                 reverse.busy ||
                                 !reverse.reason ||
@@ -1837,8 +1879,8 @@ const fieldBox =
                             Reverse payment
                         </Button>
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
 
         <OperationalConfirmDialog

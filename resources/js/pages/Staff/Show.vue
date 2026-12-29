@@ -136,6 +136,7 @@ const setPrimary = (assignmentId: number) => {
                 <RoleManagementDialog
                     v-if="staff.can.manageRoles && options"
                     :staff-id="staff.id"
+                    :staff-name="staff.name"
                     :current-roles="staff.roles"
                     :roles="options.roles"
                 />
@@ -291,6 +292,7 @@ const setPrimary = (assignmentId: number) => {
                             options
                         "
                         :staff-id="staff.id"
+                        :staff-name="staff.name"
                         :branches="options.branches"
                         :today="today"
                     />
@@ -385,6 +387,7 @@ const setPrimary = (assignmentId: number) => {
                                     date.</span
                                 ><BranchAssignmentDialog
                                     :staff-id="staff.id"
+                                    :staff-name="staff.name"
                                     :branches="options.branches"
                                     :today="today"
                                     :assignment="assignment"

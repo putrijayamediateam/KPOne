@@ -4,12 +4,11 @@ import { Undo2 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import type { BillingPage } from '@/types/billing';
@@ -181,148 +180,157 @@ const submit = () => {
         @update:open="!busy && ($event ? (open = true) : reset())"
     >
         <DialogContent
-            class="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-lg"
+            class="confirm-card form-card sm:max-w-[480px]"
             :show-close-button="!busy"
             @interact-outside="busy && $event.preventDefault()"
             @escape-key-down="busy && $event.preventDefault()"
         >
-            <DialogHeader class="shrink-0">
-                <DialogTitle>{{
-                    reverse ? reverseTitle : 'Add Adjustment'
-                }}</DialogTitle>
-                <DialogDescription>{{
-                    reverse
-                        ? 'Independent reversal of the active adjustment. The original record is retained.'
-                        : 'Adjust the payable amount. Original billed items and prices stay unchanged.'
-                }}</DialogDescription>
-            </DialogHeader>
-            <form
-                class="min-h-0 space-y-4 overflow-y-auto text-sm"
-                @submit.prevent="submit"
-            >
-                <dl class="flex justify-between rounded-lg bg-muted p-3">
-                    <dt>Original subtotal</dt>
-                    <dd class="font-semibold tabular-nums">{{ myr(base) }}</dd>
-                </dl>
-                <template v-if="!reverse">
-                    <div class="grid grid-cols-2 gap-3">
-                        <label class="space-y-1"
-                            ><span>Adjustment</span
-                            ><select
-                                v-model="form.direction"
-                                class="h-10 w-full rounded-md border bg-background px-2"
-                            >
-                                <option value="deduct">
-                                    Deduct (discount)
-                                </option>
-                                <option value="add">Add (surcharge)</option>
-                            </select></label
-                        >
-                        <label class="space-y-1"
-                            ><span>Calculation</span
-                            ><select
-                                v-model="form.type"
-                                class="h-10 w-full rounded-md border bg-background px-2"
-                            >
-                                <option value="fixed">Fixed amount (RM)</option>
-                                <option value="percentage">
-                                    Percentage (%)
-                                </option>
-                            </select></label
-                        >
-                    </div>
-                    <label class="block space-y-1"
-                        ><span>{{
-                            form.type === 'fixed'
-                                ? 'Amount (RM)'
-                                : 'Percentage (%)'
-                        }}</span
-                        ><input
-                            v-model="form.value"
-                            inputmode="decimal"
-                            class="h-10 w-full rounded-md border bg-background px-3"
-                            required
-                            :disabled="busy"
-                    /></label>
-                    <InputError :message="errors.input_value" />
-                    <p class="text-xs text-muted-foreground">
-                        Percentage uses the original subtotal, rounded once to
-                        the nearest sen.
-                    </p>
-                    <dl class="space-y-2 rounded-lg border p-3">
-                        <div class="flex justify-between">
-                            <dt>Adjustment</dt>
-                            <dd>
-                                {{ form.direction === 'deduct' ? '−' : '+'
-                                }}{{ myr(magnitude ?? 0) }}
-                            </dd>
-                        </div>
-                        <div
-                            class="flex justify-between border-t pt-2 font-semibold"
-                        >
-                            <dt>New payable amount</dt>
-                            <dd>{{ preview >= 0 ? myr(preview) : '—' }}</dd>
-                        </div>
+            <DialogTitle>{{
+                reverse ? reverseTitle : 'Add Adjustment'
+            }}</DialogTitle>
+            <ConfirmHero
+                label="Original subtotal"
+                :value="myr(base)"
+                :detail="`${billing.invoice?.number ?? billing.patient.name} · items and prices stay unchanged`"
+            />
+            <form @submit.prevent="submit">
+                <div class="form-panel">
+                    <DialogDescription class="sr-only">{{
+                        reverse
+                            ? 'Independent reversal of the active adjustment. The original record is retained.'
+                            : 'Adjust the payable amount. Original billed items and prices stay unchanged.'
+                    }}</DialogDescription>
+                    <dl class="flex justify-between rounded-lg bg-muted p-3">
+                        <dt>Original subtotal</dt>
+                        <dd class="font-semibold tabular-nums">
+                            {{ myr(base) }}
+                        </dd>
                     </dl>
-                    <p class="text-xs text-muted-foreground">
-                        Branch threshold:
-                        {{
-                            controls?.threshold.configured
-                                ? myr(controls.threshold.limitSen ?? 0)
-                                : 'Not configured (RM 0.00 for authority checks)'
-                        }}
-                    </p>
-                    <div
-                        v-if="above"
-                        class="space-y-2 rounded-xl border border-warning/25 bg-warning-wash p-3 text-xs"
-                        role="status"
-                    >
-                        <p class="font-semibold">
-                            Above branch adjustment limit
-                        </p>
-                        <label
-                            v-if="controls?.override"
-                            class="flex items-start gap-2"
+                    <template v-if="!reverse">
+                        <div class="grid grid-cols-2 gap-3">
+                            <label class="space-y-1"
+                                ><span>Adjustment</span
+                                ><select
+                                    v-model="form.direction"
+                                    class="h-10 w-full rounded-md border bg-background px-2"
+                                >
+                                    <option value="deduct">
+                                        Deduct (discount)
+                                    </option>
+                                    <option value="add">Add (surcharge)</option>
+                                </select></label
+                            >
+                            <label class="space-y-1"
+                                ><span>Calculation</span
+                                ><select
+                                    v-model="form.type"
+                                    class="h-10 w-full rounded-md border bg-background px-2"
+                                >
+                                    <option value="fixed">
+                                        Fixed amount (RM)
+                                    </option>
+                                    <option value="percentage">
+                                        Percentage (%)
+                                    </option>
+                                </select></label
+                            >
+                        </div>
+                        <label class="block space-y-1"
+                            ><span>{{
+                                form.type === 'fixed'
+                                    ? 'Amount (RM)'
+                                    : 'Percentage (%)'
+                            }}</span
                             ><input
-                                v-model="form.confirmed"
-                                type="checkbox"
-                                class="mt-0.5"
-                            />I confirm this adjustment exceeds the branch
-                            threshold and uses my override authority.</label
+                                v-model="form.value"
+                                inputmode="decimal"
+                                class="h-10 w-full rounded-md border bg-background px-3"
+                                required
+                                :disabled="busy"
+                        /></label>
+                        <InputError :message="errors.input_value" />
+                        <p class="text-xs text-muted-foreground">
+                            Percentage uses the original subtotal, rounded once
+                            to the nearest sen.
+                        </p>
+                        <dl class="space-y-2 rounded-lg border p-3">
+                            <div class="flex justify-between">
+                                <dt>Adjustment</dt>
+                                <dd>
+                                    {{ form.direction === 'deduct' ? '−' : '+'
+                                    }}{{ myr(magnitude ?? 0) }}
+                                </dd>
+                            </div>
+                            <div
+                                class="flex justify-between border-t pt-2 font-semibold"
+                            >
+                                <dt>New payable amount</dt>
+                                <dd>{{ preview >= 0 ? myr(preview) : '—' }}</dd>
+                            </div>
+                        </dl>
+                        <p class="text-xs text-muted-foreground">
+                            Branch threshold:
+                            {{
+                                controls?.threshold.configured
+                                    ? myr(controls.threshold.limitSen ?? 0)
+                                    : 'Not configured (RM 0.00 for authority checks)'
+                            }}
+                        </p>
+                        <div
+                            v-if="above"
+                            class="space-y-2 rounded-xl border border-warning/25 bg-warning-wash p-3 text-xs"
+                            role="status"
                         >
-                        <p v-else>An authorised override holder is required.</p>
+                            <p class="font-semibold">
+                                Above branch adjustment limit
+                            </p>
+                            <label
+                                v-if="controls?.override"
+                                class="flex items-start gap-2"
+                                ><input
+                                    v-model="form.confirmed"
+                                    type="checkbox"
+                                    class="mt-0.5"
+                                />I confirm this adjustment exceeds the branch
+                                threshold and uses my override authority.</label
+                            >
+                            <p v-else>
+                                An authorised override holder is required.
+                            </p>
+                        </div>
+                    </template>
+                    <label class="block space-y-1"
+                        ><span>Reason (required)</span
+                        ><textarea
+                            v-model="form.reason"
+                            required
+                            maxlength="500"
+                            rows="3"
+                            class="w-full rounded-md border bg-background p-3"
+                            :disabled="busy"
+                        />
+                    </label>
+                    <p class="text-xs text-muted-foreground">
+                        The reason is retained privately and does not appear on
+                        the invoice or activity log.
+                    </p>
+                    <div>
+                        <InputError
+                            v-for="(message, field) in errors"
+                            :key="field"
+                            :message="message"
+                        />
                     </div>
-                </template>
-                <label class="block space-y-1"
-                    ><span>Reason (required)</span
-                    ><textarea
-                        v-model="form.reason"
-                        required
-                        maxlength="500"
-                        rows="3"
-                        class="w-full rounded-md border bg-background p-3"
-                        :disabled="busy"
-                    />
-                </label>
-                <p class="text-xs text-muted-foreground">
-                    The reason is retained privately and does not appear on the
-                    invoice or activity log.
-                </p>
-                <div>
-                    <InputError
-                        v-for="(message, field) in errors"
-                        :key="field"
-                        :message="message"
-                    />
                 </div>
-                <DialogFooter
-                    ><Button
+                <div class="confirm-actions">
+                    <Button
                         type="button"
                         variant="outline"
                         :disabled="busy"
                         @click="reset"
                         >Cancel</Button
-                    ><Button
+                    >
+                    <Button
                         type="submit"
                         :disabled="
                             busy ||
@@ -335,9 +343,9 @@ const submit = () => {
                                   ? 'Reverse adjustment'
                                   : 'Apply adjustment'
                         }}</Button
-                    ></DialogFooter
-                >
-            </form>
-        </DialogContent>
+                    >
+                </div>
+            </form></DialogContent
+        >
     </Dialog>
 </template>
