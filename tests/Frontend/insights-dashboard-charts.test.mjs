@@ -83,27 +83,14 @@ test('the charts use the blue family only and keep the fixed OTC row last', () =
     assert.match(chart('CalendarHeatmap'), /\(first\.getDay\(\) \+ 6\) % 7/);
 });
 
-test('row links (owner, 9 Dec 2026): Overview target rows and Price check rows open from anywhere in the row; the name stays a link', () => {
+test('row links (owner, 9 Dec 2026): Overview target rows open from anywhere in the row; the name stays a link', () => {
     const flat = (source) => source.replace(/\s+/g, ' ');
-    const check = flat(read('resources/js/pages/Pricing/PriceCheck.vue'));
     const overviewFlat = flat(overview);
 
-    for (const source of [check, overviewFlat]) {
-        assert.match(
-            source,
-            /import \{ openRow \} from '@\/composables\/useRowLink';/,
-        );
-    }
-
-    assert.equal(
-        (
-            check.match(
-                /@click=" openRow\( \$event, row\.chargePublicId \? historyHref\(row\) : null, \) "/g,
-            ) ?? []
-        ).length,
-        2,
+    assert.match(
+        overviewFlat,
+        /import \{ openRow \} from '@\/composables\/useRowLink';/,
     );
-    assert.equal((check.match(/data-testid="history-link"/g) ?? []).length, 2);
     assert.match(
         overviewFlat,
         /openRow\( \$event, overview\.canSetTargets \? '\/sales-targets' : null, \)/,

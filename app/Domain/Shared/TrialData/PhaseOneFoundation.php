@@ -35,15 +35,12 @@ use App\Domain\Queue\Models\BranchRoom;
 use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\PanelClaimMessageTemplate;
 use App\Domain\Visit\Billing\Models\PaymentMethod;
-use App\Domain\Visit\Billing\Models\PriceBook;
-use App\Domain\Visit\Billing\Models\PriceEntry;
 use App\Domain\Visit\Billing\Services\BillingApprovalLimitAdministrationService;
 use App\Domain\Visit\Billing\Services\ConsultationTariffAdministrationService;
+use App\Domain\Visit\Billing\Services\ItemPriceService;
 use App\Domain\Visit\Billing\Services\PanelClaimMessageService;
-use App\Domain\Visit\Billing\Services\PanelPriceProposalService;
 use App\Domain\Visit\Billing\Services\PaymentMethodAdministrationService;
 use App\Domain\Visit\Billing\Services\PaymentMethodClassificationService;
-use App\Domain\Visit\Billing\Services\PricingReferenceAdministrationService;
 use App\Domain\Visit\Models\Panel;
 use App\Domain\Visit\Models\VisitReason;
 use App\Domain\Visit\Services\PanelSettingsService;
@@ -157,8 +154,8 @@ final class PhaseOneFoundation
             $this->branchSetUp($code, $branch);
         }
         $this->catalogue();
-        $this->panelPrices();
         $this->panels();
+        $this->panelPrices();
         $this->stock();
         $this->patients();
 
@@ -493,37 +490,21 @@ final class PhaseOneFoundation
         }
     }
 
-    /**
-     * Panel prices change only by proposal and approval (owner decision 27): the Panel Officer proposes each default
-     * Panel price and the Finance Officer approves it. The default Panel price book is created first.
-     */
+    /** Every Panel has its own price for every item (owner, 28 Dec 2026), typed by the Panel Officer. */
     private function panelPrices(): void
     {
         $main = $this->context->mainBranch();
         $organisationId = $this->context->organisation->id;
-        $book = PriceBook::query()->where('organisation_id', $organisationId)->where('scope_key', 'panel:default')->first()
-            ?? app(PricingReferenceAdministrationService::class)->createPriceBook($this->context->as('administrator', $main), null, [
-                'name' => 'Panel', 'currency' => 'MYR', 'price_tier' => 'panel', 'panel_id' => null,
-            ]);
-        $prices = [self::CONSULTATION['code'] => self::CONSULTATION['panel_default_sen']];
-        foreach ([...self::SERVICES, ...self::MEDICINES] as $item) {
-            $prices[$item['code']] = $item['panel_default_sen'];
-        }
-        $service = app(PanelPriceProposalService::class);
-        foreach ($prices as $code => $sen) {
-            $charge = ChargeDefinition::query()->where('organisation_id', $organisationId)->where('code', $code)->firstOrFail();
-            if (PriceEntry::query()->where('price_book_id', $book->id)->where('charge_definition_id', $charge->id)->exists()) {
-                continue;
+        $officer = $this->context->as('panel', $main);
+        $service = app(ItemPriceService::class);
+        $count = $service->priceEveryPanel($officer, null, self::CONSULTATION['panel_default_sen'], $main->id);
+        foreach ([[ClinicalServiceCatalogueItem::class, self::SERVICES], [MedicineCatalogueItem::class, self::MEDICINES]] as [$model, $items]) {
+            foreach ($items as $item) {
+                $catalogueItem = $model::query()->where('organisation_id', $organisationId)->where('code', $item['code'])->firstOrFail();
+                $count += $service->priceEveryPanel($officer, $catalogueItem, $item['panel_default_sen'], $main->id);
             }
-            $proposal = $service->propose($this->context->as('panel', $main), $book, $charge, [
-                'expected_branch_id' => $main->id,
-                'expected_version' => 0,
-                'amount_sen' => $sen,
-                'agreement_reference' => 'TRIAL-PANEL-PRICE-LIST',
-                'effective_date' => now($main->timezone)->toDateString(),
-                'idempotency_key' => (string) Str::uuid(),
-            ]);
-            $service->approve($this->context->as('finance', $main), $proposal, ['expected_branch_id' => $main->id, 'lock_version' => $proposal->lock_version]);
+        }
+        for ($i = 0; $i < $count; $i++) {
             $this->count('panel_prices');
         }
     }

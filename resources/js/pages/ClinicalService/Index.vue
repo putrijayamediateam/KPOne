@@ -4,10 +4,9 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import CatalogueAddMenu from '@/components/catalogue/CatalogueAddMenu.vue';
 import CatalogueFormSectionHeading from '@/components/catalogue/CatalogueFormSectionHeading.vue';
 import CatalogueOptionPicker from '@/components/catalogue/CatalogueOptionPicker.vue';
-import ConsultationTariffPanel from '@/components/catalogue/ConsultationTariffPanel.vue';
-import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
-import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.vue';
-import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
+import ItemPrices from '@/components/catalogue/ItemPrices.vue';
+import type { ItemPriceBook } from '@/components/catalogue/ItemPrices.vue';
+import NewItemPrices from '@/components/catalogue/NewItemPrices.vue';
 import type { PrescribingOptionList } from '@/components/catalogue/PrescribingOptionsCard.vue';
 import PrescribingOptionsCard from '@/components/catalogue/PrescribingOptionsCard.vue';
 import InputError from '@/components/InputError.vue';
@@ -41,8 +40,10 @@ type ServiceRow = {
     orderUnit: string;
     category?: string | null;
     selfPayAmountRm: string | null;
-    panelDefaultAmountRm: string | null;
     isActive: boolean;
+    prices: ItemPriceBook | null;
+    /** The consultation fee: always first, never switched off or renamed here. */
+    fixed?: boolean;
 };
 
 type SetupOptions = {
@@ -54,24 +55,6 @@ type SetupOptions = {
     serviceCategories: string[];
 };
 
-type ConsultationTariff = {
-    chargeExists: boolean;
-    code: string;
-    displayName: string;
-    isActive: boolean;
-    selfPayAmountRm: string | null;
-    selfPayVersion: number;
-    panelDefaultAmountRm: string | null;
-    panelDefaultVersion: number;
-    panelOverrides: {
-        panelId: string;
-        panelName: string;
-        amountRm: string | null;
-        version: number;
-    }[];
-    panelPrices: PanelPriceLine[];
-};
-
 const props = defineProps<{
     prescribingOptions?: PrescribingOptionList[] | null;
     counts: { all: number; active: number; inactive: number };
@@ -81,13 +64,48 @@ const props = defineProps<{
         currentPage: number;
         lastPage: number;
     };
-    filters: { search: string; status: string };
+    filters: { search: string; status: string; attention?: boolean };
+    attention: number;
+    canEditItem: boolean;
     setup: SetupOptions;
-    consultationTariff: ConsultationTariff;
+    /** The consultation fee's prices, on the first page of the list. */
+    consultation: ItemPriceBook | null;
 }>();
 
+// Owner, 28 Dec 2026: the consultation fee is the first row of the Service list; only its prices change here.
+const rows = computed<ServiceRow[]>(() => {
+    const fee = props.consultation;
+
+    return fee
+        ? [
+              {
+                  publicId: 'consultation',
+                  code: 'CONSULTATION',
+                  displayName: fee.name,
+                  orderUnit: fee.unit,
+                  category: 'Consultation',
+                  selfPayAmountRm:
+                      fee.clinic[0].sen === null
+                          ? null
+                          : (fee.clinic[0].sen / 100).toFixed(2),
+                  isActive: true,
+                  prices: fee,
+                  fixed: true,
+              },
+              ...props.services.data,
+          ]
+        : props.services.data;
+});
 const search = ref(props.filters.search);
 const status = ref(props.filters.status);
+const attention = ref(!!props.filters.attention);
+const phonePrices = ref<ServiceRow | null>(null);
+const phoneRow = computed(
+    () =>
+        rows.value.find(
+            (row) => row.publicId === phonePrices.value?.publicId,
+        ) ?? null,
+);
 const statusOptions = [
     { value: '', label: 'All' },
     { value: 'active', label: 'Active' },
@@ -100,6 +118,8 @@ const visit = (overrides: Record<string, string | number> = {}) => {
         {
             search: search.value || undefined,
             status: status.value || undefined,
+            attention: attention.value ? '1' : undefined,
+            selected: undefined,
             ...overrides,
         },
         { preserveState: true, preserveScroll: true, replace: true },
@@ -107,11 +127,13 @@ const visit = (overrides: Record<string, string | number> = {}) => {
 };
 
 // Clean Look: choosing a row shows it in the side panel (wide screens); edits still use the existing dialog.
-const selectedId = ref<string | null>(null);
+const selectedId = ref<string | null>(
+    new URLSearchParams(window.location.search).get('selected'),
+);
 const selected = computed(
     () =>
-        props.services.data.find((row) => row.publicId === selectedId.value) ??
-        props.services.data[0] ??
+        rows.value.find((row) => row.publicId === selectedId.value) ??
+        rows.value[0] ??
         null,
 );
 const dialogOpen = ref(false);
@@ -138,13 +160,12 @@ const form = useForm({
         : '',
     prices: {
         self_pay_rm: '',
-        panel_default_rm: '',
-        panel_overrides: [] as { panel_id: string; amount_rm: string }[],
+        cost_rm: '',
+        panels: {} as Record<string, string>,
     },
 });
 // CAT-11: a fixed list of categories. A category saved before the list stays as its own option, so editing other
 // fields of an older service never changes it.
-const showTariff = ref(false);
 const categoryOptions = computed(() => {
     const options = [
         { value: '', label: 'No category' },
@@ -165,10 +186,7 @@ const categoryOptions = computed(() => {
     return options;
 });
 
-// Panel prices of the item being edited: read-only, loaded with its setup details (owner decision 27).
-const panelPriceLines = ref<PanelPriceLine[]>([]);
 const openCreate = () => {
-    panelPriceLines.value = [];
     editing.value = null;
     editLoadError.value = '';
     editLoading.value = false;
@@ -209,24 +227,8 @@ const openEdit = async (row: ServiceRow) => {
     try {
         const details = await requestJson<{
             service: Record<string, string>;
-            panel_prices: PanelPriceLine[];
-            prices: {
-                self_pay_rm: string | null;
-                panel_default_rm: string | null;
-                panel_overrides: {
-                    panel_id: string;
-                    panel_name: string;
-                    amount_rm: string;
-                }[];
-            };
         }>(`/clinical-services/${row.publicId}/setup`);
         Object.assign(form, details.service);
-        form.prices.self_pay_rm = details.prices.self_pay_rm ?? '';
-        form.prices.panel_default_rm = details.prices.panel_default_rm ?? '';
-        panelPriceLines.value = details.panel_prices ?? [];
-        form.prices.panel_overrides = details.prices.panel_overrides.map(
-            ({ panel_id, amount_rm }) => ({ panel_id, amount_rm }),
-        );
         form.expected_branch_id = props.setup.activeBranchId
             ? String(props.setup.activeBranchId)
             : '';
@@ -244,10 +246,19 @@ const submit = () => {
     form.transform((data) => ({
         ...data,
         expected_branch_id: data.expected_branch_id || null,
-        ...(props.setup.canPublishPrices
+        // Prices are typed when an item is added; later changes are made on its Prices card.
+        prices: undefined,
+        ...(props.setup.canPublishPrices && !editing.value
             ? {
                   prices: {
                       self_pay_sen: rmToSen(data.prices.self_pay_rm),
+                      cost_sen: rmToSen(data.prices.cost_rm),
+                      panels: Object.fromEntries(
+                          props.setup.panels.map((panel) => [
+                              panel.id,
+                              rmToSen(data.prices.panels[panel.id] ?? ''),
+                          ]),
+                      ),
                   },
               }
             : {}),
@@ -353,11 +364,34 @@ const confirmToggle = () => {
                         </button>
                     </div>
                 </div>
+                <button
+                    v-if="props.attention"
+                    type="button"
+                    class="flex min-h-9 items-center justify-between gap-2 rounded-[12px] px-3 text-[13px] font-semibold"
+                    :class="
+                        attention
+                            ? 'bg-warning-strong text-white dark:text-black'
+                            : 'bg-warning-wash text-warning-strong'
+                    "
+                    :aria-pressed="attention"
+                    data-testid="price-attention"
+                    @click="
+                        attention = !attention;
+                        visit();
+                    "
+                >
+                    <span>Prices to check</span
+                    ><span class="tabular-nums">{{ props.attention }}</span>
+                </button>
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs text-muted-foreground tabular-nums">
                         {{ services.total }} of {{ counts.all }} services
                     </p>
-                    <CatalogueAddMenu current="service" @add="openCreate" />
+                    <CatalogueAddMenu
+                        v-if="canEditItem"
+                        current="service"
+                        @add="openCreate"
+                    />
                 </div>
 
                 <section
@@ -365,12 +399,12 @@ const confirmToggle = () => {
                     aria-label="Clinical service catalogue"
                 >
                     <EmptyState
-                        v-if="services.data.length === 0"
+                        v-if="rows.length === 0"
                         title="No clinical services match this filter."
                         description="Change the search or status, or add a clinical service."
                     />
                     <article
-                        v-for="row in services.data"
+                        v-for="row in rows"
                         :key="row.publicId"
                         class="grid min-w-0 gap-3 rounded-[14px] bg-card p-4 shadow-card"
                         data-testid="service-card"
@@ -409,25 +443,18 @@ const confirmToggle = () => {
                                     }}
                                 </dd>
                             </div>
-                            <div
-                                class="flex items-center justify-between gap-3"
-                            >
-                                <dt class="text-muted-foreground">
-                                    Default Panel
-                                </dt>
-                                <dd class="font-medium tabular-nums">
-                                    {{
-                                        row.panelDefaultAmountRm
-                                            ? `RM ${row.panelDefaultAmountRm}`
-                                            : '—'
-                                    }}
-                                </dd>
-                            </div>
                         </dl>
                         <div class="grid grid-cols-2 gap-2">
                             <Button
+                                v-if="row.prices"
+                                class="min-h-11"
+                                @click="phonePrices = row"
+                                >Prices</Button
+                            >
+                            <Button
                                 variant="outline"
                                 class="min-h-11"
+                                v-if="canEditItem && !row.fixed"
                                 :aria-label="`Edit ${row.displayName}`"
                                 @click="openEdit(row)"
                                 >Edit</Button
@@ -435,6 +462,7 @@ const confirmToggle = () => {
                             <Button
                                 class="min-h-11"
                                 variant="outline"
+                                v-if="canEditItem && !row.fixed"
                                 :aria-label="`${row.isActive ? 'Deactivate' : 'Activate'} ${row.displayName}`"
                                 @click="requestToggle(row)"
                             >
@@ -449,12 +477,12 @@ const confirmToggle = () => {
                 >
                     <div class="hidden min-w-0 gap-0.5 lg:grid">
                         <EmptyState
-                            v-if="services.data.length === 0"
+                            v-if="rows.length === 0"
                             title="No services match this filter."
                             description="Change the search or status, or add a service."
                         />
                         <button
-                            v-for="row in services.data"
+                            v-for="row in rows"
                             :key="row.publicId"
                             type="button"
                             class="flex min-w-0 items-center gap-2.5 rounded-[10px] px-2 py-2 text-left"
@@ -502,9 +530,16 @@ const confirmToggle = () => {
                                 >Inactive</span
                             >
                             <span
+                                v-else-if="row.prices?.checks.length"
+                                class="rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold text-warning-strong"
+                                >Check price</span
+                            >
+                            <span
                                 v-else
                                 class="rounded-full bg-[#f3e8fd] px-2 py-0.5 text-xs font-semibold text-[#7a2fb5] dark:bg-[#7a2fb5]/30 dark:text-[#d9b3ff]"
-                                >Service</span
+                                >{{
+                                    row.fixed ? 'Consultation' : 'Service'
+                                }}</span
                             >
                         </button>
                     </div>
@@ -550,7 +585,10 @@ const confirmToggle = () => {
                                 {{ selected.orderUnit }}
                             </p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
+                        <div
+                            v-if="canEditItem && !selected.fixed"
+                            class="flex flex-wrap items-center gap-2"
+                        >
                             <Button
                                 type="button"
                                 variant="outline"
@@ -573,26 +611,6 @@ const confirmToggle = () => {
                         </div>
                     </div>
                     <div class="grid gap-2.5 sm:grid-cols-3">
-                        <div
-                            v-if="setup.canManagePrices"
-                            class="rounded-[14px] bg-card/80 p-3"
-                        >
-                            <p class="text-xl font-bold tabular-nums">
-                                {{
-                                    selected.selfPayAmountRm
-                                        ? `RM ${selected.selfPayAmountRm}`
-                                        : 'No price'
-                                }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                Self-pay ·
-                                {{
-                                    selected.panelDefaultAmountRm
-                                        ? `Default Panel RM ${selected.panelDefaultAmountRm}`
-                                        : 'no Panel price'
-                                }}
-                            </p>
-                        </div>
                         <div class="rounded-[14px] bg-card/80 p-3">
                             <p class="text-xl font-bold">No stock</p>
                             <p class="text-xs text-muted-foreground">
@@ -601,12 +619,21 @@ const confirmToggle = () => {
                         </div>
                     </div>
                 </section>
+                <ItemPrices
+                    v-if="selected?.prices"
+                    :key="selected.publicId"
+                    :prices="selected.prices"
+                    class="max-lg:hidden"
+                />
                 <section
                     v-if="selected"
                     class="rounded-[18px] bg-muted/60 p-[18px] text-[13px] text-muted-foreground max-lg:hidden"
                 >
-                    The doctor or counter picks this service on the bill the
-                    same way as a medicine. It has no SKU, batch or stock.
+                    {{
+                        selected.fixed
+                            ? 'Added to the bill by itself when the doctor sees the patient. It has no SKU, batch or stock.'
+                            : 'The doctor or counter picks this service on the bill the same way as a medicine. It has no SKU, batch or stock.'
+                    }}
                 </section>
                 <!-- Prototype parity (24 Dec 2026): the service's Details card. -->
                 <section
@@ -627,12 +654,6 @@ const confirmToggle = () => {
                                     k: 'Shows on the bill',
                                     v: 'Yes, as one line',
                                 },
-                                {
-                                    k: 'Panel default price',
-                                    v: selected.panelDefaultAmountRm
-                                        ? `RM ${selected.panelDefaultAmountRm}`
-                                        : '—',
-                                },
                                 { k: 'Counted in Inventory', v: 'No' },
                                 { k: 'Charged per', v: selected.orderUnit },
                             ]"
@@ -651,25 +672,6 @@ const confirmToggle = () => {
                 <PrescribingOptionsCard
                     v-if="selected && prescribingOptions"
                     :lists="prescribingOptions"
-                />
-                <!-- Run test (owner, 21 Dec 2026): the prototype has no tariff box under every service; it shows on a
-                     Consultation service and stays one click away from the others. -->
-                <button
-                    v-if="selected?.category !== 'Consultation' && !showTariff"
-                    type="button"
-                    class="self-start text-sm font-semibold text-primary hover:underline"
-                    @click="showTariff = true"
-                >
-                    Consultation fee
-                </button>
-                <ConsultationTariffPanel
-                    v-else
-                    :tariff="consultationTariff"
-                    :can-manage-prices="setup.canManagePrices"
-                    :can-publish-prices="setup.canPublishPrices"
-                    :active-branch-id="setup.activeBranchId"
-                    :branches="setup.branches"
-                    :panels="setup.panels"
                 />
             </aside>
         </div>
@@ -739,6 +741,12 @@ const confirmToggle = () => {
                                 inputmode="decimal"
                                 placeholder="0.00"
                         /></label>
+                        <NewItemPrices
+                            v-if="setup.canPublishPrices"
+                            v-model="form.prices"
+                            :panels="setup.panels"
+                            :error="formError('prices.panels')"
+                        />
                         <div class="grid gap-1 text-xs">
                             <label for="new-service-category">Category</label>
                             <OperationalSelect
@@ -757,13 +765,6 @@ const confirmToggle = () => {
                                 placeholder="e.g. session"
                         /></label>
                     </div>
-                    <section class="grid gap-1 rounded-[18px] bg-muted/50 p-4">
-                        <h3 class="text-sm font-bold">Panel price</h3>
-                        <p class="text-xs text-muted-foreground">
-                            Each Panel's own price comes from its approved Panel
-                            price list.
-                        </p>
-                    </section>
                     <div class="flex justify-end gap-2">
                         <Button
                             type="button"
@@ -781,6 +782,27 @@ const confirmToggle = () => {
                         >
                     </div>
                 </form>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog
+            :open="!!phoneRow"
+            @update:open="!$event && (phonePrices = null)"
+        >
+            <DialogContent
+                v-if="phoneRow?.prices"
+                class="max-h-[92dvh] overflow-y-auto rounded-[22px] p-4"
+            >
+                <DialogTitle class="pr-8 text-[18px] font-bold">{{
+                    phoneRow.displayName
+                }}</DialogTitle>
+                <DialogDescription class="sr-only"
+                    >Every price of this item</DialogDescription
+                >
+                <ItemPrices
+                    :prices="phoneRow.prices"
+                    class="p-0! shadow-none! ring-0!"
+                />
             </DialogContent>
         </Dialog>
 
@@ -882,119 +904,6 @@ const confirmToggle = () => {
                                 :error="form.errors.order_unit"
                             />
                         </div>
-                    </section>
-                    <section
-                        v-if="setup.canManagePrices"
-                        class="grid gap-4 rounded-lg border bg-background p-4 shadow-sm sm:p-5"
-                    >
-                        <CatalogueFormSectionHeading
-                            number="02"
-                            title="Pricing"
-                            :description="
-                                editing
-                                    ? 'Update default self-pay and Panel tariffs. Existing published prices remain in immutable version history.'
-                                    : 'Set the Self-pay price. Panel prices change by proposal. Published prices are retained as versioned records.'
-                            "
-                        />
-                        <template v-if="setup.canPublishPrices">
-                            <div class="grid gap-2">
-                                <div>
-                                    <h4 class="text-sm font-medium">
-                                        Default pricing
-                                    </h4>
-                                    <p class="text-xs text-muted-foreground">
-                                        The Self-pay price is typed here. Panel
-                                        prices are shown below.
-                                    </p>
-                                </div>
-                                <div class="overflow-hidden rounded-lg border">
-                                    <div
-                                        class="hidden grid-cols-[minmax(8rem,0.8fr)_minmax(12rem,1.5fr)_minmax(10rem,1fr)] gap-3 bg-card-quiet px-3 py-2 text-[13px] font-semibold text-muted-foreground sm:grid"
-                                    >
-                                        <span>Price tier</span>
-                                        <span>Coverage</span>
-                                        <span>Default price (RM)</span>
-                                    </div>
-                                    <div
-                                        class="grid gap-2 border-t p-3 sm:grid-cols-[minmax(8rem,0.8fr)_minmax(12rem,1.5fr)_minmax(10rem,1fr)] sm:items-center"
-                                    >
-                                        <span class="font-medium"
-                                            >Self-pay</span
-                                        >
-                                        <span
-                                            class="text-xs text-muted-foreground"
-                                            >Patients paying directly</span
-                                        >
-                                        <div class="grid gap-1">
-                                            <Input
-                                                v-model="
-                                                    form.prices.self_pay_rm
-                                                "
-                                                aria-label="Self-pay default price in RM"
-                                                type="number"
-                                                min="0"
-                                                step="0.01"
-                                            />
-                                            <InputError
-                                                :message="
-                                                    formError(
-                                                        'prices.self_pay_sen',
-                                                    )
-                                                "
-                                            />
-                                        </div>
-                                    </div>
-                                    <div
-                                        class="grid gap-2 border-t p-3 sm:grid-cols-[minmax(8rem,0.8fr)_minmax(12rem,1.5fr)_minmax(10rem,1fr)] sm:items-center"
-                                    >
-                                        <span class="font-medium">Panel</span>
-                                        <span
-                                            class="text-xs text-muted-foreground"
-                                            >Default for Panels without a custom
-                                            rate</span
-                                        >
-                                        <PanelPriceValue
-                                            :line="
-                                                panelPriceLines.find(
-                                                    (line) => line.isDefault,
-                                                )
-                                            "
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="grid gap-2">
-                                <h4 class="text-sm font-medium">
-                                    Panel prices
-                                </h4>
-                                <PanelPricesReadOnly :lines="panelPriceLines" />
-                            </div>
-                            <div class="grid gap-1 text-xs">
-                                <span id="service-publication-branch-label"
-                                    >Branch used for price publication</span
-                                >
-                                <OperationalSelect
-                                    id="service-publication-branch"
-                                    v-model="form.expected_branch_id"
-                                    label="Branch used for price publication"
-                                    labelledby="service-publication-branch-label"
-                                    :options="
-                                        setup.branches.map((branch) => ({
-                                            value: String(branch.id),
-                                            label: branch.name,
-                                        }))
-                                    "
-                                />
-                                <InputError
-                                    :message="form.errors.expected_branch_id"
-                                />
-                            </div>
-                        </template>
-                        <p v-else class="text-xs text-muted-foreground">
-                            Your account can manage catalogue references but
-                            cannot publish prices. An authorised pricing user
-                            can publish them later.
-                        </p>
                     </section>
                     <DialogFooter
                         class="sticky bottom-0 z-10 mt-1 border-t bg-background/95 py-3 backdrop-blur"

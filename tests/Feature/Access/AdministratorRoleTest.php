@@ -76,7 +76,7 @@ class AdministratorRoleTest extends VisitTestCase
         $this->selectBranch($administrator);
 
         // The staff directory is view-only for the role: it can look but not create or change accounts.
-        foreach (['medicines.index', 'clinical-services.index', 'pricing.index', 'payment-methods.index', 'panel-settings.index', 'inventory.index', 'staff.index'] as $route) {
+        foreach (['medicines.index', 'clinical-services.index', 'payment-methods.index', 'panel-settings.index', 'inventory.index', 'staff.index'] as $route) {
             $this->get(route($route))->assertOk();
         }
         foreach (['registration.index', 'panel-claims.index', 'panel-invoices.index', 'audit-logs.index', 'staff.create'] as $route) {

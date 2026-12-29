@@ -195,10 +195,6 @@ const kindLabels: Record<string, { label: string; href: string }> = {
         href: '/inventory/supplier-invoices',
     },
     purchase_order: { label: 'Purchase orders', href: '/inventory' },
-    panel_price_change: {
-        label: 'Panel price changes',
-        href: '/panel-price-changes',
-    },
 };
 
 const waitingLines = computed(() => {

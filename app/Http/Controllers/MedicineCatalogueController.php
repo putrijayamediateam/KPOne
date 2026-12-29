@@ -12,13 +12,10 @@ use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Models\InventorySupplier;
 use App\Domain\Organisation\Inventory\Models\MedicineCatalogueInventorySku;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
-use App\Domain\Organisation\Inventory\Services\SupplierTermsService;
 use App\Domain\Organisation\Inventory\Services\WeightedAverageCostService;
-use App\Domain\Visit\Billing\Models\ChargeDefinition;
-use App\Domain\Visit\Billing\Models\PriceBook;
-use App\Domain\Visit\Billing\Models\PriceEntry;
+use App\Domain\Organisation\Models\Branch;
 use App\Domain\Visit\Billing\Services\CurrentCatalogueTariffReader;
-use App\Domain\Visit\Billing\Services\PanelPriceLines;
+use App\Domain\Visit\Billing\Services\ItemPriceService;
 use App\Domain\Visit\Billing\Services\PricingReferenceAdministrationService;
 use App\Domain\Visit\Models\Panel;
 use App\Http\Requests\MedicineCatalogueStoreRequest;
@@ -27,6 +24,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -36,12 +34,14 @@ use Inertia\Response;
 
 class MedicineCatalogueController extends Controller
 {
-    public function index(Request $request, BranchAccessService $branches, CurrentCatalogueTariffReader $tariffs): Response
+    public function index(Request $request, BranchAccessService $branches, CurrentCatalogueTariffReader $tariffs, ItemPriceService $prices): Response
     {
         $data = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(['active', 'inactive'])],
             'page' => ['sometimes', 'integer', 'min:1', 'max:10000'],
+            'attention' => ['nullable', 'boolean'],
+            'selected' => ['nullable', 'string', 'max:40'],
         ]);
         $actor = $request->user();
 
@@ -60,7 +60,16 @@ class MedicineCatalogueController extends Controller
             $query->where('is_active', false);
         }
 
-        $paginator = $query->orderBy('display_name')->paginate(25, page: (int) ($data['page'] ?? 1));
+        $toCheck = array_map(fn (string $key): int => (int) Str::after($key, ':'), $prices->attention($actor, 'medicine'));
+        if ($data['attention'] ?? false) {
+            $query->whereIn('id', $toCheck);
+        }
+
+        // `?selected=` opens the page of the list that holds the item, as the search and the price links do.
+        $selected = isset($data['page']) || ! Str::isUuid($data['selected'] ?? null) ? null : (clone $query)->where('public_id', $data['selected'])->first(['id', 'display_name']);
+        $page = $selected === null ? (int) ($data['page'] ?? 1) : intdiv((clone $query)->where(fn ($q) => $q->where('display_name', '<', $selected->display_name)
+            ->orWhere(fn ($same) => $same->where('display_name', $selected->display_name)->where('id', '<', $selected->id)))->count(), 25) + 1;
+        $paginator = $query->orderBy('display_name')->orderBy('id')->paginate(25, page: $page);
         $medicineRows = $paginator->getCollection();
         $catalogueTariffs = $tariffs->forMedicines(
             $actor,
@@ -68,6 +77,9 @@ class MedicineCatalogueController extends Controller
         );
 
         $stock = $this->stockFor($actor, $branches, array_values($medicineRows->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()));
+
+        $branch = $branches->activeBranch($actor);
+        $cards = $branch === null ? [] : $prices->cards($actor, $branch, $medicineRows->toBase(), $this->averageCosts($actor, $branch, $medicineRows->toBase()));
 
         // Read only: whole-catalogue counts for the summary strip, independent of the search and status filters.
         $counts = MedicineCatalogueItem::query()->where('organisation_id', $actor->organisation_id)
@@ -102,12 +114,12 @@ class MedicineCatalogueController extends Controller
                     'defaultIndication' => $medicine->default_indication,
                     'usualQuantity' => $medicine->usual_quantity,
                     'selfPayAmountRm' => $catalogueTariffs[$medicine->id]['selfPayAmountRm'] ?? null,
-                    'panelDefaultAmountRm' => $catalogueTariffs[$medicine->id]['panelDefaultAmountRm'] ?? null,
                     'isActive' => $medicine->is_active,
                     'isControlled' => (bool) $medicine->is_controlled,
                     'allergyGroups' => $medicine->allergyGroupList(),
                     'allergyAliases' => $medicine->allergyAliasList(),
                     'stock' => $stock[$medicine->id] ?? null,
+                    'prices' => $cards[ItemPriceService::sourceKey($medicine)] ?? null,
                 ])->values(),
                 'total' => $paginator->total(),
                 'currentPage' => $paginator->currentPage(),
@@ -116,7 +128,10 @@ class MedicineCatalogueController extends Controller
             'filters' => [
                 'search' => $data['search'] ?? '',
                 'status' => $data['status'] ?? '',
+                'attention' => (bool) ($data['attention'] ?? false),
             ],
+            'attention' => count($toCheck),
+            'canEditItem' => $actor->can(MedicineAdministrationService::PERMISSION),
             'setup' => $this->setupOptions($request->user(), $branches),
         ]);
     }
@@ -150,16 +165,6 @@ class MedicineCatalogueController extends Controller
             ->selectRaw('b.inventory_sku_id as sku, batch.batch_number, batch.expiry_date::text as expiry, batch.status, SUM(b.quantity)::float as quantity')
             ->get()->groupBy('sku');
 
-        // Run test (owner, 21 Dec 2026, prototype tiles "Average cost per tablet" and "Margin on Self-pay"): the weighted
-        // average cost at this branch, only for those who may see cost.
-        $average = [];
-        if ($skus->isNotEmpty() && $actor->can(SupplierTermsService::COST_PERMISSION)) {
-            foreach (app(WeightedAverageCostService::class)->replay($organisationId, null, array_values($skus->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()))['positions'] as $position) {
-                if ((int) $position['branch_key'] === (int) $branch->id) {
-                    $average[(int) $position['sku_id']] = WeightedAverageCostService::average($position);
-                }
-            }
-        }
         $stock = [];
         foreach ($skus as $sku) {
             $stock[(int) $sku->medicine] = [
@@ -174,12 +179,39 @@ class MedicineCatalogueController extends Controller
                     'held' => $row->status !== 'available',
                     'quantity' => round((float) $row->quantity, 3),
                 ])->values()->all(),
-                // Thousandths of a sen per stock unit; null with no costed stock here or no cost permission.
-                'averageCostMilliSen' => $average[(int) $sku->id] ?? null,
             ];
         }
 
         return $stock;
+    }
+
+    /**
+     * Owner, 28 Dec 2026: the average cost of stock received at the active branch, shown beside the typed cost price as a
+     * check to everyone who types it. Only where the stock unit is the unit the price is for.
+     *
+     * @param  Collection<int, MedicineCatalogueItem>  $medicines
+     * @return array<int, int|null> thousandths of a sen by medicine id
+     */
+    private function averageCosts(User $actor, Branch $branch, Collection $medicines): array
+    {
+        if ($medicines->isEmpty() || ! $actor->can(ItemPriceService::PERMISSION)) {
+            return [];
+        }
+        $units = $medicines->pluck('order_unit', 'id');
+        $medicineOf = DB::table('medicine_catalogue_inventory_skus as m')->join('inventory_skus as s', 's.id', '=', 'm.inventory_sku_id')
+            ->where('m.organisation_id', $actor->organisation_id)->where('m.is_active', true)->whereIn('m.medicine_catalogue_item_id', $units->keys())
+            ->get(['s.id', 's.stock_unit', 'm.medicine_catalogue_item_id as medicine'])
+            ->filter(fn ($sku): bool => $sku->stock_unit === $units[$sku->medicine])->pluck('medicine', 'id');
+        $average = [];
+        if ($medicineOf->isNotEmpty()) {
+            foreach (app(WeightedAverageCostService::class)->replay((int) $actor->organisation_id, null, array_values($medicineOf->keys()->map(fn ($id): int => (int) $id)->all()))['positions'] as $position) {
+                if ((int) $position['branch_key'] === (int) $branch->id) {
+                    $average[(int) $medicineOf[$position['sku_id']]] = WeightedAverageCostService::average($position);
+                }
+            }
+        }
+
+        return $average;
     }
 
     /** @return array<string, mixed> */
@@ -266,66 +298,6 @@ class MedicineCatalogueController extends Controller
             ->with('sku.item')
             ->first();
         $sku = $mapping?->sku;
-        $charge = ChargeDefinition::query()
-            ->where('organisation_id', $actor->organisation_id)
-            ->where('medicine_catalogue_item_id', $medicine->id)
-            ->first();
-        $books = PriceBook::query()
-            ->where('organisation_id', $actor->organisation_id)
-            ->whereNull('branch_id')
-            ->where(function ($query) use ($actor, $charge): void {
-                if (! $actor->can(PricingReferenceAdministrationService::PERMISSION)) {
-                    $query->whereRaw('1 = 0');
-
-                    return;
-                }
-                $query->whereIn('scope_key', ['organisation', 'panel:default']);
-                if ($charge !== null) {
-                    $query->orWhereIn('id', PriceEntry::query()
-                        ->select('price_book_id')
-                        ->where('organisation_id', $actor->organisation_id)
-                        ->where('charge_definition_id', $charge->id));
-                }
-            })
-            ->orderBy('id')
-            ->get();
-        $entries = $charge === null
-            ? collect()
-            : PriceEntry::query()
-                ->where('organisation_id', $actor->organisation_id)
-                ->where('charge_definition_id', $charge->id)
-                ->orderByDesc('version')
-                ->get()
-                ->unique('price_book_id')
-                ->keyBy('price_book_id');
-        $latestFor = static fn (PriceBook $book): ?PriceEntry => $entries->get($book->id) instanceof PriceEntry
-            ? $entries->get($book->id)
-            : null;
-        $toRm = static fn (?PriceEntry $entry): ?string => $entry === null
-            ? null
-            : intdiv($entry->unit_price_sen, 100).'.'.str_pad((string) ($entry->unit_price_sen % 100), 2, '0', STR_PAD_LEFT);
-        $selfPay = $books->firstWhere('scope_key', 'organisation');
-        $panelDefault = $books->firstWhere('scope_key', 'panel:default');
-        $overrides = $books
-            ->filter(fn (PriceBook $book): bool => preg_match('/^panel:\d+$/', $book->scope_key) === 1)
-            ->map(function (PriceBook $book) use ($latestFor, $toRm, $actor): ?array {
-                $entry = $latestFor($book);
-                if ($entry === null) {
-                    return null;
-                }
-                $panel = Panel::query()
-                    ->where('organisation_id', $actor->organisation_id)
-                    ->find($book->panel_id);
-
-                return [
-                    'panel_id' => (string) $book->panel_id,
-                    'panel_name' => $panel->name ?? 'Inactive Panel',
-                    'amount_rm' => $toRm($entry) ?? '',
-                    'version' => $entry->version,
-                ];
-            })
-            ->filter()
-            ->values();
 
         return response()->json([
             'medicine' => [
@@ -368,13 +340,6 @@ class MedicineCatalogueController extends Controller
                 'mal_number' => $sku->item->mal_number ?? '',
                 'generic_name' => $sku->item->generic_name,
             ],
-            'prices' => [
-                'self_pay_rm' => $selfPay instanceof PriceBook ? $toRm($latestFor($selfPay)) : null,
-                'panel_default_rm' => $panelDefault instanceof PriceBook ? $toRm($latestFor($panelDefault)) : null,
-                'panel_overrides' => $overrides,
-            ],
-            // Panel prices are read-only here: the price in effect now and any later one, for every Panel that has one.
-            'panel_prices' => app(PanelPriceLines::class)->forCharge($actor->organisation_id, $charge?->id, (string) app(BranchAccessService::class)->activeBranch($actor)->timezone),
         ]);
     }
 

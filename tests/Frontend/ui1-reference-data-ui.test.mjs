@@ -102,13 +102,12 @@ test('Medicine catalogue page exposes search, create, edit and activate/deactiva
 
 test('Clinical service catalogue page mirrors the Medicine catalogue page shape', () => {
     const source = read('resources/js/pages/ClinicalService/Index.vue');
-    const tariffPanel = read(
-        'resources/js/components/catalogue/ConsultationTariffPanel.vue',
-    );
 
     assert.match(source, /router\.get\(\s*'\/clinical-services'/);
     assert.match(source, /form\.post\('\/clinical-services'/);
-    assert.match(source, /<ConsultationTariffPanel/);
+    // Owner, 28 Dec 2026 (changed assertion): the consultation fee is the first row, priced on the same Prices card.
+    assert.match(source, /props\.consultation/);
+    assert.match(source, /<ItemPrices/);
     assert.match(
         source,
         /form\.patch\(`\/clinical-services\/\$\{editing\.value\.publicId\}`/,
@@ -120,27 +119,6 @@ test('Clinical service catalogue page mirrors the Medicine catalogue page shape'
     assert.doesNotMatch(source, /router\.delete/);
     // No strength/dosage-form fields: clinical services are not medicines.
     assert.doesNotMatch(source, /strength_text|dosage_form/);
-    assert.match(tariffPanel, /dedicated Consultation line on billing/);
-    assert.match(tariffPanel, /\/clinical-services\/consultation-tariffs/);
-    assert.match(tariffPanel, /expected_versions/);
-});
-
-test('Pricing page keeps publication gated separately from reference management', () => {
-    const source = read('resources/js/pages/Pricing/Index.vue');
-    const navigation = read('resources/js/lib/workspace-navigation.ts');
-
-    assert.match(source, /canPublish: boolean/);
-    assert.match(source, /v-if="canPublish"/);
-    assert.match(
-        source,
-        /expected_version: charge\.currentPrice\?\.version \?\? 0/,
-    );
-    assert.match(source, /expected_branch_id: activeBranchId/);
-    assert.match(
-        source,
-        /`\/pricing\/charges\/\$\{charge\.publicId\}\/publish`/,
-    );
-    assert.doesNotMatch(navigation, /label: 'Pricing'|href: '\/pricing'/);
 });
 
 test('Inventory reference data panel is gated behind canManage and covers the stock-setup chain', () => {

@@ -9,8 +9,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Test fixture: Panel prices are never published directly (owner decision 27), so tests that need a Panel price in
- * place write the price entry the way an approved proposal would, with the next version and the current time.
+ * Test fixture: tests that need a Panel price in place write the price entry directly, with the next version and the
+ * current time.
  */
 final class PanelPriceFixture
 {

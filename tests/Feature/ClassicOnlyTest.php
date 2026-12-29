@@ -22,7 +22,7 @@ class ClassicOnlyTest extends VisitTestCase
         parent::setUp();
         $this->travelTo(CarbonImmutable::parse('2027-03-08 07:00', $this->branch->timezone));
 
-        Route::middleware(['web', 'auth'])->get('/_classic-only/registered', fn () => Inertia::render('Pricing/Index', ['x' => 1]));
+        Route::middleware(['web', 'auth'])->get('/_classic-only/registered', fn () => Inertia::render('Medicine/Index', ['x' => 1]));
     }
 
     /** A person who had switched on V2 and the New look before CO-1. */
@@ -38,7 +38,7 @@ class ClassicOnlyTest extends VisitTestCase
         $this->savedV2($user);
 
         $this->get('/_classic-only/registered')->assertInertia(fn (Assert $p) => $p
-            ->component('Pricing/Index')
+            ->component('Medicine/Index')
             ->where('x', 1)
             ->missing('workspace.spaces')
             ->missing('workspace.newLook')

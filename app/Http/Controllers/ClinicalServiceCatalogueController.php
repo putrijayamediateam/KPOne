@@ -8,32 +8,30 @@ use App\Domain\Clinical\Services\ClinicalServiceCatalogueAdministrationService;
 use App\Domain\Clinical\Services\ClinicalServiceCategories;
 use App\Domain\Clinical\Services\MedicineOptionSettingsService;
 use App\Domain\Clinical\Services\UnifiedCatalogueSetupService;
-use App\Domain\Visit\Billing\Models\ChargeDefinition;
-use App\Domain\Visit\Billing\Models\PriceBook;
-use App\Domain\Visit\Billing\Models\PriceEntry;
-use App\Domain\Visit\Billing\Services\ConsultationTariffAdministrationService;
 use App\Domain\Visit\Billing\Services\CurrentCatalogueTariffReader;
-use App\Domain\Visit\Billing\Services\PanelPriceLines;
+use App\Domain\Visit\Billing\Services\ItemPriceService;
 use App\Domain\Visit\Billing\Services\PricingReferenceAdministrationService;
 use App\Domain\Visit\Models\Panel;
 use App\Http\Requests\ClinicalServiceCatalogueStoreRequest;
 use App\Http\Requests\ClinicalServiceCatalogueUpdateRequest;
-use App\Http\Requests\ConsultationTariffStoreRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ClinicalServiceCatalogueController extends Controller
 {
-    public function index(Request $request, BranchAccessService $branches, CurrentCatalogueTariffReader $tariffs): Response
+    public function index(Request $request, BranchAccessService $branches, CurrentCatalogueTariffReader $tariffs, ItemPriceService $prices): Response
     {
         $data = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(['active', 'inactive'])],
             'page' => ['sometimes', 'integer', 'min:1', 'max:10000'],
+            'attention' => ['nullable', 'boolean'],
+            'selected' => ['nullable', 'string', 'max:40'],
         ]);
         $actor = $request->user();
 
@@ -52,75 +50,28 @@ class ClinicalServiceCatalogueController extends Controller
             $query->where('is_active', false);
         }
 
-        $paginator = $query->orderBy('display_name')->paginate(25, page: (int) ($data['page'] ?? 1));
+        $toCheck = $prices->attention($actor, 'service');
+        if ($data['attention'] ?? false) {
+            $query->whereIn('id', array_map(fn (string $key): int => (int) Str::after($key, ':'), array_diff($toCheck, ['consultation'])));
+        }
+
+        // `?selected=` opens the page of the list that holds the item, as the search and the price links do.
+        $selected = isset($data['page']) || ! Str::isUuid($data['selected'] ?? null) ? null : (clone $query)->where('public_id', $data['selected'])->first(['id', 'display_name']);
+        $page = $selected === null ? (int) ($data['page'] ?? 1) : intdiv((clone $query)->where(fn ($q) => $q->where('display_name', '<', $selected->display_name)
+            ->orWhere(fn ($same) => $same->where('display_name', $selected->display_name)->where('id', '<', $selected->id)))->count(), 25) + 1;
+        $paginator = $query->orderBy('display_name')->orderBy('id')->paginate(25, page: $page);
         $serviceRows = $paginator->getCollection();
         $catalogueTariffs = $tariffs->forClinicalServices(
             $actor,
             array_values($serviceRows->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()),
         );
-        $consultationCharge = ChargeDefinition::query()
-            ->where('organisation_id', $actor->organisation_id)
-            ->where('source_key', 'consultation')
-            ->first();
-        $consultationBooks = PriceBook::query()
-            ->where('organisation_id', $actor->organisation_id)
-            ->where(function ($books): void {
-                $books->where('scope_key', 'organisation')
-                    ->orWhere('scope_key', 'panel:default')
-                    ->orWhere('scope_key', 'like', 'panel:%');
-            })
-            ->orderBy('id')
-            ->get();
-        $latestConsultationEntries = $consultationCharge === null
-            ? collect()
-            : PriceEntry::query()
-                ->where('organisation_id', $actor->organisation_id)
-                ->where('charge_definition_id', $consultationCharge->id)
-                ->orderByDesc('version')
-                ->get()
-                ->unique('price_book_id')
-                ->keyBy('price_book_id');
-        $amountRm = static function (?PriceEntry $entry): ?string {
-            if ($entry === null) {
-                return null;
-            }
 
-            return intdiv($entry->unit_price_sen, 100).'.'.str_pad(
-                (string) ($entry->unit_price_sen % 100),
-                2,
-                '0',
-                STR_PAD_LEFT,
-            );
-        };
-        $defaultSelfPay = $consultationBooks->firstWhere('scope_key', 'organisation');
-        $defaultPanel = $consultationBooks->firstWhere('scope_key', 'panel:default');
-        $latestForBook = static function (?PriceBook $book) use ($latestConsultationEntries): ?PriceEntry {
-            if ($book === null) {
-                return null;
-            }
-            $entry = $latestConsultationEntries->get($book->id);
-
-            return $entry instanceof PriceEntry ? $entry : null;
-        };
-        $consultationPanelOverrides = $consultationBooks
-            ->filter(fn (PriceBook $book): bool => preg_match('/^panel:\d+$/', $book->scope_key) === 1)
-            ->map(function (PriceBook $book) use ($latestForBook, $amountRm): ?array {
-                $entry = $latestForBook($book);
-                if ($entry === null) {
-                    return null;
-                }
-
-                $panel = Panel::query()->whereKey($book->panel_id)->where('organisation_id', $book->organisation_id)->first();
-
-                return [
-                    'panelId' => (string) $book->panel_id,
-                    'panelName' => $panel->name ?? 'Inactive Panel',
-                    'amountRm' => $amountRm($entry),
-                    'version' => $entry->version,
-                ];
-            })
-            ->filter()
-            ->values();
+        $branch = $branches->activeBranch($actor);
+        $cards = $branch === null ? [] : $prices->cards($actor, $branch, collect([...$serviceRows->all(), null]));
+        $needle = mb_strtolower(trim($data['search'] ?? ''));
+        $showConsultation = isset($cards['consultation']) && $paginator->currentPage() === 1 && ($data['status'] ?? null) !== 'inactive'
+            && (! ($data['attention'] ?? false) || in_array('consultation', $toCheck, true))
+            && ($needle === '' || str_contains(mb_strtolower('consultation '.$cards['consultation']['name']), $needle));
 
         // Read only: whole-catalogue counts for the summary strip, independent of the search and status filters.
         $counts = ClinicalServiceCatalogueItem::query()->where('organisation_id', $actor->organisation_id)
@@ -134,6 +85,8 @@ class ClinicalServiceCatalogueController extends Controller
                 'active' => (int) ($counts->active ?? 0),
                 'inactive' => (int) ($counts->total ?? 0) - (int) ($counts->active ?? 0),
             ],
+            // Owner, 28 Dec 2026: the consultation fee is the first row of the Service list, on its first page.
+            'consultation' => $showConsultation ? $cards['consultation'] : null,
             'services' => [
                 'data' => $serviceRows->map(fn (ClinicalServiceCatalogueItem $service): array => [
                     'publicId' => $service->public_id,
@@ -142,8 +95,8 @@ class ClinicalServiceCatalogueController extends Controller
                     'orderUnit' => $service->order_unit,
                     'category' => $service->category,
                     'selfPayAmountRm' => $catalogueTariffs[$service->id]['selfPayAmountRm'] ?? null,
-                    'panelDefaultAmountRm' => $catalogueTariffs[$service->id]['panelDefaultAmountRm'] ?? null,
                     'isActive' => $service->is_active,
+                    'prices' => $cards[ItemPriceService::sourceKey($service)] ?? null,
                 ])->values(),
                 'total' => $paginator->total(),
                 'currentPage' => $paginator->currentPage(),
@@ -152,7 +105,10 @@ class ClinicalServiceCatalogueController extends Controller
             'filters' => [
                 'search' => $data['search'] ?? '',
                 'status' => $data['status'] ?? '',
+                'attention' => (bool) ($data['attention'] ?? false),
             ],
+            'attention' => count($toCheck),
+            'canEditItem' => $actor->can(ClinicalServiceCatalogueAdministrationService::PERMISSION),
             'setup' => [
                 'canManagePrices' => $actor->can(PricingReferenceAdministrationService::PERMISSION),
                 'canPublishPrices' => $actor->can('prices.publish.organisation'),
@@ -170,29 +126,7 @@ class ClinicalServiceCatalogueController extends Controller
                         'name' => $panel->name,
                     ])->values(),
             ],
-            'consultationTariff' => [
-                'chargeExists' => $consultationCharge !== null,
-                'code' => $consultationCharge->code ?? 'CONSULTATION',
-                'displayName' => $consultationCharge->display_name ?? 'Consultation fee',
-                'isActive' => $consultationCharge->is_active ?? false,
-                'selfPayAmountRm' => $amountRm($latestForBook($defaultSelfPay)),
-                'selfPayVersion' => $latestForBook($defaultSelfPay)->version ?? 0,
-                'panelDefaultAmountRm' => $amountRm($latestForBook($defaultPanel)),
-                'panelDefaultVersion' => $latestForBook($defaultPanel)->version ?? 0,
-                'panelOverrides' => $consultationPanelOverrides,
-                'panelPrices' => app(PanelPriceLines::class)->forCharge($actor->organisation_id, $consultationCharge?->id, (string) $branches->activeBranch($actor)->timezone),
-            ],
         ]);
-    }
-
-    public function storeConsultationTariff(
-        ConsultationTariffStoreRequest $request,
-        ConsultationTariffAdministrationService $service,
-    ): RedirectResponse {
-        $service->publish($request->user(), $request->validated());
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Consultation tariffs saved.')]);
-
-        return to_route('clinical-services.index');
     }
 
     public function store(ClinicalServiceCatalogueStoreRequest $request, UnifiedCatalogueSetupService $service): RedirectResponse
@@ -208,66 +142,6 @@ class ClinicalServiceCatalogueController extends Controller
         $actor = $request->user();
         abort_unless($clinicalService->organisation_id === $actor->organisation_id, 404);
 
-        $charge = ChargeDefinition::query()
-            ->where('organisation_id', $actor->organisation_id)
-            ->where('clinical_service_catalogue_item_id', $clinicalService->id)
-            ->first();
-        $books = PriceBook::query()
-            ->where('organisation_id', $actor->organisation_id)
-            ->whereNull('branch_id')
-            ->where(function ($query) use ($actor, $charge): void {
-                if (! $actor->can(PricingReferenceAdministrationService::PERMISSION)) {
-                    $query->whereRaw('1 = 0');
-
-                    return;
-                }
-                $query->whereIn('scope_key', ['organisation', 'panel:default']);
-                if ($charge !== null) {
-                    $query->orWhereIn('id', PriceEntry::query()
-                        ->select('price_book_id')
-                        ->where('organisation_id', $actor->organisation_id)
-                        ->where('charge_definition_id', $charge->id));
-                }
-            })
-            ->orderBy('id')
-            ->get();
-        $entries = $charge === null
-            ? collect()
-            : PriceEntry::query()
-                ->where('organisation_id', $actor->organisation_id)
-                ->where('charge_definition_id', $charge->id)
-                ->orderByDesc('version')
-                ->get()
-                ->unique('price_book_id')
-                ->keyBy('price_book_id');
-        $latestFor = static fn (PriceBook $book): ?PriceEntry => $entries->get($book->id) instanceof PriceEntry
-            ? $entries->get($book->id)
-            : null;
-        $toRm = static fn (?PriceEntry $entry): ?string => $entry === null
-            ? null
-            : intdiv($entry->unit_price_sen, 100).'.'.str_pad((string) ($entry->unit_price_sen % 100), 2, '0', STR_PAD_LEFT);
-        $selfPay = $books->firstWhere('scope_key', 'organisation');
-        $panelDefault = $books->firstWhere('scope_key', 'panel:default');
-        $overrides = $books
-            ->filter(fn (PriceBook $book): bool => preg_match('/^panel:\d+$/', $book->scope_key) === 1)
-            ->map(function (PriceBook $book) use ($latestFor, $toRm, $actor): ?array {
-                $entry = $latestFor($book);
-                if ($entry === null) {
-                    return null;
-                }
-                $panel = Panel::query()
-                    ->where('organisation_id', $actor->organisation_id)
-                    ->find($book->panel_id);
-
-                return [
-                    'panel_id' => (string) $book->panel_id,
-                    'panel_name' => $panel->name ?? 'Inactive Panel',
-                    'amount_rm' => $toRm($entry) ?? '',
-                ];
-            })
-            ->filter()
-            ->values();
-
         return response()->json([
             'service' => [
                 'code' => $clinicalService->code,
@@ -275,12 +149,6 @@ class ClinicalServiceCatalogueController extends Controller
                 'order_unit' => $clinicalService->order_unit,
                 'category' => $clinicalService->category ?? '',
             ],
-            'prices' => [
-                'self_pay_rm' => $selfPay instanceof PriceBook ? $toRm($latestFor($selfPay)) : null,
-                'panel_default_rm' => $panelDefault instanceof PriceBook ? $toRm($latestFor($panelDefault)) : null,
-                'panel_overrides' => $overrides,
-            ],
-            'panel_prices' => app(PanelPriceLines::class)->forCharge($actor->organisation_id, $charge?->id, (string) app(BranchAccessService::class)->activeBranch($actor)->timezone),
         ]);
     }
 

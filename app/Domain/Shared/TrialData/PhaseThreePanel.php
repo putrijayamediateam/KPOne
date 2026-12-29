@@ -7,19 +7,14 @@ use App\Domain\Organisation\Models\Branch;
 use App\Domain\Patient\Models\Patient;
 use App\Domain\Patient\Services\PatientAdministrationService;
 use App\Domain\Visit\Billing\Models\CashClosing;
-use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\CoverageAllocation;
 use App\Domain\Visit\Billing\Models\Invoice;
 use App\Domain\Visit\Billing\Models\PanelClaim;
 use App\Domain\Visit\Billing\Models\PanelClaimPayment;
-use App\Domain\Visit\Billing\Models\PriceBook;
-use App\Domain\Visit\Billing\Models\PriceChangeProposal;
-use App\Domain\Visit\Billing\Models\PriceEntry;
 use App\Domain\Visit\Billing\Services\CashClosingService;
 use App\Domain\Visit\Billing\Services\PanelClaimAdjustmentService;
 use App\Domain\Visit\Billing\Services\PanelClaimService;
 use App\Domain\Visit\Billing\Services\PanelPaymentCorrectionService;
-use App\Domain\Visit\Billing\Services\PanelPriceProposalService;
 use App\Domain\Visit\Billing\Services\PanelRemittanceService;
 use App\Domain\Visit\Billing\Services\ResponsibilityService;
 use App\Domain\Visit\Models\Panel;
@@ -52,8 +47,6 @@ final class PhaseThreePanel
         10 => 'Bulk claim (Panel B), submitted',
         11 => 'Bulk claim (Panel B), submitted',
     ];
-
-    public const AGREEMENT_REFERENCE = 'TRIAL-PANEL-PRICE-CHANGE';
 
     public function __construct(private readonly TrialDataContext $context) {}
 
@@ -88,7 +81,6 @@ final class PhaseThreePanel
         foreach ($this->context->branches as $code => $branch) {
             $this->recountToday($code, $branch);
         }
-        $this->priceProposals();
 
         return $this->created;
     }
@@ -359,33 +351,5 @@ final class PhaseThreePanel
             'idempotency_key' => (string) Str::uuid(),
         ]);
         $this->count('claim_adjustments');
-    }
-
-    /** Two default Panel price changes from tomorrow: one approved by Finance, one left waiting. Proposed by the Panel Officer. */
-    private function priceProposals(): void
-    {
-        $main = $this->context->mainBranch();
-        if (PriceChangeProposal::query()->where('organisation_id', $this->context->organisation->id)->where('agreement_reference', self::AGREEMENT_REFERENCE)->exists()) {
-            return;
-        }
-        $book = PriceBook::query()->where('organisation_id', $this->context->organisation->id)->where('scope_key', 'panel:default')->firstOrFail();
-        $service = app(PanelPriceProposalService::class);
-        foreach ([['TRIAL-INJ', 1300, true], ['TRIAL-SUTURE-OFF', 2200, false]] as [$chargeCode, $sen, $approve]) {
-            $charge = ChargeDefinition::query()->where('organisation_id', $this->context->organisation->id)->where('code', $chargeCode)->firstOrFail();
-            $version = (int) PriceEntry::query()->where('price_book_id', $book->id)->where('charge_definition_id', $charge->id)->max('version');
-            $proposal = $service->propose($this->context->as('panel', $main), $book, $charge, [
-                'expected_branch_id' => $main->id,
-                'expected_version' => $version,
-                'amount_sen' => $sen,
-                'agreement_reference' => self::AGREEMENT_REFERENCE,
-                // From tomorrow: the phase 1 price already takes effect today.
-                'effective_date' => $this->today($main)->addDay()->toDateString(),
-                'idempotency_key' => (string) Str::uuid(),
-            ]);
-            if ($approve) {
-                $service->approve($this->context->as('finance', $main), $proposal, ['expected_branch_id' => $main->id, 'lock_version' => $proposal->lock_version]);
-            }
-            $this->count('panel_price_proposals');
-        }
     }
 }
