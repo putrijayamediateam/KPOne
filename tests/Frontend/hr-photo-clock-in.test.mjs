@@ -14,6 +14,11 @@ const composable = read('resources/js/composables/useClockPhoto.ts');
 const attendance =
     read('resources/js/pages/HR/Attendance.vue') +
     read('resources/js/composables/hr/useAttendancePage.ts');
+// Owner, 29 Dec 2026: the photos sit in the day's pop-up, opened from the day's people.
+const team = read('resources/js/components/hr/attendance/TeamAttendance.vue');
+const dayDialog = read(
+    'resources/js/components/hr/attendance/AttendanceDayDialog.vue',
+);
 
 for (const [name, source] of [
     ['ClockPhotoDialog.vue', dialog],
@@ -73,7 +78,7 @@ test("someone else's photo stays hidden until Show; your own shows; a correction
     assert.match(thumb, /photo\.needsShow && !shown/);
     assert.match(thumb, /Show photo/);
     assert.match(thumb, /photo\.label/);
-    assert.match(attendance, /<ClockPhotoThumb/);
+    assert.match(dayDialog, /<ClockPhotoThumb/);
     // One Clock in: the camera opens from Me, never from this page.
     assert.doesNotMatch(attendance, /useClockPhoto\(\)/);
 });
@@ -131,8 +136,8 @@ test('once a photo is shown only Hide photo remains, and phone cards name each p
         0,
     );
     assert.match(
-        attendance,
-        /data-test="review-card-photos"[\s\S]*?>In<\/span[\s\S]*?r\.photos\.in[\s\S]*?>Out<\/span[\s\S]*?r\.photos\.out/,
+        dayDialog,
+        /label: way === 'in' \? 'In' : 'Out',[\s\S]*?photo: props\.row\.photos\?\.\[way\][\s\S]*?\{\{ p\.label \}\}[\s\S]*?data-test="review-card-photos"/,
     );
 });
 
@@ -167,7 +172,7 @@ test('My attendance reopens the notice, and Review says that Show is recorded', 
     );
     assert.match(attendance, /<ClockPhotoNotice mode="info"/);
     assert.match(
-        attendance,
+        team,
         /data-test="review-photo-recorded"[\s\S]*?Showing a photo is recorded\./,
     );
 });
@@ -181,7 +186,7 @@ test('Retake is outline and Use photo is filled', () => {
 });
 
 test('changing the day, branch or tab is a fresh visit, so a shown photo hides again', () => {
-    const visit = attendance.match(/const visit = [\s\S]*?\);\n/)[0];
+    const visit = team.match(/const visit = [\s\S]*?\);\n/)[0];
     assert.match(visit, /router\.get\(/);
     assert.doesNotMatch(visit, /preserveState/);
 });

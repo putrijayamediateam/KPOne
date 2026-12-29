@@ -442,11 +442,16 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
         ]
             .filter((tab) => holds(tab.any) && !manages(tab))
             .concat(
-                // A manager's own shifts, leave and details: the same pages, opened on their own part.
+                // A manager's own shifts, leave, clock times and details: the same pages, opened on their own part.
                 [...HUBS.time.tabs, ...HUBS.people.tabs]
                     .filter(
                         (tab) =>
-                            ['roster', 'leave', 'records'].includes(tab.key) &&
+                            [
+                                'roster',
+                                'leave',
+                                'attendance',
+                                'records',
+                            ].includes(tab.key) &&
                             manages(tab) &&
                             holds(
                                 tab.any.filter((name) => name.endsWith('.own')),

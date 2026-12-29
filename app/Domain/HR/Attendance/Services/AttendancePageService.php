@@ -9,6 +9,7 @@ use App\Domain\HR\Attendance\Models\AttendanceCorrection;
 use App\Domain\HR\Attendance\Models\ClockSession;
 use App\Domain\HR\Attendance\Photos\ClockPhotoLabels;
 use App\Domain\HR\Attendance\Photos\ClockPhotoStorageReport;
+use App\Domain\HR\Leave\Models\LeaveRequest;
 use App\Domain\HR\Payroll\Services\LateAfterLock;
 use App\Domain\HR\Roster\Models\RosterShift;
 use App\Domain\HR\Roster\Services\RosterRules;
@@ -35,7 +36,10 @@ final class AttendancePageService
         $canReview = $actor->can(ClockPermissions::REVIEW);
         $canApprove = $actor->can(ClockPermissions::OVERTIME_APPROVE);
         $tabs = array_keys(array_filter(['my' => $canClock, 'review' => $canReview, 'overtime' => $canApprove || $canReview, 'summary' => $canReview, 'settings' => $canReview]));
-        $tab = in_array($query['tab'] ?? null, $tabs, true) ? (string) $query['tab'] : ($tabs[0] ?? 'my');
+        // Owner, 28 Dec 2026: a manager opens on the clinic's attendance; their own is My Employment (tab=my).
+        $tab = in_array($query['tab'] ?? null, $tabs, true) ? (string) $query['tab'] : ($canReview ? 'review' : ($tabs[0] ?? 'my'));
+        // Review and Overtime are one page now; both addresses still open it. Summary is its Week and Month view.
+        $team = $canReview && in_array($tab, ['review', 'overtime', 'summary'], true);
 
         return [
             'tab' => $tab,
@@ -47,8 +51,9 @@ final class AttendancePageService
             'overtimeOptions' => $this->overtime->options(),
             'overtimePendingCount' => $canApprove ? $this->overtime->pendingCount($actor) : 0,
             'my' => $canClock ? $this->my($actor) : null,
-            'review' => $canReview && $tab === 'review' ? $this->review($actor, $query) : null,
-            'overtime' => ($canApprove || $canReview) && $tab === 'overtime' ? $this->overtime->overtimeTab($actor, $query) : null,
+            'show' => in_array($query['show'] ?? null, ['decide', 'decided'], true) ? $query['show'] : ($tab === 'overtime' ? (isset($query['month']) ? 'decided' : 'decide') : null),
+            'review' => $team ? $this->review($actor, $tab === 'summary' ? ['branch' => $query['branch'] ?? null] : $query) : null,
+            'overtime' => $team || ($canApprove && $tab === 'overtime') ? $this->overtime->overtimeTab($actor, $query) : null,
             'summary' => $canReview && $tab === 'summary' ? $this->overtime->summaryTab($actor, $query) : null,
             'settings' => $canReview && $tab === 'settings' ? [...$this->settingsPage($actor), 'overtime' => $this->overtime->settingsCard($actor),
                 // HR-16a: only the Director turns the location check on or off.
@@ -76,10 +81,10 @@ final class AttendancePageService
         $shifts = $this->days->shifts($actor->organisation_id, [$actor->id], $from, $weekStart->addDays(6));
         $waiting = $this->waiting($sessions);
         $photos = app(ClockPhotoLabels::class)->forSessions($sessions, $actor);
-        $rows = collect($this->days->rows($actor->organisation_id, $sessions, $shifts, $waiting))
-            ->map(fn (array $r): array => [...$r, 'photos' => $r['session'] === null ? null : ($photos[$r['session']['publicId']] ?? null)]);
-        $week = $rows->filter(fn (array $r): bool => $r['date'] >= $weekStart->toDateString())->values();
         $settings = $this->settings->forDate($actor->organisation_id, $today);
+        $rows = collect($this->days->rows($actor->organisation_id, $sessions, $shifts, $waiting))
+            ->map(fn (array $r): array => [...$r, ...$this->state($r, $settings, $now), 'photos' => $r['session'] === null ? null : ($photos[$r['session']['publicId']] ?? null)]);
+        $week = $rows->filter(fn (array $r): bool => $r['date'] >= $weekStart->toDateString())->values();
         $earliest = $settings === null ? $today->toDateString() : $today->subDays($settings->correctionDays)->toDateString();
         // Only days a correction can still reach (Suresh); older ones are for HR.
         $attention = $rows->filter(fn (array $r): bool => $r['date'] < $weekStart->toDateString() && $r['date'] >= $earliest && $r['needsClockOut'] && ! $r['correctionWaiting'])->values();
@@ -166,7 +171,8 @@ final class AttendancePageService
         if ($branch === null) {
             return ['branches' => [], 'branch' => null, 'rows' => [], 'pending' => [], 'staff' => [], 'summary' => '', 'date' => null];
         }
-        $today = CarbonImmutable::now($branch->timezone)->startOfDay();
+        $now = CarbonImmutable::now('UTC');
+        $today = $now->setTimezone($branch->timezone)->startOfDay();
         $date = is_string($query['date'] ?? null) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $query['date']) === 1
             ? (CarbonImmutable::createFromFormat('!Y-m-d', $query['date'], $branch->timezone) ?: $today) : $today;
         if ($date->toDateString() !== ($query['date'] ?? $today->toDateString())) {
@@ -184,7 +190,7 @@ final class AttendancePageService
         $allShifts = $ids === [] ? $shifts : $this->days->shifts($actor->organisation_id, $ids, $date, $date);
         $rows = array_values(array_filter($this->days->rows($actor->organisation_id, $sessions, $allShifts, $this->waiting($sessions)),
             fn (array $r): bool => ($r['shift']['branchId'] ?? null) === $branch->id || ($r['session']['branchId'] ?? null) === $branch->id));
-        $people = User::query()->whereIn('id', collect($rows)->pluck('userId')->unique())->get()->keyBy('id');
+        $people = User::query()->with('roles:id,name')->whereIn('id', collect($rows)->pluck('userId')->unique())->get()->keyBy('id');
         // HR-3b: a manager may ask for overtime on someone's behalf from a closed day on Review (never their own from here).
         $choices = [];
         $taken = $this->overtime->taken($rows);
@@ -210,10 +216,12 @@ final class AttendancePageService
             $times = isset($undone[(int) $e->clock_session_id]) ? $undone[(int) $e->clock_session_id].', ' : 'Clock-out undone at ';
             $undone[(int) $e->clock_session_id] = $times.AttendanceSupport::time(CarbonImmutable::parse((string) $e->occurred_at), $zone);
         }
+        $settings = $this->settings->forDate($actor->organisation_id, $date);
         $rows = array_map(fn (array $r): array => [...$r, 'person' => (string) (isset($people[$r['userId']]) ? $people[$r['userId']]->name : 'Staff member'),
             'overtimeChoice' => $r['session'] === null ? null : ($choices[$r['session']['publicId']] ?? null), 'week' => $weeks[$r['userId']] ?? null,
             'location' => $r['session'] === null ? null : ($locations[(int) ($sessionIds[$r['session']['publicId']] ?? 0)] ?? null),
             'photos' => $r['session'] === null ? null : ($photos[$r['session']['publicId']] ?? null),
+            ...$this->state($r, $settings, $now), 'role' => $this->roleLabel($people[$r['userId']] ?? null),
             'undoneLabel' => $r['session'] === null ? null : ($undone[(int) ($sessionIds[$r['session']['publicId']] ?? 0)] ?? null)], $rows);
         $pending = AttendanceCorrection::query()->where('organisation_id', $actor->organisation_id)->where('status', 'pending')->orderBy('id')->limit(100)->get();
         $flagged = count(array_filter($rows, fn (array $r): bool => $r['flags'] !== []));
@@ -229,13 +237,83 @@ final class AttendancePageService
             'prevDate' => $date->subDay()->toDateString(),
             'nextDate' => $date->addDay()->toDateString(),
             'isToday' => $date->toDateString() === $today->toDateString(),
-            'settingsReady' => $this->settings->forDate($actor->organisation_id, $date) !== null,
+            'settingsReady' => $settings !== null,
             'rows' => $rows,
             'summary' => ($flagged === 1 ? '1 flag' : "{$flagged} flags").' · '.($pending->count() === 1 ? '1 correction waiting' : "{$pending->count()} corrections waiting"),
             'pending' => $this->corrections($pending, $actor),
+            'decided' => $this->corrections($this->decidedIn($actor, $query['month'] ?? null), $actor),
+            // People of this branch on approved leave that day with no shift and no clock time of their own row.
+            'away' => $this->away($actor->organisation_id, $staffIds->diff(collect($rows)->pluck('userId'))->values()->all(), $date),
             'staff' => User::query()->whereIn('id', $staffIds)->where('is_active', true)->orderBy('name')->get(['id', 'name'])
                 ->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name])->values()->all(),
         ];
+    }
+
+    /**
+     * Where a person is now, for the day's list (owner, 28 Dec 2026): a missing clock-in shows from the grace period on,
+     * not only after the shift, and "Time at work" counts while they are still in.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array{state: string, time: string|null}
+     */
+    private function state(array $row, ?AttendanceSettingsVersion $settings, CarbonImmutable $now): array
+    {
+        $flags = array_column($row['flags'], 'code');
+        $shift = $row['shift'];
+        $minutes = fn (int $from): string => AttendanceSupport::duration(max(0, intdiv($now->getTimestamp() - $from, 60)));
+        if ($row['session'] !== null) {
+            return match (true) {
+                $row['session']['status'] === 'closed' => ['state' => 'done', 'time' => $row['worked']],
+                $row['needsClockOut'] => ['state' => 'no_clock_out', 'time' => null],
+                default => ['state' => 'working', 'time' => $minutes($row['session']['inAt'])],
+            };
+        }
+
+        return match (true) {
+            in_array('on_leave', $flags, true) => ['state' => 'on_leave', 'time' => null],
+            $shift === null || $shift['onCall'] => ['state' => 'on_call', 'time' => null],
+            $shift['startsAt'] > $now->getTimestamp() => ['state' => 'later', 'time' => null],
+            $settings === null || $now->getTimestamp() <= $shift['startsAt'] + $settings->graceMinutes * 60 => ['state' => 'not_yet', 'time' => null],
+            default => ['state' => 'no_clock_in', 'time' => $shift['endsAt'] > $now->getTimestamp() ? $minutes($shift['startsAt']).' late' : null],
+        };
+    }
+
+    private function roleLabel(?User $user): string
+    {
+        $names = $user?->roles->pluck('name')->all() ?? [];
+
+        return (string) collect(RosterRules::ROLE_LABELS)->first(fn (string $label, string $role): bool => in_array($role, $names, true), '');
+    }
+
+    /**
+     * @param  array<int, mixed>  $userIds
+     * @return list<array{userId: int, person: string, role: string}>
+     */
+    private function away(int $organisationId, array $userIds, CarbonImmutable $date): array
+    {
+        return array_values(User::query()->with('roles:id,name')->whereIn('id', $userIds)->where('is_active', true)
+            ->whereIn('id', LeaveRequest::query()->select('user_id')->where('organisation_id', $organisationId)->where('status', 'approved')
+                ->whereDate('start_date', '<=', $date->toDateString())->whereDate('end_date', '>=', $date->toDateString()))->orderBy('name')->get()
+            ->map(fn (User $u): array => ['userId' => (int) $u->id, 'person' => $u->name, 'role' => $this->roleLabel($u)])->all());
+    }
+
+    /**
+     * Corrections decided or withdrawn, for days in the same month as the decided overtime beside them.
+     *
+     * @return Collection<int, AttendanceCorrection>
+     */
+    private function decidedIn(User $actor, mixed $month): Collection
+    {
+        $today = $this->settings->today($actor->organisation_id);
+        $start = is_string($month) && preg_match('/\A\d{4}-(0[1-9]|1[0-2])\z/', $month) === 1
+            ? CarbonImmutable::parse($month.'-01', $today->getTimezone()) : $today->startOfMonth();
+        $end = $start->addMonth();
+
+        return AttendanceCorrection::query()->where('organisation_id', $actor->organisation_id)->where('status', '<>', 'pending')
+            ->where(fn ($q) => $q->whereIn('clock_session_id', ClockSession::query()->select('id')->where('organisation_id', $actor->organisation_id)
+                ->whereDate('local_date', '>=', $start->toDateString())->whereDate('local_date', '<', $end->toDateString()))
+                ->orWhere(fn ($q) => $q->whereNull('clock_session_id')->where('proposed_in_at', '>=', $start->utc())->where('proposed_in_at', '<', $end->utc())))
+            ->orderByDesc('id')->limit(200)->get();
     }
 
     /** @return array<string, mixed> */
@@ -310,6 +388,9 @@ final class AttendancePageService
             return [
                 'publicId' => $c->public_id,
                 'person' => (string) ($names[$c->user_id] ?? 'Staff member'),
+                'userId' => (int) $c->user_id,
+                'sessionId' => $session?->public_id,
+                'date' => $day === null ? null : CarbonImmutable::parse($day)->toDateString(),
                 'dayLabel' => $day === null ? '' : AttendanceSupport::day($day),
                 'branch' => $branches[$c->branch_id]->name ?? '',
                 'kind' => $c->kind,
@@ -321,7 +402,7 @@ final class AttendancePageService
                 'statusLabel' => $statuses[$c->status] ?? $c->status,
                 'onBehalf' => $c->proposed_by_user_id !== $c->user_id,
                 'proposedBy' => (string) ($names[$c->proposed_by_user_id] ?? 'Staff member'),
-                'canDecide' => $c->status === 'pending' && $actor->can(ClockPermissions::REVIEW) && $c->user_id !== $actor->id && $c->proposed_by_user_id !== $actor->id,
+                'canDecide' => $c->status === 'pending' && $actor->can(ClockPermissions::REVIEW) && $c->user_id !== $actor->id && ($c->proposed_by_user_id !== $actor->id || $actor->hasRole('hr_manager')),
                 'canCancel' => $c->status === 'pending' && $c->proposed_by_user_id === $actor->id,
                 'lockVersion' => $c->lock_version,
                 // When the correction was sent (ISO, UTC), so the HR space can show how long the oldest has waited.

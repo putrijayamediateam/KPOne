@@ -6,21 +6,17 @@ import type {
     OvertimeTabData,
 } from '@/components/hr/attendance/types';
 
-/**
- * The overtime tab's state and actions, moved out of `components/hr/attendance/OvertimeTab.vue`.
- */
-export function useOvertimeTab(props: {
-    data: OvertimeTabData;
+/** The question before an overtime request is approved, rejected or reversed, and taking one back. */
+export function useOvertimeDecision(props: {
+    data: Pick<OvertimeTabData, 'month'>;
     options: OvertimeOptions;
     error?: string;
+    query: Record<string, string | number | undefined>;
 }) {
-    const monthQuery = computed(() => ({ overtime_month: props.data.month }));
-    const visitMonth = (month: string) =>
-        router.get(
-            '/hr/attendance',
-            { tab: 'overtime', month },
-            { preserveScroll: true },
-        );
+    const monthQuery = computed(() => ({
+        ...props.query,
+        overtime_month: props.data.month,
+    }));
 
     // Daniel: two buttons per card. The Approve dialog starts at the minutes asked; lowering them makes it
     // "Approve fewer minutes" with a required reason, and the primary label follows the minutes.
@@ -162,12 +158,8 @@ export function useOvertimeTab(props: {
     });
 
     return {
-        monthQuery,
-        visitMonth,
         dialog,
         open,
-        minutesValue,
-        fewer,
         title,
         confirmLabel,
         needsReason,

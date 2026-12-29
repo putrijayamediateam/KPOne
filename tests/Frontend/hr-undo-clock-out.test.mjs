@@ -37,6 +37,10 @@ test('the undo asks to confirm first, and the request comes from the shared comp
 });
 
 test('Review shows when a clock-out was undone, in Classic', () => {
-    assert.equal((classic.match(/data-test="review-undone"/g) ?? []).length, 2);
+    // Owner, 29 Dec 2026: said once, in the day's pop-up, on every screen size.
+    assert.match(
+        read('resources/js/components/hr/attendance/AttendanceDayDialog.vue'),
+        /row\.undoneLabel"[\s\S]*?data-test="review-undone"/,
+    );
     assert.match(flow, /undoneLabel\?: string \| null;/);
 });

@@ -426,7 +426,7 @@ class DashboardTest extends VisitTestCase
         $org = $hr->organisation_id;
         $now = now();
 
-        // Corrections: one counts for the HR Manager; one about them and one they proposed never do.
+        // Corrections: the HR Manager counts one the person asked for and one they entered themselves (owner, 29 Dec 2026), never one about them.
         foreach ([[$person, $person], [$hr, $person], [$person, $hr]] as [$about, $by]) {
             DB::table('hr_attendance_corrections')->insert(['public_id' => (string) Str::uuid(), 'organisation_id' => $org, 'user_id' => $about->id, 'branch_id' => $this->branch->id,
                 'kind' => 'add_day', 'proposed_in_at' => '2027-03-05 01:00:00', 'proposed_out_at' => '2027-03-05 09:00:00', 'reason_code' => 'forgot', 'status' => 'pending',
@@ -458,9 +458,9 @@ class DashboardTest extends VisitTestCase
         DB::table('hr_sop_acknowledgements')->insert(['organisation_id' => $org, 'sop_version_id' => $version, 'user_id' => $person->id, 'created_at' => $now]);
         $cas = User::role('ca')->where('organisation_id', $org)->where('is_active', true)->count();
 
-        $this->assertSame(['corrections' => 1, 'overtime' => 1, 'sops' => $cas - 1, 'accountsToConfirm' => 1], $this->dashboard($hr)['attention']);
+        $this->assertSame(['corrections' => 2, 'overtime' => 1, 'sops' => $cas - 1, 'accountsToConfirm' => 1], $this->dashboard($hr)['attention']);
         // Layout A (28 Dec 2026): the same counts are To do lines, and "To decide" is the requests in Approvals.
-        $this->assertSame(2, $this->dashboard($hr)['toDecide']);
+        $this->assertSame(3, $this->dashboard($hr)['toDecide']);
         $lines = collect($this->dashboard($hr)['priorities'])->pluck('href', 'what');
         $this->assertSame('/hr/records', $lines['1 bank change to confirm']);
         $this->assertSame('/hr/sops', $lines[($cas - 1).($cas === 2 ? ' SOP' : ' SOPs').' not acknowledged']);

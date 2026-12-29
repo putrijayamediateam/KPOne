@@ -1,23 +1,16 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import {
-    ArrowRight,
-    CalendarCheck,
-    CalendarX,
-    ChevronLeft,
-    ChevronRight,
-    Clock,
-} from '@lucide/vue';
+import { ArrowRight, CalendarCheck, CalendarX, Clock } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import AttendanceDayDialog from '@/components/hr/attendance/AttendanceDayDialog.vue';
 import ClockPhotoNotice from '@/components/hr/attendance/ClockPhotoNotice.vue';
-import ClockPhotoThumb from '@/components/hr/attendance/ClockPhotoThumb.vue';
+import { dayLook, otherFlags } from '@/components/hr/attendance/day';
 import LocationCheckSettings from '@/components/hr/attendance/LocationCheckSettings.vue';
-import MyOvertimeSection from '@/components/hr/attendance/MyOvertime.vue';
 import OvertimeAskSheet from '@/components/hr/attendance/OvertimeAskSheet.vue';
 import OvertimeSettingsForm from '@/components/hr/attendance/OvertimeSettingsForm.vue';
-import OvertimeTab from '@/components/hr/attendance/OvertimeTab.vue';
 import PhotoStorageCard from '@/components/hr/attendance/PhotoStorageCard.vue';
-import SummaryTab from '@/components/hr/attendance/SummaryTab.vue';
+import TeamAttendance from '@/components/hr/attendance/TeamAttendance.vue';
+import TimeRequests from '@/components/hr/attendance/TimeRequests.vue';
 import type {
     LocationCheckCard,
     PhotoStorageCard as PhotoStorageData,
@@ -27,7 +20,6 @@ import type {
     OvertimeTabData,
     SummaryTabData,
 } from '@/components/hr/attendance/types';
-import { weekTone } from '@/components/hr/attendance/types';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import HrPolicies from '@/components/hr/HrPolicies.vue';
@@ -43,16 +35,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
-import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useAttendancePage } from '@/composables/hr/useAttendancePage';
@@ -61,8 +45,17 @@ import type {
     Option,
     Row,
     Correction,
+    ReviewData,
 } from '@/composables/hr/useAttendancePage';
-import { hrDate } from '@/lib/hr-ui';
+import {
+    dots,
+    HR_CARD,
+    HR_CHIP,
+    HR_H2,
+    HR_ROW,
+    HR_TABLE,
+    hrDate,
+} from '@/lib/hr-ui';
 
 const props = defineProps<{
     /** HR-5a: your own expiring or expired credentials, in words. */
@@ -110,20 +103,9 @@ const props = defineProps<{
                 lastResult: string | null;
             } | null;
         } | null;
-        review: {
-            branches: { id: number; name: string }[];
-            branch: { id: number; name: string } | null;
-            date: string | null;
-            dateLabel?: string;
-            prevDate?: string;
-            nextDate?: string;
-            isToday?: boolean;
-            settingsReady?: boolean;
-            rows: Row[];
-            summary: string;
-            pending: Correction[];
-            staff: { id: number; name: string }[];
-        } | null;
+        /** The list of the team page a link asked for. */
+        show: 'decide' | 'decided' | null;
+        review: ReviewData | null;
         settings: {
             today: string;
             current: {
@@ -157,10 +139,7 @@ const {
     errors,
     clockNotes,
     userName,
-    tabs,
     reviewQuery,
-    visit,
-    selectTab,
     aboutPhotos,
     reviewHasOthersPhotos,
     serverTime,
@@ -174,7 +153,6 @@ const {
     openCorrection,
     openForgottenDay,
     sendCorrection,
-    withdrawing,
     cancelCorrection,
     decision,
     undo,
@@ -188,9 +166,7 @@ const {
     openAskFor,
     settingsForm,
     saveSettings,
-    reviewBranchOptions,
     staffOptions,
-    correctionStatusTone,
     formatLocal,
 } = useAttendancePage(props);
 
@@ -212,7 +188,10 @@ const correctionTiles = computed(() => {
 
     return {
         recorded: 'None',
-        next: `${formatLocal(correction.inTime) || '–'} – ${formatLocal(correction.outTime) || '–'}`,
+        next:
+            correction.inTime || correction.outTime
+                ? `${formatLocal(correction.inTime) || '…'} – ${formatLocal(correction.outTime) || '…'}`
+                : '–',
     };
 });
 const correctionBandLine = computed(() => {
@@ -238,22 +217,7 @@ const kindPill = (on: boolean) =>
         ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
         : 'text-muted-foreground';
 
-// Page 79 layout C (owner, 8 Dec 2026): a blue hero on My attendance and Review, section tabs in Settings.
-const HERO =
-    'relative flex flex-col gap-5 overflow-clip rounded-[26px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] p-5 text-white shadow-card lg:flex-row lg:items-center lg:gap-6 lg:p-6 dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]';
-const HERO_GLOW =
-    'pointer-events-none absolute -top-20 -right-16 size-72 rounded-full bg-white/[0.08]';
-const HERO_TILE =
-    'relative flex min-w-36 flex-1 flex-col rounded-[18px] bg-white/[0.14] px-4 py-3 lg:flex-none';
-const HERO_BTN =
-    'min-h-11 bg-white text-[#0062cc] hover:bg-white/90 sm:min-h-9';
-const HERO_GHOST =
-    'min-h-11 bg-white/15 text-white hover:bg-white/25 hover:text-white sm:min-h-9';
-const HERO_ROUND =
-    'size-11 rounded-full bg-white/15 text-white hover:bg-white/25 hover:text-white sm:size-9';
-const HERO_PILL =
-    'min-h-11 rounded-full hover:bg-transparent sm:min-h-8 dark:hover:bg-transparent';
-
+const HR_STATE = 'text-[24px] leading-tight font-semibold tracking-[-0.02em]';
 const myToday = computed(() =>
     attendanceDay(
         props.attendance.my?.serverNow,
@@ -270,21 +234,42 @@ function attendanceDay(iso?: string, timeZone?: string): string {
         timeZone: timeZone || undefined,
     }).format(new Date(iso));
 }
-const myCorrectionsWaiting = computed(
-    () =>
-        props.attendance.my?.corrections.filter((c) => c.status === 'pending')
-            .length ?? 0,
-);
-// The same count as the server's summary line ("2 flags" means two flagged rows).
-const reviewFlags = computed(
-    () =>
-        props.attendance.review?.rows.filter((r) => r.flags.length > 0)
-            .length ?? 0,
-);
-const reviewBranchPills = computed(() => {
-    const count = props.attendance.review?.branches.length ?? 0;
+const mySmall = (r: Row) =>
+    dots(
+        ...otherFlags(r, r.date === myToday.value),
+        r.correctionWaiting && 'Correction waiting',
+    );
+const myFixable = (r: Row) =>
+    !!r.session && !r.correctionWaiting && !!props.attendance.my?.settingsReady;
+const myDayOpen = ref(false);
+const myDay = ref<Row | null>(null);
+const showMyDay = (r: Row) => {
+    myDay.value = r;
+    myDayOpen.value = true;
+};
+const overtimeEmpty = computed(() => {
+    const overtime = props.attendance.my?.overtime;
 
-    return count > 1 && count <= 4;
+    return !overtime?.ready
+        ? 'Overtime is not set up yet. HR will tell you when it is.'
+        : overtime.eligible
+          ? 'On a day you worked past your roster, press Ask for overtime on that day.'
+          : 'Your role cannot claim overtime. Ask HR if this is wrong.';
+});
+const myMonth = computed(() => {
+    const f = props.attendance.my?.overtime.month.figures;
+
+    return f
+        ? [
+              ['Rostered', f.rostered],
+              ['Worked', f.worked],
+              ['Late', f.late],
+              ['Left early', f.leftEarly],
+              ['No clock-in', f.noClockIn],
+              ['No clock-out', f.noClockOut],
+              ['Overtime approved', f.overtime],
+          ]
+        : [];
 });
 
 type SettingsSection = 'attendance' | 'overtime' | 'location' | 'photos';
@@ -335,58 +320,29 @@ const clockFacts = computed(() => {
     <HrPolicies v-if="attendance.tab === 'settings'" section="attendance" />
     <header
         v-else
-        class="flex flex-wrap items-end gap-x-4 gap-y-3 px-4 pt-4 text-[14px] leading-[1.45] md:px-5"
+        class="flex flex-col gap-2 px-4 pt-5 md:px-5 lg:px-7"
         data-test="hr-attendance"
     >
-        <div class="min-w-0 space-y-1">
-            <p class="text-[12.5px] font-medium text-muted-foreground">
-                Human Capital
-            </p>
-            <div class="flex flex-wrap items-center gap-2">
-                <!-- prettier-ignore -->
-                <h1 class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]">Attendance</h1>
-                <HrHubTabs hub="time" current="attendance" />
-            </div>
-            <p class="text-[13px] text-muted-foreground">
-                Clock in and out on your own account. Someone else approves each
-                correction.
-            </p>
-        </div>
-        <!-- The pills wrap, so nothing scrolls sideways; the strip is found by its tablist role. -->
-        <div v-if="tabs.length > 1" ref="tabStrip" class="min-w-0 lg:ml-auto">
-            <div
-                role="tablist"
-                aria-label="Attendance sections"
-                class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
+        <!-- prettier-ignore -->
+        <h1 class="text-[26px] font-semibold tracking-[-0.02em]">Attendance</h1>
+        <p class="-mt-2 text-[13px] text-muted-foreground">
+            <template v-if="attendance.tab === 'my'"
+                >Your clock times, corrections and overtime.</template
+            ><template v-else
+                >Who is in, who is late and what needs a decision, on one
+                page.</template
             >
-                <SlidingPill remember="hr-attendance-tabs" />
-                <button
-                    v-for="t in tabs"
-                    :key="t.value"
-                    type="button"
-                    role="tab"
-                    :aria-selected="attendance.tab === t.value"
-                    :aria-label="t.label"
-                    :class="[
-                        'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8',
-                        attendance.tab === t.value
-                            ? 'font-semibold text-foreground'
-                            : '',
-                    ]"
-                    @click="selectTab(t.value)"
-                >
-                    {{ t.text
-                    }}<span
-                        v-if="t.count !== null"
-                        aria-hidden="true"
-                        class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
-                        >{{ t.count }}</span
-                    >
-                </button>
-            </div>
-        </div>
+        </p>
+        <HrHubTabs
+            hub="time"
+            current="attendance"
+            :own="attendance.tab === 'my'"
+        />
     </header>
-    <div class="flex w-full flex-col gap-4 px-4 py-4 md:px-5">
+    <div
+        class="flex w-full flex-col gap-4 px-4 py-4 md:px-5"
+        :class="attendance.tab !== 'settings' && 'lg:px-7'"
+    >
         <p aria-live="polite" class="sr-only" data-test="clock-announcer">
             {{ announcement }}
         </p>
@@ -418,22 +374,26 @@ const clockFacts = computed(() => {
                 </li>
             </ul>
 
-            <div :class="HERO" data-test="clock-card">
-                <span aria-hidden="true" :class="HERO_GLOW"></span>
-                <div class="relative flex min-w-0 flex-1 flex-col gap-2">
-                    <p class="text-[13px] opacity-85">
-                        {{ serverDate }}
-                        <span v-if="attendance.my.branch">
-                            · {{ attendance.my.branch.name }}</span
-                        >
-                        ·
-                        <template v-if="attendance.my.todayShift"
-                            >Today: {{ attendance.my.todayShift }}</template
-                        ><template v-else>No approved shift today.</template>
+            <div
+                :class="HR_CARD"
+                class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 px-[22px] py-5"
+                data-test="clock-card"
+            >
+                <div class="flex min-w-0 flex-1 basis-80 flex-col gap-1.5">
+                    <p class="text-[13px] text-muted-foreground">
+                        {{
+                            dots(
+                                serverDate,
+                                attendance.my.branch?.name,
+                                attendance.my.todayShift
+                                    ? `Today: ${attendance.my.todayShift}`
+                                    : 'No approved shift today.',
+                            )
+                        }}
                     </p>
                     <p
                         v-if="attendance.my.state === 'out'"
-                        class="text-[30px] leading-tight font-bold tracking-[-0.03em] lg:text-[40px]"
+                        :class="HR_STATE"
                         data-test="not-clocked-in"
                     >
                         Not clocked in
@@ -443,65 +403,24 @@ const clockFacts = computed(() => {
                             attendance.my.state === 'in' &&
                             attendance.my.clockedInLabel
                         "
-                        class="text-[30px] leading-tight font-bold tracking-[-0.03em] lg:text-[40px]"
+                        :class="HR_STATE"
                         data-test="clocked-in"
                     >
                         {{ attendance.my.clockedInLabel }}
                     </p>
                     <p
                         v-if="attendance.my.state === 'done'"
-                        class="text-[30px] leading-tight font-bold tracking-[-0.03em] lg:text-[40px]"
+                        :class="HR_STATE"
                         data-test="done-today"
                     >
                         {{ attendance.my.doneLabel }}
                     </p>
                     <p
-                        class="text-[13px] tabular-nums opacity-90"
+                        class="text-[13px] text-muted-foreground tabular-nums"
                         data-test="server-time"
                     >
                         Server time {{ serverTime }}
                     </p>
-                    <div class="mt-2 flex flex-wrap items-center gap-2">
-                        <!-- One Clock in (owner, 18 Nov 2026): every press is on Me, with the photo and any location check. -->
-                        <Button
-                            v-if="
-                                attendance.my.state === 'out' &&
-                                attendance.my.canPress
-                            "
-                            as-child
-                            :class="HERO_BTN"
-                        >
-                            <Link :href="clockOnMe" data-test="clock-in-on-me"
-                                >Clock in on My day
-                                <ArrowRight class="size-4" aria-hidden="true"
-                            /></Link>
-                        </Button>
-                        <Button
-                            v-else-if="
-                                attendance.my.state === 'in' &&
-                                attendance.my.branch
-                            "
-                            as-child
-                            :class="HERO_BTN"
-                        >
-                            <Link :href="clockOnMe" data-test="clock-out-on-me"
-                                >Clock out on My day
-                                <ArrowRight class="size-4" aria-hidden="true"
-                            /></Link>
-                        </Button>
-                        <Button
-                            v-if="
-                                attendance.my.settingsReady &&
-                                attendance.my.branch
-                            "
-                            variant="ghost"
-                            :class="HERO_GHOST"
-                            data-test="add-day"
-                            @click="openForgottenDay(false)"
-                        >
-                            Add a day I forgot to clock
-                        </Button>
-                    </div>
                     <!-- Me shows no clock without an active branch, so a person still clocked in with none is pointed to a
                      correction instead of a link that leads nowhere (Suresh, m1). -->
                     <p
@@ -509,7 +428,7 @@ const clockFacts = computed(() => {
                             attendance.my.state === 'in' &&
                             !attendance.my.branch
                         "
-                        class="text-[13px] opacity-90"
+                        class="text-[13px] text-muted-foreground"
                         data-test="clock-out-no-branch"
                     >
                         You are clocked in, but you have no branch to work at
@@ -530,24 +449,19 @@ const clockFacts = computed(() => {
                         >
                             Undo clock-out
                         </Button>
-                        <p class="text-[13px] opacity-90">
+                        <p class="text-[13px] text-muted-foreground">
                             Clocked out by mistake? You can undo this until
                             {{ attendance.my.undo.until }}.
                         </p>
                     </div>
-                    <div
-                        v-if="errors.clock"
-                        class="w-fit rounded-xl bg-card px-3 py-1.5"
-                    >
-                        <InputError :message="errors.clock" />
-                    </div>
+                    <InputError :message="errors.clock" />
                     <p
                         v-if="
                             attendance.my.state === 'out' &&
                             attendance.my.refusal &&
                             !errors.clock
                         "
-                        class="text-[13px] opacity-90"
+                        class="text-[13px] text-muted-foreground"
                         data-test="clock-refusal"
                     >
                         {{ attendance.my.refusal }}
@@ -555,7 +469,7 @@ const clockFacts = computed(() => {
                     <template v-if="clockNotes">
                         <p
                             v-if="!attendance.my.settingsReady"
-                            class="text-[13px] opacity-90"
+                            class="text-[13px] text-muted-foreground"
                         >
                             Attendance is not set up yet. Your times are still
                             recorded; late and early flags start once HR saves
@@ -563,201 +477,246 @@ const clockFacts = computed(() => {
                         </p>
                         <p
                             v-if="attendance.my.staleLabel"
-                            class="text-[13px] opacity-90"
+                            class="text-[13px] text-muted-foreground"
                             data-test="stale"
                         >
                             {{ attendance.my.staleLabel }}
                         </p>
                     </template>
                 </div>
-                <div class="relative flex flex-wrap gap-2.5">
-                    <div :class="HERO_TILE">
-                        <span class="text-[12px] opacity-85">This week</span
-                        ><span class="text-[22px] font-bold tabular-nums">{{
-                            attendance.my.overtime.weekHours.label
-                        }}</span>
-                    </div>
-                    <div :class="HERO_TILE">
-                        <span class="text-[12px] opacity-85"
-                            >Corrections waiting</span
-                        ><span class="text-[22px] font-bold tabular-nums">{{
-                            myCorrectionsWaiting
-                        }}</span>
-                    </div>
+                <div class="flex flex-wrap items-center gap-2 max-sm:w-full">
+                    <Button
+                        v-if="
+                            attendance.my.settingsReady && attendance.my.branch
+                        "
+                        variant="outline"
+                        class="min-h-11 max-sm:w-full"
+                        data-test="add-day"
+                        @click="openForgottenDay(false)"
+                    >
+                        Add a day I forgot to clock
+                    </Button>
+                    <!-- One Clock in (owner, 18 Nov 2026): every press is on Me, with the photo and any location check. -->
+                    <Button
+                        v-if="
+                            attendance.my.state === 'out' &&
+                            attendance.my.canPress
+                        "
+                        as-child
+                        class="min-h-11 max-sm:w-full"
+                    >
+                        <Link :href="clockOnMe" data-test="clock-in-on-me"
+                            >Clock in on My day
+                            <ArrowRight class="size-4" aria-hidden="true"
+                        /></Link>
+                    </Button>
+                    <Button
+                        v-else-if="
+                            attendance.my.state === 'in' && attendance.my.branch
+                        "
+                        as-child
+                        class="min-h-11 max-sm:w-full"
+                    >
+                        <Link :href="clockOnMe" data-test="clock-out-on-me"
+                            >Clock out on My day
+                            <ArrowRight class="size-4" aria-hidden="true"
+                        /></Link>
+                    </Button>
+                </div>
+                <!-- What each press records (HR-PHOTO), beside the location note where the branch checks location. -->
+                <div
+                    class="flex w-full flex-col gap-1 border-t border-border/60 pt-3 text-[12.5px] text-muted-foreground"
+                >
+                    <!-- HR month dry run S1 (owner, 16 Nov 2026): the break comes off the worked time, so nobody clocks out for it. -->
+                    <p
+                        v-if="attendance.my.todayHasBreak"
+                        data-test="break-line"
+                    >
+                        Stay clocked in for your break; KPJaya takes the
+                        rostered break off.
+                    </p>
+                    <p data-test="privacy-line">
+                        KPJaya records the time and a photo of you at each
+                        press. HR can see it. Kept for 7 years.
+                        <button
+                            type="button"
+                            class="font-semibold text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-sm:min-h-11"
+                            data-test="clock-photo-about"
+                            @click="aboutPhotos = true"
+                        >
+                            About clock-in photos
+                        </button>
+                    </p>
+                    <p v-if="attendance.my.location" data-test="location-note">
+                        This branch checks your location when you press. Only
+                        inside, outside or not available is kept, never where
+                        you are.
+                    </p>
+                    <p
+                        v-if="attendance.my.location?.lastResult"
+                        data-test="location-last"
+                    >
+                        {{ attendance.my.location.lastResult }}
+                    </p>
+                    <p v-if="attendance.my.state !== 'out'">
+                        Signed in as {{ userName }}. Sign out if this is a
+                        shared computer.
+                    </p>
                 </div>
             </div>
 
             <div
-                class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px] xl:items-start"
+                :class="HR_CARD"
+                class="flex flex-col gap-3 p-[18px]"
+                data-test="my-week"
             >
-                <div class="flex min-w-0 flex-col gap-4">
-                    <!-- Earlier days that need a clock-out time -->
-                    <div
-                        v-if="attendance.my.attention.length > 0"
-                        class="rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                        data-test="attention"
-                    >
-                        <h3 class="text-sm font-semibold">
-                            Needs your clock-out time
-                        </h3>
-                        <ul class="mt-2 flex flex-col gap-2">
-                            <li
-                                v-for="r in attendance.my.attention"
-                                :key="r.key"
-                                class="flex flex-wrap items-center justify-between gap-2 text-sm"
-                            >
-                                <span
-                                    >{{ r.dateLabel }} · Clocked in at
-                                    {{ r.session?.in }}</span
-                                >
-                                <Button
-                                    variant="outline"
-                                    class="min-h-11 sm:min-h-8"
-                                    @click="openCorrection(r)"
-                                >
-                                    Add clock-out time<span class="sr-only">
-                                        for {{ r.dateLabel }}</span
-                                    >
-                                </Button>
-                            </li>
-                        </ul>
-                    </div>
-                    <div class="flex flex-col gap-1">
-                        <h3
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            This week
-                            <span
-                                class="text-sm font-normal text-muted-foreground"
-                                >{{ attendance.my.weekLabel }}</span
-                            >
-                        </h3>
-                        <p
-                            class="flex flex-wrap items-center gap-2 text-sm"
-                            data-test="week-hours"
-                        >
-                            <span class="tabular-nums"
-                                >{{
-                                    attendance.my.overtime.weekHours.label
-                                }}
-                                this week</span
-                            >
-                            <StatusBadge
-                                v-if="attendance.my.overtime.weekHours.chip"
-                                status="week"
-                                :label="attendance.my.overtime.weekHours.chip"
-                                :tone="
-                                    weekTone(
-                                        attendance.my.overtime.weekHours.level,
-                                    )
-                                "
-                            />
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <div class="mr-auto">
+                        <h3 :class="HR_H2">This week</h3>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{ attendance.my.weekLabel }}
                         </p>
                     </div>
-                    <EmptyState
-                        v-if="attendance.my.week.length === 0"
-                        title="No shifts or clock times this week yet."
-                        description="Your approved shifts and clock times appear here."
-                    />
-                    <ul
-                        v-else
-                        class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
-                        data-test="my-week"
+                    <p
+                        class="flex flex-wrap items-center gap-2 text-[13.5px]"
+                        data-test="week-hours"
                     >
-                        <li
+                        <span class="font-semibold tabular-nums"
+                            >{{ attendance.my.overtime.weekHours.label }} this
+                            week</span
+                        >
+                        <span
+                            v-if="attendance.my.overtime.weekHours.chip"
+                            :class="HR_CHIP.amber"
+                            >{{ attendance.my.overtime.weekHours.chip }}</span
+                        >
+                    </p>
+                </div>
+                <!-- Earlier days that need a clock-out time -->
+                <ul
+                    v-if="attendance.my.attention.length > 0"
+                    class="flex flex-col gap-2 rounded-[12px] bg-warning-wash px-3.5 py-2.5"
+                    data-test="attention"
+                >
+                    <li
+                        v-for="r in attendance.my.attention"
+                        :key="r.key"
+                        class="flex flex-wrap items-center justify-between gap-2 text-[13px] text-warning"
+                    >
+                        <span
+                            >{{ r.dateLabel }} · Clocked in at
+                            {{ r.session?.in }}, no clock-out</span
+                        >
+                        <Button
+                            variant="outline"
+                            :class="HR_ROW"
+                            @click="openCorrection(r)"
+                        >
+                            Add clock-out time<span class="sr-only">
+                                for {{ r.dateLabel }}</span
+                            >
+                        </Button>
+                    </li>
+                </ul>
+                <EmptyState
+                    v-if="attendance.my.week.length === 0"
+                    title="No shifts or clock times this week yet."
+                    description="Your approved shifts and clock times appear here."
+                />
+                <OperationalTable
+                    v-else
+                    label="My week"
+                    :columns="7"
+                    fit
+                    min-width="820px"
+                    :class="HR_TABLE"
+                >
+                    <template #head>
+                        <tr>
+                            <th scope="col">Day</th>
+                            <th scope="col">Shift</th>
+                            <th scope="col">In</th>
+                            <th scope="col">Out</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Time at work</th>
+                            <th scope="col">
+                                <span class="sr-only">Action</span>
+                            </th>
+                        </tr>
+                    </template>
+                    <template #body>
+                        <tr
                             v-for="r in attendance.my.week"
                             :key="r.key"
-                            class="flex flex-col gap-2 rounded-[22px] bg-card p-4 shadow-card"
-                            :class="
-                                r.date === myToday
-                                    ? 'ring-2 ring-primary'
-                                    : 'ring-1 ring-foreground/[0.04]'
-                            "
+                            class="cursor-pointer"
                             :aria-current="
                                 r.date === myToday ? 'date' : undefined
                             "
+                            @click="showMyDay(r)"
                         >
-                            <h4 class="text-sm font-semibold">
-                                {{ r.dateLabel }}
-                            </h4>
-                            <div class="flex min-w-0 flex-col gap-1 text-sm">
-                                <p v-if="r.shift">
-                                    Shift: {{ r.shift.label
-                                    }}<span v-if="r.shift.branch">
-                                        · {{ r.shift.branch }}</span
-                                    >
-                                </p>
-                                <p v-else class="text-muted-foreground">
-                                    No shift
-                                </p>
-                                <p v-if="r.session" class="tabular-nums">
-                                    In {{ r.session.in }} · Out
-                                    {{ r.session.out ?? '–'
-                                    }}<span v-if="r.worked">
-                                        · Worked {{ r.worked }}</span
-                                    >
-                                </p>
-                                <div
-                                    v-if="r.photos?.in || r.photos?.out"
-                                    class="flex flex-wrap items-center gap-3"
-                                    data-test="my-photos"
+                            <td>
+                                <button
+                                    type="button"
+                                    class="cursor-pointer text-left font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    @click.stop="showMyDay(r)"
                                 >
-                                    <ClockPhotoThumb
-                                        v-if="r.photos?.in"
-                                        :photo="r.photos.in"
-                                        :name="`Your clock-in photo, ${r.dateLabel}`"
-                                    />
-                                    <ClockPhotoThumb
-                                        v-if="r.photos?.out"
-                                        :photo="r.photos.out"
-                                        :name="`Your clock-out photo, ${r.dateLabel}`"
-                                    />
-                                </div>
-                                <div
-                                    v-if="
-                                        r.flags.length > 0 ||
-                                        r.correctionWaiting
+                                    {{ r.dateLabel }}
+                                </button>
+                                <span
+                                    v-if="r.date === myToday"
+                                    class="block text-[12.5px] text-primary"
+                                    >Today</span
+                                >
+                            </td>
+                            <td class="tabular-nums">
+                                {{ r.shift?.label ?? '–' }}
+                                <span
+                                    v-if="r.shift"
+                                    class="block text-[12.5px] text-muted-foreground"
+                                    >{{ r.shift.branch }}</span
+                                >
+                            </td>
+                            <td class="tabular-nums">
+                                {{ r.session?.in ?? '–' }}
+                            </td>
+                            <td class="tabular-nums">
+                                {{ r.session?.out ?? '–' }}
+                            </td>
+                            <td>
+                                <span
+                                    :class="
+                                        HR_CHIP[
+                                            dayLook(r, r.date === myToday).tone
+                                        ]
                                     "
-                                    class="flex flex-wrap gap-1"
+                                    >{{
+                                        dayLook(r, r.date === myToday).text
+                                    }}</span
                                 >
-                                    <StatusBadge
-                                        v-for="f in r.flags"
-                                        :key="f.code"
-                                        status="flag"
-                                        :label="f.label"
-                                        tone="warning"
-                                    />
-                                    <StatusBadge
-                                        v-if="r.correctionWaiting"
-                                        status="waiting"
-                                        label="Correction waiting"
-                                        tone="neutral"
-                                    />
-                                </div>
-                            </div>
-                            <div
-                                v-if="
-                                    r.session &&
-                                    !r.correctionWaiting &&
-                                    attendance.my.settingsReady
-                                "
-                                class="mt-auto flex flex-wrap gap-2"
-                            >
+                                <span
+                                    v-if="mySmall(r)"
+                                    class="mt-0.5 block text-[12.5px] text-muted-foreground"
+                                    >{{ mySmall(r) }}</span
+                                >
+                            </td>
+                            <td class="tabular-nums">{{ r.time ?? '–' }}</td>
+                            <td class="text-right">
                                 <Button
-                                    v-if="choiceFor(r)"
+                                    v-if="choiceFor(r) && r.session"
                                     variant="outline"
-                                    class="min-h-11 w-full sm:min-h-8 sm:w-auto"
+                                    :class="HR_ROW"
                                     data-test="ask-overtime"
-                                    @click="openAsk(r.session.publicId)"
+                                    @click.stop="openAsk(r.session.publicId)"
                                 >
                                     Ask for overtime<span class="sr-only">
                                         for {{ r.dateLabel }}</span
                                     >
                                 </Button>
                                 <Button
+                                    v-else-if="myFixable(r)"
                                     variant="outline"
-                                    class="min-h-11 w-full sm:min-h-8 sm:w-auto"
-                                    @click="openCorrection(r)"
+                                    :class="HR_ROW"
+                                    @click.stop="openCorrection(r)"
                                 >
                                     {{
                                         r.needsClockOut
@@ -767,755 +726,113 @@ const clockFacts = computed(() => {
                                         for {{ r.dateLabel }}</span
                                     >
                                 </Button>
-                            </div>
-                        </li>
-                    </ul>
+                            </td>
+                        </tr>
+                    </template>
+                </OperationalTable>
+            </div>
 
-                    <div
-                        v-if="attendance.my.corrections.length > 0"
-                        class="flex flex-col gap-2"
-                    >
-                        <h3
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            My corrections
-                        </h3>
-                        <ul
-                            class="flex flex-col gap-2"
-                            data-test="my-corrections"
-                        >
-                            <li
-                                v-for="c in attendance.my.corrections"
-                                :key="c.publicId"
-                                class="flex flex-wrap items-center justify-between gap-2 rounded-[22px] bg-card p-3 text-sm shadow-card ring-1 ring-foreground/[0.04]"
-                            >
-                                <div class="flex min-w-0 flex-col gap-1">
-                                    <span class="font-medium"
-                                        >{{ c.dayLabel }} ·
-                                        {{ c.kindLabel }}</span
-                                    >
-                                    <span
-                                        class="text-muted-foreground tabular-nums"
-                                        >{{ c.compare }} · {{ c.reason }}</span
-                                    >
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    <StatusBadge
-                                        :status="c.status"
-                                        :label="c.statusLabel"
-                                        :tone="correctionStatusTone(c.status)"
-                                    />
-                                    <Button
-                                        v-if="c.canCancel"
-                                        variant="ghost"
-                                        class="min-h-11 sm:min-h-8"
-                                        :disabled="withdrawing !== ''"
-                                        @click="cancelCorrection(c)"
-                                    >
-                                        Withdraw<span class="sr-only">
-                                            correction for
-                                            {{ c.dayLabel }}</span
-                                        >
-                                    </Button>
-                                </div>
-                            </li>
-                        </ul>
-                    </div>
-
-                    <div
+            <div :class="HR_CARD" class="flex flex-col gap-3 p-[18px]">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 :class="HR_H2">My corrections and overtime</h3>
+                    <Button
                         v-if="
                             attendance.my.overtime.eligible &&
                             attendance.my.overtime.choices.length > 0
                         "
-                        class="flex flex-wrap items-center justify-between gap-2 rounded-[22px] bg-card p-4 text-sm shadow-card ring-1 ring-foreground/[0.04]"
+                        variant="outline"
+                        class="min-h-11 sm:min-h-9"
                         data-test="overtime-days"
-                    >
-                        <span
-                            >{{
-                                attendance.my.overtime.choices.length === 1
-                                    ? '1 day'
-                                    : `${attendance.my.overtime.choices.length} days`
-                            }}
-                            with time beyond your roster can still be asked
-                            for.</span
-                        >
-                        <Button
-                            variant="outline"
-                            class="min-h-11 sm:min-h-9"
-                            @click="
-                                openAsk(
-                                    attendance.my.overtime.choices[0].sessionId,
-                                )
-                            "
-                        >
-                            Ask for overtime
-                        </Button>
-                    </div>
-                    <MyOvertimeSection :data="attendance.my.overtime" />
-                </div>
-                <aside
-                    class="flex flex-col gap-2 rounded-[22px] bg-muted/60 p-4"
-                    aria-labelledby="about-clock-title"
-                    data-test="about-clock"
-                >
-                    <h3
-                        id="about-clock-title"
-                        class="text-[15px] font-semibold"
-                    >
-                        About clock-ins
-                    </h3>
-                    <!-- HR-PHOTO: shown at every branch, beside the location note where the branch checks location. -->
-                    <p
-                        class="text-[13px] text-muted-foreground"
-                        data-test="privacy-line"
-                    >
-                        KPJaya records the time and a photo of you at each
-                        press. HR can see it. Kept for 7 years.
-                    </p>
-                    <p
-                        v-if="attendance.my.location"
-                        class="text-[13px] text-muted-foreground"
-                        data-test="location-note"
-                    >
-                        This branch checks your location when you press. Only
-                        inside, outside or not available is kept, never where
-                        you are.
-                    </p>
-                    <p
-                        v-if="attendance.my.location?.lastResult"
-                        class="text-[13px] text-muted-foreground"
-                        data-test="location-last"
-                    >
-                        {{ attendance.my.location.lastResult }}
-                    </p>
-                    <!-- HR month dry run S1 (owner, 16 Nov 2026): the break comes off the worked time, so nobody clocks out for it. -->
-                    <p
-                        v-if="attendance.my.todayHasBreak"
-                        class="text-[13px] text-muted-foreground"
-                        data-test="break-line"
-                    >
-                        Stay clocked in for your break; KPJaya takes the
-                        rostered break off.
-                    </p>
-                    <p
-                        v-if="
-                            attendance.my.state !== 'out' ||
-                            attendance.my.doneLabel
+                        @click="
+                            openAsk(attendance.my.overtime.choices[0].sessionId)
                         "
-                        class="text-[13px] text-muted-foreground"
                     >
-                        Signed in as
-                        {{ userName }}. Sign out if this is a shared computer.
-                    </p>
-                    <button
-                        type="button"
-                        class="min-h-11 self-start text-[13px] font-semibold text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8"
-                        data-test="clock-photo-about"
-                        @click="aboutPhotos = true"
-                    >
-                        About clock-in photos
-                    </button>
-                </aside>
+                        Ask for overtime
+                    </Button>
+                </div>
+                <TimeRequests
+                    view="mine"
+                    :data="{
+                        ready: true,
+                        month: '',
+                        monthLabel: '',
+                        pending: [],
+                        decided: attendance.my.overtime.requests,
+                    }"
+                    :pending="[]"
+                    :decided="attendance.my.corrections"
+                    :options="attendance.overtimeOptions"
+                    :error="errors.overtime"
+                    :empty="overtimeEmpty"
+                    :query="{ tab: 'my' }"
+                    @withdraw="(c) => cancelCorrection(c)"
+                />
             </div>
-        </section>
 
-        <!-- Review -->
-        <section
-            v-if="attendance.tab === 'review' && attendance.review"
-            aria-labelledby="review-title"
-            class="flex flex-col gap-4"
-        >
-            <h2 id="review-title" class="sr-only">Attendance review</h2>
-            <EmptyState
-                v-if="!attendance.review.branch"
-                title="No active branch."
-                description="Add a branch first."
-            />
-            <template v-else>
-                <div :class="HERO" data-test="review-hero">
-                    <span aria-hidden="true" :class="HERO_GLOW"></span>
-                    <div class="relative flex min-w-0 flex-1 flex-col gap-3">
-                        <div
-                            v-if="reviewBranchPills"
-                            class="relative inline-flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-full bg-white/15 p-1"
-                            role="group"
-                            aria-label="Branch"
-                            data-test="review-branch-pills"
-                        >
-                            <SlidingPill
-                                remember="hr-attendance-review-branch"
-                            />
-                            <Button
-                                v-for="b in attendance.review.branches"
-                                :key="b.id"
-                                variant="ghost"
-                                size="sm"
-                                :class="[
-                                    HERO_PILL,
-                                    b.id === attendance.review.branch.id
-                                        ? 'font-semibold text-foreground'
-                                        : 'text-white/85 hover:text-white',
-                                ]"
-                                :aria-pressed="
-                                    b.id === attendance.review.branch.id
-                                "
-                                @click="
-                                    visit({
-                                        branch: b.id,
-                                        date:
-                                            attendance.review?.date ??
-                                            undefined,
-                                    })
-                                "
-                                >{{ b.name }}</Button
-                            >
-                        </div>
-                        <div
-                            v-else
-                            class="grid w-full gap-1 text-foreground sm:w-56"
-                        >
-                            <Label for="review-branch" class="sr-only"
-                                >Branch</Label
-                            >
-                            <OperationalSelect
-                                id="review-branch"
-                                :model-value="attendance.review.branch.id"
-                                :options="reviewBranchOptions"
-                                label="Branch"
-                                @update:model-value="
-                                    (v) =>
-                                        visit({
-                                            branch: v,
-                                            date:
-                                                attendance.review?.date ??
-                                                undefined,
-                                        })
-                                "
-                            />
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                :class="HERO_ROUND"
-                                aria-label="Previous day"
-                                @click="
-                                    visit({
-                                        branch: attendance.review?.branch?.id,
-                                        date: attendance.review?.prevDate,
-                                    })
-                                "
-                                ><ChevronLeft class="size-4" aria-hidden="true"
-                            /></Button>
-                            <h3
-                                class="text-[22px] leading-tight font-bold tracking-[-0.03em] sm:text-[26px] lg:text-[34px]"
-                            >
-                                {{ attendance.review.dateLabel }}
-                            </h3>
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                :class="HERO_ROUND"
-                                aria-label="Next day"
-                                @click="
-                                    visit({
-                                        branch: attendance.review?.branch?.id,
-                                        date: attendance.review?.nextDate,
-                                    })
-                                "
-                                ><ChevronRight
-                                    class="size-4"
-                                    aria-hidden="true"
-                            /></Button>
-                        </div>
-                        <p
-                            class="text-[13px] opacity-90"
-                            data-test="review-summary"
-                        >
-                            {{ attendance.review.summary }}
-                        </p>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <Label
-                                for="review-date"
-                                class="text-[13px] opacity-90"
-                                >Go to a day</Label
-                            >
-                            <div class="rounded-full bg-card text-foreground">
-                                <DateField
-                                    id="review-date"
-                                    :model-value="attendance.review.date ?? ''"
-                                    @change="
-                                        (value: string) =>
-                                            visit({
-                                                branch: attendance.review
-                                                    ?.branch?.id,
-                                                date: value,
-                                            })
-                                    "
-                                />
-                            </div>
-                            <Button
-                                :class="HERO_BTN"
-                                :disabled="!attendance.review.settingsReady"
-                                data-test="review-add-day"
-                                @click="openForgottenDay(true)"
-                            >
-                                Add a forgotten day
-                            </Button>
-                        </div>
-                    </div>
-                    <div class="relative flex flex-wrap gap-2.5">
-                        <div :class="HERO_TILE">
-                            <span class="text-[12px] opacity-85">Flags</span
-                            ><span class="text-[22px] font-bold tabular-nums">{{
-                                reviewFlags
-                            }}</span>
-                        </div>
-                        <div :class="HERO_TILE">
-                            <span class="text-[12px] opacity-85"
-                                >Corrections waiting</span
-                            ><span class="text-[22px] font-bold tabular-nums">{{
-                                attendance.review.pending.length
-                            }}</span>
-                        </div>
-                    </div>
+            <div
+                :class="HR_CARD"
+                class="flex flex-col gap-3 p-[18px]"
+                data-test="my-month"
+            >
+                <div>
+                    <h3 :class="HR_H2">My month</h3>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        {{ attendance.my.overtime.month.label }}
+                    </p>
                 </div>
-                <div
-                    class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start"
+                <dl
+                    class="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7"
                 >
-                    <div class="flex min-w-0 flex-col gap-4">
-                        <p
-                            v-if="!attendance.review.settingsReady"
-                            class="text-sm text-muted-foreground"
-                        >
-                            Attendance is not set up yet. Times are shown
-                            without flags.
-                        </p>
-                        <EmptyState
-                            v-if="attendance.review.rows.length === 0"
-                            title="No shifts or clock times on this day."
-                            description="Approved shifts and clock times for this branch appear here."
-                        />
-                        <template v-else>
-                            <div
-                                class="hidden rounded-[26px] bg-card p-2 shadow-card ring-1 ring-foreground/[0.04] lg:block"
-                            >
-                                <OperationalTable
-                                    label="Roster against attendance"
-                                    :columns="4"
-                                    min-width="640px"
-                                >
-                                    <template #head>
-                                        <tr>
-                                            <th scope="col">
-                                                Person and shift
-                                            </th>
-                                            <th scope="col">In and out</th>
-                                            <th scope="col">
-                                                Worked and flags
-                                            </th>
-                                            <th scope="col">
-                                                <span class="sr-only"
-                                                    >Actions</span
-                                                >
-                                            </th>
-                                        </tr>
-                                    </template>
-                                    <template #body>
-                                        <tr
-                                            v-for="r in attendance.review.rows"
-                                            :key="r.key"
-                                            data-test="review-row"
-                                        >
-                                            <td class="font-medium">
-                                                {{ r.person }}
-                                                <StatusBadge
-                                                    v-if="r.week?.chip"
-                                                    status="week"
-                                                    :label="r.week.chip"
-                                                    :tone="
-                                                        weekTone(r.week.level)
-                                                    "
-                                                    class="mt-1"
-                                                />
-                                                <p
-                                                    class="text-xs font-normal text-muted-foreground"
-                                                >
-                                                    {{
-                                                        r.shift?.label ??
-                                                        'No shift'
-                                                    }}
-                                                </p>
-                                            </td>
-                                            <td class="tabular-nums">
-                                                <div
-                                                    class="flex flex-wrap items-center gap-2"
-                                                >
-                                                    <span
-                                                        ><span
-                                                            class="text-xs text-muted-foreground"
-                                                            >In</span
-                                                        >
-                                                        {{
-                                                            r.session?.in ?? '–'
-                                                        }}</span
-                                                    >
-                                                    <ClockPhotoThumb
-                                                        v-if="r.photos?.in"
-                                                        :photo="r.photos.in"
-                                                        :name="`Clock-in photo of ${r.person}`"
-                                                    />
-                                                </div>
-                                                <p
-                                                    v-if="r.location?.in"
-                                                    class="text-xs text-muted-foreground"
-                                                    data-test="review-location-in"
-                                                >
-                                                    {{ r.location.in }}
-                                                </p>
-                                                <div
-                                                    class="flex flex-wrap items-center gap-2"
-                                                >
-                                                    <span
-                                                        ><span
-                                                            class="text-xs text-muted-foreground"
-                                                            >Out</span
-                                                        >
-                                                        {{
-                                                            r.session?.out ??
-                                                            '–'
-                                                        }}</span
-                                                    >
-                                                    <ClockPhotoThumb
-                                                        v-if="r.photos?.out"
-                                                        :photo="r.photos.out"
-                                                        :name="`Clock-out photo of ${r.person}`"
-                                                    />
-                                                </div>
-                                                <p
-                                                    v-if="r.location?.out"
-                                                    class="text-xs text-muted-foreground"
-                                                    data-test="review-location-out"
-                                                >
-                                                    {{ r.location.out }}
-                                                </p>
-                                                <p
-                                                    v-if="r.undoneLabel"
-                                                    class="text-xs text-muted-foreground"
-                                                    data-test="review-undone"
-                                                >
-                                                    {{ r.undoneLabel }}
-                                                </p>
-                                            </td>
-                                            <td>
-                                                <p class="tabular-nums">
-                                                    {{ r.worked ?? '–' }}
-                                                </p>
-                                                <div
-                                                    v-if="
-                                                        r.flags.length > 0 ||
-                                                        r.correctionWaiting
-                                                    "
-                                                    class="mt-1 flex flex-wrap gap-1"
-                                                >
-                                                    <StatusBadge
-                                                        v-for="f in r.flags"
-                                                        :key="f.code"
-                                                        status="flag"
-                                                        :label="f.label"
-                                                        tone="warning"
-                                                    />
-                                                    <StatusBadge
-                                                        v-if="
-                                                            r.correctionWaiting
-                                                        "
-                                                        status="waiting"
-                                                        label="Correction waiting"
-                                                        tone="neutral"
-                                                    />
-                                                </div>
-                                            </td>
-                                            <td class="text-right">
-                                                <div
-                                                    class="flex flex-wrap justify-end gap-2"
-                                                >
-                                                    <Button
-                                                        v-if="r.overtimeChoice"
-                                                        variant="outline"
-                                                        size="sm"
-                                                        data-test="review-ask-overtime"
-                                                        @click="openAskFor(r)"
-                                                    >
-                                                        Ask for overtime<span
-                                                            class="sr-only"
-                                                        >
-                                                            for
-                                                            {{ r.person }}</span
-                                                        >
-                                                    </Button>
-                                                    <Button
-                                                        v-if="
-                                                            r.session &&
-                                                            !r.correctionWaiting &&
-                                                            attendance.review
-                                                                .settingsReady
-                                                        "
-                                                        variant="outline"
-                                                        size="sm"
-                                                        @click="
-                                                            openCorrection(
-                                                                r,
-                                                                true,
-                                                            )
-                                                        "
-                                                    >
-                                                        Correct<span
-                                                            class="sr-only"
-                                                        >
-                                                            times for
-                                                            {{ r.person }}</span
-                                                        >
-                                                    </Button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    </template>
-                                </OperationalTable>
-                            </div>
-                            <ul class="flex flex-col gap-2 lg:hidden">
-                                <li
-                                    v-for="r in attendance.review.rows"
-                                    :key="r.key"
-                                    class="rounded-[22px] bg-card p-4 text-sm shadow-card ring-1 ring-foreground/[0.04]"
-                                >
-                                    <p class="font-semibold">{{ r.person }}</p>
-                                    <StatusBadge
-                                        v-if="r.week?.chip"
-                                        status="week"
-                                        :label="r.week.chip"
-                                        :tone="weekTone(r.week.level)"
-                                    />
-                                    <p>{{ r.shift?.label ?? 'No shift' }}</p>
-                                    <p class="tabular-nums">
-                                        In {{ r.session?.in ?? '–' }} · Out
-                                        {{ r.session?.out ?? '–'
-                                        }}<span v-if="r.worked">
-                                            · Worked {{ r.worked }}</span
-                                        >
-                                    </p>
-                                    <div
-                                        v-if="r.photos?.in || r.photos?.out"
-                                        class="flex flex-col gap-2"
-                                        data-test="review-card-photos"
-                                    >
-                                        <!-- One line each, named In and Out, so each Show or Hide belongs to its own press (Daniel). -->
-                                        <div
-                                            v-if="r.photos?.in"
-                                            class="flex flex-wrap items-center gap-2"
-                                        >
-                                            <span
-                                                class="w-8 text-xs text-muted-foreground"
-                                                >In</span
-                                            >
-                                            <ClockPhotoThumb
-                                                :photo="r.photos.in"
-                                                :name="`Clock-in photo of ${r.person}`"
-                                            />
-                                        </div>
-                                        <div
-                                            v-if="r.photos?.out"
-                                            class="flex flex-wrap items-center gap-2"
-                                        >
-                                            <span
-                                                class="w-8 text-xs text-muted-foreground"
-                                                >Out</span
-                                            >
-                                            <ClockPhotoThumb
-                                                :photo="r.photos.out"
-                                                :name="`Clock-out photo of ${r.person}`"
-                                            />
-                                        </div>
-                                    </div>
-                                    <p
-                                        v-if="r.location?.in"
-                                        class="text-xs text-muted-foreground"
-                                    >
-                                        Clock in: {{ r.location.in }}
-                                    </p>
-                                    <p
-                                        v-if="r.location?.out"
-                                        class="text-xs text-muted-foreground"
-                                    >
-                                        Clock out: {{ r.location.out }}
-                                    </p>
-                                    <p
-                                        v-if="r.undoneLabel"
-                                        class="text-xs text-muted-foreground"
-                                        data-test="review-undone"
-                                    >
-                                        {{ r.undoneLabel }}
-                                    </p>
-                                    <div
-                                        v-if="
-                                            r.flags.length > 0 ||
-                                            r.correctionWaiting
-                                        "
-                                        class="mt-1 flex flex-wrap gap-1"
-                                    >
-                                        <StatusBadge
-                                            v-for="f in r.flags"
-                                            :key="f.code"
-                                            status="flag"
-                                            :label="f.label"
-                                            tone="warning"
-                                        />
-                                        <StatusBadge
-                                            v-if="r.correctionWaiting"
-                                            status="waiting"
-                                            label="Correction waiting"
-                                            tone="neutral"
-                                        />
-                                    </div>
-                                    <Button
-                                        v-if="r.overtimeChoice"
-                                        variant="outline"
-                                        class="mt-2 min-h-11 w-full"
-                                        @click="openAskFor(r)"
-                                    >
-                                        Ask for overtime<span class="sr-only">
-                                            for {{ r.person }}</span
-                                        >
-                                    </Button>
-                                    <Button
-                                        v-if="
-                                            r.session &&
-                                            !r.correctionWaiting &&
-                                            attendance.review.settingsReady
-                                        "
-                                        variant="outline"
-                                        class="mt-2 min-h-11 w-full"
-                                        @click="openCorrection(r, true)"
-                                    >
-                                        Correct<span class="sr-only">
-                                            times for {{ r.person }}</span
-                                        >
-                                    </Button>
-                                </li>
-                            </ul>
-                            <p
-                                v-if="reviewHasOthersPhotos"
-                                class="text-xs text-muted-foreground"
-                                data-test="review-photo-recorded"
-                            >
-                                Showing a photo is recorded.
-                            </p>
-                        </template>
-                    </div>
-
                     <div
-                        class="flex flex-col gap-2 rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                        data-test="pending-corrections"
+                        v-for="[label, value] in myMonth"
+                        :key="label"
+                        class="min-w-0 rounded-[14px] bg-muted/60 px-3 py-2.5"
                     >
-                        <div class="flex items-center gap-2">
-                            <h3
-                                class="text-[17px] font-semibold tracking-[-0.01em]"
-                            >
-                                Corrections waiting
-                            </h3>
-                            <span
-                                class="ml-auto rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
-                                >{{ attendance.review.pending.length }}</span
-                            >
-                        </div>
-                        <p
-                            v-if="attendance.review.pending.length === 0"
-                            class="text-sm text-muted-foreground"
-                        >
-                            Nothing is waiting.
-                        </p>
-                        <ul v-else class="flex flex-col divide-y">
-                            <li
-                                v-for="c in attendance.review.pending"
-                                :key="c.publicId"
-                                class="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-                            >
-                                <div class="flex min-w-0 flex-col gap-1">
-                                    <span class="font-medium"
-                                        >{{ c.person }} · {{ c.dayLabel }} ·
-                                        {{ c.branch }}</span
-                                    >
-                                    <span>{{ c.kindLabel }}</span>
-                                    <span
-                                        class="text-muted-foreground tabular-nums"
-                                        >{{ c.compare }}</span
-                                    >
-                                    <span class="text-muted-foreground">
-                                        {{ c.reason
-                                        }}<span v-if="c.note"
-                                            >: {{ c.note }}</span
-                                        ><span v-if="c.onBehalf">
-                                            · Proposed by
-                                            {{ c.proposedBy }}</span
-                                        >
-                                    </span>
-                                </div>
-                                <div class="flex flex-wrap gap-2">
-                                    <template v-if="c.canDecide">
-                                        <Button
-                                            variant="outline"
-                                            class="min-h-11 sm:min-h-8"
-                                            @click="openDecision(c, true)"
-                                        >
-                                            Approve<span class="sr-only">
-                                                correction for
-                                                {{ c.person }}</span
-                                            >
-                                        </Button>
-                                        <Button
-                                            variant="outline"
-                                            class="min-h-11 sm:min-h-8"
-                                            @click="openDecision(c, false)"
-                                        >
-                                            Reject<span class="sr-only">
-                                                correction for
-                                                {{ c.person }}</span
-                                            >
-                                        </Button>
-                                    </template>
-                                    <Button
-                                        v-else-if="c.canCancel"
-                                        variant="ghost"
-                                        class="min-h-11 sm:min-h-8"
-                                        :disabled="withdrawing !== ''"
-                                        @click="cancelCorrection(c, true)"
-                                    >
-                                        Withdraw<span class="sr-only">
-                                            correction for {{ c.person }}</span
-                                        >
-                                    </Button>
-                                    <span
-                                        v-else
-                                        class="text-xs text-muted-foreground"
-                                        >Someone else decides this one.</span
-                                    >
-                                </div>
-                            </li>
-                        </ul>
+                        <dt class="text-xs text-muted-foreground">
+                            {{ label }}
+                        </dt>
+                        <dd class="text-[14px] font-semibold tabular-nums">
+                            {{ value }}
+                        </dd>
                     </div>
-                </div>
-            </template>
+                </dl>
+            </div>
+
+            <AttendanceDayDialog
+                v-if="myDay"
+                v-model:open="myDayOpen"
+                :row="myDay"
+                :day="attendance.my.branch?.name ?? ''"
+                :today="myDay.date === myToday"
+                :waiting="mySmall(myDay)"
+                :request="false"
+                :fixable="myFixable(myDay)"
+                :ask="!!choiceFor(myDay)"
+                @correct="
+                    myDayOpen = false;
+                    openCorrection(myDay);
+                "
+                @ask-overtime="
+                    myDayOpen = false;
+                    openAsk(myDay.session?.publicId ?? '');
+                "
+            />
         </section>
 
-        <!-- HR-3b Overtime and Summary -->
-        <OvertimeTab
-            v-if="attendance.tab === 'overtime' && attendance.overtime"
-            :data="attendance.overtime"
+        <TeamAttendance
+            v-if="attendance.review && attendance.overtime"
+            :review="attendance.review"
+            :overtime="attendance.overtime"
+            :summary="attendance.summary"
             :options="attendance.overtimeOptions"
+            :show="attendance.show"
+            :others-photos="reviewHasOthersPhotos"
             :error="errors.overtime"
-        />
-        <SummaryTab
-            v-if="attendance.tab === 'summary' && attendance.summary"
-            :data="attendance.summary"
+            @correct="(row) => openCorrection(row, true)"
+            @add-day="openForgottenDay(true)"
+            @ask-overtime="openAskFor"
+            @decide="openDecision"
+            @withdraw="(c) => cancelCorrection(c, true)"
         />
 
         <!-- Settings -->
@@ -1789,270 +1106,197 @@ const clockFacts = computed(() => {
             :review-query="reviewQuery"
         />
 
-        <!-- Correction sheet -->
-        <Sheet v-model:open="correction.open">
-            <SheetContent
-                side="right"
-                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
-                data-test="correction-sheet"
+        <HrFormDialog
+            v-model:open="correction.open"
+            :title="
+                correction.person
+                    ? `Correct times for ${correction.person}`
+                    : correction.fromReview
+                      ? 'Add a forgotten day'
+                      : 'Correct my times'
+            "
+            :hero="{
+                label: correctionBandLine,
+                value: `${correctionTiles.recorded} → ${correctionTiles.next}`,
+                detail: correction.fromReview
+                    ? 'The original presses stay on record.'
+                    : 'HR approves it. Your original presses stay on record.',
+            }"
+            data-test="correction-dialog"
+        >
+            <p class="sr-only tabular-nums" data-test="correction-compare">
+                {{ compareLine }}
+            </p>
+            <form
+                id="correction-form"
+                class="flex flex-col gap-4"
+                @submit.prevent="sendCorrection"
             >
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle>{{
-                        correction.person
-                            ? `Correct times for ${correction.person}`
-                            : 'Correct my times'
-                    }}</SheetTitle>
-                    <SheetDescription class="sr-only"
-                        >Someone else approves it. Your original presses stay on
-                        record.</SheetDescription
-                    >
-                </SheetHeader>
-                <form
-                    id="correction-form"
-                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
-                    @submit.prevent="sendCorrection"
-                >
-                    <ErrorState
-                        v-if="correctionErrors.attendance"
-                        :message="correctionErrors.attendance"
-                    />
-                    <!-- Owner picked C (9 Dec): Recorded → New tiles in the band, reasons as a tick list. -->
+                <ErrorState
+                    v-if="correctionErrors.attendance"
+                    :message="correctionErrors.attendance"
+                />
+                <section class="flex flex-col gap-3">
                     <div
-                        class="flex flex-col gap-2 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                        data-test="correction-band"
+                        v-if="correction.fromReview && correction.person === ''"
+                        class="grid gap-1.5"
                     >
-                        <p class="truncate text-[12.5px] text-white/85">
-                            {{ correctionBandLine }}
-                        </p>
-                        <div
-                            class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"
-                            aria-hidden="true"
-                        >
-                            <div
-                                class="rounded-[16px] bg-white/[0.18] px-3 py-2"
-                            >
-                                <p class="text-xs text-white/80">Recorded</p>
-                                <p
-                                    class="truncate text-lg font-bold tabular-nums"
-                                >
-                                    {{ correctionTiles.recorded }}
-                                </p>
-                            </div>
-                            <ArrowRight class="size-4 text-white/80" />
-                            <div class="rounded-[16px] bg-white px-3 py-2">
-                                <p class="text-xs text-[#0062cc]">New</p>
-                                <p
-                                    class="truncate text-lg font-bold text-[#0062cc] tabular-nums"
-                                >
-                                    {{ correctionTiles.next }}
-                                </p>
-                            </div>
-                        </div>
-                        <p
-                            class="sr-only tabular-nums"
-                            data-test="correction-compare"
-                        >
-                            {{ compareLine }}
-                        </p>
-                        <p class="flex flex-wrap gap-1.5">
-                            <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >Someone else approves</span
-                            >
-                            <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >Your original presses stay on record</span
-                            >
-                        </p>
+                        <Label for="correction-person">Staff member *</Label>
+                        <OperationalSelect
+                            id="correction-person"
+                            v-model="correction.userId"
+                            :options="staffOptions"
+                            label="Staff member"
+                            placeholder="Choose a staff member"
+                        />
+                        <InputError :message="correctionErrors.user_id" />
                     </div>
-
-                    <section
-                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <div
-                            v-if="
-                                correction.fromReview &&
-                                correction.sessionId === ''
-                            "
-                            class="grid gap-1.5"
-                        >
-                            <Label for="correction-person"
-                                >Staff member *</Label
-                            >
-                            <OperationalSelect
-                                id="correction-person"
-                                v-model="correction.userId"
-                                :options="staffOptions"
-                                label="Staff member"
-                                placeholder="Choose a staff member"
-                            />
-                            <InputError :message="correctionErrors.user_id" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label for="correction-kind"
-                                ><span id="correction-kind-label"
-                                    >What to correct *</span
-                                ></Label
-                            >
-                            <div
-                                id="correction-kind"
-                                class="relative grid grid-cols-1 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
-                                role="group"
-                                aria-labelledby="correction-kind-label"
-                            >
-                                <SlidingPill />
-                                <Button
-                                    v-for="k in kindOptions"
-                                    :key="k.value"
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    class="h-auto min-h-11 rounded-full whitespace-normal sm:min-h-8"
-                                    :class="
-                                        kindPill(correction.kind === k.value)
-                                    "
-                                    :aria-pressed="correction.kind === k.value"
-                                    @click="
-                                        correction.kind =
-                                            k.value as typeof correction.kind
-                                    "
-                                    >{{ k.label }}</Button
-                                >
-                            </div>
-                            <InputError
-                                :message="
-                                    correctionErrors.kind ??
-                                    correctionErrors.session_id
-                                "
-                            />
-                        </div>
-                        <div class="grid gap-3">
-                            <div
-                                v-if="correction.kind !== 'set_out'"
-                                class="grid gap-1.5"
-                            >
-                                <Label for="correction-in"
-                                    >Clock-in date and time *</Label
-                                >
-                                <DateTimeField
-                                    id="correction-in"
-                                    v-model="correction.inTime"
-                                />
-                                <InputError
-                                    :message="correctionErrors.in_time"
-                                />
-                            </div>
-                            <div
-                                v-if="correction.kind !== 'change_in'"
-                                class="grid gap-1.5"
-                            >
-                                <Label for="correction-out"
-                                    >Clock-out date and time *</Label
-                                >
-                                <DateTimeField
-                                    id="correction-out"
-                                    v-model="correction.outTime"
-                                />
-                                <InputError
-                                    :message="correctionErrors.out_time"
-                                />
-                            </div>
-                        </div>
-                        <InputError :message="correctionErrors.branch_id" />
-                    </section>
-
-                    <section
-                        class="flex flex-col gap-1 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <Label for="correction-reason"
-                            ><span id="correction-reason-label"
-                                >Reason *</span
+                    <div v-if="kindOptions.length > 1" class="grid gap-1.5">
+                        <Label for="correction-kind"
+                            ><span id="correction-kind-label"
+                                >What to correct *</span
                             ></Label
                         >
                         <div
-                            id="correction-reason"
-                            class="flex flex-col"
-                            role="radiogroup"
-                            aria-labelledby="correction-reason-label"
-                            data-test="correction-reasons"
+                            id="correction-kind"
+                            class="relative grid grid-cols-1 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
+                            role="group"
+                            aria-labelledby="correction-kind-label"
                         >
-                            <button
-                                v-for="r in attendance.reasons"
-                                :key="r.value"
+                            <SlidingPill />
+                            <Button
+                                v-for="k in kindOptions"
+                                :key="k.value"
                                 type="button"
-                                role="radio"
-                                class="flex min-h-11 items-center justify-between gap-3 border-b border-border/60 py-1 text-left text-sm last:border-b-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                :aria-checked="correction.reason === r.value"
-                                @click="correction.reason = String(r.value)"
+                                variant="ghost"
+                                size="sm"
+                                class="h-auto min-h-11 rounded-full whitespace-normal sm:min-h-8"
+                                :class="kindPill(correction.kind === k.value)"
+                                :aria-pressed="correction.kind === k.value"
+                                @click="
+                                    correction.kind =
+                                        k.value as typeof correction.kind
+                                "
+                                >{{ k.label }}</Button
                             >
-                                <span
-                                    :class="
-                                        correction.reason === r.value
-                                            ? 'font-semibold'
-                                            : ''
-                                    "
-                                    >{{ r.label }}</span
-                                >
-                                <span
-                                    class="size-[18px] shrink-0 rounded-full border-2"
-                                    :class="
-                                        correction.reason === r.value
-                                            ? 'border-[5px] border-primary'
-                                            : 'border-muted-foreground/50'
-                                    "
-                                    aria-hidden="true"
-                                />
-                            </button>
                         </div>
-                        <InputError :message="correctionErrors.reason_code" />
-                    </section>
-
-                    <section
-                        class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <Label for="correction-note">Note</Label>
-                        <Textarea
-                            id="correction-note"
-                            v-model="correction.note"
-                            maxlength="200"
-                            rows="3"
-                            aria-describedby="correction-note-help"
+                        <InputError
+                            :message="
+                                correctionErrors.kind ??
+                                correctionErrors.session_id
+                            "
                         />
-                        <p
-                            id="correction-note-help"
-                            class="text-xs text-muted-foreground"
+                    </div>
+                    <div class="grid gap-3">
+                        <div
+                            v-if="correction.kind !== 'set_out'"
+                            class="grid gap-1.5"
                         >
-                            Do not write medical details here.
-                        </p>
-                        <InputError :message="correctionErrors.note" />
-                    </section>
-                </form>
-                <div
-                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
-                    data-test="correction-foot"
+                            <Label for="correction-in"
+                                >Clock-in date and time *</Label
+                            >
+                            <DateTimeField
+                                id="correction-in"
+                                v-model="correction.inTime"
+                            />
+                            <InputError :message="correctionErrors.in_time" />
+                        </div>
+                        <div
+                            v-if="correction.kind !== 'change_in'"
+                            class="grid gap-1.5"
+                        >
+                            <Label for="correction-out"
+                                >Clock-out date and time *</Label
+                            >
+                            <DateTimeField
+                                id="correction-out"
+                                v-model="correction.outTime"
+                            />
+                            <InputError :message="correctionErrors.out_time" />
+                        </div>
+                    </div>
+                    <InputError :message="correctionErrors.branch_id" />
+                </section>
+
+                <section class="flex flex-col gap-1">
+                    <Label for="correction-reason"
+                        ><span id="correction-reason-label"
+                            >Reason *</span
+                        ></Label
+                    >
+                    <div
+                        id="correction-reason"
+                        class="flex flex-col"
+                        role="radiogroup"
+                        aria-labelledby="correction-reason-label"
+                        data-test="correction-reasons"
+                    >
+                        <button
+                            v-for="r in attendance.reasons"
+                            :key="r.value"
+                            type="button"
+                            role="radio"
+                            class="flex min-h-11 items-center justify-between gap-3 border-b border-border/60 py-1 text-left text-sm last:border-b-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :aria-checked="correction.reason === r.value"
+                            @click="correction.reason = String(r.value)"
+                        >
+                            <span
+                                :class="
+                                    correction.reason === r.value
+                                        ? 'font-semibold'
+                                        : ''
+                                "
+                                >{{ r.label }}</span
+                            >
+                            <span
+                                class="size-[18px] shrink-0 rounded-full border-2"
+                                :class="
+                                    correction.reason === r.value
+                                        ? 'border-[5px] border-primary'
+                                        : 'border-muted-foreground/50'
+                                "
+                                aria-hidden="true"
+                            />
+                        </button>
+                    </div>
+                    <InputError :message="correctionErrors.reason_code" />
+                </section>
+
+                <section class="flex flex-col gap-1.5">
+                    <Label for="correction-note">Note</Label>
+                    <Textarea
+                        id="correction-note"
+                        v-model="correction.note"
+                        maxlength="200"
+                        rows="3"
+                        aria-describedby="correction-note-help"
+                    />
+                    <p
+                        id="correction-note-help"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Do not write medical details here.
+                    </p>
+                    <InputError :message="correctionErrors.note" />
+                </section>
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="correction.open = false"
+                    >Cancel</Button
                 >
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1"
-                        @click="correction.open = false"
-                        >Cancel</Button
-                    >
-                    <Button
-                        type="submit"
-                        form="correction-form"
-                        class="min-h-11 flex-[2]"
-                        :disabled="correction.processing"
-                    >
-                        {{
-                            correction.processing
-                                ? 'Sending…'
-                                : 'Send for approval'
-                        }}
-                    </Button>
-                </div>
-            </SheetContent>
-        </Sheet>
+                <Button
+                    type="submit"
+                    form="correction-form"
+                    :disabled="correction.processing"
+                    >{{
+                        correction.processing ? 'Sending…' : 'Send for approval'
+                    }}</Button
+                >
+            </template>
+        </HrFormDialog>
         <Dialog v-model:open="aboutPhotos">
             <DialogContent
                 class="flex max-h-[90vh] max-w-[min(32rem,calc(100%-2rem))] flex-col p-0"

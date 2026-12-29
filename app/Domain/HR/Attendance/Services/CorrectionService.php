@@ -111,7 +111,8 @@ final class CorrectionService
             if ($correction->user_id === $actor->id) {
                 throw new AuthorizationException('You may not decide a correction to your own times.');
             }
-            if ($correction->proposed_by_user_id === $actor->id) {
+            // Owner, 28 Dec 2026: the HR Manager decides what they entered for someone else.
+            if ($correction->proposed_by_user_id === $actor->id && ! $actor->hasRole('hr_manager')) {
                 throw new AuthorizationException('You may not decide a correction you proposed.');
             }
             $this->support->assertLock($correction, $input);

@@ -206,7 +206,7 @@ class AttendanceTest extends VisitTestCase
         $this->assertSame(['Late 12 min', 'Left early 20 min'], collect($rows[$ca->id]['flags'])->pluck('label')->all());
     }
 
-    public function test_corrections_are_decided_by_someone_other_than_the_subject_and_the_proposer(): void
+    public function test_corrections_are_decided_by_someone_other_than_the_subject_and_hr_may_decide_what_it_entered(): void
     {
         $hr = $this->actor('hr_manager');
         $director = $this->actor('director');
@@ -238,14 +238,16 @@ class AttendanceTest extends VisitTestCase
         $this->assertStringNotContainsString('hurry', (string) DB::table('audit_logs')->where('event', 'like', 'hr.attendance.%')->pluck('metadata')->implode(' '));
         $this->assertNotSame('Left in a hurry', DB::table('hr_attendance_corrections')->value('note_encrypted'));
 
-        // HR proposes on the CA's behalf: HR cannot decide what they proposed; the Director does.
+        // Owner, 29 Dec 2026: the HR Manager may decide what they entered for someone else; the Director still may not decide their own entry.
         $this->propose($hr, ['user_id' => $ca->id, 'kind' => 'change_in', 'session_id' => $session->public_id, 'in_time' => '2027-03-08T08:00', 'reason_code' => 'system_problem'])->assertSessionHasNoErrors();
         $behalf = AttendanceCorrection::query()->latest('id')->firstOrFail();
-        $this->decide($hr, $behalf, 'approve')->assertForbidden();
         $this->decide($director, $behalf, 'reject')->assertSessionHasErrors(['reason' => 'Choose a reason.']);
-        $this->decide($director, $behalf, 'reject', ['reason' => 'not_confirmed'])->assertSessionHasNoErrors();
+        $this->decide($hr, $behalf, 'reject', ['reason' => 'not_confirmed'])->assertSessionHasNoErrors();
         $this->assertSame('rejected', $behalf->refresh()->status);
         $this->assertSame('2027-03-08 00:05:00', ClockSession::query()->sole()->clock_in_at->utc()->format('Y-m-d H:i:s')); // A rejection changes nothing.
+
+        $this->propose($director, ['user_id' => $ca->id, 'kind' => 'change_in', 'session_id' => $session->public_id, 'in_time' => '2027-03-08T08:00', 'reason_code' => 'system_problem'])->assertSessionHasNoErrors();
+        $this->decide($director, AttendanceCorrection::query()->latest('id')->firstOrFail(), 'approve')->assertForbidden();
 
         // An HR Manager's own correction goes to the Director.
         $this->at('2027-03-09 10:05');
@@ -691,7 +693,7 @@ class AttendanceTest extends VisitTestCase
         DB::table('hr_leave_requests')->where('id', $id)->update(['status' => 'approved', 'decided_by_user_id' => $director->id, 'decided_at' => now()]);
     }
 
-    public function test_appr_1d_the_inbox_source_counts_the_review_waiting_list_without_the_subject_or_proposer(): void
+    public function test_appr_1d_the_inbox_source_counts_the_review_waiting_list_without_the_subject(): void
     {
         $hr = $this->actor('hr_manager');
         $director = $this->actor('director');
@@ -705,12 +707,42 @@ class AttendanceTest extends VisitTestCase
             ->assertSessionHasNoErrors();
         $source = app(AttendanceCorrectionSource::class);
 
-        foreach ([[$hr, 0], [$director, 1]] as [$viewer, $expected]) {
+        foreach ([[$hr, 1], [$director, 1]] as [$viewer, $expected]) {
             $this->assertSame([$expected, $expected], [app(AttendancePageService::class)->page($viewer, [])['pendingCount'], $source->count($viewer, null)]);
         }
         $this->assertSame('2027-03-08 10:00:00', $source->oldest($director, null)?->utc()->format('Y-m-d H:i:s'));
-        $this->assertNull($source->oldest($hr, null), 'the proposer never decides their own correction');
+        $this->assertNotNull($source->oldest($hr, null), 'the HR Manager may decide what they entered for someone else');
         $this->assertSame([], $source->items($director, null, 5));
+    }
+
+    public function test_the_day_says_how_each_person_stands_and_who_is_on_leave(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $director = $this->actor('director');
+        [$working, $missing, $away] = [$this->actor('ca'), $this->actor('ca'), $this->actor('ca')];
+        $this->settings($hr)->assertSessionHasNoErrors();
+        $this->roster($hr, $director, [[$working, '08:00', '17:00', 0], [$missing, '08:00', '17:00', 0]]);
+        $this->approvedLeave($away, $hr, $director);
+        $this->at('2027-03-08 08:00');
+        $this->clock($working, 'in')->assertSessionHasNoErrors();
+        $this->at('2027-03-08 09:30');
+
+        $this->selectBranch($hr);
+        $day = fn (): array => $this->get(route('hr.attendance.index', ['tab' => 'review', 'date' => self::WEEK]))->viewData('page')['props']['attendance']['review'];
+        $rows = collect($day()['rows'])->keyBy('userId');
+        $this->assertSame(['working', '1 h 30 min'], [$rows[$working->id]['state'], $rows[$working->id]['time']]);
+        $this->assertSame(['no_clock_in', '1 h 30 min late'], [$rows[$missing->id]['state'], $rows[$missing->id]['time']]);
+        $this->assertSame([$away->id], array_column($day()['away'], 'userId'));
+
+        // Once decided, a correction moves from waiting to that month's decided list.
+        $this->at('2027-03-08 18:00');
+        $this->propose($hr, ['user_id' => $missing->id, 'kind' => 'add_day', 'in_time' => '2027-03-08T08:00', 'out_time' => '2027-03-08T17:00', 'branch_id' => $this->branch->id, 'reason_code' => 'forgot', 'tab' => 'review'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame([1, 0], [count($day()['pending']), count($day()['decided'])]);
+        $this->decide($hr, AttendanceCorrection::query()->sole(), 'approve')->assertSessionHasNoErrors();
+        $this->selectBranch($hr);
+        $this->assertSame([0, 1], [count($day()['pending']), count($day()['decided'])]);
+        $this->assertSame('done', collect($day()['rows'])->keyBy('userId')[$missing->id]['state']);
     }
 
     private function at(string $time): void

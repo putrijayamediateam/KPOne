@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Check } from '@lucide/vue';
 import { computed } from 'vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
+import HrSteps from '@/components/hr/HrSteps.vue';
 import { Button } from '@/components/ui/button';
 import { leaveAhead, leaveClash } from '@/composables/hr/useLeavePage';
 import type {
@@ -116,9 +116,12 @@ const steps = computed(() => {
                 : props.row.status === 'approved'
                   ? 'Approved'
                   : 'Rejected',
-            when:
-                'decidedOn' in props.row ? (props.row.decidedOn ?? '') : 'Now',
+            when: 'decidedOn' in props.row ? (props.row.decidedOn ?? '') : '',
+            chip: waiting.value
+                ? { text: 'Now', tone: 'amber' as const }
+                : undefined,
             done: !waiting.value,
+            refused: props.row.status === 'rejected',
         },
     ];
 });
@@ -284,45 +287,7 @@ const steps = computed(() => {
             </ul>
         </section>
 
-        <section aria-labelledby="leave-progress">
-            <h3 id="leave-progress" class="text-[14.5px] font-semibold">
-                Progress
-            </h3>
-            <ol class="mt-1.5">
-                <li
-                    v-for="(s, i) in steps"
-                    :key="s.text"
-                    class="flex items-center gap-3 border-t border-border/60 py-2 text-[13.5px]"
-                >
-                    <span
-                        aria-hidden="true"
-                        class="flex size-7 shrink-0 items-center justify-center rounded-full text-[12.5px] font-semibold"
-                        :class="
-                            s.done
-                                ? row.status === 'rejected' && i === 1
-                                    ? 'bg-destructive/10 text-destructive'
-                                    : 'bg-success-wash text-success'
-                                : 'bg-muted'
-                        "
-                        ><Check v-if="s.done" class="size-3.5" /><template
-                            v-else
-                            >{{ i + 1 }}</template
-                        ></span
-                    >
-                    <span class="min-w-0 flex-1 font-semibold">{{
-                        s.text
-                    }}</span>
-                    <span v-if="s.when === 'Now'" :class="HR_CHIP.amber"
-                        >Now</span
-                    >
-                    <span
-                        v-else
-                        class="shrink-0 text-[12.5px] text-muted-foreground"
-                        >{{ s.when }}</span
-                    >
-                </li>
-            </ol>
-        </section>
+        <HrSteps title="Progress" :steps="steps" />
 
         <template v-if="taken" #more>
             <button type="button" :class="HR_LINK.red" @click="emit('cancel')">

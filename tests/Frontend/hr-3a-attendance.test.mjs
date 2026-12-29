@@ -11,6 +11,10 @@ const source =
     read('resources/js/composables/hr/useAttendancePage.ts');
 const template = parse(source).descriptor.template.content;
 const roster = read('resources/js/pages/HR/Roster.vue');
+// Owner, 29 Dec 2026: the day's people and the requests are parts of their own.
+const dir = 'resources/js/components/hr/attendance/';
+const team = read(`${dir}TeamAttendance.vue`);
+const requests = read(`${dir}TimeRequests.vue`);
 
 test('the page compiles', () => {
     assert.deepEqual(
@@ -67,13 +71,16 @@ test('the privacy line says the time and a photo are recorded', () => {
     assert.doesNotMatch(source, /getUserMedia|capture=/);
 });
 
-test('flags are warning chips with text, never danger; corrections show recorded beside new', () => {
+test('one status chip a row, always with words, the other flags in grey words; corrections show recorded beside new', () => {
     assert.match(
-        template,
-        /status="flag"\s+:label="f\.label"\s+tone="warning"/,
+        team,
+        /:class="\s*HR_CHIP\[\s*dayLook\(r, !!review\.isToday\)\.tone\s*\]\s*"\s*>\{\{\s*dayLook\(r, !!review\.isToday\)\.text/,
     );
-    assert.doesNotMatch(template, /status="flag"[^/]*tone="danger"/);
-    assert.match(template, /label="Correction waiting"/);
+    assert.match(
+        team,
+        /v-if="small\(r\)"\s+class="[^"]*text-muted-foreground"/,
+    );
+    assert.match(team, /correctionOf\(r\) && 'Correction waiting'/);
     assert.match(
         source,
         /Recorded: \$\{correction\.recordedOut \?\? 'none'\} · New:/,
@@ -81,16 +88,18 @@ test('flags are warning chips with text, never danger; corrections show recorded
     assert.match(template, /Do not write medical details here\./);
 });
 
-test('review has a summary line, outline Approve and Reject, and the primary action in the dialog', () => {
-    assert.match(template, /data-test="review-summary"/);
+test('review has a summary line, one Approve a row, Reject in the pop-up, and the question before either is saved', () => {
+    assert.match(team, /data-test="review-summary"/);
     assert.match(
-        template,
-        /variant="outline"[^>]*@click="openDecision\(c, true\)"/,
+        requests,
+        /v-if="r\.canDecide"\s+:class="HR_ROW"\s+@click\.stop="act\('approve', r\)"/,
     );
     assert.match(
-        template,
-        /variant="outline"[^>]*@click="openDecision\(c, false\)"/,
+        requests,
+        /variant="outline"\s+class="text-destructive[^"]*"\s+@click="act\('reject', request\)"/,
     );
+    assert.match(requests, /emit\('decide', r, mode === 'approve'\)/);
+    assert.match(template, /@decide="openDecision"/);
     assert.match(template, /'Approve correction'/);
 });
 

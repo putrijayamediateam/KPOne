@@ -269,6 +269,10 @@ onBeforeUnmount(() => {
     text-align: right;
     padding: 0.25rem 0.75rem;
 }
+/* A row without a button has nothing to name. */
+.operational-table[data-cards] tbody > tr > [data-label]:empty {
+    display: none;
+}
 .operational-table[data-cards] tbody > tr > [data-stack] {
     flex-direction: column;
     align-items: flex-start;
