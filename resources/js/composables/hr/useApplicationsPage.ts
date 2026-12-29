@@ -2,6 +2,8 @@ import { router, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import type FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
+import type { Offer } from '@/components/hr/applications/offer';
+import type { HrTone } from '@/lib/hr-ui';
 
 /**
  * The Applications page's state and actions (HR-13 to HR-17e) for `pages/HR/Applications.vue`: every request, lock
@@ -82,6 +84,8 @@ export type Application = {
         at: string;
         lockVersion: number;
     } | null;
+    /** The newest offer letter of a candidate who passed (owner, 28 Dec 2026). */
+    offer?: Offer | null;
     // HR-15d: the locum file made from a passed Locum candidate, with its sign-in state.
     locumHire?: { workerId: string; name: string; signIn: string } | null;
 };
@@ -157,6 +161,7 @@ export type ApplicationsPageProps = {
             page: number;
             perPage: number;
             total: number;
+            counts: Record<string, number>;
             rows: Application[];
         } | null;
         settings: {
@@ -179,6 +184,7 @@ export type ApplicationsPageProps = {
             new: { count: number; rows: NeedsYouRow[] };
             noWorkingDays: boolean;
         };
+        today: string;
         email: { enabled: boolean; mailbox: boolean };
     };
 };
@@ -194,33 +200,13 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             errors.value.records ??
             errors.value.position,
     );
-    const tabLabels: Record<Tab, string> = {
-        applications: 'Applications',
-        pool: 'Talent pool',
-        positions: 'Positions',
-        settings: 'Settings',
-    };
-    const tabs = computed(() =>
-        // settings opens from HR Policies (owner, 28 Dec 2026).
-        props.applications.tabs
-            .filter((value) => value !== 'settings')
-            .map((value) => ({
-                value,
-                label: tabLabels[value],
-            })),
-    );
-    const selectTab = (value: string | number) =>
-        router.get(
-            '/hr/applications',
-            { tab: value },
-            { preserveScroll: true },
-        );
-
     // ---- Applications ----
     const list = computed(() => props.applications.applications);
     const statusFilter = computed(() => [
         { value: 'open', label: 'Open (New to Interview)' },
+        { value: 'action', label: 'Action required' },
         ...props.applications.options.statuses,
+        { value: 'closed', label: 'Closed (all except Passed)' },
     ]);
     const positionFilter = computed(() => [
         { value: 'all', label: 'All positions' },
@@ -248,32 +234,19 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             ? Math.max(1, Math.ceil(list.value.total / list.value.perPage))
             : 1,
     );
-    const tone = (status: string) =>
+    const tone = (status: string): HrTone =>
         (
             ({
-                // Each open step its own tone (Daniel, HR-13).
-                new: 'accent',
-                phone_screening: 'neutral',
-                scheduling: 'neutral',
-                interview: 'warning',
-                passed: 'success',
-                failed: 'danger',
-                not_taken_forward: 'danger',
-                auto_rejected: 'danger',
-                withdrawn: 'neutral',
-                shortlisted: 'neutral',
-                offered: 'success',
+                new: 'blue',
+                interview: 'amber',
+                passed: 'green',
+                offered: 'green',
+                failed: 'red',
+                not_taken_forward: 'red',
+                auto_rejected: 'red',
             }) as const
-        )[status] ?? 'neutral';
+        )[status] ?? 'grey';
 
-    // HR-17b "Needs you": a row opens just that application.
-    const needsYouCount = computed(
-        () =>
-            props.applications.needsYou.picks.count +
-            props.applications.needsYou.today.count +
-            props.applications.needsYou.closing.count +
-            props.applications.needsYou.new.count,
-    );
     // HR-17c: interview actions. Each is one POST with the row's lock version and a fresh key.
     const interviewAction = reactive({
         processing: false,
@@ -331,15 +304,15 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             },
         );
     };
-    const focusOn = (row: NeedsYouRow) =>
-        router.get(
-            '/hr/applications',
-            { tab: 'applications', status: row.status, focus: row.id },
-            { preserveScroll: true },
-        );
     const showAll = () => filter({ status: 'open' });
 
     const viewing = ref<Application | null>(null);
+    /** The offer form is open instead of the application. */
+    const offering = ref(false);
+    const refreshViewing = () => {
+        const id = viewing.value?.id;
+        viewing.value = list.value?.rows.find((row) => row.id === id) ?? null;
+    };
     const moving = reactive({
         to: '',
         key: '',
@@ -703,32 +676,28 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             text: props.applications.checklist.items.join('\n'),
             key: crypto.randomUUID(),
         });
-    const invitePick = reactive<Record<string, string>>({});
-    const inviting = ref<{ member: PoolMember; position: Option } | null>(null);
+    const invitePick = ref('');
+    const inviting = ref<PoolMember | null>(null);
     const inviteKey = ref(crypto.randomUUID());
     const inviteProcessing = ref(false);
     const askInvite = (member: PoolMember) => {
-        const position = member.positions.find(
-            (p) => p.value === invitePick[member.id],
-        );
-
-        if (position) {
-            inviting.value = { member, position };
-        }
+        inviting.value = member;
+        invitePick.value =
+            member.positions.length === 1 ? member.positions[0].value : '';
     };
     const sendInvite = () => {
-        const target = inviting.value;
+        const member = inviting.value;
 
-        if (!target) {
+        if (!member || !invitePick.value) {
             return;
         }
 
         inviteProcessing.value = true;
         router.post(
-            `/hr/applications/${target.member.id}/invite`,
+            `/hr/applications/${member.id}/invite`,
             {
-                position: target.position.value,
-                expected_lock_version: target.member.lockVersion,
+                position: invitePick.value,
+                expected_lock_version: member.lockVersion,
                 idempotency_key: inviteKey.value,
             },
             {
@@ -937,23 +906,21 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
         page,
         errors,
         failure,
-        tabs,
-        selectTab,
         list,
         statusFilter,
         positionFilter,
         filter,
         pages,
         tone,
-        needsYouCount,
         interviewAction,
         interviewPost,
         extending,
         extendError,
         extendDeadline,
-        focusOn,
         showAll,
         viewing,
+        offering,
+        refreshViewing,
         moving,
         openApplication,
         screening,

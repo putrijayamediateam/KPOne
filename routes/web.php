@@ -536,6 +536,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware(['sensitive.no-store', 'permission:hr.applications.manage.organisation'])->group(function (): void {
             Route::get('/', 'index')->name('hr.applications.index');
             Route::get('{application}/cv', 'cv')->whereUuid('application')->middleware(['same-origin.open', 'throttle:60,1'])->name('hr.applications.cv');
+            // The offer letter of a candidate who passed (owner, 28 Dec 2026).
+            Route::get('{application}/offers/{offer}', 'offer')->whereUuid(['application', 'offer'])->middleware(['same-origin.open', 'throttle:60,1'])->name('hr.applications.offers.show');
             Route::post('{application}/show-contact', 'showContact')->whereUuid('application')->middleware('throttle:30,1')->name('hr.applications.show-contact');
             Route::get('interview-documents/{document}', 'document')->whereUuid('document')->middleware(['same-origin.open', 'throttle:60,1'])->name('hr.applications.documents.show');
             Route::middleware('throttle:30,1')->group(function (): void {
@@ -557,6 +559,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::post('account-requests/{accountRequest}/cancel', 'cancelAccountRequest')->whereUuid('accountRequest')->name('hr.applications.account-request.cancel');
                 // HR-15d: a passed Locum candidate becomes a locum file with a sign-in request.
                 Route::post('{application}/locum-file', 'makeLocumFile')->whereUuid('application')->name('hr.applications.locum-file');
+                Route::post('{application}/offers/preview', 'previewOffer')->whereUuid('application')->name('hr.applications.offers.preview');
+                Route::post('{application}/offers', 'issueOffer')->whereUuid('application')->name('hr.applications.offers.store');
+                Route::post('{application}/offers/{offer}/reply', 'replyOffer')->whereUuid(['application', 'offer'])->name('hr.applications.offers.reply');
                 Route::post('checklist', 'checklist')->name('hr.applications.checklist');
                 Route::post('retention', 'retention')->name('hr.applications.retention');
             });

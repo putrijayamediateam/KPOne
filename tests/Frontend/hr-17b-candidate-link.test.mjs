@@ -72,7 +72,6 @@ test('HR sees Needs you, each message with its outcome, and the auto-reject date
     const t = template('hr');
 
     for (const id of [
-        'needs-you',
         'needs-you-no-working-days',
         'application-messages',
         'application-auto-reject',
@@ -83,7 +82,6 @@ test('HR sees Needs you, each message with its outcome, and the auto-reject date
     }
 
     assert.match(t, /m\.statusLabel/);
-    assert.match(source.hr, /focus: row\.id/);
 });
 
 test('Daniel: the invalid link is not a dead end, and the withdraw confirm manages focus', () => {
@@ -98,9 +96,9 @@ test('Daniel: the invalid link is not a dead end, and the withdraw confirm manag
 
 test('Daniel: Needs you lists new applications as one line, and messages show a chevron and a failed outcome in words', () => {
     const t = template('hr');
-    assert.match(t, /data-test="needs-you-new-show"/);
-    assert.match(t, /filter\(\{ status: 'new' \}\)/);
-    assert.doesNotMatch(t, /lg:max-w-3xl"\s+data-test="needs-you"/);
+    // The box is now the Action required step of the list (owner, 28 Dec 2026).
+    assert.match(source.hr, /\['action', 'Action required'\]/);
+    assert.match(source.hr, /\['new', 'New'\]/);
     assert.match(t, /<ChevronRight/);
     assert.match(t, /group-open:rotate-90/);
     assert.match(t, /viewing\.autoRejectSoon/);

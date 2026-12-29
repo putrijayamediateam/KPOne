@@ -69,7 +69,7 @@ class LettersTest extends VisitTestCase
             ->assertSessionHasErrors('body_en');
         $this->post(route('hr.letters.templates.store'), $this->templateInput(['body_en' => 'Dear {name}, a stray { brace is not a field here.']))
             ->assertSessionHasErrors('body_en');
-        $this->post(route('hr.letters.templates.store'), $this->templateInput(['type' => 'offer']))->assertSessionHasErrors('type');
+        $this->post(route('hr.letters.templates.store'), $this->templateInput(['type' => 'payslip']))->assertSessionHasErrors('type');
         $this->post(route('hr.letters.templates.store'), $this->templateInput(['title_bm' => '']))->assertSessionHasErrors('title_bm');
         $this->assertSame(0, DB::table('hr_letter_templates')->count());
 

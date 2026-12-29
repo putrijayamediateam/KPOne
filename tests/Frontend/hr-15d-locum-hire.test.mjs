@@ -66,7 +66,7 @@ for (const [name, page] of Object.entries(pages)) {
         assert.match(page, /Open the locum file/);
         assert.match(
             page,
-            /When they accept,\s+make\s+the locum file\. KPJaya then asks the\s+account\s+administrator for their sign-in\./,
+            /When they accept the offer,\s+make\s+the\s+locum\s+file\.\s+KPJaya\s+then\s+asks\s+the\s+account\s+administrator\s+for\s+their\s+sign-in\./,
         );
     });
 }

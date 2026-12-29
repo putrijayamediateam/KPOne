@@ -100,8 +100,8 @@ test('the HR page records each CV open on the server and asks before a closing s
     );
     assert.match(
         template('hr'),
-        // HR-17a: no offer is made in KPJaya (owner, 2026-11-10).
-        /Any offer is made outside KPJaya\./,
+        // The offer letter is issued in KPJaya (owner, 2026-12-28).
+        /Next, issue the offer letter\./,
     );
     assert.match(template('hr'), /The public form is <strong>off<\/strong>/);
     // Off until a retention period is saved, because the notice promises deletion (Daniel, HR-13).

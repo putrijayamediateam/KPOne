@@ -35,7 +35,7 @@ for (const [name, page] of Object.entries(pages)) {
         assert.match(page, /@click="askConfirm\(pick\)"/);
         assert.match(page, /@confirm="confirmInterview"/);
         assert.match(page, /data-test="interview-meeting-modes"/);
-        assert.match(page, /How does it happen\?/);
+        assert.match(page, /Interview type/);
         assert.match(page, /applications\.options\.meetingModes/);
         assert.match(
             page,

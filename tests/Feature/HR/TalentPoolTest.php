@@ -7,6 +7,8 @@ use App\Domain\HR\Applications\Services\InterviewSlots;
 use App\Domain\HR\Applications\Services\JobApplicationIntake;
 use App\Domain\HR\Applications\Services\JobApplicationService;
 use App\Domain\HR\Applications\Services\TalentPool;
+use App\Domain\Organisation\BusinessDetails\BusinessDetailsService;
+use App\Domain\Organisation\BusinessDetails\OrganisationBusinessProfile;
 use App\Mail\HiringMessageMail;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -290,6 +292,69 @@ class TalentPoolTest extends VisitTestCase
             'requested_by_user_id' => $this->hr->id, 'requested_at' => now(), 'lock_version' => 1, 'created_at' => now(), 'updated_at' => now()]));
     }
 
+    /** Owner, 28 Dec 2026 (prototype idea 19): the offer letter of a candidate who passed. */
+    public function test_an_offer_is_issued_answered_and_cleared_with_the_application(): void
+    {
+        $this->businessDetails();
+        [$failed] = $this->closed('Synthetic Assistant Two', 'failed', false);
+        [$passed] = $this->closed('Synthetic Assistant', 'passed', false);
+
+        // Checked on the server; the preview stores and numbers nothing.
+        $this->selectBranch($this->hr);
+        $this->postJson(route('hr.applications.offers.preview', $failed), $this->offerTerms())->assertStatus(422)->assertJsonPath('errors.offer', 'An offer can be made only to a candidate who passed.');
+        $this->postJson(route('hr.applications.offers.preview', $passed), $this->offerTerms(['pay' => '0', 'reply_by' => '2026-11-01', 'job_title' => '<b>']))
+            ->assertStatus(422)->assertJsonStructure(['errors' => ['pay', 'reply_by', 'job_title']]);
+        $preview = $this->postJson(route('hr.applications.offers.preview', $passed), $this->offerTerms(['language' => 'bm']))->assertOk()->json();
+        $this->assertStringContainsString('Gaji: RM 2,500.00 sebulan', $preview['body']);
+        $this->assertTrue($preview['sample']);
+        $this->assertSame(0, DB::table('hr_job_offers')->count() + DB::table('hr_letter_counters')->count());
+
+        // The clinic's own template replaces the sample, and an old preview is refused.
+        $this->post(route('hr.letters.templates.store'), ['type' => 'offer', 'title' => 'Offer', 'title_bm' => 'Tawaran',
+            'body_en' => 'Dear {name}, join us as {position} on {start_date} for {salary}, probation {probation}, by {reply_by}.',
+            'body_bm' => 'Kepada {name}, sertai kami sebagai {position} dengan gaji {salary}.', 'idempotency_key' => (string) Str::uuid()])->assertSessionHasNoErrors();
+        $this->issueOffer($passed, 0)->assertSessionHasErrors('offer');
+        $version = (int) DB::table('hr_letter_template_versions')->value('id');
+        $this->issueOffer($passed, $version)->assertSessionHasNoErrors();
+        $this->issueOffer($passed, $version)->assertSessionHasErrors('offer'); // from a page that did not show the first one
+        $first = DB::table('hr_job_offers')->sole();
+        $this->assertSame('HRL/2026/000001', $first->reference);
+
+        // A corrected letter replaces the unanswered one and takes the next number; a reply goes to the newest only.
+        $this->issueOffer($passed, $version, (string) $first->public_id, ['pay' => '2,600'])->assertSessionHasNoErrors();
+        $second = DB::table('hr_job_offers')->orderByDesc('id')->first();
+        $this->assertSame(['HRL/2026/000002', true], [$second->reference, DB::table('hr_job_offers')->where('id', $first->id)->value('replaced_at') !== null]);
+        $this->replyOffer($passed, $first, 'accepted')->assertSessionHasErrors('offer');
+        $this->replyOffer($passed, $second, 'declined')->assertSessionHasNoErrors();
+        $this->replyOffer($passed, $second, '')->assertSessionHasNoErrors(); // recorded by mistake
+        $this->replyOffer($passed, $second, 'accepted')->assertSessionHasNoErrors();
+        $this->issueOffer($passed, $version, (string) $second->public_id)->assertSessionHasErrors('offer');
+        $this->get(route('hr.applications.index', ['status' => 'passed']))->assertInertia(fn (Assert $p) => $p
+            ->where('applications.applications.rows.0.offer.reply', 'accepted')->where('applications.applications.counts.passed', 1)
+            ->where('applications.applications.counts.closed', 1));
+
+        // The print page shows the letter as issued; each open is recorded without the name or pay.
+        $this->withHeader('Sec-Fetch-Site', 'same-origin')->get(route('hr.applications.offers.show', [$passed, $second->public_id]))->assertInertia(fn (Assert $p) => $p->component('HR/Letter')
+            ->where('letter.type', 'offer')->where('letter.recipient', 'Synthetic Applicant')->where('letter.body', fn (string $b): bool => str_contains($b, 'RM 2,600.00 a month')));
+        $audit = DB::table('audit_logs')->where('event', 'like', 'hr.applications.offer%')->get();
+        $this->assertCount(6, $audit);
+        $this->assertStringNotContainsString('Synthetic Applicant', (string) json_encode($audit));
+        $this->assertStringNotContainsString('2,600', (string) json_encode($audit));
+
+        // PostgreSQL keeps what was issued, and only a candidate who passed gets one.
+        $this->assertDatabaseRefuses(fn () => DB::table('hr_job_offers')->where('id', $second->id)->update(['reference' => 'HRL/2026/000009']));
+        $this->assertDatabaseRefuses(fn () => DB::table('hr_job_offers')->delete());
+
+        // Someone without the permission is refused; the letter goes with the application's details.
+        $this->selectBranch($this->actor('ca'));
+        $this->post(route('hr.applications.offers.store', $passed), [])->assertForbidden();
+        $this->travel(3700)->days();
+        app(JobApplicationService::class)->purgeExpired();
+        $this->assertSame(0, DB::table('hr_job_offers')->whereNotNull('snapshot_encrypted')->count());
+        $this->selectBranch($this->hr);
+        $this->withHeader('Sec-Fetch-Site', 'same-origin')->get(route('hr.applications.offers.show', [$passed, $second->public_id]))->assertNotFound();
+    }
+
     public function test_hr_can_cancel_an_open_request_and_ask_again(): void
     {
         [$passed] = $this->closed('Synthetic Assistant', 'passed', false);
@@ -349,6 +414,39 @@ class TalentPoolTest extends VisitTestCase
 
         return $this->post(route('hr.applications.invite', $id), ['position' => $position, 'expected_lock_version' => $this->row($id)->lock_version,
             'idempotency_key' => (string) Str::uuid()]);
+    }
+
+    /** @param array<string, mixed> $overrides */
+    private function offerTerms(array $overrides = []): array
+    {
+        return ['job_title' => 'Synthetic Assistant', 'branch_id' => $this->branch->id, 'start_date' => '2026-12-01', 'pay' => '2500', 'pay_unit' => 'month',
+            'probation' => '3', 'reply_by' => '2026-11-20', 'language' => 'en', ...$overrides];
+    }
+
+    /** @param array<string, mixed> $overrides */
+    private function issueOffer(string $id, int $version, string $expected = '', array $overrides = []): TestResponse
+    {
+        $this->selectBranch($this->hr);
+
+        return $this->post(route('hr.applications.offers.store', $id), [...$this->offerTerms($overrides), 'expected_template_version_id' => $version,
+            'expected_offer' => $expected, 'idempotency_key' => (string) Str::uuid()]);
+    }
+
+    private function replyOffer(string $id, \stdClass $offer, string $reply): TestResponse
+    {
+        return $this->post(route('hr.applications.offers.reply', [$id, $offer->public_id]), ['reply' => $reply,
+            'expected_lock_version' => DB::table('hr_job_offers')->where('id', $offer->id)->value('lock_version'), 'idempotency_key' => (string) Str::uuid()]);
+    }
+
+    private function businessDetails(): void
+    {
+        app(BusinessDetailsService::class)->save($this->actor('director'), [
+            'expected_branch_id' => $this->branch->id, 'organisation_lock_version' => (int) OrganisationBusinessProfile::query()->value('lock_version'),
+            'branch_lock_version' => (int) DB::table('branch_business_profiles')->where('branch_id', $this->branch->id)->value('lock_version'),
+            'idempotency_key' => (string) Str::uuid(), 'legal_name' => 'Synthetic Group', 'clinic_name' => 'Synthetic Letter Clinic',
+            'address_line_1' => '1 Example Street', 'postcode' => '50000', 'city' => 'Example City', 'state' => 'Example State',
+            'country' => 'MY', 'phone' => '03-2000 0001', 'email' => 'letters@clinic.test', 'registration_type' => 'BRN', 'registration_number' => 'SYN-1',
+        ], null);
     }
 
     private function requestAccount(string $id): TestResponse

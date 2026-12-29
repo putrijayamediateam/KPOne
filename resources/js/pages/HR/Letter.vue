@@ -41,6 +41,7 @@ const words = computed(() =>
               signature: 'Tandatangan dan cop klinik',
               closing: 'Yang benar,',
               received: 'Diterima oleh',
+              accepted: 'Dipersetujui oleh',
               receivedDate: 'Tarikh',
           }
         : {
@@ -50,9 +51,12 @@ const words = computed(() =>
               signature: 'Signature and clinic stamp',
               closing: 'Yours sincerely,',
               received: 'Received by',
+              accepted: 'Accepted by',
               receivedDate: 'Date',
           },
 );
+// An offer is issued from the candidate's application (owner, 28 Dec 2026), which signs to accept it.
+const offer = computed(() => props.letter.type === 'offer');
 const paragraphs = computed(() =>
     props.letter.body
         .split(/\n\s*\n/)
@@ -106,13 +110,20 @@ const HERO_TILE =
                 ></span>
                 <div class="relative flex min-w-0 flex-wrap items-start gap-3">
                     <BackLink
-                        :href="
-                            letter.own
-                                ? '/hr/letters?tab=mine'
-                                : '/hr/letters?tab=issued'
-                        "
-                        label="Letters"
+                        v-if="offer"
+                        href="/hr/applications?status=passed"
+                        label="Job applications"
                     />
+                    <template v-else>
+                        <BackLink
+                            :href="
+                                letter.own
+                                    ? '/hr/letters?tab=mine'
+                                    : '/hr/letters?tab=issued'
+                            "
+                            label="Letters"
+                        />
+                    </template>
                     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                         <p class="text-[13px] break-words text-white/85">
                             Letter · {{ letter.recipient }}
@@ -252,8 +263,8 @@ const HERO_TILE =
                     <div>
                         <div class="h-[30mm] border-b border-current"></div>
                         <p class="mt-1 text-xs">
-                            {{ words.received }}: {{ letter.recipient }} ·
-                            {{ words.receivedDate }}:
+                            {{ offer ? words.accepted : words.received }}:
+                            {{ letter.recipient }} · {{ words.receivedDate }}:
                         </p>
                     </div>
                 </section>

@@ -37,9 +37,10 @@ final class LettersPageService
             'issued' => $canIssue ? $this->issued($actor, $zone) : [],
             'templates' => $canIssue ? $this->templates($actor) : [],
             'workers' => $canIssue ? $this->workers($actor) : [],
-            'types' => LetterService::TYPES,
+            'types' => LetterService::TEMPLATE_TYPES,
             'voidReasons' => LetterService::VOID_REASONS,
             'placeholders' => LetterService::PLACEHOLDERS,
+            'offerPlaceholders' => LetterService::OFFER_PLACEHOLDERS,
             'detailsTypes' => LetterService::DETAILS_TYPES,
             'today' => CarbonImmutable::now($zone)->toDateString(),
         ];
@@ -103,7 +104,7 @@ final class LettersPageService
             ->where('t.organisation_id', $actor->organisation_id)->orderByRaw('t.retired_at IS NOT NULL')->orderBy('v.title')->limit(100)
             ->get(['t.public_id', 't.type', 't.current_version', 't.retired_at', 't.lock_version', 'v.title', 'v.title_bm', 'v.body_en', 'v.body_bm']);
 
-        return array_values($rows->map(fn (\stdClass $t): array => ['id' => (string) $t->public_id, 'type' => (string) $t->type, 'typeLabel' => LetterService::TYPES[$t->type] ?? (string) $t->type,
+        return array_values($rows->map(fn (\stdClass $t): array => ['id' => (string) $t->public_id, 'type' => (string) $t->type, 'typeLabel' => LetterService::TEMPLATE_TYPES[$t->type] ?? (string) $t->type,
             'title' => (string) $t->title, 'titleBm' => (string) $t->title_bm, 'version' => (int) $t->current_version, 'retired' => $t->retired_at !== null, 'lockVersion' => (int) $t->lock_version,
             'bodyEn' => (string) $t->body_en, 'bodyBm' => (string) $t->body_bm, 'hasDetails' => str_contains((string) $t->body_en.$t->body_bm, '{details}')])->all());
     }

@@ -62,6 +62,7 @@ export type LettersPageProps = {
         types: Record<string, string>;
         voidReasons: Record<string, string>;
         placeholders: string[];
+        offerPlaceholders: string[];
         detailsTypes: string[];
         today: string;
     };
@@ -117,12 +118,19 @@ export function useLettersPage(props: LettersPageProps) {
     const option = (record: Record<string, string>) =>
         Object.entries(record).map(([value, label]) => ({ value, label }));
     const fields = computed(() =>
-        props.letters.placeholders.map((p) => `{${p}}`).join(', '),
+        [
+            ...props.letters.placeholders.filter(
+                (p) => tpl.type !== 'offer' || p !== 'details',
+            ),
+            ...(tpl.type === 'offer' ? props.letters.offerPlaceholders : []),
+        ]
+            .map((p) => `{${p}}`)
+            .join(', '),
     );
 
     // ---- Issue ----
     const activeTemplates = computed(() =>
-        props.letters.templates.filter((t) => !t.retired),
+        props.letters.templates.filter((t) => !t.retired && t.type !== 'offer'),
     );
     const workerOptions = computed(() =>
         props.letters.workers

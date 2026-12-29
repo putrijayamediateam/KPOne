@@ -334,6 +334,12 @@ const TRAINING: Tab[] = [
     part('records', 'Training records', '/hr/training?tab=records', TRAINER),
     part('hours', 'Hours by staff', '/hr/training?tab=hours', TRAINER),
 ];
+const HIRE = ['hr.applications.manage.organisation'];
+const HIRING: Tab[] = [
+    part('applications', 'Applications', '/hr/applications', HIRE),
+    part('pool', 'Talent pool', '/hr/applications?tab=pool', HIRE),
+    part('positions', 'Positions', '/hr/applications?tab=positions', HIRE),
+];
 const locumTabs = computed<Tab[]>(() => {
     const ask = ['hr.open_shifts.request.own'];
 
@@ -538,22 +544,24 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
                           ? payrollTabs.value
                           : tab.key === 'training'
                             ? TRAINING
-                            : tabs
-                                  .filter(
-                                      (t) =>
-                                          t.key === tab.key ||
-                                          t.under === tab.key,
-                                  )
-                                  // Beside Clinician credentials, the pill's own page is its register.
-                                  .map((t) =>
-                                      t.key === 'credentials'
-                                          ? {
-                                                ...t,
-                                                label: 'Register',
-                                                count: props.waiting,
-                                            }
-                                          : t,
-                                  ),
+                            : tab.key === 'applications'
+                              ? HIRING
+                              : tabs
+                                    .filter(
+                                        (t) =>
+                                            t.key === tab.key ||
+                                            t.under === tab.key,
+                                    )
+                                    // Beside Clinician credentials, the pill's own page is its register.
+                                    .map((t) =>
+                                        t.key === 'credentials'
+                                            ? {
+                                                  ...t,
+                                                  label: 'Register',
+                                                  count: props.waiting,
+                                              }
+                                            : t,
+                                    ),
             }));
     };
 

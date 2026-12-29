@@ -30,6 +30,12 @@ final class LetterService
 {
     public const TYPES = ['confirmation' => 'Confirmation', 'warning' => 'Warning', 'show_cause' => 'Show cause', 'other' => 'Other'];
 
+    /** A candidate's offer letter is issued from their application (OfferLetters), so it has a template but no letter here. */
+    public const TEMPLATE_TYPES = [...self::TYPES, 'offer' => 'Offer'];
+
+    /** Filled only in an offer letter. */
+    public const OFFER_PLACEHOLDERS = ['salary', 'probation', 'reply_by'];
+
     public const PLACEHOLDERS = ['name', 'position', 'branch', 'date', 'reference', 'start_date', 'details'];
 
     /** Only warning and show-cause letters carry a paragraph HR writes for that letter. */
@@ -50,7 +56,7 @@ final class LetterService
     {
         $key = $this->support->key($input['idempotency_key'] ?? null);
         $type = is_string($input['type'] ?? null) ? $input['type'] : '';
-        if (! array_key_exists($type, self::TYPES)) {
+        if (! array_key_exists($type, self::TEMPLATE_TYPES)) {
             throw ValidationException::withMessages(['type' => 'Choose the kind of letter.']);
         }
         [$title, $titleBm, $en, $bm] = self::validatedTemplate($type, $input);
@@ -180,7 +186,7 @@ final class LetterService
                 throw ValidationException::withMessages(['replaces' => 'A replacement is the same kind of letter as the one it replaces.']);
             }
             $branch = $this->branch($worker);
-            $letterhead = $this->letterheads->capture($branch);
+            $letterhead = $this->letterhead($branch);
             $zone = $this->zone($actor->organisation_id);
             $now = CarbonImmutable::now($zone);
             $year = (int) $now->year;
@@ -196,7 +202,7 @@ final class LetterService
                 'recipient' => $this->recipientName($worker),
                 'date' => $this->date($now, $language),
                 'body' => $this->fill($worker, $version, $language, $details, $reference, $now),
-                'letterhead' => $this->letterheadBlock($letterhead),
+                'letterhead' => $letterhead,
                 'replaces' => $replaces?->reference,
             ];
             $json = json_encode($snapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
@@ -364,6 +370,7 @@ final class LetterService
             }
             $titles[] = $title;
         }
+        $allowed = $type === 'offer' ? array_values(array_diff([...self::PLACEHOLDERS, ...self::OFFER_PLACEHOLDERS], ['details'])) : self::PLACEHOLDERS;
         $bodies = [];
         foreach (['body_en' => 'English', 'body_bm' => 'Malay'] as $field => $label) {
             $body = is_string($input[$field] ?? null) ? str_replace("\r\n", "\n", trim($input[$field])) : '';
@@ -375,14 +382,14 @@ final class LetterService
             }
             preg_match_all('/\{([^{}]*)\}/', $body, $found);
             foreach ($found[1] as $name) {
-                if (! in_array($name, self::PLACEHOLDERS, true)) {
-                    throw ValidationException::withMessages([$field => "Unknown field {{$name}}. Use only: ".implode(', ', array_map(fn (string $p): string => '{'.$p.'}', self::PLACEHOLDERS)).'.']);
+                if (! in_array($name, $allowed, true)) {
+                    throw ValidationException::withMessages([$field => "Unknown field {{$name}}. Use only: ".implode(', ', array_map(fn (string $p): string => '{'.$p.'}', $allowed)).'.']);
                 }
                 if ($name === 'details' && ! in_array($type, self::DETAILS_TYPES, true)) {
                     throw ValidationException::withMessages([$field => '{details} is only for warning and show-cause letters.']);
                 }
             }
-            if (preg_match('/[{}]/', (string) preg_replace('/\{('.implode('|', self::PLACEHOLDERS).')\}/', '', $body)) === 1) {
+            if (preg_match('/[{}]/', (string) preg_replace('/\{('.implode('|', $allowed).')\}/', '', $body)) === 1) {
                 throw ValidationException::withMessages([$field => 'A { or } is not part of a field. Remove it.']);
             }
             $bodies[] = $body;
@@ -407,6 +414,9 @@ final class LetterService
         $template = $this->template($actor, $input['template_id'] ?? null, $lock ? 'share' : false);
         if ($template->retired_at !== null) {
             throw ValidationException::withMessages(['template_id' => 'This template was retired. Choose another.']);
+        }
+        if ($template->type === 'offer') {
+            throw ValidationException::withMessages(['template_id' => 'An offer letter is issued from Job applications.']);
         }
         $version = DB::table('hr_letter_template_versions')->where('template_id', $template->id)->where('version', $template->current_version)->first();
         abort_if(! $version instanceof \stdClass, 404);
@@ -450,7 +460,7 @@ final class LetterService
         return strtr($language === 'en' ? (string) $version->body_en : (string) $version->body_bm, $values);
     }
 
-    private function date(CarbonImmutable $day, string $language): string
+    public function date(CarbonImmutable $day, string $language): string
     {
         return $language === 'en' ? $day->format('j F Y') : $day->day.' '.self::MONTHS_BM[(int) $day->month].' '.$day->year;
     }
@@ -496,11 +506,11 @@ final class LetterService
      * The letterhead as printed: the clinic name, the address on one line, then "Tel: …" through PrintedPhone and the
      * email, with the logo bytes frozen in.
      *
-     * @param  array<string, mixed>  $captured
      * @return array<string, mixed>
      */
-    private function letterheadBlock(array $captured): array
+    public function letterhead(Branch $branch): array
     {
+        $captured = $this->letterheads->capture($branch);
         $d = $captured['details'];
         $address = implode(', ', array_filter([$d['address_line_1'] ?? null, $d['address_line_2'] ?? null, trim(($d['postcode'] ?? '').' '.($d['city'] ?? '')), $d['state'] ?? null],
             fn (?string $v): bool => $v !== null && trim($v) !== ''));
@@ -512,7 +522,8 @@ final class LetterService
         return ['clinicName' => (string) $d['clinic_name'], 'address' => $address, 'contact' => $contact, 'logo' => $logo];
     }
 
-    private function nextNumber(int $organisationId, int $year): int
+    /** The next HRL number of the year; the caller is inside a transaction. */
+    public function nextNumber(int $organisationId, int $year): int
     {
         DB::table('hr_letter_counters')->insertOrIgnore(['organisation_id' => $organisationId, 'year' => $year, 'last_number' => 0]);
         $counter = DB::table('hr_letter_counters')->where('organisation_id', $organisationId)->where('year', $year)->lockForUpdate()->first();

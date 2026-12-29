@@ -74,7 +74,10 @@ test('HR has a Talent pool tab, a pool period setting, invitations and the staff
         assert.ok(t.includes(`data-test="${id}"`), id);
     }
 
-    assert.match(source.hr, /pool: 'Talent pool'/);
+    assert.match(
+        read('resources/js/components/hr/HrHubTabs.vue'),
+        /part\('pool', 'Talent pool'/,
+    );
     assert.match(t, /confirm-label="Invite"/);
     assert.match(t, /Choose a position first\./);
     assert.match(source.hr, /\/account-request`/);
