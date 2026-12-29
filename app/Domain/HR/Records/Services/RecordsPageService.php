@@ -47,8 +47,9 @@ final class RecordsPageService
         $canManage = $actor->can(RecordPermissions::MANAGE);
         $tabs = array_keys(array_filter(['my' => $canOwn, 'files' => $canFiles]));
         // The settings open on HR Policies, not as a tab of this page (owner, 28 Dec 2026).
-        $openable = $canManage ? [...$tabs, 'settings'] : $tabs;
-        $tab = in_array($query['tab'] ?? null, $openable, true) ? (string) $query['tab'] : ($tabs[0] ?? 'my');
+        // My payslips is a tab of My Employment (owner, 29 Dec 2026); Staff files opens on the files for whoever sees them.
+        $openable = [...$tabs, ...($canOwn ? ['payslips'] : []), ...($canManage ? ['settings'] : [])];
+        $tab = in_array($query['tab'] ?? null, $openable, true) ? (string) $query['tab'] : ($canFiles ? 'files' : 'my');
 
         return [
             'tab' => $tab,
@@ -58,7 +59,7 @@ final class RecordsPageService
             // Your own unmasked values load only on your own tab (Suresh, M9).
             'my' => $canOwn && $tab === 'my' ? $this->my($actor) : null,
             // HR-7c: your own payslips, listed with no amount; each one opens on its own page.
-            'payslips' => $canOwn && $tab === 'my' ? $this->payslips->mine($actor) : [],
+            'payslips' => $canOwn && $tab === 'payslips' ? $this->payslips->mine($actor) : [],
             'files' => $canFiles && $tab === 'files' ? $this->files($actor, $query) : null,
             // HR-4b settings (retention and checklist items) sit under Staff files, for managers.
             'settings' => $canManage && $tab === 'settings' ? $this->settings($actor) : null,

@@ -643,9 +643,9 @@ class PayrollRunsTest extends VisitTestCase
         $this->assertSame(['November 2026', 'regular', 'Cheras pay', 28, null], [$snapshot['period'], $snapshot['kind'], $snapshot['group'], $snapshot['payDay'], $snapshot['bank']]);
         $this->assertSame($aina->name(), $snapshot['name']);
 
-        // My HR details lists it with no amount; opening it is recorded with no amount.
+        // My payslips lists it with no amount; opening it is recorded with no amount.
         $this->selectBranch($aina->user);
-        $this->get(route('hr.records.index', ['tab' => 'my']))->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get(route('hr.records.index', ['tab' => 'payslips']))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('records.payslips', [['id' => (string) $payslip->public_id, 'period' => 'November 2026', 'kind' => 'regular', 'group' => 'Cheras pay', 'issuedOn' => '3 Dec 2026']]));
         $this->get(route('hr.payslips.show', $payslip->public_id))->assertOk()->assertInertia(fn (Assert $page) => $page->component('HR/Payslip')
             ->where('payslip.own', true)->where('payslip.totals.net', 239352)->where('payslip.period', 'November 2026')->where('payslip.bank', null));

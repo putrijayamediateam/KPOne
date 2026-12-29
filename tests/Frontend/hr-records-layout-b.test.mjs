@@ -13,7 +13,7 @@ const flat = records.replace(/\s+/g, ' ');
 test('People hub: the hub tabs beside the title and the sections as sliding pills with a blue count badge', () => {
     assert.match(
         flat,
-        /<template #title-extra> <HrHubTabs hub="people" current="records" \/>/,
+        /<template #title-extra> <HrHubTabs hub="people" :current=" records\.tab === 'payslips' \? 'payslips' : 'records' " :own="records\.tab !== 'files'" \/>/,
     );
     assert.match(flat, /aria-label="Staff file sections"/);
     assert.match(flat, /<SlidingPill remember="hr-records-tabs" \/>/);

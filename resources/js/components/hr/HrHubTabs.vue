@@ -235,10 +235,17 @@ const MY_CLINICIAN: Tab = {
     href: '/clinician-credentials/me',
     any: ['encounters.view.own'],
 };
+const MY_PAYSLIPS: Tab = {
+    key: 'payslips',
+    label: 'My payslips',
+    href: '/hr/records?tab=payslips',
+    any: ['hr.records.view.own'],
+};
 const MY: { key: string; label: string; keys: string[] }[] = [
     { key: 'roster', label: 'Roster', keys: ['roster'] },
     { key: 'open-shifts', label: 'Open shifts', keys: ['open-shifts'] },
     { key: 'locum-pay', label: 'My pay statement', keys: ['locum-pay'] },
+    { key: 'payslips', label: 'My payslips', keys: ['payslips'] },
     { key: 'leave', label: 'Leave', keys: ['leave'] },
     { key: 'attendance', label: 'Attendance', keys: ['attendance'] },
     { key: 'claims', label: 'Claims', keys: ['claims'] },
@@ -430,14 +437,15 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
         const mine = [
             ...Object.values(HUBS).flatMap((hub) => hub.tabs),
             MY_CLINICIAN,
+            MY_PAYSLIPS,
         ]
             .filter((tab) => holds(tab.any) && !manages(tab))
             .concat(
-                // A manager's own shifts and leave: the same pages, opened on their own part.
-                HUBS.time.tabs
+                // A manager's own shifts, leave and details: the same pages, opened on their own part.
+                [...HUBS.time.tabs, ...HUBS.people.tabs]
                     .filter(
                         (tab) =>
-                            (tab.key === 'roster' || tab.key === 'leave') &&
+                            ['roster', 'leave', 'records'].includes(tab.key) &&
                             manages(tab) &&
                             holds(
                                 tab.any.filter((name) => name.endsWith('.own')),

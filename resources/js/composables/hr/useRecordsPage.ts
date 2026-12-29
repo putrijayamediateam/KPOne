@@ -15,7 +15,7 @@ import { dateLabel } from '@/components/hr/records/types';
  * key of `pages/HR/Records.vue` lives here. Sensitive values: your own are hidden on screen until you press Show
  * (nothing is fetched); everyone else's stay masked until the audited Show on their staff file.
  */
-export type Tab = 'my' | 'files';
+export type Tab = 'my' | 'files' | 'payslips';
 export type FileRow = WorkerHeader & {
     branchId: number | null;
     branch: string | null;

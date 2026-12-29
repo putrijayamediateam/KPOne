@@ -53,6 +53,9 @@ class RecordsTest extends VisitTestCase
         $ca = $this->actor('ca');
         $this->selectBranch($ca);
         $this->get(route('hr.records.index', ['tab' => 'files']))->assertInertia(fn (Assert $page) => $page->where('records.tabs', ['my'])->where('records.files', null));
+        // My payslips opens on its own, without the personal details; only a file manager lands on Staff files.
+        $this->get(route('hr.records.index', ['tab' => 'payslips']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('records.tab', 'payslips')->where('records.payslips', [])->where('records.my', null));
+        $this->get(route('hr.records.index'))->assertInertia(fn (Assert $page) => $page->where('records.tab', 'my'));
         $this->post(route('hr.records.files.store'), ['user_id' => $ca->id, 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
         $this->get(route('hr.records.show', (string) Str::uuid()))->assertForbidden();
         $this->post(route('hr.records.show-value', (string) Str::uuid()), ['field' => 'identity'])->assertForbidden();

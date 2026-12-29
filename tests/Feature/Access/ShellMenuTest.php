@@ -152,6 +152,7 @@ class ShellMenuTest extends VisitTestCase
         $this->assertEqualsCanonicalizing(['/hr/dashboard', '/hr/roster', '/hr/open-shifts', '/hr/leave', '/hr/attendance'], $hr['hr']['Time and Attendance']);
         $this->assertContains('/hr/payroll', $hr['hr']['Payroll and Claims']);
         $this->assertContains('/hr/discipline', $hr['hr']['Employee Management']);
+        $this->assertContains('/hr/records?tab=payslips', $hr['today']['My Employment']);
 
         // HR Policies opens from Settings, only for whoever may change a part of it (owner, 28 Dec 2026).
         $this->assertCount(12, $hr['settings']['HR Policies']);
@@ -164,7 +165,7 @@ class ShellMenuTest extends VisitTestCase
         $actor = $this->actor('ca');
         $ca = $hrefs($actor);
         $this->assertArrayNotHasKey('hr', $ca);
-        foreach (['/hr/roster', '/hr/leave', '/hr/attendance', '/hr/claims', '/hr/records'] as $href) {
+        foreach (['/hr/roster', '/hr/leave', '/hr/attendance', '/hr/claims', '/hr/records', '/hr/records?tab=payslips'] as $href) {
             $this->assertContains($href, $ca['today']['My Employment']);
         }
 

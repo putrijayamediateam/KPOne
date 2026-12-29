@@ -61,7 +61,11 @@ final class MeSpace
                 [$actor->can('hr.records.view.own'), 'My HR details', 'hr.records.index'],
                 [$actor->can('hr.payslips.view.own') && $actor->can('hr.records.view.own'), 'My payslips', 'hr.records.index'],
             ] as [$ok, $title, $route]) {
-                $href = route($route, $route === 'hr.leave.index' ? ['tab' => 'my'] : [], false);
+                $href = route($route, match ($title) {
+                    'My leave', 'My HR details' => ['tab' => 'my'],
+                    'My payslips' => ['tab' => 'payslips'],
+                    default => [],
+                }, false);
                 if ($ok && ($primary === null || $primary['href'] !== $href)) {
                     $links[] = ['title' => $title, 'href' => $href];
                 }

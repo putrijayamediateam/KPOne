@@ -184,20 +184,20 @@ const filesHelpTips = [
     'A locum has a file but no KPJaya sign-in.',
     'Search, Branch, Type and Status look through every file; All, Needs attention and Locums narrow the list shown.',
 ];
+const title = computed(
+    () =>
+        ({
+            my: 'My HR details',
+            payslips: 'My payslips',
+            files: 'Staff files',
+        })[props.records.tab],
+);
 const pillBadge =
     'rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold tabular-nums text-primary-foreground';
 </script>
 
 <template>
-    <Head
-        :title="
-            records.settings
-                ? 'HR Policies'
-                : records.tabs.includes('files')
-                  ? 'Staff files'
-                  : 'My HR details'
-        "
-    />
+    <Head :title="records.settings ? 'HR Policies' : title" />
     <!-- Documents and checklist items, a page of HR Policies -->
     <template v-if="records.settings">
         <HrPolicies section="records" />
@@ -424,16 +424,21 @@ const pillBadge =
             <PageHeader
                 eyebrow="Human Capital"
                 class="leading-[1.45]"
-                :title="
-                    records.tabs.includes('files')
-                        ? 'Staff files'
-                        : 'My HR details'
-                "
+                :title="title"
             >
                 <template #title-extra>
-                    <HrHubTabs hub="people" current="records" />
+                    <HrHubTabs
+                        hub="people"
+                        :current="
+                            records.tab === 'payslips' ? 'payslips' : 'records'
+                        "
+                        :own="records.tab !== 'files'"
+                    />
                 </template>
-                <template v-if="tabs.length > 1" #actions>
+                <template
+                    v-if="tabs.length > 1 && records.tab === 'files'"
+                    #actions
+                >
                     <nav
                         aria-label="Staff file sections"
                         class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
@@ -853,52 +858,48 @@ const pillBadge =
                         empty-description="HR adds your contract and other documents here. Ask HR if one is missing."
                     />
                 </section>
-
-                <!-- HR-7c: your own payslips, newest first; each opens on its own page, and opening it is recorded. -->
-                <section
-                    class="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                    aria-labelledby="my-payslips"
-                    data-test="my-payslips"
-                >
-                    <h3 id="my-payslips" class="text-sm font-semibold">
-                        My payslips
-                    </h3>
-                    <ul
-                        v-if="records.payslips.length"
-                        class="flex flex-col divide-y"
-                    >
-                        <li
-                            v-for="p in records.payslips"
-                            :key="p.id"
-                            class="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-lg py-2 text-sm hover:bg-muted/50"
-                            data-test="my-payslip"
-                            @click="openRow($event, `/hr/payslips/${p.id}`)"
-                        >
-                            <span class="min-w-0">
-                                <span class="font-medium">{{
-                                    p.kind === 'adjustment'
-                                        ? `${p.period} (adjustment)`
-                                        : p.period
-                                }}</span>
-                                <span class="text-muted-foreground">
-                                    · {{ p.group }} · issued
-                                    {{ p.issuedOn }}</span
-                                >
-                            </span>
-                            <Link
-                                :href="`/hr/payslips/${p.id}`"
-                                class="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                                :aria-label="`Open payslip for ${p.period}`"
-                                >Open</Link
-                            >
-                        </li>
-                    </ul>
-                    <p v-else class="text-sm text-muted-foreground">
-                        No payslips yet. Each one appears here once HR locks
-                        that month's payroll run.
-                    </p>
-                </section>
             </template>
+        </section>
+
+        <!-- HR-7c: your own payslips, newest first; each opens on its own page, and opening it is recorded. -->
+        <section
+            v-if="records.tab === 'payslips'"
+            class="flex flex-col gap-3 rounded-[18px] bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5"
+            aria-labelledby="my-payslips"
+            data-test="my-payslips"
+        >
+            <h2 id="my-payslips" class="sr-only">My payslips</h2>
+            <ul v-if="records.payslips.length" class="flex flex-col divide-y">
+                <li
+                    v-for="p in records.payslips"
+                    :key="p.id"
+                    class="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-lg py-2 text-sm hover:bg-muted/50"
+                    data-test="my-payslip"
+                    @click="openRow($event, `/hr/payslips/${p.id}`)"
+                >
+                    <span class="min-w-0">
+                        <span class="font-medium">{{
+                            p.kind === 'adjustment'
+                                ? `${p.period} (adjustment)`
+                                : p.period
+                        }}</span>
+                        <span class="text-muted-foreground">
+                            · {{ p.group }} · issued {{ p.issuedOn }}</span
+                        >
+                    </span>
+                    <Link
+                        :href="`/hr/payslips/${p.id}`"
+                        class="inline-flex items-center border border-foreground/40 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="HR_ROW"
+                        :aria-label="`Open payslip for ${p.period}`"
+                        >Open</Link
+                    >
+                </li>
+            </ul>
+            <p v-else class="text-sm text-muted-foreground">
+                No payslips yet. Each one appears here once HR locks that
+                month's payroll run.
+            </p>
         </section>
 
         <!-- Staff files: layout B (owner, 9 Dec 2026) -->

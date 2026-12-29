@@ -21,7 +21,7 @@ final class ShellMenu
         'today' => ['Home', 'home', [
             ['My day', ['/my-day']],
             ['Approvals', ['/approvals']],
-            ['My Employment', ['/clinician-credentials/me']],
+            ['My Employment', ['/clinician-credentials/me', '/hr/records?tab=payslips']],
         ]],
         // Clinic operation build (owner, 19-20 Dec 2026, from the prototype): Front desk and Consultation are one side-panel row
         // each; Front desk's pages are pill tabs on the pages themselves (FrontDeskTabs). The Dispensary board was the
@@ -154,6 +154,11 @@ final class ShellMenu
             // Slice 4 (owner, 18 Dec 2026): Inventory reports opens on the dashboard, which every stock holder may see.
             $links[] = ['title' => 'Inventory reports', 'href' => '/inventory/dashboard'];
             $links[] = ['title' => 'Records', 'href' => '/inventory/activity'];
+        }
+
+        // Owner, 29 Dec 2026: everyone has a visible way to their own payslips, the people who manage HR included.
+        if ($this->branches->activeBranch($actor) !== null && $actor->can('hr.records.view.own')) {
+            $links[] = ['title' => 'My payslips', 'href' => '/hr/records?tab=payslips'];
         }
 
         foreach (self::HR_POLICIES as $href => [$title, $permission]) {
