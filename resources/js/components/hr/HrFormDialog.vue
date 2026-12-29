@@ -30,7 +30,8 @@ const open = defineModel<boolean>('open', { required: true });
             :class="width"
         >
             <DialogTitle>{{ title }}</DialogTitle>
-            <ConfirmHero v-bind="hero" />
+            <ConfirmHero v-bind="hero"><slot name="hero" /></ConfirmHero>
+            <slot name="top" />
             <div class="form-panel">
                 <DialogDescription
                     :class="description ? 'text-[13px]' : 'sr-only'"

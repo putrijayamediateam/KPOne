@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { nextStep } from '../../resources/js/components/hr/applications/offer.ts';
+import {
+    hiringStep,
+    nextStep,
+} from '../../resources/js/components/hr/applications/offer.ts';
 
 const row = (changes) => ({
     status: 'new',
@@ -54,4 +57,27 @@ test('the next action follows the step, then the offer and its reply', () => {
     ]) {
         assert.deepEqual(nextStep(application), { text, due });
     }
+});
+
+test('the step line shows where an application is, or where it stopped', () => {
+    const at = (status, screening = null, offer = null) =>
+        hiringStep({ status, screening, offer });
+
+    assert.deepEqual(at('new'), { at: 0, closed: false });
+    assert.deepEqual(at('scheduling'), { at: 2, closed: false });
+    assert.deepEqual(at('passed'), { at: 3, closed: false });
+    assert.deepEqual(at('passed', null, { reply: 'accepted' }), {
+        at: 4,
+        closed: false,
+    });
+    assert.deepEqual(at('passed', null, { reply: 'declined' }), {
+        at: 3,
+        closed: true,
+    });
+    assert.deepEqual(at('failed'), { at: 2, closed: true });
+    assert.deepEqual(at('withdrawn'), { at: 0, closed: true });
+    assert.deepEqual(at('not_taken_forward', { outcome: 'reject' }), {
+        at: 1,
+        closed: true,
+    });
 });

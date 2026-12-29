@@ -30,5 +30,6 @@ defineProps<ConfirmHeroFacts & { destructive?: boolean }>();
             {{ value }}
         </p>
         <p v-if="detail" class="mt-0.5 text-[13px] leading-5">{{ detail }}</p>
+        <slot />
     </div>
 </template>

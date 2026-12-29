@@ -313,6 +313,32 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
         const id = viewing.value?.id;
         viewing.value = list.value?.rows.find((row) => row.id === id) ?? null;
     };
+    // The candidate's reply to the offer letter; an empty reply clears a wrong one.
+    const offerBusy = ref(false);
+    const recordOffer = (reply: 'accepted' | 'declined' | '') => {
+        const application = viewing.value;
+
+        if (!application?.offer) {
+            return;
+        }
+
+        offerBusy.value = true;
+        router.post(
+            `/hr/applications/${application.id}/offers/${application.offer.id}/reply`,
+            {
+                reply,
+                expected_lock_version: application.offer.lockVersion,
+                idempotency_key: crypto.randomUUID(),
+                ...(list.value?.filters ?? {}),
+            },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: refreshViewing,
+                onFinish: () => (offerBusy.value = false),
+            },
+        );
+    };
     const moving = reactive({
         to: '',
         key: '',
@@ -921,6 +947,8 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
         viewing,
         offering,
         refreshViewing,
+        offerBusy,
+        recordOffer,
         moving,
         openApplication,
         screening,

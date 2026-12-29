@@ -2,9 +2,10 @@
 // HR-13 /hr/applications (Director, HR Manager): applications from the public form, the open positions and the
 // retention. HR-PLAN 15.2, with HR-17a's position types, form answers, phone screening and call checklist (HR-PLAN 19). Every CV open is recorded by the server before any byte is sent.
 import { Head, Link } from '@inertiajs/vue3';
-import { ChevronRight, TriangleAlert } from '@lucide/vue';
-import { computed, reactive } from 'vue';
+import { ChevronRight } from '@lucide/vue';
+import { computed, reactive, ref, watch } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
+import HiringSteps from '@/components/hr/applications/HiringSteps.vue';
 import { nextStep } from '@/components/hr/applications/offer';
 import OfferCard from '@/components/hr/applications/OfferCard.vue';
 import OfferForm from '@/components/hr/applications/OfferForm.vue';
@@ -15,7 +16,7 @@ import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
 import PolicyLine from '@/components/hr/policies/PolicyLine.vue';
 import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
 import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
-import MaskedValue from '@/components/hr/records/MaskedValue.vue';
+import MaskedValue, { ON_BLUE } from '@/components/hr/records/MaskedValue.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -59,6 +60,8 @@ const {
     viewing,
     offering,
     refreshViewing,
+    offerBusy,
+    recordOffer,
     moving,
     openApplication,
     screening,
@@ -153,6 +156,84 @@ const footSteps = computed(() => {
         ),
     };
 });
+// ---- One application: the current step, the application and what happened before (owner pick A, 29 Dec 2026) ----
+const PART_TITLE = 'text-[15px] font-semibold';
+const parts = computed(() => [
+    ...(!viewing.value?.purged &&
+    ['phone_screening', 'scheduling', 'interview', 'passed'].includes(
+        viewing.value?.status ?? '',
+    )
+        ? [{ value: 'current', label: 'Current step' }]
+        : []),
+    { value: 'application', label: 'Application' },
+    { value: 'history', label: 'History' },
+]);
+const part = ref('application');
+const picked = ref('');
+watch(
+    () => viewing.value?.id,
+    () => {
+        part.value = parts.value[0].value;
+        picked.value = '';
+    },
+    { immediate: true },
+);
+// A refused form shows its message, so its tab comes back.
+watch(errors, (now) => {
+    if (Object.keys(now).length) {
+        part.value = parts.value[0].value;
+    }
+});
+const openPicks = computed(
+    () =>
+        !viewing.value?.interview?.confirmed &&
+        Boolean(
+            viewing.value?.interview?.picks.some((p) => !p.taken && !p.past),
+        ),
+);
+const chosenPick = computed(() =>
+    viewing.value?.interview?.picks.find((p) => p.start === picked.value),
+);
+// The account of a candidate who passed: a locum file for a Locum position, else a staff account.
+const accountStep = computed(() => {
+    const a = viewing.value;
+
+    return !a ||
+        a.purged ||
+        a.status !== 'passed' ||
+        a.locumHire ||
+        ['open', 'done'].includes(a.accountRequest?.status ?? '')
+        ? ''
+        : a.type === 'locum'
+          ? 'Make the locum file and ask for a sign-in'
+          : 'Ask for a staff account';
+});
+const askAccount = () => {
+    if (viewing.value?.type === 'locum') {
+        askLocumFile();
+    } else if (viewing.value) {
+        accountPost(
+            `/hr/applications/${viewing.value.id}/account-request`,
+            viewing.value.lockVersion,
+        );
+    }
+};
+const offerMain = computed(() => {
+    const a = viewing.value;
+
+    if (!a || a.purged || !accountStep.value) {
+        return '';
+    }
+
+    return !a.offer
+        ? 'issue'
+        : a.offer.reply === 'accepted'
+          ? 'account'
+          : a.offer.reply
+            ? ''
+            : 'reply';
+});
+const accountMain = computed(() => offerMain.value === 'account');
 const checklistCount = computed(
     () => checklist.text.split('\n').filter((line) => line.trim()).length,
 );
@@ -1196,7 +1277,7 @@ const openFilters = () =>
             </template>
         </HrFormDialog>
 
-        <!-- One application -->
+        <!-- One application: one job at a time (owner pick A, 29 Dec 2026) -->
         <HrFormDialog
             :open="viewing !== null && !offering"
             title="Application details"
@@ -1216,49 +1297,99 @@ const openFilters = () =>
             data-test="application-sheet"
             @update:open="(open) => !open && (viewing = null)"
         >
-            <template v-if="viewing">
+            <template v-if="viewing && !viewing.purged" #hero>
+                <div class="mt-2.5 flex flex-wrap items-start gap-2">
+                    <MaskedValue
+                        v-if="viewing.phoneMask"
+                        compact
+                        label="Phone"
+                        field="phone"
+                        :mask="viewing.phoneMask"
+                        :last4="
+                            viewing.phoneMask.includes(' ')
+                                ? viewing.phoneMask.slice(-4)
+                                : null
+                        "
+                        worker-id=""
+                        show-field="phone"
+                        :url="`/hr/applications/${viewing.id}/show-contact`"
+                        :reset-key="viewing.id"
+                    />
+                    <MaskedValue
+                        v-if="viewing.emailMask"
+                        compact
+                        label="Email"
+                        field="email"
+                        :mask="viewing.emailMask"
+                        worker-id=""
+                        show-field="email"
+                        :url="`/hr/applications/${viewing.id}/show-contact`"
+                        :reset-key="viewing.id"
+                    />
+                    <a
+                        v-if="viewing.hasCv"
+                        :href="`/hr/applications/${viewing.id}/cv`"
+                        :class="ON_BLUE"
+                        :aria-label="`Open CV (PDF, ${viewing.cvKb} KB)`"
+                        data-test="application-cv"
+                        >Open CV</a
+                    >
+                </div>
+            </template>
+            <template v-if="viewing" #top>
                 <ErrorState
                     v-if="(errors.to || failure) && !locumConfirm"
                     :message="errors.to ?? failure ?? ''"
                 />
-
+                <HiringSteps v-if="!viewing.purged" :application="viewing" />
+                <div
+                    role="group"
+                    aria-label="Application details"
+                    class="relative flex w-full gap-0.5 rounded-full bg-muted p-[3px]"
+                    data-test="application-parts"
+                >
+                    <SlidingPill />
+                    <Button
+                        v-for="t in parts"
+                        :key="t.value"
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="min-h-11 flex-1 rounded-full sm:min-h-8"
+                        :class="appPill(part === t.value)"
+                        :aria-pressed="part === t.value"
+                        :data-test="`application-part-${t.value}`"
+                        @click="part = t.value"
+                        >{{ t.label }}</Button
+                    >
+                </div>
                 <!-- HR-17c follow-up (b): HR gives more time; the count restarts from today. -->
                 <div
                     v-if="viewing.autoRejectOn"
-                    class="flex flex-col gap-2 rounded-[18px] bg-muted/50 px-4 py-3"
+                    class="flex flex-wrap items-center justify-between gap-x-4 rounded-[12px] px-3.5 py-1 text-[13px]"
+                    :class="
+                        viewing.autoRejectSoon
+                            ? 'bg-warning-wash text-warning'
+                            : 'bg-card text-muted-foreground'
+                    "
                 >
                     <p
-                        v-if="viewing.autoRejectOn"
-                        class="flex items-start gap-2 text-sm"
-                        :class="
-                            viewing.autoRejectSoon
-                                ? 'rounded-[14px] bg-warning/10 p-2 text-foreground'
-                                : 'text-muted-foreground'
-                        "
+                        class="py-1"
                         :role="viewing.autoRejectSoon ? 'status' : undefined"
                         data-test="application-auto-reject"
                     >
-                        <TriangleAlert
-                            v-if="viewing.autoRejectSoon"
-                            class="mt-0.5 size-4 shrink-0 text-warning"
-                            aria-hidden="true"
-                        />
-                        <span
-                            >{{
-                                viewing.status === 'scheduling'
-                                    ? 'If the candidate does not choose times,'
-                                    : 'Without a decision,'
-                            }}
-                            KPJaya closes this application on
-                            {{ viewing.autoRejectOn }} and lets the candidate
-                            know it was not successful.</span
-                        >
+                        {{
+                            viewing.status === 'scheduling'
+                                ? 'If the candidate does not choose times, closes'
+                                : 'Closes'
+                        }}
+                        automatically on {{ viewing.autoRejectOn }} and the
+                        candidate is told
                     </p>
-                    <Button
+                    <button
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        class="min-h-11 self-start sm:min-h-9"
+                        :class="HR_LINK.blue"
+                        class="min-h-11 disabled:opacity-50 sm:min-h-8"
                         :disabled="
                             extending ||
                             viewing.extensionsUsed >= viewing.extensionsMax
@@ -1268,10 +1399,14 @@ const openFilters = () =>
                         @click="extendDeadline"
                     >
                         Give {{ viewing.extendDays }} more working days
-                    </Button>
+                    </button>
                     <p
                         id="application-extend-help"
-                        class="text-xs text-muted-foreground"
+                        :class="
+                            viewing.extensionsUsed < viewing.extensionsMax
+                                ? 'sr-only'
+                                : 'w-full pb-1'
+                        "
                         data-test="application-extend-help"
                     >
                         <template
@@ -1279,12 +1414,14 @@ const openFilters = () =>
                                 viewing.extensionsUsed >= viewing.extensionsMax
                             "
                             >More time has been given
-                            {{ viewing.extensionsMax }} times in this stage.
-                            Close the application or move it on; for a real
-                            exception, ask the Director.</template
+                            {{ viewing.extensionsMax }} times in this stage. For
+                            a real exception, ask the Director.</template
                         >
                         <template v-else
-                            >{{ viewing.extensionsUsed }} of
+                            >KPJaya closes this application on
+                            {{ viewing.autoRejectOn }} and lets the candidate
+                            know it was not successful.
+                            {{ viewing.extensionsUsed }} of
                             {{ viewing.extensionsMax }} extensions used. The 3
                             working days count again from today. Nothing is sent
                             to the candidate.</template
@@ -1292,419 +1429,327 @@ const openFilters = () =>
                     </p>
                     <InputError :message="extendError" />
                 </div>
+            </template>
 
-                <!-- HR-17c: the candidate's times at Scheduling, the confirmed interview at Interview. -->
-                <section
-                    v-if="viewing.interview"
-                    class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    aria-labelledby="interview-title"
-                    data-test="application-interview"
+            <template v-if="viewing">
+                <!-- Kept in place behind the other tabs, so a half-filled phone call is not lost. -->
+                <div
+                    v-if="parts[0].value === 'current'"
+                    v-show="part === 'current'"
+                    class="flex flex-col gap-4"
                 >
-                    <h3 id="interview-title" class="font-semibold">
-                        Interview
-                        <span
-                            v-if="viewing.interview.branch"
-                            class="font-normal text-muted-foreground"
-                            >· {{ viewing.interview.branch }}</span
-                        >
-                    </h3>
-                    <template v-if="viewing.interview.confirmed">
-                        <p class="text-sm">
-                            Confirmed for
-                            <strong>{{ viewing.interview.confirmed }}</strong
-                            >.
-                        </p>
-                        <p
-                            v-if="viewing.interview.online"
-                            class="text-sm break-all"
-                            data-test="interview-online"
-                        >
-                            Online:
-                            <a
-                                :href="viewing.interview.videoLink ?? undefined"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="underline underline-offset-2"
-                                >{{ viewing.interview.videoLink }}</a
-                            >
-                        </p>
-                        <Button
-                            variant="outline"
-                            class="w-fit max-lg:min-h-11"
-                            :disabled="interviewAction.processing"
-                            data-test="interview-cancel"
-                            @click="
-                                Object.assign(interviewAction, {
-                                    cancelOpen: true,
-                                    reason: '',
-                                })
-                            "
-                            >Cancel and ask for new times</Button
-                        >
-                        <div
-                            class="flex flex-col gap-1"
-                            data-test="interview-downloads"
-                        >
-                            <h4 class="text-sm font-medium">
-                                Interview documents
-                            </h4>
-                            <p
-                                v-if="!viewing.interview.documents?.length"
-                                class="text-sm text-muted-foreground"
-                            >
-                                None for this position type. Add them in
-                                Settings.
-                            </p>
-                            <ul v-else class="flex flex-col gap-1 text-sm">
-                                <li
-                                    v-for="(doc, i) in viewing.interview
-                                        .documents"
-                                    :key="i"
-                                >
-                                    {{ doc.title }} ·
-                                    <span
-                                        :class="
-                                            doc.downloadedAt
-                                                ? ''
-                                                : 'text-muted-foreground'
-                                        "
-                                        >{{
-                                            doc.downloadedAt
-                                                ? `downloaded ${doc.downloadedAt}`
-                                                : 'not downloaded yet'
-                                        }}</span
-                                    >
-                                </li>
-                            </ul>
+                    <!-- HR-17c: the candidate's times at Scheduling, the confirmed interview at Interview. -->
+                    <section
+                        v-if="viewing.interview"
+                        class="flex flex-col gap-3"
+                        aria-labelledby="interview-title"
+                        data-test="application-interview"
+                    >
+                        <div class="flex items-baseline justify-between gap-3">
+                            <h3 id="interview-title" :class="PART_TITLE">
+                                {{
+                                    viewing.interview.confirmed
+                                        ? 'Interview confirmed'
+                                        : viewing.interview.picks.length
+                                          ? 'Choose the interview time'
+                                          : 'Interview time'
+                                }}
+                            </h3>
+                            <span class="text-muted-foreground">{{
+                                viewing.interview.branch
+                            }}</span>
                         </div>
-                    </template>
-                    <template v-else-if="viewing.interview.picks.length">
-                        <p class="text-sm text-muted-foreground">
-                            The candidate's three times. Confirm one; the
-                            candidate is told.
-                        </p>
-                        <ul class="flex flex-col gap-2">
-                            <li
-                                v-for="pick in viewing.interview.picks"
-                                :key="pick.start"
-                                class="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-background/60 px-3 py-2 text-sm"
+                        <template v-if="viewing.interview.confirmed">
+                            <p class="text-[19px] font-semibold">
+                                {{ viewing.interview.confirmed }}
+                            </p>
+                            <p
+                                v-if="viewing.interview.online"
+                                class="text-sm break-all"
+                                data-test="interview-online"
                             >
-                                <span>
+                                Online:
+                                <a
+                                    :href="
+                                        viewing.interview.videoLink ?? undefined
+                                    "
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="underline underline-offset-2"
+                                    >{{ viewing.interview.videoLink }}</a
+                                >
+                            </p>
+                            <div
+                                v-if="viewing.interview.documents?.length"
+                                class="flex flex-col gap-1"
+                                data-test="interview-downloads"
+                            >
+                                <h4 class="font-semibold">
+                                    Interview documents
+                                </h4>
+                                <ul class="flex flex-col gap-1 text-sm">
+                                    <li
+                                        v-for="(doc, i) in viewing.interview
+                                            .documents"
+                                        :key="i"
+                                    >
+                                        {{ doc.title }} ·
+                                        <span
+                                            :class="
+                                                doc.downloadedAt
+                                                    ? ''
+                                                    : 'text-muted-foreground'
+                                            "
+                                            >{{
+                                                doc.downloadedAt
+                                                    ? `downloaded ${doc.downloadedAt}`
+                                                    : 'not downloaded yet'
+                                            }}</span
+                                        >
+                                    </li>
+                                </ul>
+                            </div>
+                            <button
+                                type="button"
+                                :class="HR_LINK.blue"
+                                class="w-fit max-lg:min-h-11"
+                                :disabled="interviewAction.processing"
+                                data-test="interview-cancel"
+                                @click="
+                                    Object.assign(interviewAction, {
+                                        cancelOpen: true,
+                                        reason: '',
+                                    })
+                                "
+                            >
+                                Cancel and ask for new times
+                            </button>
+                        </template>
+                        <template v-else-if="viewing.interview.picks.length">
+                            <fieldset class="flex flex-col gap-2">
+                                <legend class="sr-only">
+                                    The candidate's three times
+                                </legend>
+                                <label
+                                    v-for="pick in viewing.interview.picks"
+                                    :key="pick.start"
+                                    class="flex min-h-12 cursor-pointer items-center gap-3 rounded-[12px] border border-foreground/15 px-3.5 text-sm font-medium has-[:checked]:border-primary has-[:checked]:bg-info-wash has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                                >
+                                    <input
+                                        v-model="picked"
+                                        type="radio"
+                                        name="interview-pick"
+                                        class="size-5"
+                                        :value="pick.start"
+                                        :disabled="pick.taken || pick.past"
+                                        data-test="interview-pick"
+                                    />
                                     {{ pick.label }}
                                     <span
                                         v-if="pick.taken || pick.past"
-                                        class="text-muted-foreground"
-                                        >·
-                                        {{
+                                        class="font-normal text-muted-foreground"
+                                        >{{
                                             pick.taken
-                                                ? 'already taken'
-                                                : 'passed'
+                                                ? 'Already taken'
+                                                : 'Passed'
                                         }}</span
                                     >
-                                </span>
-                                <Button
-                                    variant="outline"
-                                    class="max-lg:min-h-11"
-                                    :disabled="
-                                        pick.taken ||
-                                        pick.past ||
-                                        interviewAction.processing
-                                    "
-                                    :aria-label="`Confirm ${pick.label}`"
-                                    data-test="interview-confirm"
-                                    @click="askConfirm(pick)"
-                                    >Confirm</Button
-                                >
-                            </li>
-                        </ul>
-                        <Button
-                            variant="outline"
-                            class="w-fit max-lg:min-h-11"
-                            :disabled="interviewAction.processing"
-                            data-test="interview-ask-again"
-                            @click="interviewPost('ask-again')"
-                            >Request new times</Button
-                        >
-                    </template>
-                    <p v-else class="text-sm text-muted-foreground">
-                        Waiting for the candidate to choose three times on their
-                        private page.
-                    </p>
-                    <InputError :message="errors.start" />
-                </section>
+                                </label>
+                            </fieldset>
+                            <button
+                                type="button"
+                                :class="HR_LINK.blue"
+                                class="w-fit max-lg:min-h-11"
+                                :disabled="interviewAction.processing"
+                                data-test="interview-ask-again"
+                                @click="interviewPost('ask-again')"
+                            >
+                                Request new times
+                            </button>
+                        </template>
+                        <p v-else class="text-sm text-muted-foreground">
+                            Waiting for the candidate to choose three times on
+                            their private page.
+                        </p>
+                        <InputError :message="errors.start" />
+                    </section>
 
-                <!-- The stage's own action comes first; the application's details follow (Daniel, HR-17a). -->
-                <form
-                    v-if="viewing.status === 'phone_screening'"
-                    id="screening-form"
-                    class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    aria-labelledby="screening-form-title"
-                    data-test="screening-form"
-                    @submit.prevent="recordPass"
-                >
-                    <h3 id="screening-form-title" class="text-sm font-semibold">
-                        Record the phone call
-                    </h3>
-                    <fieldset
-                        v-if="applications.checklist.items.length"
-                        class="flex flex-col gap-1"
+                    <form
+                        v-if="viewing.status === 'phone_screening'"
+                        id="screening-form"
+                        class="flex flex-col gap-3"
+                        aria-labelledby="screening-form-title"
+                        data-test="screening-form"
+                        @submit.prevent="recordPass"
                     >
-                        <legend class="mb-1 text-sm text-muted-foreground">
-                            Tick what the candidate showed on the call
-                        </legend>
-                        <label
-                            v-for="(item, i) in applications.checklist.items"
-                            :key="item"
-                            class="flex min-h-11 items-center gap-3 text-sm"
+                        <h3 id="screening-form-title" :class="PART_TITLE">
+                            Phone call result
+                        </h3>
+                        <fieldset
+                            v-if="applications.checklist.items.length"
+                            class="flex flex-col gap-1"
                         >
-                            <input
-                                v-model="screening.ticked"
-                                type="checkbox"
-                                :value="i"
-                                class="size-5"
-                            />
-                            {{ item }}
-                        </label>
-                        <InputError :message="errors.ticked" />
-                    </fieldset>
-                    <p v-else class="text-sm text-muted-foreground">
-                        No call checklist yet. Add the questions you ask in
-                        Settings.
-                    </p>
-                    <fieldset
-                        class="flex flex-col gap-1.5"
-                        :aria-invalid="errors.rating ? 'true' : undefined"
-                        aria-describedby="screening-rating-ends screening-rating-error"
-                        data-test="screening-rating"
-                    >
-                        <legend class="mb-1 text-sm font-medium">
-                            Overall impression
-                        </legend>
-                        <div
-                            class="grid grid-cols-5 gap-0.5 rounded-full bg-muted p-[3px]"
-                        >
+                            <legend class="mb-1 text-sm text-muted-foreground">
+                                Tick what the candidate showed on the call
+                            </legend>
                             <label
-                                v-for="n in 5"
-                                :key="n"
-                                class="flex min-h-11 cursor-pointer items-center justify-center rounded-full text-sm font-medium has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-inset"
+                                v-for="(item, i) in applications.checklist
+                                    .items"
+                                :key="item"
+                                class="flex min-h-11 items-center gap-3 text-sm"
                             >
                                 <input
-                                    v-model="screening.rating"
-                                    type="radio"
-                                    name="screening-rating"
-                                    :value="String(n)"
-                                    class="sr-only"
+                                    v-model="screening.ticked"
+                                    type="checkbox"
+                                    :value="i"
+                                    class="size-5"
                                 />
-                                {{ n }}
+                                {{ item }}
                             </label>
-                        </div>
-                        <p
-                            id="screening-rating-ends"
-                            class="flex justify-between text-xs text-muted-foreground"
+                            <InputError :message="errors.ticked" />
+                        </fieldset>
+                        <fieldset
+                            class="flex flex-col gap-1.5"
+                            :aria-invalid="errors.rating ? 'true' : undefined"
+                            aria-describedby="screening-rating-ends screening-rating-error"
+                            data-test="screening-rating"
                         >
-                            <span>1 Weak</span><span>5 Strong</span>
-                        </p>
-                        <InputError
-                            id="screening-rating-error"
-                            :message="errors.rating"
-                        />
-                    </fieldset>
-                    <div class="flex flex-col gap-1.5">
-                        <Label for="screening-note">Note (optional)</Label>
-                        <textarea
-                            id="screening-note"
-                            v-model="screening.note"
-                            rows="3"
-                            maxlength="500"
-                            class="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-                            aria-describedby="screening-note-hint screening-note-error"
-                        ></textarea>
-                        <p
-                            id="screening-note-hint"
-                            class="text-xs text-muted-foreground"
-                        >
-                            Only HR sees it. Do not note health details or
-                            anything about pay.
-                        </p>
-                        <InputError
-                            id="screening-note-error"
-                            :message="errors.note"
-                        />
-                    </div>
-                    <InputError :message="errors.outcome" />
-                </form>
-
-                <section
-                    v-if="viewing.screening"
-                    class="flex flex-col gap-2 rounded-[18px] bg-muted/50 px-4 py-3 text-sm"
-                    aria-labelledby="screening-record-title"
-                    data-test="screening-record"
-                >
-                    <h3 id="screening-record-title" class="font-semibold">
-                        Phone screening:
-                        {{
-                            viewing.screening.outcome === 'pass'
-                                ? 'passed'
-                                : 'rejected'
-                        }}, rating {{ viewing.screening.rating }} of 5
-                    </h3>
-                    <p v-if="viewing.screening.reason">
-                        Reason: {{ viewing.screening.reason }}
-                    </p>
-                    <ul
-                        v-if="viewing.screening.items.length"
-                        class="flex flex-col gap-1"
-                    >
-                        <li
-                            v-for="item in viewing.screening.items"
-                            :key="item.text"
-                        >
-                            {{ item.ticked ? 'Yes' : 'No' }} ·
-                            {{ item.text }}
-                        </li>
-                    </ul>
-                    <p
-                        v-if="viewing.screening.note"
-                        class="break-words whitespace-pre-line"
-                    >
-                        {{ viewing.screening.note }}
-                    </p>
-                    <p class="text-muted-foreground">
-                        By {{ viewing.screening.by }},
-                        {{ viewing.screening.at }}
-                    </p>
-                </section>
-
-                <OfferCard
-                    v-if="viewing.status === 'passed' && !viewing.purged"
-                    :application="viewing"
-                    :filters="list?.filters"
-                    :error="errors.offer"
-                    @issue="offering = true"
-                    @saved="refreshViewing"
-                />
-
-                <section
-                    v-if="['passed', 'failed'].includes(viewing.status)"
-                    class="flex flex-col gap-2 rounded-[18px] bg-muted/50 px-4 py-3"
-                    aria-labelledby="after-result-title"
-                    data-test="application-after-result"
-                >
-                    <h3 id="after-result-title" class="text-sm font-semibold">
-                        After the result
-                    </h3>
-                    <p class="text-sm" data-test="application-pool-state">
-                        {{
-                            viewing.poolUntil
-                                ? `In the talent pool until ${viewing.poolUntil}.`
-                                : viewing.poolConsent
-                                  ? 'Ticked the talent pool, but no pool period is set or it has ended.'
-                                  : 'Not in the talent pool.'
-                        }}
-                    </p>
-                    <p
-                        class="sr-only"
-                        role="status"
-                        data-test="application-locum-announce"
-                    >
-                        {{ locumAnnounce }}
-                    </p>
-                    <template v-if="viewing.status === 'passed'">
-                        <div
-                            v-if="viewing.locumHire"
-                            class="flex flex-col gap-2"
-                            data-test="application-locum-hire"
-                        >
-                            <p class="text-sm">
-                                Locum file: {{ viewing.locumHire.name }}
-                            </p>
-                            <p
-                                class="flex items-center gap-2 text-sm text-muted-foreground"
+                            <legend class="mb-1 text-sm font-medium">
+                                Overall impression
+                            </legend>
+                            <div
+                                class="grid grid-cols-5 gap-0.5 rounded-full bg-muted p-[3px]"
                             >
-                                <span
-                                    class="size-2 shrink-0 rounded-full bg-warning"
-                                    :class="{
-                                        'bg-success':
-                                            viewing.locumHire.signIn ===
-                                            'Sign-in made',
-                                    }"
-                                    aria-hidden="true"
-                                />
-                                {{ viewing.locumHire.signIn }}
-                            </p>
-                            <Button
-                                as-child
-                                variant="outline"
-                                class="min-h-11 w-full sm:min-h-9 sm:w-auto sm:self-start"
-                            >
-                                <Link
-                                    :href="`/hr/records/${viewing.locumHire.workerId}`"
-                                    data-test="application-locum-open"
-                                    >Open the locum file</Link
+                                <label
+                                    v-for="n in 5"
+                                    :key="n"
+                                    class="flex min-h-11 cursor-pointer items-center justify-center rounded-full text-sm font-medium has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-inset"
                                 >
-                            </Button>
+                                    <input
+                                        v-model="screening.rating"
+                                        type="radio"
+                                        name="screening-rating"
+                                        :value="String(n)"
+                                        class="sr-only"
+                                    />
+                                    {{ n }}
+                                </label>
+                            </div>
+                            <p
+                                id="screening-rating-ends"
+                                class="flex justify-between text-xs text-muted-foreground"
+                            >
+                                <span>1 Weak</span><span>5 Strong</span>
+                            </p>
+                            <InputError
+                                id="screening-rating-error"
+                                :message="errors.rating"
+                            />
+                        </fieldset>
+                        <div class="flex flex-col gap-1.5">
+                            <Label for="screening-note">Note (optional)</Label>
+                            <textarea
+                                id="screening-note"
+                                v-model="screening.note"
+                                rows="3"
+                                maxlength="500"
+                                class="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                aria-describedby="screening-note-hint screening-note-error"
+                            ></textarea>
+                            <p
+                                id="screening-note-hint"
+                                class="text-xs text-muted-foreground"
+                            >
+                                Only HR sees it. Do not note health details or
+                                anything about pay.
+                            </p>
+                            <InputError
+                                id="screening-note-error"
+                                :message="errors.note"
+                            />
                         </div>
+                        <InputError :message="errors.outcome" />
+                    </form>
+
+                    <template v-if="viewing.status === 'passed'">
                         <p
-                            v-else-if="viewing.accountRequest"
-                            class="text-sm"
-                            data-test="application-account-request"
+                            class="sr-only"
+                            role="status"
+                            data-test="application-locum-announce"
                         >
-                            Staff account:
-                            {{ viewing.accountRequest.statusLabel }} ·
-                            {{ viewing.accountRequest.at }}
+                            {{ locumAnnounce }}
                         </p>
-                        <p
-                            v-else-if="viewing.type === 'locum'"
-                            class="text-sm text-muted-foreground"
+                        <OfferCard
+                            :application="viewing"
+                            :processing="offerBusy"
+                            :error="errors.offer"
+                            @issue="offering = true"
+                            @clear="recordOffer('')"
+                        />
+                        <section
+                            v-if="viewing.locumHire || viewing.accountRequest"
+                            class="flex flex-col gap-2 border-t border-border/60 pt-4"
+                            aria-labelledby="after-result-title"
+                            data-test="application-after-result"
                         >
-                            When they accept the offer, make the locum file.
-                            KPJaya then asks the account administrator for their
-                            sign-in.
-                        </p>
-                        <p v-else class="text-sm text-muted-foreground">
-                            When they accept the offer, ask the account
-                            administrator for a staff account.
-                        </p>
-                        <div class="flex flex-wrap gap-2">
-                            <Button
-                                v-if="
-                                    viewing.type === 'locum' &&
-                                    !viewing.locumHire &&
-                                    viewing.accountRequest?.status !== 'open' &&
-                                    viewing.accountRequest?.status !== 'done' &&
-                                    !viewing.purged
-                                "
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                :disabled="accountAction.processing"
-                                data-test="application-locum-make"
-                                @click="askLocumFile"
-                                >Make the locum file and ask for a
-                                sign-in</Button
+                            <h3 id="after-result-title" :class="PART_TITLE">
+                                {{
+                                    viewing.type === 'locum'
+                                        ? 'Locum file'
+                                        : 'Staff account'
+                                }}
+                            </h3>
+                            <div
+                                v-if="viewing.locumHire"
+                                class="flex flex-col gap-2"
+                                data-test="application-locum-hire"
                             >
-                            <Button
-                                v-if="
-                                    viewing.type !== 'locum' &&
-                                    viewing.accountRequest?.status !== 'open' &&
-                                    viewing.accountRequest?.status !== 'done' &&
-                                    !viewing.purged
-                                "
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                :disabled="accountAction.processing"
-                                data-test="application-account-ask"
-                                @click="
-                                    accountPost(
-                                        `/hr/applications/${viewing.id}/account-request`,
-                                        viewing.lockVersion,
+                                <p class="text-sm">
+                                    Locum file: {{ viewing.locumHire.name }}
+                                </p>
+                                <p
+                                    class="flex items-center gap-2 text-sm text-muted-foreground"
+                                >
+                                    <span
+                                        class="size-2 shrink-0 rounded-full bg-warning"
+                                        :class="{
+                                            'bg-success':
+                                                viewing.locumHire.signIn ===
+                                                'Sign-in made',
+                                        }"
+                                        aria-hidden="true"
+                                    />
+                                    {{ viewing.locumHire.signIn }}
+                                </p>
+                                <Button
+                                    as-child
+                                    variant="outline"
+                                    class="min-h-11 w-full sm:min-h-9 sm:w-auto sm:self-start"
+                                >
+                                    <Link
+                                        :href="`/hr/records/${viewing.locumHire.workerId}`"
+                                        data-test="application-locum-open"
+                                        >Open the locum file</Link
+                                    >
+                                </Button>
+                            </div>
+                            <p
+                                v-else-if="viewing.accountRequest"
+                                class="text-sm"
+                                data-test="application-account-request"
+                            >
+                                {{
+                                    dots(
+                                        viewing.accountRequest.statusLabel,
+                                        viewing.accountRequest.at,
                                     )
-                                "
-                                >Ask for a staff account</Button
-                            >
-                            <Button
+                                }}
+                            </p>
+                            <button
                                 v-if="viewing.accountRequest?.status === 'open'"
-                                variant="outline"
-                                class="max-lg:min-h-11"
+                                type="button"
+                                :class="HR_LINK.blue"
+                                class="w-fit max-lg:min-h-11"
                                 :disabled="accountAction.processing"
                                 data-test="application-account-cancel"
                                 @click="
@@ -1713,65 +1758,28 @@ const openFilters = () =>
                                         viewing.accountRequest.lockVersion,
                                     )
                                 "
-                                >Cancel the request</Button
                             >
-                        </div>
+                                Cancel the request
+                            </button>
+                        </section>
                     </template>
-                </section>
+                </div>
 
                 <section
-                    class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
+                    v-if="part === 'application'"
                     aria-labelledby="application-details-title"
                 >
-                    <h3
-                        id="application-details-title"
-                        class="text-xs font-normal text-muted-foreground"
-                    >
+                    <h3 id="application-details-title" class="sr-only">
                         Application
                     </h3>
                     <dl
                         v-if="!viewing.purged"
-                        class="grid gap-3 text-sm sm:grid-cols-2"
+                        class="grid gap-x-6 gap-y-3.5 text-sm sm:grid-cols-2"
                     >
-                        <div>
-                            <dt class="text-muted-foreground">Phone</dt>
-                            <dd>
-                                <MaskedValue
-                                    v-if="viewing.phoneMask"
-                                    label="Phone"
-                                    field="phone"
-                                    :mask="viewing.phoneMask"
-                                    :last4="
-                                        viewing.phoneMask.includes(' ')
-                                            ? viewing.phoneMask.slice(-4)
-                                            : null
-                                    "
-                                    worker-id=""
-                                    show-field="phone"
-                                    :url="`/hr/applications/${viewing.id}/show-contact`"
-                                    :reset-key="viewing.id"
-                                />
-                                <span v-else class="text-muted-foreground"
-                                    >None given</span
-                                >
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-muted-foreground">Email</dt>
-                            <dd>
-                                <MaskedValue
-                                    v-if="viewing.emailMask"
-                                    label="Email"
-                                    field="email"
-                                    :mask="viewing.emailMask"
-                                    worker-id=""
-                                    show-field="email"
-                                    :url="`/hr/applications/${viewing.id}/show-contact`"
-                                    :reset-key="viewing.id"
-                                />
-                                <span v-else class="text-muted-foreground"
-                                    >None given</span
-                                >
+                        <div class="sm:col-span-2">
+                            <dt class="text-muted-foreground">Message</dt>
+                            <dd class="break-words whitespace-pre-line">
+                                {{ viewing.message ?? 'None' }}
                             </dd>
                         </div>
                         <div v-for="d in viewing.details" :key="d.label">
@@ -1780,11 +1788,26 @@ const openFilters = () =>
                             </dt>
                             <dd class="break-words">{{ d.value }}</dd>
                         </div>
-                        <div class="sm:col-span-2">
-                            <dt class="text-muted-foreground">Message</dt>
-                            <dd class="break-words whitespace-pre-line">
-                                {{ viewing.message ?? '—' }}
+                        <div>
+                            <dt class="text-muted-foreground">Phone</dt>
+                            <dd>{{ viewing.phoneMask || 'Not given' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-muted-foreground">Email</dt>
+                            <dd class="break-words">
+                                {{ viewing.emailMask || 'Not given' }}
                             </dd>
+                        </div>
+                        <div>
+                            <dt class="text-muted-foreground">CV</dt>
+                            <dd v-if="viewing.hasCv">
+                                PDF, {{ viewing.cvKb }} KB
+                                <span
+                                    class="block text-xs text-muted-foreground"
+                                    >Each open of a CV is recorded.</span
+                                >
+                            </dd>
+                            <dd v-else>Not given</dd>
                         </div>
                         <div>
                             <dt class="text-muted-foreground">
@@ -1792,101 +1815,159 @@ const openFilters = () =>
                             </dt>
                             <dd>Version {{ viewing.privacyNoticeVersion }}</dd>
                         </div>
+                        <div
+                            v-if="['passed', 'failed'].includes(viewing.status)"
+                        >
+                            <dt class="text-muted-foreground">Talent pool</dt>
+                            <dd data-test="application-pool-state">
+                                {{
+                                    viewing.poolUntil
+                                        ? `Until ${viewing.poolUntil}`
+                                        : viewing.poolConsent
+                                          ? 'Agreed, but no pool period is set or it has ended'
+                                          : 'No'
+                                }}
+                            </dd>
+                        </div>
                     </dl>
                     <p v-else class="text-sm text-muted-foreground">
                         The applicant's details and CV were deleted after the
                         retention period. The step and dates are kept.
                     </p>
-                    <Button
-                        v-if="viewing.hasCv"
-                        as-child
-                        variant="outline"
-                        class="w-fit max-lg:min-h-11"
-                    >
-                        <a
-                            :href="`/hr/applications/${viewing.id}/cv`"
-                            :aria-label="`Open CV (PDF, ${viewing.cvKb} KB)`"
-                            data-test="application-cv"
-                            >Open CV ({{ viewing.cvKb }} KB)</a
-                        >
-                    </Button>
-                    <p
-                        v-if="viewing.hasCv"
-                        class="text-xs text-muted-foreground"
-                    >
-                        Each open of a CV is recorded.
-                    </p>
                 </section>
 
-                <section
-                    class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    aria-labelledby="application-messages-title"
-                    data-test="application-messages"
-                >
-                    <h3
-                        id="application-messages-title"
-                        class="text-xs font-normal text-muted-foreground"
+                <template v-if="part === 'history'">
+                    <section
+                        v-if="viewing.screening"
+                        class="flex flex-col gap-2 border-b border-border/60 pb-4 text-sm"
+                        aria-labelledby="screening-record-title"
+                        data-test="screening-record"
                     >
-                        Messages
-                    </h3>
-                    <p
-                        v-if="!viewing.messages.length"
-                        class="text-sm text-muted-foreground"
-                    >
-                        No messages yet.
-                    </p>
-                    <ul v-else class="flex flex-col gap-2">
-                        <li
-                            v-for="(m, i) in viewing.messages"
-                            :key="i"
-                            class="rounded-[14px] bg-background/60 px-3 py-1 text-sm"
+                        <div class="flex items-center justify-between gap-3">
+                            <h3 id="screening-record-title" :class="PART_TITLE">
+                                Phone screening
+                            </h3>
+                            <span
+                                :class="
+                                    viewing.screening.outcome === 'pass'
+                                        ? HR_CHIP.green
+                                        : HR_CHIP.red
+                                "
+                                >{{
+                                    viewing.screening.outcome === 'pass'
+                                        ? 'Passed'
+                                        : 'Rejected'
+                                }}, {{ viewing.screening.rating }} of 5</span
+                            >
+                        </div>
+                        <p v-if="viewing.screening.reason">
+                            Reason: {{ viewing.screening.reason }}
+                        </p>
+                        <ul
+                            v-if="viewing.screening.items.length"
+                            class="flex flex-col gap-1"
                         >
-                            <details class="group">
-                                <summary
-                                    class="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden"
-                                >
-                                    <span
-                                        class="flex items-center gap-1 font-medium"
+                            <li
+                                v-for="item in viewing.screening.items"
+                                :key="item.text"
+                            >
+                                {{ item.ticked ? 'Yes' : 'No' }} ·
+                                {{ item.text }}
+                            </li>
+                        </ul>
+                        <p
+                            v-if="viewing.screening.note"
+                            class="break-words whitespace-pre-line"
+                        >
+                            {{ viewing.screening.note }}
+                        </p>
+                        <p class="text-muted-foreground">
+                            By {{ viewing.screening.by }},
+                            {{ viewing.screening.at }}
+                        </p>
+                    </section>
+                    <section
+                        class="flex flex-col gap-2"
+                        aria-labelledby="application-messages-title"
+                        data-test="application-messages"
+                    >
+                        <h3 id="application-messages-title" :class="PART_TITLE">
+                            Messages
+                        </h3>
+                        <p
+                            v-if="!viewing.messages.length"
+                            class="text-sm text-muted-foreground"
+                        >
+                            No messages yet.
+                        </p>
+                        <ul
+                            v-else
+                            class="flex flex-col divide-y divide-border/60"
+                        >
+                            <li
+                                v-for="(m, i) in viewing.messages"
+                                :key="i"
+                                class="py-1 text-sm"
+                            >
+                                <details class="group">
+                                    <summary
+                                        class="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden"
                                     >
-                                        <ChevronRight
-                                            class="size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
-                                            aria-hidden="true"
-                                        />
-                                        {{ m.label }}
                                         <span
-                                            class="font-normal text-muted-foreground"
-                                            >·
-                                            {{
-                                                m.recipient === 'mailbox'
-                                                    ? 'to the hiring mailbox'
-                                                    : 'to the candidate'
-                                            }}</span
+                                            class="flex items-center gap-1 font-medium"
                                         >
-                                    </span>
-                                    <span
-                                        :class="
-                                            m.status === 'failed'
-                                                ? 'font-medium text-destructive'
-                                                : 'text-muted-foreground'
-                                        "
-                                        >{{ m.atLabel }} ·
-                                        {{ m.statusLabel }}</span
+                                            <ChevronRight
+                                                class="size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+                                                aria-hidden="true"
+                                            />
+                                            {{ m.label }}
+                                            <span
+                                                class="font-normal text-muted-foreground"
+                                                >·
+                                                {{
+                                                    m.recipient === 'mailbox'
+                                                        ? 'to the hiring mailbox'
+                                                        : 'to the candidate'
+                                                }}</span
+                                            >
+                                        </span>
+                                        <span
+                                            :class="
+                                                m.status === 'failed'
+                                                    ? 'font-medium text-destructive'
+                                                    : 'text-muted-foreground'
+                                            "
+                                            >{{ m.atLabel }} ·
+                                            {{ m.statusLabel }}</span
+                                        >
+                                    </summary>
+                                    <p class="mt-2 font-medium break-words">
+                                        {{ m.subject }}
+                                    </p>
+                                    <p
+                                        class="mt-1 break-words whitespace-pre-line text-muted-foreground"
                                     >
-                                </summary>
-                                <p class="mt-2 font-medium break-words">
-                                    {{ m.subject }}
-                                </p>
-                                <p
-                                    class="mt-1 break-words whitespace-pre-line text-muted-foreground"
-                                >
-                                    {{ m.body }}
-                                </p>
-                            </details>
-                        </li>
-                    </ul>
-                </section>
+                                        {{ m.body }}
+                                    </p>
+                                </details>
+                            </li>
+                        </ul>
+                    </section>
+                </template>
             </template>
-            <template v-if="footSteps.rest.length" #more>
+            <template
+                v-if="footSteps.rest.length || (accountStep && !accountMain)"
+                #more
+            >
+                <button
+                    v-if="accountStep && !accountMain"
+                    type="button"
+                    :disabled="accountAction.processing"
+                    data-test="application-account-early"
+                    @click="askAccount"
+                >
+                    {{ accountStep }}
+                </button>
                 <button
                     v-for="step in footSteps.rest"
                     :key="step.value"
@@ -1914,7 +1995,7 @@ const openFilters = () =>
                         :disabled="screening.processing"
                         data-test="screening-reject"
                         @click="askReject"
-                        >Reject…</Button
+                        >Reject</Button
                     >
                     <Button
                         type="submit"
@@ -1924,9 +2005,49 @@ const openFilters = () =>
                         >{{
                             screening.processing && screening.outcome === 'pass'
                                 ? 'Saving…'
-                                : 'Pass: schedule the interview'
+                                : 'Pass and schedule interview'
                         }}</Button
                     >
+                </template>
+                <template v-else-if="viewing?.status === 'passed' && offerMain">
+                    <Button
+                        v-if="offerMain === 'reply'"
+                        type="button"
+                        variant="outline"
+                        class="!text-destructive"
+                        :disabled="offerBusy"
+                        data-test="offer-declined"
+                        @click="recordOffer('declined')"
+                        >Offer declined</Button
+                    >
+                    <Button
+                        v-if="offerMain === 'reply'"
+                        type="button"
+                        :disabled="offerBusy"
+                        data-test="offer-accepted"
+                        @click="recordOffer('accepted')"
+                        >Offer accepted</Button
+                    >
+                    <template v-else>
+                        <Button variant="outline" @click="viewing = null"
+                            >Close</Button
+                        >
+                        <Button
+                            v-if="offerMain === 'issue'"
+                            type="button"
+                            data-test="offer-issue"
+                            @click="offering = true"
+                            >Issue offer letter</Button
+                        >
+                        <Button
+                            v-else
+                            type="button"
+                            :disabled="accountAction.processing"
+                            data-test="application-account-ask"
+                            @click="askAccount"
+                            >{{ accountStep }}</Button
+                        >
+                    </template>
                 </template>
                 <template v-else-if="footSteps.result.length">
                     <Button
@@ -1955,13 +2076,23 @@ const openFilters = () =>
                         >{{ footSteps.close.label }}</Button
                     >
                     <Button
-                        v-if="!footSteps.close || !footSteps.main"
+                        v-if="
+                            !footSteps.close || (!footSteps.main && !openPicks)
+                        "
                         variant="outline"
                         @click="viewing = null"
                         >Close</Button
                     >
                     <Button
-                        v-if="footSteps.main"
+                        v-if="openPicks"
+                        type="button"
+                        :disabled="!chosenPick || interviewAction.processing"
+                        data-test="interview-confirm"
+                        @click="chosenPick && askConfirm(chosenPick)"
+                        >Confirm this time</Button
+                    >
+                    <Button
+                        v-else-if="footSteps.main"
                         type="button"
                         :disabled="moving.processing"
                         :data-test="`application-move-${footSteps.main.value}`"

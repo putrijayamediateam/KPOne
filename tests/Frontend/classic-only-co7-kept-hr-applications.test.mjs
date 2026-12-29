@@ -39,7 +39,6 @@ test('the wording Classic shows is kept for the rules a person acts on', () => {
 
     for (const phrase of [
         'This closes the application. A closed application cannot be moved again, and the retention period starts from today.',
-        'When they accept the offer, ask the account administrator for a staff account.',
         'Each open of a CV is recorded.',
         'The slot is freed, the application goes back to Scheduling and the candidate is asked for three new times.',
         'Only HR sees it. Do not note health details or anything about pay.',

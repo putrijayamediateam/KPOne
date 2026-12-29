@@ -89,3 +89,42 @@ export const nextStep = (
               : 'Review application',
     );
 };
+
+export const HIRING_STEPS = [
+    'Applied',
+    'Phone screening',
+    'Interview',
+    'Offer',
+] as const;
+
+/** Where an application stands on the four steps: `at` is the current one, `closed` when it stopped there. */
+export const hiringStep = (
+    a: Pick<Application, 'status' | 'screening' | 'offer'>,
+): { at: number; closed: boolean } => {
+    if (a.status === 'passed') {
+        return {
+            at: a.offer?.reply === 'accepted' ? 4 : 3,
+            closed: a.offer?.reply === 'declined',
+        };
+    }
+
+    const open = {
+        new: 0,
+        phone_screening: 1,
+        scheduling: 2,
+        interview: 2,
+    }[a.status];
+
+    // A closed one stopped at the interview when it failed there or had passed the phone call.
+    return open === undefined
+        ? {
+              at:
+                  a.status === 'failed' || a.screening?.outcome === 'pass'
+                      ? 2
+                      : a.screening
+                        ? 1
+                        : 0,
+              closed: true,
+          }
+        : { at: open, closed: false };
+};
