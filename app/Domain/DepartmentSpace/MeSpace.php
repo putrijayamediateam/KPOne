@@ -62,7 +62,7 @@ final class MeSpace
                 [$actor->can('hr.payslips.view.own') && $actor->can('hr.records.view.own'), 'My payslips', 'hr.records.index'],
             ] as [$ok, $title, $route]) {
                 $href = route($route, match ($title) {
-                    'My leave', 'My attendance', 'My HR details' => ['tab' => 'my'],
+                    'My leave', 'My attendance', 'My claims', 'My HR details' => ['tab' => 'my'],
                     'My payslips' => ['tab' => 'payslips'],
                     default => [],
                 }, false);
@@ -243,7 +243,7 @@ final class MeSpace
 
         return [
             'leave' => $leaveText === null ? null : ['title' => 'My leave', 'text' => $leaveText, 'href' => route('hr.leave.index', ['tab' => 'my'], false), 'action' => $actor->can('hr.leave.request.own') && ! isset($leave['notSetUp']) ? ['label' => 'Apply', 'href' => route('hr.leave.index', ['tab' => 'my'], false)] : null],
-            'claims' => $claims === null ? null : ['title' => 'My claims', 'text' => $claims['text'], 'href' => route('hr.claims.index', absolute: false)],
+            'claims' => $claims === null ? null : ['title' => 'My claims', 'text' => $claims['text'], 'href' => route('hr.claims.index', ['tab' => 'my'], absolute: false)],
             'roster' => $shift === null ? null : ['title' => 'My roster', 'text' => $shift['text'], 'href' => route('hr.roster.index', absolute: false)],
             'attendance' => $week === null ? null : ['title' => 'My attendance', 'text' => $week['summary'], 'href' => route('hr.attendance.index', ['tab' => 'my'], false)],
         ];
