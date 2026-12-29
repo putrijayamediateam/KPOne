@@ -69,7 +69,7 @@ final class InboxFeed
             ...($actor->can(ClaimPermissions::SUBMIT_OWN) ? $this->claims($actor, $since) : []),
             ...($actor->can(ClockPermissions::CLOCK_OWN) ? $this->overtime($actor, $since) : []),
             ...($actor->can(RosterPermissions::VIEW_OWN) ? $this->rosters($actor, $since) : []),
-            ...($actor->can(PayrollPermissions::PAYSLIPS_OWN) ? $this->payslips($actor, $since) : []),
+            ...($actor->can(PayrollPermissions::PAYSLIPS_OWN) ? [...$this->payslips($actor, $since), ...$this->eaForms($actor, $since)] : []),
             ...$this->read($actor, $since),
             ...$this->letters($actor, true, $since),
         ];
@@ -247,6 +247,13 @@ final class InboxFeed
         return array_values(DB::table('hr_payslips as p')->join('hr_payroll_runs as r', 'r.id', '=', 'p.run_id')->where('p.user_id', $actor->id)->where('p.created_at', '>=', $since)->orderByDesc('p.created_at')
             ->limit(self::EARLIER_LIMIT)->get(['p.public_id', 'p.created_at', 'r.month'])
             ->map(fn (\stdClass $p): array => $this->line('payslip-'.$p->public_id, 'pay', CarbonImmutable::parse((string) $p->month)->format('F').' payslip is ready', '', $p->created_at, $this->to('/hr/records?tab=payslips')))->all());
+    }
+
+    /** @return list<Line> */
+    private function eaForms(User $actor, CarbonImmutable $since): array
+    {
+        return array_values(DB::table('hr_ea_forms')->where('user_id', $actor->id)->where('issued_at', '>=', $since)->orderByDesc('issued_at')->limit(self::EARLIER_LIMIT)->get(['public_id', 'year', 'issued_at'])
+            ->map(fn (\stdClass $f): array => $this->line('ea-'.$f->public_id, 'pay', "EA form {$f->year} is ready", 'For your income tax', $f->issued_at, $this->to('/hr/records?tab=payslips')))->all());
     }
 
     /** @return list<Line> */

@@ -51,7 +51,7 @@ final class ShellMenu
         // Owner, 28 Dec 2026 (from the HR prototype): three HR menus; a person's own HR pages are My Employment, under Home.
         'hr' => ['HR', 'users', [
             ['Time and Attendance', ['/hr/dashboard', '/hr/roster', '/hr/open-shifts', '/hr/leave', '/hr/attendance']],
-            ['Payroll and Claims', ['/hr/payroll', '/hr/locum-pay', '/hr/labour-cost', '/hr/claims']],
+            ['Payroll and Claims', ['/hr/payroll', '/hr/locum-pay', '/hr/labour-cost', '/hr/claims', '/hr/ea-forms']],
             ['Employee Management', ['/hr/records', '/hr/credentials', '/clinician-credentials', '/hr/applications', '/hr/incidents', '/hr/discipline', '/hr/appraisals', '/hr/memos', '/hr/sops', '/hr/letters', '/hr/messages']],
         ]],
         // Owner, 28 Dec 2026 (Reports idea 1): two rows; Management overview and Sales targets are Insights tabs (InsightsTabs).
@@ -206,7 +206,7 @@ final class ShellMenu
     private function managesHrPage(User $actor, string $href): bool
     {
         $prefix = match ($href) {
-            '/hr/dashboard', '/clinician-credentials' => null, // no "own" half: whoever sees the link manages it
+            '/hr/dashboard', '/hr/ea-forms', '/clinician-credentials' => null, // no "own" half: whoever sees the link manages it
             '/hr/appraisals' => 'hr.appraisal.',
             default => 'hr.'.str_replace('-', '_', basename($href)).'.',
         };

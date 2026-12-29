@@ -124,7 +124,7 @@ final class PayslipService
      *
      * @return array<string, mixed>
      */
-    private function letterhead(Worker $worker, CarbonImmutable $period): array
+    public function letterhead(Worker $worker, CarbonImmutable $period): array
     {
         $day = $period->endOfMonth()->toDateString();
         $branchId = DB::table('staff_branch_assignments as a')->join('staff_profiles as p', 'p.id', '=', 'a.staff_profile_id')
@@ -154,7 +154,7 @@ final class PayslipService
             'registration' => $registration, 'address' => $address === '' ? [] : [$address], 'contact' => $contact === '' ? [] : [$contact]];
     }
 
-    private function zone(int $organisationId): string
+    public function zone(int $organisationId): string
     {
         $zone = DB::table('branches')->where('organisation_id', $organisationId)->where('is_active', true)->orderBy('id')->value('timezone');
 

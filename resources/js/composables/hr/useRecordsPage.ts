@@ -80,6 +80,7 @@ export type RecordsPageProps = {
         canManage: boolean;
         my: My | null;
         payslips: PayslipRow[];
+        eaForms: { id: string; year: number; issuedOn: string }[];
         files: {
             filters: {
                 q: string;

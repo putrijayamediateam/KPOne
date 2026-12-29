@@ -129,6 +129,12 @@ const HUBS: Record<Hub, { label: string; tabs: Tab[] }> = {
                     'hr.claims.manage.organisation',
                 ],
             },
+            {
+                key: 'ea-forms',
+                label: 'EA forms',
+                href: '/hr/ea-forms',
+                any: ['hr.payroll.prepare.organisation'],
+            },
         ],
     },
     // People, Conduct and Notices are the Employee Management menu. Detail pages (Staff file, Letter) are not tabs.

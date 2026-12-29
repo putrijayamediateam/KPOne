@@ -6,6 +6,7 @@ use App\Domain\HR\Applications\Services\JobApplicationService;
 use App\Domain\HR\Credentials\CredentialPermissions;
 use App\Domain\HR\Credentials\Services\CredentialService;
 use App\Domain\HR\Credentials\Services\WorkPermits;
+use App\Domain\HR\Payroll\Services\EaFormService;
 use App\Domain\HR\Payroll\Services\PayslipService;
 use App\Domain\HR\Records\Models\BankDetail;
 use App\Domain\HR\Records\Models\ChecklistItem;
@@ -34,7 +35,7 @@ final class RecordsPageService
 
     public const PROBATION_ALERT_DAYS = 14;
 
-    public function __construct(private RecordSupport $support, private PayslipService $payslips) {}
+    public function __construct(private RecordSupport $support, private PayslipService $payslips, private EaFormService $eaForms) {}
 
     /**
      * @param  array<string, mixed>  $query
@@ -60,6 +61,7 @@ final class RecordsPageService
             'my' => $canOwn && $tab === 'my' ? $this->my($actor) : null,
             // HR-7c: your own payslips, listed with no amount; each one opens on its own page.
             'payslips' => $canOwn && $tab === 'payslips' ? $this->payslips->mine($actor) : [],
+            'eaForms' => $canOwn && $tab === 'payslips' ? $this->eaForms->mine($actor) : [],
             'files' => $canFiles && $tab === 'files' ? $this->files($actor, $query) : null,
             // HR-4b settings (retention and checklist items) sit under Staff files, for managers.
             'settings' => $canManage && $tab === 'settings' ? $this->settings($actor) : null,

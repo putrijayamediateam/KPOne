@@ -91,6 +91,7 @@ class ClinicManagementTest extends VisitTestCase
             '/hr/labour-cost' => ['hr.labour_cost.view.organisation'],
             '/hr/discipline' => ['hr.discipline.manage.organisation'],
             '/hr/claims' => ['hr.claims.submit.own', 'hr.claims.approve.organisation', 'hr.claims.pay.organisation', 'hr.claims.manage.organisation'],
+            '/hr/ea-forms' => ['hr.payroll.prepare.organisation'],
             '/hr/payroll' => ['hr.payroll.prepare.organisation', 'hr.payroll.export.organisation'],
             '/clinic-compliance' => ['compliance.licences.manage.organisation', 'compliance.fridge.manage.organisation', 'compliance.fridge.record.branch', 'compliance.fridge.review.branch'],
             '/hr/applications' => ['hr.applications.manage.organisation'],

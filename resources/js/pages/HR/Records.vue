@@ -869,6 +869,33 @@ const pillBadge =
             data-test="my-payslips"
         >
             <h2 id="my-payslips" class="sr-only">My payslips</h2>
+            <ul
+                v-if="records.eaForms.length"
+                class="flex flex-col gap-2"
+                aria-label="My EA forms"
+            >
+                <li
+                    v-for="f in records.eaForms"
+                    :key="f.id"
+                    class="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-[14px] bg-info-wash px-4 py-3 text-sm"
+                    data-test="my-ea-form"
+                    @click="openRow($event, `/hr/ea-forms/${f.id}`)"
+                >
+                    <span class="min-w-0">
+                        <span class="font-semibold">EA form {{ f.year }}</span>
+                        <span class="block text-[12.5px] text-muted-foreground"
+                            >For your income tax · issued {{ f.issuedOn }}</span
+                        >
+                    </span>
+                    <Link
+                        :href="`/hr/ea-forms/${f.id}`"
+                        class="inline-flex items-center border border-foreground/40 bg-card hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="HR_ROW"
+                        :aria-label="`Open EA form ${f.year}`"
+                        >Open</Link
+                    >
+                </li>
+            </ul>
             <ul v-if="records.payslips.length" class="flex flex-col divide-y">
                 <li
                     v-for="p in records.payslips"

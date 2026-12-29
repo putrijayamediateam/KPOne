@@ -57,6 +57,7 @@ use App\Http\Controllers\HR\ClaimsController as HrClaimsController;
 use App\Http\Controllers\HR\CredentialsController as HrCredentialsController;
 use App\Http\Controllers\HR\DashboardController as HrDashboardController;
 use App\Http\Controllers\HR\DisciplineController as HrDisciplineController;
+use App\Http\Controllers\HR\EaFormController;
 use App\Http\Controllers\HR\IncidentsController as HrIncidentsController;
 use App\Http\Controllers\HR\LabourCostController as HrLabourCostController;
 use App\Http\Controllers\HR\LeaveController;
@@ -493,6 +494,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
     });
 
+    // EA forms (owner, 28 Dec 2026): the yearly pay statement; no permission of its own. Nothing is sent to LHDN.
+    Route::prefix('hr/ea-forms')->controller(EaFormController::class)->middleware('sensitive.no-store')->group(function (): void {
+        Route::get('/', 'index')->middleware('permission:hr.payroll.prepare.organisation')->name('hr.ea-forms.index');
+        Route::post('{year}/issue', 'issueAll')->whereNumber('year')->middleware(['permission:hr.payroll.approve.organisation', 'throttle:60,1'])->name('hr.ea-forms.issue-all');
+        Route::post('{year}/{worker}/{step}', 'step')->whereNumber('year')->whereUuid('worker')->whereIn('step', ['amounts', 'version'])
+            ->middleware(['permission:hr.payroll.prepare.organisation', 'throttle:60,1'])->name('hr.ea-forms.step');
+        Route::post('{year}/{worker}/decide/{step}', 'step')->whereNumber('year')->whereUuid('worker')->whereIn('step', ['check', 'issue'])
+            ->middleware(['permission:hr.payroll.approve.organisation', 'throttle:60,1'])->name('hr.ea-forms.decide');
+        Route::get('{form}', 'show')->whereUuid('form')->middleware(['same-origin.open', 'permission:hr.payslips.view.own,hr.payroll.prepare.organisation', 'throttle:60,1'])->name('hr.ea-forms.show');
+    });
     // HR-7c payslips: your own, or any for a payroll preparer or approver; each open is recorded.
     Route::get('hr/payslips/{payslip}', [HrPayrollController::class, 'payslip'])->whereUuid('payslip')
         ->middleware(['same-origin.open', 'sensitive.no-store', 'permission:hr.payslips.view.own,hr.payroll.prepare.organisation,hr.payroll.approve.organisation', 'throttle:60,1'])

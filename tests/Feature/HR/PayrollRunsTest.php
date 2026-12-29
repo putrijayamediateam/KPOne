@@ -762,6 +762,102 @@ class PayrollRunsTest extends VisitTestCase
         $this->assertSame(3, DB::table('hr_payslips')->count());
     }
 
+    public function test_an_ea_form_adds_the_earlier_months_to_the_locked_runs_and_is_checked_issued_and_frozen(): void
+    {
+        [$aina, $ben, $cara] = $this->lockedClinic();
+        // Nobody works in December, so the year is complete with November.
+        DB::table('hr_employment_periods')->whereIn('worker_id', [$aina->id, $cara->id])->update(['ends_on' => '2026-11-30', 'end_reason' => 'resigned']);
+        $rows = $this->eaRows($this->hr);
+        $this->assertSame(['earlier', 'december', 'check'], [$rows[$aina->public_id]['status'], $rows[$ben->public_id]['status'], $rows[$cara->public_id]['status']]);
+        $this->assertSame(['January to October', 'November'], [$rows[$aina->public_id]['missing'], $rows[$aina->public_id]['runMonths']]);
+        // November by hand: basic 260,000 + overtime 6,563 - unpaid leave 15,000; the RM 45.60 claim refund is not income.
+        $this->assertSame(['salary' => 251563, 'bonus' => 0, 'allowance' => 15000, 'benefits' => 0, 'mtd' => 1200, 'cp38' => 0, 'zakat' => 0, 'epf' => 28600, 'socso' => 1971, 'exempt' => 0],
+            $rows[$aina->public_id]['figures']);
+
+        // The main amounts are needed; the rest may stay empty.
+        $typed = ['salary' => '26,000.00', 'allowance' => '1500', 'epf' => '2,860.00', 'socso' => '197.10', 'mtd' => '120', 'bonus' => '1,000.00'];
+        $this->ea($this->hr, $aina, 'amounts', ['epf' => ''] + $typed)->assertSessionHasErrors('epf');
+        $this->ea($this->hr, $aina, 'check')->assertSessionHasErrors('ea');
+        $this->ea($this->hr, $aina, 'amounts', $typed)->assertSessionHasNoErrors();
+        $this->assertStringNotContainsString('2600000', (string) DB::table('hr_ea_forms')->value('typed_encrypted'));
+        // By hand: 2,600,000 + 251,563; 150,000 + 15,000; 286,000 + 28,600; 19,710 + 1,971; 12,000 + 1,200; bonus 100,000.
+        $row = $this->eaRows($this->hr)[$aina->public_id];
+        $this->assertSame(['salary' => 2851563, 'bonus' => 100000, 'allowance' => 165000, 'benefits' => 0, 'mtd' => 13200, 'cp38' => 0, 'zakat' => 0, 'epf' => 314600, 'socso' => 21681, 'exempt' => 0], $row['figures']);
+        $this->assertSame([3116563, 'check', null], [$row['income'], $row['status'], $row['checkRefusal']]);
+
+        // A form is checked on the figures that were seen, then issued; it is never issued unchecked.
+        $this->ea($this->hr, $aina, 'issue')->assertSessionHasErrors('ea');
+        $this->ea($this->hr, $aina, 'check', ['figures_hash' => str_repeat('0', 64)])->assertSessionHasErrors('ea');
+        $this->ea($this->hr, $aina, 'check', ['figures_hash' => $row['hash']])->assertSessionHasNoErrors();
+        $this->ea($this->hr, $cara, 'check', ['figures_hash' => $this->eaRows($this->hr)[$cara->public_id]['hash']])->assertSessionHasNoErrors();
+        $this->selectBranch($this->hr);
+        $all = fn (int $n): TestResponse => $this->post(route('hr.ea-forms.issue-all', 2026), ['expected_count' => $n, 'idempotency_key' => (string) Str::uuid()]);
+        $all(1)->assertSessionHasErrors('ea');
+        $this->assertSame(0, DB::table('hr_ea_forms')->whereNotNull('issued_at')->count());
+        $all(2)->assertSessionHasNoErrors();
+        $form = DB::table('hr_ea_forms')->where('worker_id', $aina->id)->first();
+        $this->assertNotNull($form);
+
+        // The person finds and opens their own; nobody else does, except a payroll preparer. No amount is audited.
+        $this->selectBranch($aina->user);
+        $this->get(route('hr.records.index', ['tab' => 'payslips']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('records.eaForms', [['id' => (string) $form->public_id, 'year' => 2026, 'issuedOn' => '3 Dec 2026']]));
+        $this->get(route('hr.ea-forms.show', $form->public_id))->assertOk()->assertInertia(fn (Assert $page) => $page->component('HR/EaForm')
+            ->where('form.own', true)->where('form.income', 3116563)->where('form.figures.epf', 314600)->where('form.to', '30 Nov 2026')->where('form.officer.name', $this->hr->name));
+        $this->get(route('hr.ea-forms.index'))->assertForbidden();
+        $this->selectBranch($ben->user);
+        $this->get(route('hr.ea-forms.show', $form->public_id))->assertForbidden();
+        $this->selectBranch($this->actor('finance_officer'));
+        $this->get(route('hr.ea-forms.show', $form->public_id))->assertForbidden();
+        $this->assertStringNotContainsString('3116563', DB::table('audit_logs')->where('event', 'like', 'hr.ea_forms.%')->pluck('metadata')->implode(' '));
+
+        // An issued form never changes; a correction is a new version, and the person keeps seeing the issued one.
+        $this->ea($this->hr, $aina, 'amounts', $typed)->assertSessionHasErrors('ea');
+        $this->assertRefused('P0001', fn () => DB::table('hr_ea_forms')->where('id', $form->id)->update(['snapshot_hash' => str_repeat('0', 64)]));
+        $this->assertRefused('P0001', fn () => DB::table('hr_ea_forms')->where('id', $form->id)->delete());
+        $this->ea($this->hr, $aina, 'version')->assertSessionHasNoErrors();
+        $this->ea($this->hr, $aina, 'amounts', ['bonus' => '2,000.00'] + $typed)->assertSessionHasNoErrors();
+        $row = $this->eaRows($this->hr)[$aina->public_id];
+        $this->assertSame([2, 3216563, 'check', null], [$row['version'], $row['income'], $row['status'], $row['formId']]);
+        $this->selectBranch($aina->user);
+        $this->get(route('hr.records.index', ['tab' => 'payslips']))->assertInertia(fn (Assert $page) => $page->where('records.eaForms.0.id', (string) $form->public_id));
+
+        // A Director who typed the amounts leaves the check to someone else, in the service and in PostgreSQL.
+        $this->ea($this->director, $aina, 'amounts', $typed)->assertSessionHasNoErrors();
+        $row = $this->eaRows($this->director)[$aina->public_id];
+        $this->assertNotNull($row['checkRefusal']);
+        $this->ea($this->director, $aina, 'check', ['figures_hash' => $row['hash']])->assertSessionHasErrors('ea');
+        $this->assertRefused('23514', fn () => DB::table('hr_ea_forms')->where('worker_id', $aina->id)->where('version', 2)
+            ->update(['decided_by_user_id' => $this->director->id, 'decided_at' => now(), 'checked_hash' => $row['hash']]));
+        $this->ea($this->director2, $aina, 'check', ['figures_hash' => $row['hash']])->assertSessionHasNoErrors();
+    }
+
+    /** @return array<string, array<string, mixed>> the EA forms of 2026 by person */
+    private function eaRows(User $actor): array
+    {
+        $this->selectBranch($actor);
+        $rows = [];
+        $this->get(route('hr.ea-forms.index', ['year' => 2026]))->assertOk()->assertInertia(function (Assert $page) use (&$rows): void {
+            $page->component('HR/EaForms')->where('ea.people', function ($people) use (&$rows): bool {
+                $rows = collect($people)->map(fn ($p): array => collect($p)->toArray())->keyBy('id')->all();
+
+                return true;
+            });
+        });
+
+        return $rows;
+    }
+
+    /** @param array<string, mixed> $input */
+    private function ea(User $actor, Worker $worker, string $step, array $input = []): TestResponse
+    {
+        $this->selectBranch($actor);
+        $lock = (int) (DB::table('hr_ea_forms')->where('worker_id', $worker->id)->orderByDesc('version')->value('lock_version') ?? 0);
+
+        return $this->post(route(in_array($step, ['check', 'issue'], true) ? 'hr.ea-forms.decide' : 'hr.ea-forms.step', [2026, $worker->public_id, $step]),
+            [...$input, 'expected_lock_version' => $lock, 'idempotency_key' => (string) Str::uuid()]);
+    }
+
     public function test_the_payslip_letterhead_is_the_clinic_name_address_and_printed_phone_frozen_at_locking(): void
     {
         $branchOf = fn (Worker $w): int => (int) DB::table('staff_branch_assignments as a')->join('staff_profiles as p', 'p.id', '=', 'a.staff_profile_id')
