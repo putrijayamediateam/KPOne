@@ -329,6 +329,15 @@ const payrollTabs = computed<Tab[]>(() => {
     // A run's files are on the run; the Exports tab is for someone who does not prepare runs.
     return tabs.length > 1 ? tabs.slice(0, 2) : tabs;
 });
+const PAY_LOCUMS = [
+    'hr.locum_pay.manage.organisation',
+    'hr.locum_pay.finance.organisation',
+];
+const LOCUM = '/hr/locum-pay?tab=';
+const locumPayTabs = computed<Tab[]>(() => [
+    part('statements', 'Statements', `${LOCUM}statements`, PAY_LOCUMS),
+    part('rates', 'Rates', `${LOCUM}rates`, PAY_LOCUMS, props.waiting),
+]);
 const TRAINER = ['hr.records.manage.organisation'];
 const TRAINING: Tab[] = [
     part('records', 'Training records', '/hr/training?tab=records', TRAINER),
@@ -542,26 +551,28 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
                         ? rosterTabs.value
                         : tab.key === 'payroll'
                           ? payrollTabs.value
-                          : tab.key === 'training'
-                            ? TRAINING
-                            : tab.key === 'applications'
-                              ? HIRING
-                              : tabs
-                                    .filter(
-                                        (t) =>
-                                            t.key === tab.key ||
-                                            t.under === tab.key,
-                                    )
-                                    // Beside Clinician credentials, the pill's own page is its register.
-                                    .map((t) =>
-                                        t.key === 'credentials'
-                                            ? {
-                                                  ...t,
-                                                  label: 'Register',
-                                                  count: props.waiting,
-                                              }
-                                            : t,
-                                    ),
+                          : tab.key === 'locum-pay'
+                            ? locumPayTabs.value
+                            : tab.key === 'training'
+                              ? TRAINING
+                              : tab.key === 'applications'
+                                ? HIRING
+                                : tabs
+                                      .filter(
+                                          (t) =>
+                                              t.key === tab.key ||
+                                              t.under === tab.key,
+                                      )
+                                      // Beside Clinician credentials, the pill's own page is its register.
+                                      .map((t) =>
+                                          t.key === 'credentials'
+                                              ? {
+                                                    ...t,
+                                                    label: 'Register',
+                                                    count: props.waiting,
+                                                }
+                                              : t,
+                                      ),
             }));
     };
 
