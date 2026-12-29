@@ -656,11 +656,10 @@ const submitStart = () => {
                                     />
                                 </div>
                                 <div class="space-y-1">
-                                    <label
-                                        :for="`rfq-quantity-${index}`"
-                                        class="sr-only"
-                                        >Quantity for item
-                                        {{ index + 1 }}</label
+                                    <label :for="`rfq-quantity-${index}`"
+                                        >Quantity<span class="sr-only">
+                                            for item {{ index + 1 }}</span
+                                        ></label
                                     >
                                     <Input
                                         :id="`rfq-quantity-${index}`"
@@ -679,7 +678,7 @@ const submitStart = () => {
                                     v-if="start.lines.length > 1"
                                     type="button"
                                     variant="ghost"
-                                    class="min-h-11 rounded-full lg:min-h-9"
+                                    class="min-h-11 rounded-full sm:mt-[1.6rem]"
                                     :aria-label="`Remove item ${index + 1}`"
                                     @click="start.lines.splice(index, 1)"
                                     >Remove</Button
@@ -729,7 +728,7 @@ const submitStart = () => {
                                     v-if="start.suppliers.length > 1"
                                     type="button"
                                     variant="ghost"
-                                    class="min-h-11 rounded-full lg:min-h-9"
+                                    class="min-h-11 rounded-full sm:mt-[1.6rem]"
                                     :aria-label="`Remove supplier ${index + 1}`"
                                     @click="start.suppliers.splice(index, 1)"
                                     >Remove</Button

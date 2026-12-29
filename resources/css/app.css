@@ -1463,7 +1463,7 @@ body:has(#main-content[data-board-dialog])
     font-weight: 600;
 }
 .form-foot > :is(a, button):not(:last-child) {
-    border: 1px solid var(--border);
+    border: 1px solid var(--kp-field-edge);
     background-color: var(--card);
 }
 .form-foot > :is(a, button):last-child {

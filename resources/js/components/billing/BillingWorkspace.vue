@@ -2041,7 +2041,7 @@ const reverse = (receipt: Receipt) =>
                         <p v-if="error" role="alert" class="text-destructive">
                             {{ error }}
                         </p>
-                        <div v-if="billing.can.pay">
+                        <div v-if="billing.can.pay" class="pt-2">
                             <h3 class="text-[13px] font-semibold">
                                 {{
                                     isCompleted
@@ -2062,7 +2062,7 @@ const reverse = (receipt: Receipt) =>
                                 For money the patient pays now. Panel
                                 responsibility is recorded separately.
                             </p>
-                            <label class="block"
+                            <label class="block pt-2"
                                 ><span>Amount received (MYR)</span
                                 ><input
                                     v-model="form.amount"
@@ -2079,14 +2079,14 @@ const reverse = (receipt: Receipt) =>
                                 "
                                 type="button"
                                 variant="outline"
-                                class="mt-1 h-auto min-h-11 w-fit text-xs text-primary"
+                                class="mt-1 mb-2 h-auto min-h-11 w-fit text-xs text-primary"
                                 @click="form.amount = dueNowText"
                             >
                                 Use amount due (RM {{ dueNowText }})
                             </Button>
                             <label
                                 id="payment-method-label"
-                                class="block"
+                                class="block pt-2"
                                 for="payment-method"
                                 >Payment method</label
                             >
@@ -2098,7 +2098,7 @@ const reverse = (receipt: Receipt) =>
                                 label="Payment method"
                                 placeholder="Select method"
                             />
-                            <label class="block"
+                            <label class="block pt-2"
                                 ><span
                                     >Transaction reference (no card
                                     details)</span
