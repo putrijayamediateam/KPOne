@@ -33,6 +33,8 @@ final class AppraisalsPageService
         $tab = is_string($query['tab'] ?? null) && in_array($query['tab'], $tabs, true) ? $query['tab'] : ($canManage ? 'cycles' : ($tabs[0] ?? 'mine'));
         $zone = AppraisalService::zone((int) $actor->organisation_id);
         $criteria = DB::table('hr_appraisal_criteria_versions')->where('organisation_id', $actor->organisation_id)->orderByDesc('version')->first();
+        $cycles = $canManage ? $this->cycles($actor) : [];
+        $open = $query['open'] ?? null;
 
         return [
             'tab' => $tab,
@@ -41,8 +43,11 @@ final class AppraisalsPageService
             'mine' => $actor->can(AppraisalPermissions::VIEW_OWN) ? $this->mine($actor, $zone) : [],
             'criteria' => $canManage && $criteria !== null ? ['version' => (int) $criteria->version, 'items' => json_decode((string) $criteria->criteria, true) ?: []] : null,
             'maxCriteria' => AppraisalService::MAX_CRITERIA,
-            'cycles' => $canManage ? $this->cycles($actor) : [],
-            'cycle' => $canManage ? $this->cycle($actor, $query['cycle'] ?? null) : null,
+            'cycles' => $cycles,
+            // The cycle asked for, or the newest open one, so its staff are always in view.
+            'cycle' => $canManage && $tab === 'cycles' ? $this->cycle($actor, $query['cycle'] ?? $cycles[0]['id'] ?? null) : null,
+            // The appraisal in the pop-up: the same read, refusal and audit as /hr/appraisals/{id}. Nothing is read without an id.
+            'open' => is_string($open) && Str::isUuid($open) ? $this->appraisal($actor, $open) : null,
             'workers' => $canManage ? $this->workers($actor) : [],
             'today' => CarbonImmutable::now($zone)->toDateString(),
         ];
@@ -128,7 +133,7 @@ final class AppraisalsPageService
             ->selectRaw('cycle_id, status, count(*) as n')->get()->groupBy('cycle_id');
 
         return array_values(DB::table('hr_appraisal_cycles')->where('organisation_id', $actor->organisation_id)->orderByRaw("status = 'closed'")
-            ->orderByDesc('period_end')->limit(50)->get()->map(function (\stdClass $c) use ($counts): array {
+            ->orderByDesc('period_end')->orderByDesc('id')->limit(50)->get()->map(function (\stdClass $c) use ($counts): array {
                 $n = collect($counts->get($c->id, []))->pluck('n', 'status');
 
                 return ['id' => (string) $c->public_id, 'name' => (string) $c->name, 'period' => $this->period($c), 'status' => (string) $c->status,

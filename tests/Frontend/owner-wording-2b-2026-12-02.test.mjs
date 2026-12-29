@@ -30,7 +30,8 @@ test('Discipline: "Open a disciplinary case" and "Decision"', () => {
 
     assert.match(list, /Open a disciplinary case/);
     assert.doesNotMatch(list, /Open a case/);
-    assert.match(list, /<h2[^>]*> Decision <\/h2>/);
+    // Rebuild page 15 (29 Dec 2026): the list heads the closed cases' column with the same word.
+    assert.match(list, /closed \? 'Decision' : 'Status'/);
     assert.match(page, /id="outcome-title"[^>]*>Decision</);
     assert.match(page, /<Label id="outcome-label">Decision<\/Label>/);
 });

@@ -64,6 +64,13 @@ export type IncidentPageProps = {
 
 export function useIncidentPage(props: IncidentPageProps) {
     const page = usePage();
+    // The list and tab this report was opened from; every action comes back to the same place.
+    const tab = new URLSearchParams(page.url.split('?')[1]).get('tab');
+    const leave = () =>
+        router.get('/hr/incidents', tab ? { tab } : {}, {
+            preserveScroll: true,
+            preserveState: true,
+        });
     const errors = computed(
         () => (page.props.errors ?? {}) as Record<string, string | undefined>,
     );
@@ -88,11 +95,15 @@ export function useIncidentPage(props: IncidentPageProps) {
         done?: () => void,
     ) => {
         busy.processing = true;
-        router.post(`${base.value}/${path}`, data, {
-            preserveScroll: true,
-            onSuccess: () => done?.(),
-            onFinish: () => (busy.processing = false),
-        });
+        router.post(
+            `${base.value}/${path}`,
+            { tab, ...data },
+            {
+                preserveScroll: true,
+                onSuccess: () => done?.(),
+                onFinish: () => (busy.processing = false),
+            },
+        );
     };
 
     const ack = reactive({ key: crypto.randomUUID(), processing: false });
@@ -107,6 +118,7 @@ export function useIncidentPage(props: IncidentPageProps) {
         );
 
     const note = reactive({
+        open: false,
         text: '',
         key: crypto.randomUUID(),
         processing: false,
@@ -117,12 +129,14 @@ export function useIncidentPage(props: IncidentPageProps) {
             { note: note.text, idempotency_key: note.key },
             note,
             () => {
+                note.open = false;
                 note.text = '';
                 note.key = crypto.randomUUID();
             },
         );
 
     const action = reactive({
+        open: false,
         text: '',
         owner: '',
         due: props.incident.today ?? '',
@@ -147,6 +161,7 @@ export function useIncidentPage(props: IncidentPageProps) {
             },
             action,
             () => {
+                action.open = false;
                 action.text = '';
                 action.owner = '';
                 action.key = crypto.randomUUID();
@@ -164,6 +179,7 @@ export function useIncidentPage(props: IncidentPageProps) {
         );
 
     const link = reactive({
+        open: false,
         caseId: '',
         key: crypto.randomUUID(),
         processing: false,
@@ -177,6 +193,7 @@ export function useIncidentPage(props: IncidentPageProps) {
                 idempotency_key: link.key,
             },
             link,
+            () => (link.open = false),
         );
 
     const closing = reactive({
@@ -203,6 +220,7 @@ export function useIncidentPage(props: IncidentPageProps) {
     return {
         errors,
         failure,
+        leave,
         r,
         base,
         tone,

@@ -56,11 +56,17 @@ export function useAppraisalPage(props: AppraisalPageProps) {
             errors.value.records ??
             errors.value.ratings,
     );
-    const back = computed(() =>
+    // The list this appraisal belongs to; every action comes back to the same place.
+    const list = computed(() =>
         props.appraisal.own
-            ? '/hr/appraisals?tab=mine'
-            : `/hr/appraisals?tab=cycles&cycle=${props.appraisal.cycle.id}`,
+            ? { tab: 'mine' }
+            : { tab: 'cycles', cycle: props.appraisal.cycle.id },
     );
+    const leave = () =>
+        router.get('/hr/appraisals', list.value, {
+            preserveScroll: true,
+            preserveState: true,
+        });
     const day = (iso: string | undefined) =>
         iso
             ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', {
@@ -83,6 +89,15 @@ export function useAppraisalPage(props: AppraisalPageProps) {
     const unrated = computed(
         () => form.ratings.filter((r) => r.rating === null).length,
     );
+    const filled = (ratings: { rating: number | null; comment: string }[]) =>
+        JSON.stringify(ratings.map((r) => [r.rating, r.comment ?? '']));
+    // Something typed that closing the pop-up would lose.
+    const dirty = computed(
+        () =>
+            (props.appraisal.can.edit &&
+                filled(form.ratings) !== filled(props.appraisal.ratings)) ||
+            (props.appraisal.can.comment && comment.text.trim() !== ''),
+    );
     const confirmSend = ref(false);
     const submit = (send: boolean) => {
         confirmSend.value = false;
@@ -90,6 +105,7 @@ export function useAppraisalPage(props: AppraisalPageProps) {
         router.post(
             `/hr/appraisals/${props.appraisal.id}`,
             {
+                ...list.value,
                 ratings: form.ratings,
                 send,
                 expected_lock_version: props.appraisal.lockVersion,
@@ -114,6 +130,7 @@ export function useAppraisalPage(props: AppraisalPageProps) {
         router.post(
             `/hr/appraisals/${props.appraisal.id}/comment`,
             {
+                ...list.value,
                 comment: comment.text,
                 expected_lock_version: props.appraisal.lockVersion,
                 idempotency_key: comment.key,
@@ -134,6 +151,7 @@ export function useAppraisalPage(props: AppraisalPageProps) {
         router.post(
             `/hr/appraisals/${props.appraisal.id}/sign-off`,
             {
+                ...list.value,
                 expected_lock_version: props.appraisal.lockVersion,
                 idempotency_key: signKey,
             },
@@ -150,7 +168,8 @@ export function useAppraisalPage(props: AppraisalPageProps) {
     return {
         errors,
         failure,
-        back,
+        leave,
+        dirty,
         day,
         hours,
         form,

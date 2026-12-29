@@ -49,30 +49,36 @@ class DisciplineController extends Controller
             $opened = $discipline->open($request->user(), $request->only(['worker_id', 'incident_on', 'allegation', 'idempotency_key']));
         });
 
-        return is_string($opened) ? redirect()->route('hr.discipline.show', $opened) : $response;
+        return is_string($opened) ? redirect()->route('hr.discipline.index', ['open' => $opened]) : $response;
     }
 
     public function note(Request $request, DisciplineService $discipline, string $case): RedirectResponse
     {
-        return $this->run($request, route('hr.discipline.show', $case), 'Note added.',
+        return $this->run($request, $this->back($request, $case), 'Note added.',
             fn () => $discipline->addNote($request->user(), $case, $request->only(['note', 'idempotency_key'])));
     }
 
     public function reply(Request $request, DisciplineService $discipline, string $case): RedirectResponse
     {
-        return $this->run($request, route('hr.discipline.show', $case), 'Reply recorded.',
+        return $this->run($request, $this->back($request, $case), 'Reply recorded.',
             fn () => $discipline->recordReply($request->user(), $case, $request->only(['reply', 'received_on', 'idempotency_key'])));
     }
 
     public function showCause(Request $request, DisciplineService $discipline, string $case): RedirectResponse
     {
-        return $this->run($request, route('hr.discipline.show', $case), 'Show-cause letter linked.',
+        return $this->run($request, $this->back($request, $case), 'Show-cause letter linked.',
             fn () => $discipline->linkShowCause($request->user(), $case, $request->only(['letter_id', 'idempotency_key'])));
+    }
+
+    public function letter(Request $request, DisciplineService $discipline, string $case): RedirectResponse
+    {
+        return $this->run($request, $this->back($request, $case), 'Letter issued. Print it, sign it and give it by hand.',
+            fn () => $discipline->issueLetter($request->user(), $case, $request->only(['type', 'template_id', 'language', 'details', 'expected_template_version', 'idempotency_key'])));
     }
 
     public function file(Request $request, DisciplineService $discipline, string $case): RedirectResponse
     {
-        return $this->run($request, route('hr.discipline.show', $case), 'File added.',
+        return $this->run($request, $this->back($request, $case), 'File added.',
             fn () => $discipline->addFile($request->user(), $case, DocumentService::prepare($request->file('file')), $request->only(['idempotency_key'])));
     }
 
@@ -96,8 +102,14 @@ class DisciplineController extends Controller
 
     public function close(Request $request, DisciplineService $discipline, string $case): RedirectResponse
     {
-        return $this->run($request, route('hr.discipline.show', $case), 'Outcome recorded. The case is closed.',
+        return $this->run($request, $this->back($request, $case), 'Outcome recorded. The case is closed.',
             fn () => $discipline->close($request->user(), $case, $request->only(['outcome', 'letter_id', 'note', 'expected_lock_version', 'idempotency_key'])));
+    }
+
+    /** The list with this case open in its pop-up, on the tab it was opened from. */
+    private function back(Request $request, string $case): string
+    {
+        return route('hr.discipline.index', array_filter(['tab' => $request->input('tab'), 'open' => $case], 'is_string'));
     }
 
     private function run(Request $request, string $back, string $message, callable $action): RedirectResponse

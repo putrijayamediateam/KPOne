@@ -702,6 +702,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('{case}/notes', 'note')->whereUuid('case')->name('hr.discipline.note');
             Route::post('{case}/replies', 'reply')->whereUuid('case')->name('hr.discipline.reply');
             Route::post('{case}/show-cause', 'showCause')->whereUuid('case')->name('hr.discipline.show-cause');
+            Route::post('{case}/letters', 'letter')->whereUuid('case')->name('hr.discipline.letter');
             Route::post('{case}/files', 'file')->whereUuid('case')->name('hr.discipline.files.store');
             Route::post('{case}/close', 'close')->whereUuid('case')->name('hr.discipline.close');
         });

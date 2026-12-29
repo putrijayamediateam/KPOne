@@ -299,6 +299,39 @@ class DisciplineTest extends VisitTestCase
         return ['worker_id' => $worker->public_id, 'incident_on' => '2026-11-03', 'allegation' => self::ALLEGATION, 'idempotency_key' => (string) Str::uuid()];
     }
 
+    public function test_a_letter_is_issued_from_the_case_and_a_show_cause_goes_on_the_timeline(): void
+    {
+        $worker = $this->file($this->actor('ca'));
+        $this->businessDetails();
+        $this->letter($worker, 'show_cause');
+        $this->letter($worker, 'warning');
+        $case = $this->openCase($worker);
+        $this->get(route('hr.discipline.show', $case))->assertInertia(fn (Assert $page) => $page
+            ->where('case.workerId', $worker->public_id)->has('case.letterTemplates', 2)->has('case.warningLetters', 1));
+        $template = fn (string $type): string => (string) DB::table('hr_letter_templates')->where('type', $type)->value('public_id');
+        $input = fn (string $type, string $of): array => ['type' => $type, 'template_id' => $template($of), 'language' => 'en', 'details' => 'Synthetic details.',
+            'expected_template_version' => 1, 'idempotency_key' => (string) Str::uuid()];
+
+        // A warning template cannot go out as a show-cause letter.
+        $this->post(route('hr.discipline.letter', $case), $input('show_cause', 'warning'))->assertSessionHasErrors('template_id');
+        $this->assertSame(2, DB::table('hr_letters')->count());
+
+        // One press issues the show-cause letter and adds it to the timeline; a retry adds nothing.
+        $showCause = $input('show_cause', 'show_cause');
+        $this->post(route('hr.discipline.letter', $case), $showCause)->assertSessionHasNoErrors()->assertRedirect(route('hr.discipline.index', ['open' => $case]));
+        $this->post(route('hr.discipline.letter', $case), $showCause)->assertSessionHasNoErrors();
+        $this->assertSame(3, DB::table('hr_letters')->count());
+        $this->assertSame(1, DB::table('hr_discipline_events')->where('kind', 'show_cause')->count());
+
+        // A warning letter can be chosen for the outcome; a closed case takes no more letters.
+        $this->post(route('hr.discipline.letter', $case), $input('warning', 'warning'))->assertSessionHasNoErrors();
+        $this->get(route('hr.discipline.show', $case))->assertInertia(fn (Assert $page) => $page->has('case.warningLetters', 2));
+        $this->post(route('hr.discipline.close', $case), ['outcome' => 'no_action', 'letter_id' => null, 'note' => '', 'expected_lock_version' => 1,
+            'idempotency_key' => (string) Str::uuid()])->assertSessionHasNoErrors();
+        $this->post(route('hr.discipline.letter', $case), $input('warning', 'warning'))->assertSessionHasErrors('case');
+        $this->assertSame(4, DB::table('hr_letters')->count());
+    }
+
     private function openCase(Worker $worker): string
     {
         $this->selectBranch($this->hr);

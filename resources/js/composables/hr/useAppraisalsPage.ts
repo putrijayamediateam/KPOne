@@ -1,5 +1,6 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
+import type { AppraisalPageProps } from '@/composables/hr/useAppraisalPage';
 
 /**
  * HR-10b /hr/appraisals page state: your appraisals, cycles and criteria. Every request, lock version and idempotency
@@ -51,6 +52,8 @@ export type AppraisalsPageProps = {
             status: 'open' | 'closed';
             people: Person[];
         } | null;
+        /** The appraisal in the pop-up: the appraisal's own read. */
+        open: AppraisalPageProps['appraisal'] | null;
         workers: { id: string; name: string }[];
         today: string;
     };
@@ -70,7 +73,7 @@ export function useAppraisalsPage(props: AppraisalsPageProps) {
     );
     const tabLabels: Record<Tab, string> = {
         mine: 'My appraisals',
-        cycles: 'Cycles',
+        cycles: 'Staff appraisals',
         criteria: 'Criteria',
     };
     const tabs = computed(() =>
@@ -179,6 +182,23 @@ export function useAppraisalsPage(props: AppraisalsPageProps) {
             { tab: 'cycles', cycle: id },
             { preserveScroll: true },
         );
+    // Choosing a row opens that appraisal in the pop-up. The server records the view, so nothing opens by itself.
+    const openAppraisal = (id: string) =>
+        router.get(
+            '/hr/appraisals',
+            {
+                tab: props.appraisals.tab,
+                ...(props.appraisals.cycle
+                    ? { cycle: props.appraisals.cycle.id }
+                    : {}),
+                open: id,
+            },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                only: ['appraisals'],
+            },
+        );
     const closing = ref<Cycle | null>(null);
     const closeKey = ref('');
     const closeBusy = ref(false);
@@ -227,6 +247,7 @@ export function useAppraisalsPage(props: AppraisalsPageProps) {
         toggleAll,
         saveCycle,
         openCycle,
+        openAppraisal,
         closing,
         closeBusy,
         askClose,
