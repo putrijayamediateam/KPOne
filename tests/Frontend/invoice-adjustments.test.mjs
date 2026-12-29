@@ -54,7 +54,7 @@ test('completed invoice stays read-only and both financial presentations disting
 });
 
 test('mobile dialog retains its title while the form scrolls', () => {
-    assert.match(dialog, /flex max-h-\[90dvh\] flex-col overflow-hidden/);
-    assert.match(dialog, /DialogHeader class="shrink-0"/);
-    assert.match(dialog, /min-h-0 space-y-4 overflow-y-auto/);
+    // Owner, 29 Dec 2026: .form-card keeps the title and the buttons still; .form-panel scrolls (app.css).
+    assert.match(dialog, /confirm-card form-card/);
+    assert.match(dialog, /class="form-panel"/);
 });

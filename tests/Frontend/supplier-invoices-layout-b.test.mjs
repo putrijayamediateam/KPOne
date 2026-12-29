@@ -22,7 +22,7 @@ test('a table of bills and the bill in a pop-up; no third Decide column', () => 
 
 test('Accept and Reject sit on a waiting invoice; Accept is the bold button; the recorder still cannot decide', () => {
     const decision = page.slice(page.indexOf('data-testid="invoice-decision"'));
-    assert.match(page, /v-if="!recordOpen && current\.status === 'waiting'"/);
+    assert.match(page, /v-if="current\.status === 'waiting'"/);
     assert.match(
         decision,
         /rounded-full px-\[22px\] font-semibold[\s\S]{0,120}data-testid="decide-accept"/,
@@ -35,7 +35,7 @@ test('Accept and Reject sit on a waiting invoice; Accept is the bold button; the
 });
 
 test('payment sits inside the invoice; no access shows the shared empty state', () => {
-    const invoice = page.slice(page.indexOf('<template v-else-if="current">'));
+    const invoice = page.slice(page.indexOf('<template v-if="current">'));
     assert.match(invoice, /data-testid="invoice-payment"/);
     assert.match(
         page,

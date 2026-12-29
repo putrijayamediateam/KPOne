@@ -6,11 +6,11 @@ import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -806,82 +806,126 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
         />
 
         <Dialog v-model:open="sendOpen">
-            <DialogContent
-                class="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-3xl"
-            >
-                <DialogHeader>
-                    <DialogTitle class="flex flex-wrap items-center gap-2"
-                        >New purchase request<span
-                            class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
-                            >Draft</span
-                        ></DialogTitle
-                    >
-                    <DialogDescription
-                        >Another person reviews it and turns it into a draft
-                        purchase order.</DialogDescription
-                    >
-                </DialogHeader>
-                <form
-                    class="min-w-0 space-y-3"
-                    novalidate
-                    @submit.prevent="submitSend"
+            <DialogContent class="confirm-card form-card sm:max-w-[768px]">
+                <DialogTitle
+                    >New purchase request<span
+                        class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                        >Draft</span
+                    ></DialogTitle
                 >
-                    <p
-                        v-if="sendGeneral"
-                        role="alert"
-                        class="text-sm text-destructive"
-                    >
-                        {{ sendGeneral }}
-                    </p>
-                    <section
-                        class="space-y-3 rounded-2xl bg-muted/50 p-4"
-                        aria-labelledby="request-where"
-                    >
-                        <h3
-                            id="request-where"
-                            class="text-[15px] font-semibold"
+                <ConfirmHero
+                    label="Purchase request"
+                    value="New request"
+                    detail="Another person reviews it"
+                />
+                <form novalidate @submit.prevent="submitSend">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only"
+                            >Another person reviews it and turns it into a draft
+                            purchase order.</DialogDescription
                         >
-                            Where and why
-                        </h3>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <div class="space-y-1">
-                                <label
-                                    for="request-location"
-                                    class="text-sm font-medium"
-                                    >Deliver to</label
-                                >
-                                <OperationalSelect
-                                    id="request-location"
-                                    v-model="send.location"
-                                    label="Deliver to"
-                                    placeholder="Choose a location"
-                                    trigger-class="min-h-11"
-                                    :options="locationOptions"
-                                    :invalid="
-                                        !!sendErrors.destination_location_public_id
-                                    "
-                                    describedby="request-location-error"
-                                />
-                                <InputError
-                                    id="request-location-error"
-                                    :message="
-                                        sendErrors.destination_location_public_id
-                                    "
-                                />
+                        <p
+                            v-if="sendGeneral"
+                            role="alert"
+                            class="text-sm text-destructive"
+                        >
+                            {{ sendGeneral }}
+                        </p>
+                        <section
+                            class="space-y-3 rounded-2xl bg-muted/50 p-4"
+                            aria-labelledby="request-where"
+                        >
+                            <h3
+                                id="request-where"
+                                class="text-[15px] font-semibold"
+                            >
+                                Where and why
+                            </h3>
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <div class="space-y-1">
+                                    <label
+                                        for="request-location"
+                                        class="text-sm font-medium"
+                                        >Deliver to</label
+                                    >
+                                    <OperationalSelect
+                                        id="request-location"
+                                        v-model="send.location"
+                                        label="Deliver to"
+                                        placeholder="Choose a location"
+                                        trigger-class="min-h-11"
+                                        :options="locationOptions"
+                                        :invalid="
+                                            !!sendErrors.destination_location_public_id
+                                        "
+                                        describedby="request-location-error"
+                                    />
+                                    <InputError
+                                        id="request-location-error"
+                                        :message="
+                                            sendErrors.destination_location_public_id
+                                        "
+                                    />
+                                </div>
+                                <div class="space-y-1">
+                                    <label
+                                        for="request-supplier"
+                                        class="text-sm font-medium"
+                                        >Preferred supplier (optional)</label
+                                    >
+                                    <InventorySearchSelect
+                                        id="request-supplier"
+                                        :show-label="false"
+                                        v-model="send.supplier"
+                                        label="Supplier"
+                                        :options="[]"
+                                        kind="suppliers"
+                                        context="operations"
+                                        :expected-branch-id="
+                                            requests.expectedBranchId
+                                        "
+                                    />
+                                    <InputError
+                                        :message="
+                                            sendErrors.preferred_supplier_public_id
+                                        "
+                                    />
+                                </div>
                             </div>
-                            <div class="space-y-1">
-                                <label
-                                    for="request-supplier"
-                                    class="text-sm font-medium"
-                                    >Preferred supplier (optional)</label
-                                >
+                        </section>
+                        <fieldset
+                            class="min-w-0 space-y-3 rounded-2xl bg-muted/50 p-4 [&>legend]:float-left [&>legend]:mb-3 [&>legend]:w-full [&>legend]:p-0 [&>legend+*]:clear-both"
+                        >
+                            <legend class="px-1 text-[15px] font-semibold">
+                                Items
+                            </legend>
+                            <div
+                                v-for="(line, index) in send.lines"
+                                :key="line.key"
+                                class="min-w-0 space-y-2 rounded-xl bg-card p-3"
+                                data-testid="purchase-request-line"
+                            >
+                                <div class="flex items-center justify-between">
+                                    <p class="text-sm font-medium">
+                                        Line {{ index + 1 }}
+                                    </p>
+                                    <Button
+                                        v-if="send.lines.length > 1"
+                                        type="button"
+                                        variant="ghost"
+                                        class="relative min-h-11 min-w-11 after:absolute after:-inset-1 after:content-[''] lg:min-h-9 lg:min-w-0 lg:after:hidden"
+                                        data-testid="purchase-request-remove-line"
+                                        :aria-label="`Remove line ${index + 1}`"
+                                        @click="removeLine(index)"
+                                        >Remove</Button
+                                    >
+                                </div>
                                 <InventorySearchSelect
-                                    id="request-supplier"
-                                    :show-label="false"
-                                    v-model="send.supplier"
-                                    label="Supplier"
-                                    :options="[]"
-                                    kind="suppliers"
+                                    :id="`request-sku-${index}`"
+                                    v-model="line.sku"
+                                    :label="`SKU for line ${index + 1}`"
+                                    :options="line.pinned ? [line.pinned] : []"
+                                    kind="skus"
                                     context="operations"
                                     :expected-branch-id="
                                         requests.expectedBranchId
@@ -889,256 +933,210 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                                 />
                                 <InputError
                                     :message="
-                                        sendErrors.preferred_supplier_public_id
+                                        sendErrors[
+                                            `lines.${index}.sku_public_id`
+                                        ]
                                     "
                                 />
-                            </div>
-                        </div>
-                    </section>
-                    <fieldset
-                        class="min-w-0 space-y-3 rounded-2xl bg-muted/50 p-4 [&>legend]:float-left [&>legend]:mb-3 [&>legend]:w-full [&>legend]:p-0 [&>legend+*]:clear-both"
-                    >
-                        <legend class="px-1 text-[15px] font-semibold">
-                            Items
-                        </legend>
-                        <div
-                            v-for="(line, index) in send.lines"
-                            :key="line.key"
-                            class="min-w-0 space-y-2 rounded-xl bg-card p-3"
-                            data-testid="purchase-request-line"
-                        >
-                            <div class="flex items-center justify-between">
-                                <p class="text-sm font-medium">
-                                    Line {{ index + 1 }}
-                                </p>
-                                <Button
-                                    v-if="send.lines.length > 1"
-                                    type="button"
-                                    variant="ghost"
-                                    class="relative min-h-11 min-w-11 after:absolute after:-inset-1 after:content-[''] lg:min-h-9 lg:min-w-0 lg:after:hidden"
-                                    data-testid="purchase-request-remove-line"
-                                    :aria-label="`Remove line ${index + 1}`"
-                                    @click="removeLine(index)"
-                                    >Remove</Button
+                                <div
+                                    class="grid gap-2 sm:grid-cols-[10rem_1fr]"
                                 >
-                            </div>
-                            <InventorySearchSelect
-                                :id="`request-sku-${index}`"
-                                v-model="line.sku"
-                                :label="`SKU for line ${index + 1}`"
-                                :options="line.pinned ? [line.pinned] : []"
-                                kind="skus"
-                                context="operations"
-                                :expected-branch-id="requests.expectedBranchId"
-                            />
-                            <InputError
-                                :message="
-                                    sendErrors[`lines.${index}.sku_public_id`]
-                                "
-                            />
-                            <div class="grid gap-2 sm:grid-cols-[10rem_1fr]">
-                                <div class="space-y-1">
-                                    <label
-                                        :for="`request-quantity-${index}`"
-                                        class="text-sm"
-                                        >Quantity</label
-                                    >
-                                    <Input
-                                        :id="`request-quantity-${index}`"
-                                        v-model="line.quantity"
-                                        inputmode="decimal"
-                                        class="min-h-11"
-                                        :aria-invalid="
-                                            sendErrors[
-                                                `lines.${index}.quantity`
-                                            ]
-                                                ? 'true'
-                                                : undefined
-                                        "
-                                        :aria-describedby="`request-quantity-${index}-error`"
-                                    />
-                                    <InputError
-                                        :id="`request-quantity-${index}-error`"
-                                        :message="
-                                            sendErrors[
-                                                `lines.${index}.quantity`
-                                            ]
-                                        "
-                                    />
-                                </div>
-                                <div class="space-y-1">
-                                    <label
-                                        :for="`request-note-${index}`"
-                                        class="text-sm"
-                                        >Note (optional)</label
-                                    >
-                                    <Input
-                                        :id="`request-note-${index}`"
-                                        v-model="line.note"
-                                        maxlength="200"
-                                        class="min-h-11"
-                                    />
-                                    <InputError
-                                        :message="
-                                            sendErrors[`lines.${index}.note`]
-                                        "
-                                    />
+                                    <div class="space-y-1">
+                                        <label
+                                            :for="`request-quantity-${index}`"
+                                            class="text-sm"
+                                            >Quantity</label
+                                        >
+                                        <Input
+                                            :id="`request-quantity-${index}`"
+                                            v-model="line.quantity"
+                                            inputmode="decimal"
+                                            class="min-h-11"
+                                            :aria-invalid="
+                                                sendErrors[
+                                                    `lines.${index}.quantity`
+                                                ]
+                                                    ? 'true'
+                                                    : undefined
+                                            "
+                                            :aria-describedby="`request-quantity-${index}-error`"
+                                        />
+                                        <InputError
+                                            :id="`request-quantity-${index}-error`"
+                                            :message="
+                                                sendErrors[
+                                                    `lines.${index}.quantity`
+                                                ]
+                                            "
+                                        />
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label
+                                            :for="`request-note-${index}`"
+                                            class="text-sm"
+                                            >Note (optional)</label
+                                        >
+                                        <Input
+                                            :id="`request-note-${index}`"
+                                            v-model="line.note"
+                                            maxlength="200"
+                                            class="min-h-11"
+                                        />
+                                        <InputError
+                                            :message="
+                                                sendErrors[
+                                                    `lines.${index}.note`
+                                                ]
+                                            "
+                                        />
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                        <Button
-                            v-if="send.lines.length < 30"
-                            type="button"
-                            variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
-                            @click="send.lines.push(newLine())"
-                            >+ Add an item</Button
+                            <Button
+                                v-if="send.lines.length < 30"
+                                type="button"
+                                variant="outline"
+                                class="min-h-11 rounded-full lg:min-h-9"
+                                @click="send.lines.push(newLine())"
+                                >+ Add an item</Button
+                            >
+                            <InputError :message="sendErrors.lines" />
+                        </fieldset>
+                        <p
+                            class="rounded-md border bg-muted p-2 text-sm"
+                            data-testid="purchase-request-summary"
                         >
-                        <InputError :message="sendErrors.lines" />
-                    </fieldset>
-                    <p
-                        class="rounded-md border bg-muted p-2 text-sm"
-                        data-testid="purchase-request-summary"
-                    >
-                        {{ sendSummary }}
-                    </p>
-                    <div
-                        class="sticky bottom-0 -mx-6 -mb-6 flex flex-col-reverse gap-2 border-t bg-popover px-6 py-3 sm:flex-row sm:justify-end [&>button]:min-h-11 max-sm:[&>button]:w-full"
-                    >
+                            {{ sendSummary }}
+                        </p>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
                             @click="sendOpen = false"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="min-h-11 rounded-full px-[22px] font-semibold lg:min-h-9"
-                            :disabled="busy"
+                        <Button type="submit" :disabled="busy"
                             >Send request</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
 
         <Dialog
             :open="converting !== null"
             @update:open="(open) => !open && (converting = null)"
         >
-            <DialogContent
-                class="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-xl"
-            >
-                <DialogHeader>
-                    <DialogTitle
-                        >Convert {{ converting?.number }} to a draft
-                        order</DialogTitle
-                    >
-                    <DialogDescription
-                        >You can change a quantity, or enter 0 to leave a line
-                        out. The asked quantity stays on the
-                        request.</DialogDescription
-                    >
-                </DialogHeader>
+            <DialogContent class="confirm-card form-card sm:max-w-[576px]">
+                <DialogTitle
+                    >Convert {{ converting?.number }} to a draft
+                    order</DialogTitle
+                >
+                <ConfirmHero
+                    label="Purchase request"
+                    :value="converting?.number"
+                    :detail="`${converting?.lines.length} ${converting?.lines.length === 1 ? 'item' : 'items'} · the asked quantity stays on it`"
+                />
                 <form
                     v-if="converting"
-                    class="min-w-0 space-y-3"
                     novalidate
                     @submit.prevent="submitConvert"
                 >
-                    <p
-                        v-if="convertGeneral"
-                        role="alert"
-                        class="text-sm text-destructive"
-                    >
-                        {{ convertGeneral }}
-                    </p>
-                    <div class="space-y-1">
-                        <label
-                            for="convert-supplier"
-                            class="text-sm font-medium"
-                            >Supplier</label
+                    <div class="form-panel">
+                        <DialogDescription
+                            >You can change a quantity, or enter 0 to leave a
+                            line out. The asked quantity stays on the
+                            request.</DialogDescription
                         >
-                        <InventorySearchSelect
-                            id="convert-supplier"
-                            :show-label="false"
-                            v-model="convert.supplier"
-                            label="Supplier"
-                            :options="supplierPin"
-                            kind="suppliers"
-                            context="operations"
-                            :expected-branch-id="requests.expectedBranchId"
-                        />
-                        <InputError
-                            :message="convertErrors.supplier_public_id"
-                        />
-                    </div>
-                    <div
-                        v-for="(line, index) in converting.lines"
-                        :key="line.id"
-                        class="grid items-end gap-2 rounded-xl bg-muted/50 p-3 sm:grid-cols-[1fr_10rem]"
-                    >
-                        <div class="min-w-0 text-sm">
-                            <p class="font-medium break-words">
-                                {{ line.sku }} · {{ line.item }}
-                            </p>
-                            <p
-                                class="text-muted-foreground"
-                                data-testid="convert-asked"
-                            >
-                                Asked: {{ line.asked }} {{ line.stockUnit }}
-                            </p>
-                        </div>
+                        <p
+                            v-if="convertGeneral"
+                            role="alert"
+                            class="text-sm text-destructive"
+                        >
+                            {{ convertGeneral }}
+                        </p>
                         <div class="space-y-1">
                             <label
-                                :for="`convert-quantity-${line.id}`"
-                                class="text-sm"
-                                >Order ({{ line.stockUnit }})</label
+                                for="convert-supplier"
+                                class="text-sm font-medium"
+                                >Supplier</label
                             >
-                            <Input
-                                :id="`convert-quantity-${line.id}`"
-                                v-model="convert.quantities[line.id]"
-                                inputmode="decimal"
-                                class="min-h-11"
-                                :aria-invalid="
-                                    convertErrors[`lines.${index}.quantity`]
-                                        ? 'true'
-                                        : undefined
-                                "
-                                :aria-describedby="`convert-quantity-${line.id}-error`"
+                            <InventorySearchSelect
+                                id="convert-supplier"
+                                :show-label="false"
+                                v-model="convert.supplier"
+                                label="Supplier"
+                                :options="supplierPin"
+                                kind="suppliers"
+                                context="operations"
+                                :expected-branch-id="requests.expectedBranchId"
                             />
                             <InputError
-                                :id="`convert-quantity-${line.id}-error`"
-                                :message="
-                                    convertErrors[`lines.${index}.quantity`]
-                                "
+                                :message="convertErrors.supplier_public_id"
                             />
                         </div>
+                        <div
+                            v-for="(line, index) in converting.lines"
+                            :key="line.id"
+                            class="grid items-end gap-2 rounded-xl bg-muted/50 p-3 sm:grid-cols-[1fr_10rem]"
+                        >
+                            <div class="min-w-0 text-sm">
+                                <p class="font-medium break-words">
+                                    {{ line.sku }} · {{ line.item }}
+                                </p>
+                                <p
+                                    class="text-muted-foreground"
+                                    data-testid="convert-asked"
+                                >
+                                    Asked: {{ line.asked }} {{ line.stockUnit }}
+                                </p>
+                            </div>
+                            <div class="space-y-1">
+                                <label
+                                    :for="`convert-quantity-${line.id}`"
+                                    class="text-sm"
+                                    >Order ({{ line.stockUnit }})</label
+                                >
+                                <Input
+                                    :id="`convert-quantity-${line.id}`"
+                                    v-model="convert.quantities[line.id]"
+                                    inputmode="decimal"
+                                    class="min-h-11"
+                                    :aria-invalid="
+                                        convertErrors[`lines.${index}.quantity`]
+                                            ? 'true'
+                                            : undefined
+                                    "
+                                    :aria-describedby="`convert-quantity-${line.id}-error`"
+                                />
+                                <InputError
+                                    :id="`convert-quantity-${line.id}-error`"
+                                    :message="
+                                        convertErrors[`lines.${index}.quantity`]
+                                    "
+                                />
+                            </div>
+                        </div>
+                        <InputError :message="convertErrors.lines" />
+                        <p class="rounded-xl bg-muted/50 p-3 text-sm">
+                            {{ lineWord(orderedLines) }} will go on the draft
+                            order.
+                        </p>
                     </div>
-                    <InputError :message="convertErrors.lines" />
-                    <p class="rounded-xl bg-muted/50 p-3 text-sm">
-                        {{ lineWord(orderedLines) }} will go on the draft order.
-                    </p>
-                    <div
-                        class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>button]:min-h-11 max-sm:[&>button]:w-full"
-                    >
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
                             @click="converting = null"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="min-h-11 rounded-full px-[22px] font-semibold lg:min-h-9"
-                            :disabled="busy"
+                        <Button type="submit" :disabled="busy"
                             >Create draft order</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
 
         <OperationalConfirmDialog

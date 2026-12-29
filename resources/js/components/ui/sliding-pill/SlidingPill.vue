@@ -90,7 +90,73 @@ const note = () => {
     }
 };
 
+const lcm = (a: number, b: number) => {
+    let x = a;
+
+    while (x % b) x += a;
+
+    return x;
+};
+
+// Owner, 29 Dec 2026: options that need more than one row share full rows (7 days = 4 and 3), so no empty hole is left.
+// A row that scrolls sideways (tabs on a phone) is left alone.
+const arrange = () => {
+    if (!group || typeof getComputedStyle !== 'function') return;
+    delete group.dataset.rows;
+    const options = Array.from(group.children).filter(
+        (e): e is HTMLElement =>
+            e instanceof HTMLElement &&
+            !e.matches('.kp-pill, .absolute, .sr-only') &&
+            e.offsetWidth > 0,
+    );
+    const style = getComputedStyle(group);
+
+    if (
+        options.length < 3 ||
+        style.display.includes('grid') ||
+        style.flexWrap !== 'wrap' ||
+        options.every((e) => e.offsetTop === options[0].offsetTop)
+    ) {
+        return;
+    }
+
+    // An option keeps 28 px of side padding on one row and 8 px in full rows (app.css).
+    const widths = options.map((e) => e.scrollWidth - 20);
+    const count = options.length;
+    group.style.setProperty('--kp-cols', '1');
+    group.dataset.rows = '1';
+    const space = group.clientWidth - 6;
+    let perRow = 1;
+
+    for (let rows = 2; rows <= count; rows++) {
+        const size = Math.ceil(count / rows);
+        const fits = widths.every((_, i) => {
+            const start = i - (i % size);
+            const row = widths.slice(start, start + size);
+
+            return Math.max(...row) * row.length + 2 * (row.length - 1) <= space;
+        });
+
+        if (fits) {
+            perRow = size;
+            break;
+        }
+    }
+
+    const last = count % perRow || perRow;
+    const cols = lcm(perRow, last);
+    group.style.setProperty('--kp-cols', String(cols));
+    group.dataset.rows = String(Math.ceil(count / perRow));
+    options.forEach((e, i) =>
+        e.style.setProperty(
+            '--kp-span',
+            String(cols / (i >= count - last ? last : perRow)),
+        ),
+    );
+};
+
 const place = async () => {
+    arrange();
     const chosen = group?.querySelector<HTMLElement>(CHOSEN) ?? null;
 
     if (!chosen) {
@@ -194,6 +260,8 @@ onMounted(() => {
     group.addEventListener('change', place);
     group.addEventListener('click', note, true);
     void nextTick(place);
+    // The web font changes the option widths, so a row that wrapped is arranged again.
+    void document.fonts?.ready?.then(() => place());
 });
 
 onBeforeUnmount(() => {

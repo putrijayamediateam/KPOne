@@ -3,6 +3,7 @@ import { router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -123,49 +124,52 @@ const save = () => {
             </div>
         </div>
         <Dialog :open="open" @update:open="!busy && (open = $event)">
-            <DialogContent class="rounded-[22px] p-6 sm:max-w-[520px]">
-                <form class="space-y-4" @submit.prevent="save">
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold"
-                            >Invoice adjustment threshold</DialogTitle
-                        >
-                        <DialogDescription class="text-[14px]">{{
+            <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+                <DialogTitle>Invoice adjustment threshold</DialogTitle>
+                <ConfirmHero
+                    label="Branch"
+                    :value="branchName"
+                    :detail="
+                        threshold.configured
+                            ? `Now: ${myr(threshold.limitSen ?? 0)}`
+                            : 'Now: not configured'
+                    "
+                />
+                <form @submit.prevent="save">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only">{{
                             branchName
                         }}</DialogDescription>
+                        <label class="grid gap-1 text-[13px] font-medium">
+                            <span>Threshold (RM)</span>
+                            <input
+                                v-model="amount"
+                                inputmode="decimal"
+                                autocomplete="off"
+                                placeholder="Not configured"
+                                class="h-11 w-full rounded-[10px] !border-[1px] border-0 border-[#d2d2d7] bg-card px-3 text-[15px] font-normal tabular-nums outline-none focus-visible:border-primary dark:border-white/15"
+                                :disabled="busy"
+                            />
+                            <InputError
+                                v-for="(message, field) in errors"
+                                :key="field"
+                                :message="message"
+                            />
+                        </label>
                     </div>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Threshold (RM)</span>
-                        <input
-                            v-model="amount"
-                            inputmode="decimal"
-                            autocomplete="off"
-                            placeholder="Not configured"
-                            class="h-11 w-full rounded-[10px] !border-[1px] border-0 border-[#d2d2d7] bg-card px-3 text-[15px] font-normal tabular-nums outline-none focus-visible:border-primary dark:border-white/15"
-                            :disabled="busy"
-                        />
-                        <InputError
-                            v-for="(message, field) in errors"
-                            :key="field"
-                            :message="message"
-                        />
-                    </label>
-                    <div class="flex justify-end gap-2 border-t pt-4">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
                             @click="open = false"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="h-11 rounded-full px-5 font-semibold"
-                            :disabled="busy"
+                        <Button type="submit" :disabled="busy"
                             >Save threshold</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
     </section>
 </template>

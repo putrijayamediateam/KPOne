@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import SettingsFrame from '@/components/settings/SettingsFrame.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
@@ -1238,55 +1239,48 @@ const closeClass =
             @update:open="(open) => !open && (section = 'force')"
         >
             <DialogContent
-                class="max-h-[92dvh] overflow-y-auto p-5 sm:max-w-[1000px]"
-                :show-close-button="false"
+                class="confirm-card form-card sm:max-w-[1000px]"
                 data-testid="guideline-enter-dialog"
             >
-                <section aria-labelledby="enter-heading">
-                    <div class="flex items-start justify-between gap-2">
-                        <DialogTitle
-                            id="enter-heading"
-                            as="h2"
-                            class="text-[19px] font-bold"
-                        >
-                            {{
-                                inForce
-                                    ? 'Propose a change'
-                                    : 'Enter a new version'
-                            }}
-                        </DialogTitle>
-                        <button
-                            type="button"
-                            :class="closeClass"
-                            aria-label="Close"
-                            @click="section = 'force'"
-                        >
-                            ×
-                        </button>
+                <DialogTitle>{{
+                    inForce ? 'Propose a change' : 'Enter a new version'
+                }}</DialogTitle>
+                <ConfirmHero
+                    label="Triage guideline"
+                    value="New version"
+                    detail="Type it from the doctor's signed paper copy"
+                />
+                <template v-if="draft"
+                    ><div class="form-panel">
+                        <DialogDescription>
+                            Version {{ draft.versionNumber }} is waiting for
+                            approval. Approve or discard it before entering
+                            another.
+                        </DialogDescription>
                     </div>
-                    <DialogDescription
-                        class="mt-0.5 text-[12px] text-muted-foreground"
-                    >
-                        <template v-if="inForce"
-                            >Started from version {{ inForce.versionNumber }}
-                            · blue boxes changed from version
-                            {{ inForce.versionNumber }} · type it from the
-                            doctor's signed paper copy</template
-                        ><template v-else
-                            >Type it from the doctor's signed paper
-                            copy</template
+                    <div class="confirm-actions">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="section = 'force'"
+                            >Close</Button
                         >
-                    </DialogDescription>
-                    <p v-if="draft" class="mt-2 text-sm text-muted-foreground">
-                        Version {{ draft.versionNumber }} is waiting for
-                        approval. Approve or discard it before entering another.
-                    </p>
-                    <form
-                        v-else
-                        class="mt-4 space-y-4"
-                        novalidate
-                        @submit.prevent="submitEntry"
-                    >
+                    </div></template
+                >
+                <form v-else novalidate @submit.prevent="submitEntry">
+                    <div class="form-panel">
+                        <DialogDescription>
+                            <template v-if="inForce"
+                                >Started from version
+                                {{ inForce.versionNumber }}
+                                · blue boxes changed from version
+                                {{ inForce.versionNumber }} · type it from the
+                                doctor's signed paper copy</template
+                            ><template v-else
+                                >Type it from the doctor's signed paper
+                                copy</template
+                            >
+                        </DialogDescription>
                         <div
                             class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_120px]"
                         >
@@ -1608,49 +1602,38 @@ const closeClass =
                                 entry.errors.idempotency_key
                             "
                         />
-                        <div
-                            class="flex flex-wrap items-center justify-end gap-2 border-t pt-4"
-                        >
+                        <div v-if="inForce" class="form-more">
                             <span
-                                v-if="inForce"
-                                class="mr-auto text-[13px] font-semibold text-link"
+                                class="text-[13px] font-semibold text-link"
                                 data-testid="entry-change-count"
                                 >{{ entryChangeCount }}
                                 {{
                                     entryChangeCount === 1
                                         ? 'change'
                                         : 'changes'
-                                }}
-                                <button
-                                    type="button"
-                                    class="ml-2 font-normal text-muted-foreground underline"
-                                    @click="startFromInForce"
-                                >
-                                    Start again from version
-                                    {{ inForce.versionNumber }}
-                                </button></span
-                            >
-                            <Button
-                                type="button"
-                                variant="outline"
-                                class="h-11 lg:h-9"
-                                @click="section = 'force'"
-                                >Cancel</Button
-                            >
-                            <Button
-                                type="submit"
-                                class="h-11 lg:h-9"
-                                :disabled="entry.processing"
-                            >
-                                {{
-                                    entry.processing
-                                        ? 'Saving…'
-                                        : 'Send for approval'
-                                }}
-                            </Button>
+                                }} </span
+                            ><button type="button" @click="startFromInForce">
+                                Start again from version
+                                {{ inForce.versionNumber }}
+                            </button>
                         </div>
-                    </form>
-                </section>
+                    </div>
+                    <div class="confirm-actions">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="section = 'force'"
+                            >Cancel</Button
+                        >
+                        <Button type="submit" :disabled="entry.processing">
+                            {{
+                                entry.processing
+                                    ? 'Saving…'
+                                    : 'Send for approval'
+                            }}
+                        </Button>
+                    </div>
+                </form>
             </DialogContent>
         </Dialog>
     </PageFrame>

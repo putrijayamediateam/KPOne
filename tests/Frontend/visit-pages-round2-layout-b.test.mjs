@@ -27,7 +27,7 @@ test('the Visit page has a dark island with where the visit is, its time in clin
     assert.doesNotMatch(show, /\?\? 'None'/);
 });
 
-test('Register visit keeps one card: type and priority side by side, coverage inside, the summary in the island', () => {
+test('Register visit keeps one card: type and priority side by side, coverage inside, the summary in the foot', () => {
     assert.doesNotMatch(create, /Before you register/);
     assert.match(create, /v-for="option in priorityOptions"/);
     // Rebuild page 2 (owner, 21 Dec 2026): every quick reason chip shows, as in the prototype (no More fold).
@@ -41,17 +41,18 @@ test('Register visit keeps one card: type and priority side by side, coverage in
             create.indexOf('>Coverage</legend>'),
     );
     const summary = create.indexOf('data-testid="register-visit-summary"');
-    assert.match(create.slice(summary - 900, summary), island);
+    // Owner, 29 Dec 2026: no black bar; the summary, Cancel, then Register visit.
+    assert.match(create.slice(summary - 200, summary), /class="form-foot"/);
 });
 
-test('Edit visit asks in the same order as Register visit and saves from the island', () => {
+test('Edit visit asks in the same order as Register visit and saves from the foot', () => {
     assert.ok(
         edit.indexOf('Visit reason · up to 5') <
             edit.indexOf('id="assigned-doctor-label"'),
     );
     assert.match(edit, /:chip-limit="4"/);
-    const start = edit.indexOf('data-testid="edit-visit-island"');
-    assert.match(edit.slice(start - 400, start), island);
+    const start = edit.indexOf('class="form-foot"');
+    assert.ok(start > 0);
     assert.match(edit.slice(start, start + 2000), />Save visit<\/Button/);
 });
 

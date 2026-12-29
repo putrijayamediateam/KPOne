@@ -75,8 +75,8 @@ test('Register visit from the profile opens over that profile and closes back to
     );
     assert.match(create, /<PatientProfile v-bind="profile" backdrop \/>/);
     assert.match(create, /router\.visit\(closeHref\)/);
-    // Rebuild page 2 (owner, 21 Dec 2026): like the prototype, only the × closes; there is no Cancel button.
-    assert.equal(create.match(/:href="closeHref"/g)?.length, 1);
+    // Owner, 29 Dec 2026: the × and a Cancel button in the foot (the black bar is gone).
+    assert.equal(create.match(/:href="closeHref"/g)?.length, 2);
     assert.match(create, /return_to_patient: true/);
 });
 
@@ -95,7 +95,7 @@ test('Edit patient sits over the blurred profile with Cancel and Save in a foote
     assert.match(edit, /<form\s+id="edit-patient-form"/);
     assert.match(
         edit,
-        /<footer\s+class="flex shrink-0[^"]*border-t[^"]*"\s*>[\s\S]*form="edit-patient-form"[\s\S]*Save changes/,
+        /<footer\s+class="form-foot"\s*>[\s\S]*form="edit-patient-form"[\s\S]*Save changes/,
     );
     assert.doesNotMatch(edit, /sticky bottom-0/);
     assert.doesNotMatch(edit, /font-medium uppercase/);

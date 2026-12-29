@@ -11,6 +11,7 @@ import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ReturnCaseDialog from '@/components/inventory/ReturnCaseDialog.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -2341,152 +2342,151 @@ const targetColumns =
         </div><div v-if="sheetPopup" class="flex gap-2.5 border-t border-black/[0.08] px-5 py-3 dark:border-white/10"><button type="button" class="min-h-11 flex-1 rounded-full bg-black/5 px-3 text-sm font-semibold hover:bg-black/10 lg:min-h-10 dark:bg-white/10" @click="closeSheetPopup">Save and continue later</button><button type="button" class="min-h-11 flex-[2] rounded-full px-3 text-sm font-semibold text-white lg:min-h-10" :class="sheetProgress.counted ? 'bg-[#006ae0] hover:bg-[#006ae0]/90' : 'bg-[#8ab6ec] dark:bg-blue-500/40'" data-testid="take-finish" @click="closeSheetPopup">{{ notCounted === 0 ? 'Finish' : `Finish (${notCounted} not counted stay open)` }}</button></div></div></div>
 
         <Dialog v-model:open="open"
-            ><DialogContent
-                :show-close-button="false"
-                class="max-h-[90dvh] overflow-y-auto"
-                ><DialogHeader
-                    ><DialogTitle>{{
-                        operation === 'approved'
-                            ? 'Independent approval and posting'
-                            : operation === 'count'
-                              ? 'Freeze stock snapshot'
-                              : operation === 'writeoff'
-                                ? 'Propose write-off'
-                                : operation === 'reversal'
-                                  ? 'Propose reversal'
-                                  : operation === 'recounted'
-                                    ? 'Record recount'
-                                    : 'Record count'
-                    }}</DialogTitle
-                    ><DialogDescription>{{
-                        isCountEntry
-                            ? 'Count what is on the shelf. The system quantity is hidden.'
-                            : 'What you save cannot be changed later. If the stock moved since the snapshot, the save is refused and nothing is posted.'
-                    }}</DialogDescription></DialogHeader
-                >
-                <form class="space-y-4" @submit.prevent="submit">
-                    <div
-                        v-if="isCountEntry && subject"
-                        class="rounded-[12px] bg-[#f5f5f7] px-3.5 py-3 dark:bg-white/5"
-                        data-testid="count-subject"
-                    >
-                        <p class="text-[15px] font-semibold break-words">
-                            {{ subject.item }}
+            ><DialogContent class="confirm-card form-card sm:max-w-[480px]"
+                ><DialogTitle>{{
+                    operation === 'approved'
+                        ? 'Independent approval and posting'
+                        : operation === 'count'
+                          ? 'Freeze stock snapshot'
+                          : operation === 'writeoff'
+                            ? 'Propose write-off'
+                            : operation === 'reversal'
+                              ? 'Propose reversal'
+                              : operation === 'recounted'
+                                ? 'Record recount'
+                                : 'Record count'
+                }}</DialogTitle>
+                <ConfirmHero
+                    :label="
+                        isCountEntry && subject
+                            ? `Batch ${subject.batch}`
+                            : 'Stock item'
+                    "
+                    :value="
+                        isCountEntry && subject
+                            ? subject.item
+                            : label.split(' · ')[0]
+                    "
+                    :detail="
+                        isCountEntry && subject
+                            ? [
+                                  subject.code,
+                                  subject.place,
+                                  subject.expiry
+                                      ? `exp ${formatDate(subject.expiry)}`
+                                      : '',
+                              ]
+                                  .filter(Boolean)
+                                  .join(' · ')
+                            : label.split(' · ').slice(1).join(' · ')
+                    "
+                />
+                <form @submit.prevent="submit">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only">{{
+                            isCountEntry
+                                ? 'Count what is on the shelf. The system quantity is hidden.'
+                                : 'What you save cannot be changed later. If the stock moved since the snapshot, the save is refused and nothing is posted.'
+                        }}</DialogDescription>
+
+                        <label
+                            v-if="
+                                ['writeoff', 'counted', 'recounted'].includes(
+                                    operation,
+                                )
+                            "
+                            class="block"
+                            ><span class="text-xs font-semibold">{{
+                                operation === 'writeoff'
+                                    ? 'Write-off quantity'
+                                    : 'How many did you count?'
+                            }}</span
+                            ><span class="relative mt-1.5 block"
+                                ><input
+                                    v-model="form.quantity"
+                                    inputmode="decimal"
+                                    maxlength="16"
+                                    :class="
+                                        isCountEntry
+                                            ? 'min-h-16 w-full rounded-[12px] border border-input bg-field-fill px-24 text-center text-[28px] font-bold tabular-nums'
+                                            : 'min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3'
+                                    "
+                                /><span
+                                    v-if="isCountEntry && subject"
+                                    class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-muted-foreground"
+                                    >{{ subject.unit }}</span
+                                ></span
+                            ></label
+                        >
+                        <p
+                            v-if="isCountEntry"
+                            class="text-xs text-muted-foreground"
+                        >
+                            Once saved it cannot be changed. If stock moved
+                            since the count started, the save is refused.
                         </p>
-                        <p class="mt-0.5 text-[12.5px] text-muted-foreground">
-                            {{ subject.code }} · {{ subject.place }}
-                        </p>
-                        <div class="mt-2 flex flex-wrap gap-1.5">
-                            <span
-                                class="rounded-full bg-[#e8f0fe] px-2.5 py-0.5 text-xs font-semibold text-[#1a4fa0] dark:bg-[#1a4fa0]/30 dark:text-[#9cc0ff]"
-                                >Batch {{ subject.batch }}</span
-                            ><span
-                                v-if="subject.expiry"
-                                class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold"
-                                >Exp {{ formatDate(subject.expiry) }}</span
-                            >
-                        </div>
-                    </div>
-                    <p v-else class="break-words">{{ label }}</p>
-                    <label
-                        v-if="
-                            ['writeoff', 'counted', 'recounted'].includes(
-                                operation,
-                            )
-                        "
-                        class="block"
-                        ><span class="text-xs font-semibold">{{
-                            operation === 'writeoff'
-                                ? 'Write-off quantity'
-                                : 'How many did you count?'
-                        }}</span
-                        ><span class="relative mt-1.5 block"
-                            ><input
-                                v-model="form.quantity"
-                                inputmode="decimal"
-                                maxlength="16"
-                                :class="
-                                    isCountEntry
-                                        ? 'min-h-16 w-full rounded-[12px] border border-input bg-field-fill px-24 text-center text-[28px] font-bold tabular-nums'
-                                        : 'min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3'
-                                "
-                            /><span
-                                v-if="isCountEntry && subject"
-                                class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-muted-foreground"
-                                >{{ subject.unit }}</span
-                            ></span
-                        ></label
-                    >
-                    <p
-                        v-if="isCountEntry"
-                        class="text-xs text-muted-foreground"
-                    >
-                        Once saved it cannot be changed. If stock moved since
-                        the count started, the save is refused.
-                    </p>
-                    <template v-if="operation === 'writeoff'"
-                        ><label class="block"
-                            ><span>Reason</span
-                            ><select
-                                v-model="form.reason"
-                                class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
-                            >
-                                <option
-                                    v-for="reason in [
-                                        'expired',
-                                        'damaged',
-                                        'contaminated',
-                                        'other_approved',
-                                    ]"
-                                    :key="reason"
-                                    :value="reason"
+                        <template v-if="operation === 'writeoff'"
+                            ><label class="block"
+                                ><span>Reason</span
+                                ><select
+                                    v-model="form.reason"
+                                    class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
                                 >
-                                    {{ reason.replaceAll('_', ' ') }}
-                                </option>
-                            </select></label
-                        ><label class="block"
-                            ><span>Disposal document or log reference</span
-                            ><input
-                                v-model="form.disposal_reference"
-                                maxlength="200"
-                                class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
-                        /></label>
-                        <p class="text-sm">
-                            This records the reference only. KPJaya does not
-                            prove physical disposal.
-                        </p></template
-                    >
-                    <InputError
-                        v-for="(message, field) in form.errors"
-                        :key="field"
-                        :message="message"
-                    />
-                    <Button
-                        v-if="
-                            (form.errors as Record<string, string>).snapshot &&
-                            (operation === 'counted' ||
-                                operation === 'recounted')
-                        "
-                        type="button"
-                        variant="outline"
-                        class="rounded-full"
-                        data-testid="close-stale-count"
-                        :disabled="form.processing"
-                        @click="closeStale"
-                        >Close this count and take a new snapshot</Button
-                    >
-                    <div class="flex flex-wrap justify-end gap-2">
-                        <button
+                                    <option
+                                        v-for="reason in [
+                                            'expired',
+                                            'damaged',
+                                            'contaminated',
+                                            'other_approved',
+                                        ]"
+                                        :key="reason"
+                                        :value="reason"
+                                    >
+                                        {{ reason.replaceAll('_', ' ') }}
+                                    </option>
+                                </select></label
+                            ><label class="block"
+                                ><span>Disposal document or log reference</span
+                                ><input
+                                    v-model="form.disposal_reference"
+                                    maxlength="200"
+                                    class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
+                            /></label>
+                            <p class="text-sm">
+                                This records the reference only. KPJaya does not
+                                prove physical disposal.
+                            </p></template
+                        >
+                        <InputError
+                            v-for="(message, field) in form.errors"
+                            :key="field"
+                            :message="message"
+                        />
+                        <Button
+                            v-if="
+                                (form.errors as Record<string, string>)
+                                    .snapshot &&
+                                (operation === 'counted' ||
+                                    operation === 'recounted')
+                            "
                             type="button"
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                            variant="outline"
+                            class="rounded-full"
+                            data-testid="close-stale-count"
+                            :disabled="form.processing"
+                            @click="closeStale"
+                            >Close this count and take a new snapshot</Button
+                        >
+                    </div>
+                    <div class="confirm-actions">
+                        <Button
+                            variant="outline"
+                            type="button"
                             @click="open = false"
                         >
-                            Cancel</button
-                        ><button
-                            type="submit"
-                            class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground disabled:opacity-40 lg:min-h-9"
-                            :disabled="form.processing"
+                            Cancel</Button
                         >
+                        <Button type="submit" :disabled="form.processing">
                             {{
                                 operation === 'approved'
                                     ? 'Approve and post movement'
@@ -2494,7 +2494,7 @@ const targetColumns =
                                       ? 'Save count'
                                       : 'Save evidence'
                             }}
-                        </button>
+                        </Button>
                     </div>
                 </form></DialogContent
             ></Dialog

@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { OperationalSelect } from '@/components/ui/select';
@@ -63,54 +62,64 @@ const save = () =>
 
 <template>
     <Dialog :open="open" @update:open="(value) => !value && emit('close')">
-        <DialogContent class="sm:max-w-md" data-testid="payer-dialog">
-            <DialogHeader>
-                <DialogTitle
-                    >{{
-                        to === 'panel' ? `${panelName} pays` : 'Patient pays'
-                    }}
-                    · {{ medicine }}</DialogTitle
-                >
-                <DialogDescription>
-                    KPJaya says
+        <DialogContent
+            class="confirm-card form-card sm:max-w-[480px]"
+            data-testid="payer-dialog"
+        >
+            <DialogTitle
+                >{{ to === 'panel' ? `${panelName} pays` : 'Patient pays' }} ·
+                {{ medicine }}</DialogTitle
+            >
+            <ConfirmHero
+                label="Who pays"
+                :value="to === 'panel' ? panelName : 'Patient'"
+                :detail="`${medicine} · ${systemOnList ? 'on' : 'not on'} the ${panelName} list`"
+            />
+            <div class="form-panel">
+                <DialogDescription
+                    >KPJaya says
                     {{
                         systemOnList
                             ? `it is on the ${panelName} list`
                             : `it is not on the ${panelName} list`
-                    }}. You are changing it.
-                </DialogDescription>
-            </DialogHeader>
-            <div class="flex flex-col gap-1 text-sm">
-                <span id="payer-reason-label" class="font-semibold"
-                    >Reason</span
+                    }}. You are changing it.</DialogDescription
                 >
-                <OperationalSelect
-                    :model-value="reason"
-                    label="Reason"
-                    labelledby="payer-reason-label"
-                    placeholder="Choose a reason"
-                    :options="REASONS[to].map((r) => ({ value: r, label: r }))"
-                    data-field="payer-reason"
-                    @update:model-value="(value) => (reason = String(value))"
-                />
+                <div class="flex flex-col gap-1 text-sm">
+                    <span id="payer-reason-label" class="font-semibold"
+                        >Reason</span
+                    >
+                    <OperationalSelect
+                        :model-value="reason"
+                        label="Reason"
+                        labelledby="payer-reason-label"
+                        placeholder="Choose a reason"
+                        :options="
+                            REASONS[to].map((r) => ({ value: r, label: r }))
+                        "
+                        data-field="payer-reason"
+                        @update:model-value="
+                            (value) => (reason = String(value))
+                        "
+                    />
+                </div>
+                <label class="flex flex-col gap-1 text-sm">
+                    <span class="font-semibold">Note (optional)</span>
+                    <input
+                        v-model="note"
+                        maxlength="200"
+                        class="h-10 rounded-lg border border-input bg-background px-3"
+                    />
+                </label>
             </div>
-            <label class="flex flex-col gap-1 text-sm">
-                <span class="font-semibold">Note (optional)</span>
-                <input
-                    v-model="note"
-                    maxlength="200"
-                    class="h-10 rounded-lg border border-input bg-background px-3"
-                />
-            </label>
-            <DialogFooter class="gap-2">
-                <Button variant="outline" @click="emit('close')">← Back</Button>
+            <div class="confirm-actions">
+                <Button variant="outline" @click="emit('close')">Cancel</Button>
                 <Button
                     :disabled="busy || !reason"
                     data-action="payer-save"
                     @click="save"
                     >Change who pays</Button
                 >
-            </DialogFooter>
-        </DialogContent>
+            </div></DialogContent
+        >
     </Dialog>
 </template>

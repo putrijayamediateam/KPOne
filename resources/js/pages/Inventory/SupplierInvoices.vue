@@ -6,8 +6,14 @@ import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ReceiptPhotoLinks from '@/components/inventory/ReceiptPhotoLinks.vue';
 import SupplierClaims from '@/components/inventory/SupplierClaims.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
@@ -271,7 +277,6 @@ const pick = (invoice: Invoice) => {
 };
 const closePopup = () => {
     billOpen.value = false;
-    recordOpen.value = false;
 };
 const lineGrid =
     'grid grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)_minmax(0,1.05fr)_minmax(0,1.6fr)] gap-x-3';
@@ -1318,300 +1323,325 @@ const decisionError = computed(() =>
                 />
             </section>
 
-            <!-- UI parity: the bill (or Record an invoice) opens in a centred pop-up; its content keeps its indentation. -->
-            <!-- prettier-ignore -->
-            <div v-show="billOpen || recordOpen" class="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8" role="dialog" aria-modal="true" aria-label="Supplier bill" data-testid="bill-popup" @keydown.esc="closePopup" @click.self="closePopup"><div class="mx-auto flex min-h-full max-w-4xl flex-col justify-center gap-2"><div v-if="!recordOpen" class="flex justify-end"><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full bg-card lg:min-h-8" @click="closePopup">Close</Button></div>
-            <section
-                class="flex min-w-0 flex-col gap-2 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                :aria-label="recordOpen ? 'Record an invoice' : 'Invoice'"
-            >
-                <template v-if="recordOpen">
-                    <div class="flex items-center gap-2.5">
-                        <h2
-                            id="record-heading"
-                            class="text-[17px] font-semibold"
+            <Dialog v-model:open="recordOpen">
+                <DialogContent
+                    class="confirm-card form-card sm:max-w-[860px]"
+                    data-testid="record-invoice-popup"
+                >
+                    <DialogTitle>Record an invoice</DialogTitle>
+                    <DialogDescription class="sr-only"
+                        >Checked against the order and the
+                        delivery.</DialogDescription
+                    >
+                    <ConfirmHero
+                        label="Supplier bill"
+                        :value="form.number.trim() || 'New invoice'"
+                        detail="Checked against the order and the delivery"
+                    />
+                    <div class="form-panel">
+                        <p
+                            v-if="invoices.orders.length === 0"
+                            class="text-sm text-muted-foreground"
                         >
-                            Record an invoice
-                        </h2>
+                            No order at this branch has received stock waiting
+                            for an invoice.
+                        </p>
+                        <form
+                            v-else
+                            id="record-invoice-body"
+                            class="space-y-3"
+                            data-testid="record-invoice"
+                            novalidate
+                            @submit.prevent="record"
+                        >
+                            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                <label
+                                    class="grid min-w-0 gap-2 text-[13px] font-medium"
+                                    for="invoice-order"
+                                    ><span>Purchase order (required)</span>
+                                    <select
+                                        id="invoice-order"
+                                        v-model="form.order"
+                                        class="h-11 w-full min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-foreground lg:h-9"
+                                        :aria-invalid="
+                                            !!fieldErrors.purchase_order_public_id
+                                        "
+                                        aria-describedby="invoice-order-error"
+                                    >
+                                        <option value="" disabled>
+                                            Choose an order
+                                        </option>
+                                        <option
+                                            v-for="order in invoices.orders"
+                                            :key="order.publicId"
+                                            :value="order.publicId"
+                                        >
+                                            {{ order.number }} ·
+                                            {{ order.supplier }}
+                                        </option>
+                                    </select>
+                                    <InputError
+                                        id="invoice-order-error"
+                                        :message="
+                                            fieldErrors.purchase_order_public_id
+                                        "
+                                    />
+                                </label>
+                                <label
+                                    class="grid min-w-0 gap-2 text-[13px] font-medium"
+                                    for="invoice-number"
+                                    ><span>Invoice number (required)</span>
+                                    <Input
+                                        id="invoice-number"
+                                        v-model="form.number"
+                                        maxlength="60"
+                                        class="h-11 lg:h-9"
+                                        :aria-invalid="
+                                            !!fieldErrors.invoice_number
+                                        "
+                                        aria-describedby="invoice-number-error"
+                                    />
+                                    <InputError
+                                        id="invoice-number-error"
+                                        :message="fieldErrors.invoice_number"
+                                    />
+                                </label>
+                                <div
+                                    class="grid min-w-0 gap-2 text-[13px] font-medium"
+                                >
+                                    <span id="invoice-date-label"
+                                        >Invoice date (required)</span
+                                    >
+                                    <DateField
+                                        v-model="form.date"
+                                        aria-labelledby="invoice-date-label"
+                                        aria-describedby="invoice-date-error"
+                                        :aria-invalid="
+                                            !!fieldErrors.invoice_date
+                                        "
+                                        calendar-label="Invoice date"
+                                    />
+                                    <InputError
+                                        id="invoice-date-error"
+                                        :message="fieldErrors.invoice_date"
+                                    />
+                                </div>
+                                <label
+                                    class="grid min-w-0 gap-2 text-[13px] font-medium"
+                                    for="invoice-total"
+                                    ><span>Invoice total, RM (optional)</span>
+                                    <Input
+                                        id="invoice-total"
+                                        v-model="form.total"
+                                        inputmode="decimal"
+                                        maxlength="20"
+                                        class="h-11 lg:h-9"
+                                        :aria-invalid="
+                                            !!fieldErrors.stated_total
+                                        "
+                                        aria-describedby="invoice-total-help invoice-total-error"
+                                    />
+                                    <span
+                                        id="invoice-total-help"
+                                        class="text-[12.5px] text-muted-foreground"
+                                        >Checked against the sum of the
+                                        lines.</span
+                                    >
+                                    <InputError
+                                        id="invoice-total-error"
+                                        :message="fieldErrors.stated_total"
+                                    />
+                                </label>
+                            </div>
+                            <fieldset
+                                v-if="selectedOrder"
+                                class="space-y-2"
+                                data-testid="invoice-lines"
+                            >
+                                <legend class="text-sm font-medium">
+                                    Each line as on the invoice. Use 0 for a
+                                    line that is not on it.
+                                </legend>
+                                <div
+                                    v-for="(line, index) in selectedOrder.lines"
+                                    :key="line.publicId"
+                                    class="grid gap-2 rounded-[10px] bg-card-quiet p-3 md:grid-cols-[1fr_10rem_10rem]"
+                                >
+                                    <p class="text-sm">
+                                        <span class="font-medium">{{
+                                            line.item
+                                        }}</span>
+                                        <span class="text-muted-foreground">
+                                            · {{ line.sku }}</span
+                                        >
+                                        <span
+                                            v-if="line.supplierInvoiceName"
+                                            class="block text-[12.5px] text-muted-foreground"
+                                            data-testid="supplier-invoice-name"
+                                            >On the invoice as
+                                            {{ line.supplierInvoiceName }}</span
+                                        >
+                                        <span
+                                            class="block text-[12.5px] text-muted-foreground"
+                                            >Received
+                                            {{
+                                                quantity(
+                                                    line.receivedQuantity,
+                                                    line.stockUnit,
+                                                )
+                                            }}
+                                            of
+                                            {{
+                                                quantity(
+                                                    line.orderedQuantity,
+                                                    line.stockUnit,
+                                                )
+                                            }}<template
+                                                v-if="
+                                                    line.deliveryNoteQuantity !==
+                                                    null
+                                                "
+                                            >
+                                                · On the DO
+                                                {{
+                                                    quantity(
+                                                        line.deliveryNoteQuantity,
+                                                        line.stockUnit,
+                                                    )
+                                                }}</template
+                                            ></span
+                                        >
+                                    </p>
+                                    <label
+                                        class="grid gap-2 text-[13px] font-medium"
+                                        ><span
+                                            >Invoiced quantity ({{
+                                                line.stockUnit
+                                            }})</span
+                                        >
+                                        <Input
+                                            :id="`invoice-line-${index}-quantity`"
+                                            v-model="
+                                                form.lines[line.publicId]
+                                                    .quantity
+                                            "
+                                            inputmode="decimal"
+                                            class="h-11 lg:h-9"
+                                            :aria-invalid="
+                                                !!fieldErrors[
+                                                    `lines.${index}.quantity`
+                                                ]
+                                            "
+                                            :aria-describedby="`invoice-line-${index}-quantity-error`"
+                                        />
+                                        <InputError
+                                            :id="`invoice-line-${index}-quantity-error`"
+                                            :message="
+                                                fieldErrors[
+                                                    `lines.${index}.quantity`
+                                                ]
+                                            "
+                                        />
+                                    </label>
+                                    <label
+                                        class="grid gap-2 text-[13px] font-medium"
+                                        ><span>Line total, RM</span>
+                                        <Input
+                                            :id="`invoice-line-${index}-total`"
+                                            v-model="
+                                                form.lines[line.publicId].total
+                                            "
+                                            inputmode="decimal"
+                                            class="h-11 lg:h-9"
+                                            :aria-invalid="
+                                                !!fieldErrors[
+                                                    `lines.${index}.total`
+                                                ]
+                                            "
+                                            :aria-describedby="`invoice-line-${index}-total-error`"
+                                        />
+                                        <InputError
+                                            :id="`invoice-line-${index}-total-error`"
+                                            :message="
+                                                fieldErrors[
+                                                    `lines.${index}.total`
+                                                ]
+                                            "
+                                        />
+                                    </label>
+                                    <label
+                                        class="grid gap-2 text-[13px] font-medium md:col-span-3"
+                                        data-testid="invoice-line-name"
+                                        >Name on the invoice
+                                        <span
+                                            class="text-[12.5px] font-normal text-muted-foreground"
+                                            >Only if it differs from
+                                            {{
+                                                line.supplierInvoiceName ??
+                                                'the saved name'
+                                            }}. A new name goes to the supplier
+                                            manager to check.</span
+                                        >
+                                        <Input
+                                            :id="`invoice-line-${index}-name`"
+                                            v-model="form.names[line.publicId]"
+                                            maxlength="120"
+                                            class="h-11 lg:h-9"
+                                            :aria-invalid="
+                                                !!fieldErrors[
+                                                    `lines.${index}.invoice_name`
+                                                ]
+                                            "
+                                        />
+                                        <InputError
+                                            :message="
+                                                fieldErrors[
+                                                    `lines.${index}.invoice_name`
+                                                ]
+                                            "
+                                        />
+                                    </label>
+                                </div>
+                                <InputError :message="fieldErrors.lines" />
+                            </fieldset>
+                            <InputError
+                                :message="
+                                    fieldErrors.idempotency_key ??
+                                    fieldErrors.expected_branch_id ??
+                                    fieldErrors.price
+                                "
+                            />
+                            <p class="text-sm text-muted-foreground">
+                                Amounts you enter are visible to a Director or
+                                Finance Officer only.
+                            </p>
+                        </form>
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="ml-auto h-11 rounded-full lg:h-9"
                             @click="recordOpen = false"
                             >Cancel</Button
-                        >
-                    </div>
-                    <p
-                        v-if="invoices.orders.length === 0"
-                        class="text-sm text-muted-foreground"
-                    >
-                        No order at this branch has received stock waiting for
-                        an invoice.
-                    </p>
-                    <form
-                        v-else
-                        id="record-invoice-body"
-                        class="space-y-3"
-                        data-testid="record-invoice"
-                        novalidate
-                        @submit.prevent="record"
-                    >
-                        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                            <label
-                                class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                for="invoice-order"
-                                ><span>Purchase order (required)</span>
-                                <select
-                                    id="invoice-order"
-                                    v-model="form.order"
-                                    class="h-11 w-full min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-foreground lg:h-9"
-                                    :aria-invalid="
-                                        !!fieldErrors.purchase_order_public_id
-                                    "
-                                    aria-describedby="invoice-order-error"
-                                >
-                                    <option value="" disabled>
-                                        Choose an order
-                                    </option>
-                                    <option
-                                        v-for="order in invoices.orders"
-                                        :key="order.publicId"
-                                        :value="order.publicId"
-                                    >
-                                        {{ order.number }} ·
-                                        {{ order.supplier }}
-                                    </option>
-                                </select>
-                                <InputError
-                                    id="invoice-order-error"
-                                    :message="
-                                        fieldErrors.purchase_order_public_id
-                                    "
-                                />
-                            </label>
-                            <label
-                                class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                for="invoice-number"
-                                ><span>Invoice number (required)</span>
-                                <Input
-                                    id="invoice-number"
-                                    v-model="form.number"
-                                    maxlength="60"
-                                    class="h-11 lg:h-9"
-                                    :aria-invalid="!!fieldErrors.invoice_number"
-                                    aria-describedby="invoice-number-error"
-                                />
-                                <InputError
-                                    id="invoice-number-error"
-                                    :message="fieldErrors.invoice_number"
-                                />
-                            </label>
-                            <div
-                                class="grid min-w-0 gap-2 text-[13px] font-medium"
-                            >
-                                <span id="invoice-date-label"
-                                    >Invoice date (required)</span
-                                >
-                                <DateField
-                                    v-model="form.date"
-                                    aria-labelledby="invoice-date-label"
-                                    aria-describedby="invoice-date-error"
-                                    :aria-invalid="!!fieldErrors.invoice_date"
-                                    calendar-label="Invoice date"
-                                />
-                                <InputError
-                                    id="invoice-date-error"
-                                    :message="fieldErrors.invoice_date"
-                                />
-                            </div>
-                            <label
-                                class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                for="invoice-total"
-                                ><span>Invoice total, RM (optional)</span>
-                                <Input
-                                    id="invoice-total"
-                                    v-model="form.total"
-                                    inputmode="decimal"
-                                    maxlength="20"
-                                    class="h-11 lg:h-9"
-                                    :aria-invalid="!!fieldErrors.stated_total"
-                                    aria-describedby="invoice-total-help invoice-total-error"
-                                />
-                                <span
-                                    id="invoice-total-help"
-                                    class="text-[12.5px] text-muted-foreground"
-                                    >Checked against the sum of the lines.</span
-                                >
-                                <InputError
-                                    id="invoice-total-error"
-                                    :message="fieldErrors.stated_total"
-                                />
-                            </label>
-                        </div>
-                        <fieldset
-                            v-if="selectedOrder"
-                            class="space-y-2"
-                            data-testid="invoice-lines"
-                        >
-                            <legend class="text-sm font-medium">
-                                Each line as on the invoice. Use 0 for a line
-                                that is not on it.
-                            </legend>
-                            <div
-                                v-for="(line, index) in selectedOrder.lines"
-                                :key="line.publicId"
-                                class="grid gap-2 rounded-[10px] bg-card-quiet p-3 md:grid-cols-[1fr_10rem_10rem]"
-                            >
-                                <p class="text-sm">
-                                    <span class="font-medium">{{
-                                        line.item
-                                    }}</span>
-                                    <span class="text-muted-foreground">
-                                        · {{ line.sku }}</span
-                                    >
-                                    <span
-                                        v-if="line.supplierInvoiceName"
-                                        class="block text-[12.5px] text-muted-foreground"
-                                        data-testid="supplier-invoice-name"
-                                        >On the invoice as
-                                        {{ line.supplierInvoiceName }}</span
-                                    >
-                                    <span
-                                        class="block text-[12.5px] text-muted-foreground"
-                                        >Received
-                                        {{
-                                            quantity(
-                                                line.receivedQuantity,
-                                                line.stockUnit,
-                                            )
-                                        }}
-                                        of
-                                        {{
-                                            quantity(
-                                                line.orderedQuantity,
-                                                line.stockUnit,
-                                            )
-                                        }}<template
-                                            v-if="
-                                                line.deliveryNoteQuantity !==
-                                                null
-                                            "
-                                        >
-                                            · On the DO
-                                            {{
-                                                quantity(
-                                                    line.deliveryNoteQuantity,
-                                                    line.stockUnit,
-                                                )
-                                            }}</template
-                                        ></span
-                                    >
-                                </p>
-                                <label
-                                    class="grid gap-2 text-[13px] font-medium"
-                                    ><span>Invoiced quantity ({{ line.stockUnit }})</span>
-                                    <Input
-                                        :id="`invoice-line-${index}-quantity`"
-                                        v-model="
-                                            form.lines[line.publicId].quantity
-                                        "
-                                        inputmode="decimal"
-                                        class="h-11 lg:h-9"
-                                        :aria-invalid="
-                                            !!fieldErrors[
-                                                `lines.${index}.quantity`
-                                            ]
-                                        "
-                                        :aria-describedby="`invoice-line-${index}-quantity-error`"
-                                    />
-                                    <InputError
-                                        :id="`invoice-line-${index}-quantity-error`"
-                                        :message="
-                                            fieldErrors[
-                                                `lines.${index}.quantity`
-                                            ]
-                                        "
-                                    />
-                                </label>
-                                <label
-                                    class="grid gap-2 text-[13px] font-medium"
-                                    ><span>Line total, RM</span>
-                                    <Input
-                                        :id="`invoice-line-${index}-total`"
-                                        v-model="
-                                            form.lines[line.publicId].total
-                                        "
-                                        inputmode="decimal"
-                                        class="h-11 lg:h-9"
-                                        :aria-invalid="
-                                            !!fieldErrors[
-                                                `lines.${index}.total`
-                                            ]
-                                        "
-                                        :aria-describedby="`invoice-line-${index}-total-error`"
-                                    />
-                                    <InputError
-                                        :id="`invoice-line-${index}-total-error`"
-                                        :message="
-                                            fieldErrors[`lines.${index}.total`]
-                                        "
-                                    />
-                                </label>
-                                <label
-                                    class="grid gap-2 text-[13px] font-medium md:col-span-3"
-                                    data-testid="invoice-line-name"
-                                    >Name on the invoice
-                                    <span
-                                        class="text-[12.5px] font-normal text-muted-foreground"
-                                        >Only if it differs from
-                                        {{
-                                            line.supplierInvoiceName ??
-                                            'the saved name'
-                                        }}. A new name goes to the supplier
-                                        manager to check.</span
-                                    >
-                                    <Input
-                                        :id="`invoice-line-${index}-name`"
-                                        v-model="form.names[line.publicId]"
-                                        maxlength="120"
-                                        class="h-11 lg:h-9"
-                                        :aria-invalid="
-                                            !!fieldErrors[
-                                                `lines.${index}.invoice_name`
-                                            ]
-                                        "
-                                    />
-                                    <InputError
-                                        :message="
-                                            fieldErrors[
-                                                `lines.${index}.invoice_name`
-                                            ]
-                                        "
-                                    />
-                                </label>
-                            </div>
-                            <InputError :message="fieldErrors.lines" />
-                        </fieldset>
-                        <InputError
-                            :message="
-                                fieldErrors.idempotency_key ??
-                                fieldErrors.expected_branch_id ??
-                                fieldErrors.price
-                            "
-                        />
-                        <p class="text-sm text-muted-foreground">
-                            Amounts you enter are visible to a Director or
-                            Finance Officer only.
-                        </p>
-                        <Button
+                        ><Button
+                            v-if="invoices.orders.length"
                             type="submit"
-                            class="h-11 lg:h-9"
+                            form="record-invoice-body"
                             :disabled="busy"
                             >Record invoice</Button
                         >
-                    </form>
-                </template>
-                <template v-else-if="current">
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            <!-- UI parity: the bill opens in a centred pop-up; its content keeps its indentation. -->
+            <!-- prettier-ignore -->
+            <div v-show="billOpen" class="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8" role="dialog" aria-modal="true" aria-label="Supplier bill" data-testid="bill-popup" @keydown.esc="closePopup" @click.self="closePopup"><div class="mx-auto flex min-h-full max-w-4xl flex-col justify-center gap-2"><div class="flex justify-end"><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full bg-card lg:min-h-8" @click="closePopup">Close</Button></div>
+            <section
+                class="flex min-w-0 flex-col gap-2 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                aria-label="Invoice"
+            >
+                <template v-if="current">
                     <div
                         class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
                     >
@@ -1638,13 +1668,12 @@ const decisionError = computed(() =>
                             <ReceiptPhotoLinks :photos="current.photos" />
                         </div>
                         <div
-                            v-if="!recordOpen && current.status === 'waiting'"
+                            v-if="current.status === 'waiting'"
                             class="flex min-w-0 flex-col gap-2 sm:max-w-[320px] sm:items-end sm:text-right"
                             data-testid="invoice-decision"
                         >
                             <template
                                 v-if="
-                                    !recordOpen &&
                                     current &&
                                     current.status === 'waiting' &&
                                     invoices.can.approve
@@ -1689,7 +1718,6 @@ const decisionError = computed(() =>
                             </template>
                             <p
                                 v-else-if="
-                                    !recordOpen &&
                                     current &&
                                     current.status === 'waiting'
                                 "

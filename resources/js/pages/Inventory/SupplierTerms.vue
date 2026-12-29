@@ -8,11 +8,11 @@ import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.
 import InvoiceNameChecks from '@/components/inventory/InvoiceNameChecks.vue';
 import type { NameCheck } from '@/components/inventory/InvoiceNameChecks.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -602,175 +602,183 @@ const submitEdit = (row: Row) => {
             :open="formOpen"
             @update:open="closeForm"
         >
-            <DialogContent
-                class="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-lg"
-            >
-                <DialogHeader>
-                    <DialogTitle id="add-terms-heading">{{
+            <DialogContent class="confirm-card form-card sm:max-w-[512px]">
+                <DialogTitle>{{
+                    editingRow ? 'Edit price list row' : 'Add a price list row'
+                }}</DialogTitle>
+                <ConfirmHero
+                    label="Price list row"
+                    :value="editingRow ? editingRow.itemName : 'New row'"
+                    :detail="
                         editingRow
-                            ? 'Edit price list row'
-                            : 'Add a price list row'
-                    }}</DialogTitle>
-                    <DialogDescription>{{
-                        editingRow
-                            ? `${editingRow.itemName} (${editingRow.skuCode}) · ${editingRow.supplier}`
-                            : 'Pack, price and lead time for one supplier and SKU.'
-                    }}</DialogDescription>
-                </DialogHeader>
-                <form
-                    id="terms-form"
-                    class="flex min-w-0 flex-col gap-2.5"
-                    @submit.prevent="submitForm"
-                >
-                    <template v-if="!editingRow">
-                        <div
-                            class="grid min-w-0 gap-1 text-[12.5px] font-semibold [&_button]:h-11! lg:[&_button]:h-9!"
-                        >
-                            <p>Supplier (required)</p>
-                            <InventorySearchSelect
-                                v-model="create.supplier_public_id"
-                                :show-label="false"
-                                :options="[]"
-                                label="Supplier"
-                                kind="suppliers"
-                                :expected-branch-id="terms.expectedBranchId"
+                            ? `${editingRow.skuCode} · ${editingRow.supplier}`
+                            : 'Pack, price and lead time for one supplier'
+                    "
+                />
+                <form id="terms-form" @submit.prevent="submitForm">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only">{{
+                            editingRow
+                                ? `${editingRow.itemName} (${editingRow.skuCode}) · ${editingRow.supplier}`
+                                : 'Pack, price and lead time for one supplier and SKU.'
+                        }}</DialogDescription
+                        ><template v-if="!editingRow">
+                            <div
+                                class="grid min-w-0 gap-1 text-[12.5px] font-semibold [&_button]:h-11! lg:[&_button]:h-9!"
+                            >
+                                <p>Supplier (required)</p>
+                                <InventorySearchSelect
+                                    v-model="create.supplier_public_id"
+                                    :show-label="false"
+                                    :options="[]"
+                                    label="Supplier"
+                                    kind="suppliers"
+                                    :expected-branch-id="terms.expectedBranchId"
+                                />
+                                <InputError
+                                    :message="create.errors.supplier_public_id"
+                                />
+                            </div>
+                            <div
+                                class="grid min-w-0 gap-1 text-[12.5px] font-semibold [&_button]:h-11! lg:[&_button]:h-9!"
+                            >
+                                <p>SKU (required)</p>
+                                <InventorySearchSelect
+                                    v-model="create.sku_public_id"
+                                    :show-label="false"
+                                    :options="[]"
+                                    label="SKU"
+                                    kind="skus"
+                                    context="operations"
+                                    :expected-branch-id="terms.expectedBranchId"
+                                />
+                                <InputError
+                                    :message="create.errors.sku_public_id"
+                                />
+                            </div>
+                        </template>
+                        <label
+                            class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
+                            ><span>Pack (required)</span>
+                            <Input
+                                v-model="f.pack_description"
+                                maxlength="60"
+                                placeholder="Box of 100"
+                                required
+                            />
+                            <InputError :message="f.errors.pack_description" />
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
+                            ><span>Stock units in one pack (required)</span>
+                            <Input
+                                v-model="f.pack_quantity"
+                                inputmode="decimal"
+                                required
+                            />
+                            <InputError :message="f.errors.pack_quantity" />
+                        </label>
+                        <label
+                            v-if="terms.canSeeCost"
+                            class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
+                            ><span>Price for one pack (RM, optional)</span>
+                            <Input
+                                v-model="f.pack_price_rm"
+                                inputmode="decimal"
+                                placeholder="0.00"
                             />
                             <InputError
-                                :message="create.errors.supplier_public_id"
+                                :message="
+                                    (editingRow
+                                        ? editPriceError
+                                        : priceError) ||
+                                    (f.errors as Record<string, string>)
+                                        .pack_price_sen
+                                "
                             />
-                        </div>
-                        <div
-                            class="grid min-w-0 gap-1 text-[12.5px] font-semibold [&_button]:h-11! lg:[&_button]:h-9!"
-                        >
-                            <p>SKU (required)</p>
-                            <InventorySearchSelect
-                                v-model="create.sku_public_id"
-                                :show-label="false"
-                                :options="[]"
-                                label="SKU"
-                                kind="skus"
-                                context="operations"
-                                :expected-branch-id="terms.expectedBranchId"
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
+                            ><span>Lead time in days (required)</span>
+                            <Input
+                                v-model="f.lead_time_days"
+                                inputmode="numeric"
+                                required
+                            />
+                            <InputError :message="f.errors.lead_time_days" />
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
+                            ><span>Minimum order in packs (optional)</span>
+                            <Input
+                                v-model="f.minimum_order_packs"
+                                inputmode="numeric"
                             />
                             <InputError
-                                :message="create.errors.sku_public_id"
+                                :message="f.errors.minimum_order_packs"
                             />
-                        </div>
-                    </template>
-                    <label
-                        class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
-                        ><span>Pack (required)</span>
-                        <Input
-                            v-model="f.pack_description"
-                            maxlength="60"
-                            placeholder="Box of 100"
-                            required
-                        />
-                        <InputError :message="f.errors.pack_description" />
-                    </label>
-                    <label
-                        class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
-                        ><span>Stock units in one pack (required)</span>
-                        <Input
-                            v-model="f.pack_quantity"
-                            inputmode="decimal"
-                            required
-                        />
-                        <InputError :message="f.errors.pack_quantity" />
-                    </label>
-                    <label
-                        v-if="terms.canSeeCost"
-                        class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
-                        ><span>Price for one pack (RM, optional)</span>
-                        <Input
-                            v-model="f.pack_price_rm"
-                            inputmode="decimal"
-                            placeholder="0.00"
-                        />
-                        <InputError
-                            :message="
-                                (editingRow ? editPriceError : priceError) ||
-                                (f.errors as Record<string, string>)
-                                    .pack_price_sen
-                            "
-                        />
-                    </label>
-                    <label
-                        class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
-                        ><span>Lead time in days (required)</span>
-                        <Input
-                            v-model="f.lead_time_days"
-                            inputmode="numeric"
-                            required
-                        />
-                        <InputError :message="f.errors.lead_time_days" />
-                    </label>
-                    <label
-                        class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
-                        ><span>Minimum order in packs (optional)</span>
-                        <Input
-                            v-model="f.minimum_order_packs"
-                            inputmode="numeric"
-                        />
-                        <InputError :message="f.errors.minimum_order_packs" />
-                    </label>
-                    <label
-                        class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
-                        ><span>Name on this supplier's invoice (optional)</span>
-                        <Input
-                            v-model="f.supplier_invoice_name"
-                            maxlength="120"
-                            placeholder="As the supplier prints it"
-                            data-testid="terms-invoice-name"
-                        />
-                        <span
-                            class="text-[12px] font-normal text-muted-foreground"
-                            >Shown when recording this supplier's invoice.</span
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
+                            ><span
+                                >Name on this supplier's invoice
+                                (optional)</span
+                            >
+                            <Input
+                                v-model="f.supplier_invoice_name"
+                                maxlength="120"
+                                placeholder="As the supplier prints it"
+                                data-testid="terms-invoice-name"
+                            />
+                            <span
+                                class="text-[12px] font-normal text-muted-foreground"
+                                >Shown when recording this supplier's
+                                invoice.</span
+                            >
+                            <InputError
+                                :message="
+                                    (f.errors as Record<string, string>)
+                                        .supplier_invoice_name
+                                "
+                            />
+                        </label>
+                        <label class="flex min-h-11 items-center gap-2 text-sm"
+                            ><input
+                                v-model="f.is_preferred"
+                                type="checkbox"
+                                class="size-5"
+                            />Preferred supplier for this SKU</label
+                        >
+                        <label
+                            v-if="editingRow"
+                            class="flex min-h-11 items-center gap-2 text-sm"
+                            ><input
+                                v-model="edit.is_active"
+                                type="checkbox"
+                                class="size-5"
+                                @change="
+                                    edit.is_preferred =
+                                        edit.is_active && edit.is_preferred
+                                "
+                            />Active</label
                         >
                         <InputError
+                            v-if="editingRow"
                             :message="
-                                (f.errors as Record<string, string>)
-                                    .supplier_invoice_name
+                                edit.errors.is_preferred ||
+                                edit.errors.lock_version
                             "
                         />
-                    </label>
-                    <label class="flex min-h-11 items-center gap-2 text-sm"
-                        ><input
-                            v-model="f.is_preferred"
-                            type="checkbox"
-                            class="size-5"
-                        />Preferred supplier for this SKU</label
-                    >
-                    <label
-                        v-if="editingRow"
-                        class="flex min-h-11 items-center gap-2 text-sm"
-                        ><input
-                            v-model="edit.is_active"
-                            type="checkbox"
-                            class="size-5"
-                            @change="
-                                edit.is_preferred =
-                                    edit.is_active && edit.is_preferred
-                            "
-                        />Active</label
-                    >
-                    <InputError
-                        v-if="editingRow"
-                        :message="
-                            edit.errors.is_preferred || edit.errors.lock_version
-                        "
-                    />
-                    <div class="flex flex-wrap justify-end gap-2 pt-1">
+                    </div>
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-11 rounded-full lg:h-9"
                             @click="closeForm(false)"
                             >Cancel</Button
                         >
                         <Button
                             type="submit"
-                            class="h-11 rounded-full px-[22px] font-semibold lg:h-9"
                             :disabled="f.processing"
                             data-testid="terms-save"
                             >{{
@@ -778,8 +786,8 @@ const submitEdit = (row: Row) => {
                             }}</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
     </main>
 </template>

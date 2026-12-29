@@ -6,6 +6,7 @@ import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
 import InputError from '@/components/InputError.vue';
 import SettingsFrame from '@/components/settings/SettingsFrame.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -796,203 +797,205 @@ const reload = () =>
         </section>
         <Dialog :open="editOpen" @update:open="closeEdit">
             <DialogContent
-                class="max-h-[92dvh] overflow-y-auto p-5 text-[13px] sm:max-w-[600px]"
-                :show-close-button="false"
+                class="confirm-card form-card sm:max-w-[640px]"
                 data-testid="business-details-dialog"
             >
-                <div class="flex items-start justify-between gap-2.5">
-                    <div class="min-w-0">
-                        <DialogTitle class="text-[19px] font-bold"
-                            >Business details</DialogTitle
-                        >
-                        <DialogDescription
-                            class="text-[13px] text-muted-foreground"
+                <DialogTitle>Business details</DialogTitle>
+                <ConfirmHero
+                    label="Printed on every document"
+                    :value="letterhead.branchName"
+                    detail="Business details"
+                />
+                <form @submit.prevent="saveAll" novalidate>
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only"
                             >Printed on every document ·
                             {{ letterhead.branchName }}</DialogDescription
                         >
-                    </div>
-                    <button
-                        type="button"
-                        aria-label="Close"
-                        class="grid size-[34px] shrink-0 place-items-center rounded-full bg-black/[0.06] text-[18px] dark:bg-white/10"
-                        data-testid="business-details-close"
-                        @click="closeEdit(false)"
-                    >
-                        ×
-                    </button>
-                </div>
-                <p v-if="!canEdit" class="text-xs text-muted-foreground">
-                    You can view these details. Only an authorised editor can
-                    save changes. The print footer can be edited separately.
-                </p>
-                <form @submit.prevent="saveAll" novalidate class="grid gap-3">
-                    <fieldset
-                        :disabled="!canEdit || form.processing || blocked"
-                        class="grid min-w-0 grid-cols-1 gap-x-2.5 gap-y-3 disabled:opacity-100 sm:grid-cols-2"
-                    >
-                        <h3
-                            id="clinic-details-heading"
-                            tabindex="-1"
-                            class="sr-only"
+                        <p
+                            v-if="!canEdit"
+                            class="text-xs text-muted-foreground"
                         >
-                            {{ letterhead.branchName }} branch details
-                        </h3>
-                        <div v-for="field in boxFields" :key="field.key">
-                            <Label
-                                :id="`${field.key}-label`"
-                                :for="field.key"
-                                class="mb-1.5 text-[13px] font-semibold"
-                                >{{ field.label
-                                }}<template v-if="field.required">
-                                    *</template
-                                ></Label
+                            You can view these details. Only an authorised
+                            editor can save changes. The print footer can be
+                            edited separately.
+                        </p>
+                        <fieldset
+                            :disabled="!canEdit || form.processing || blocked"
+                            class="grid min-w-0 grid-cols-1 gap-x-2.5 gap-y-3 disabled:opacity-100 sm:grid-cols-2"
+                        >
+                            <h3
+                                id="clinic-details-heading"
+                                tabindex="-1"
+                                class="sr-only"
                             >
-                            <OperationalSelect
-                                v-if="field.key === 'registration_type'"
-                                id="registration_type"
-                                v-model="form.registration_type"
-                                :disabled="
-                                    !canEdit || form.processing || blocked
-                                "
-                                label="Registration type"
-                                labelledby="registration_type-label"
-                                describedby="registration_type-error"
-                                :invalid="!!form.errors.registration_type"
-                                :options="registrationTypes"
-                                :trigger-class="boxInput"
-                            />
-                            <Input
-                                v-else
-                                :id="field.key"
-                                v-model="form[field.key]"
-                                :class="boxInput"
-                                :aria-required="
-                                    field.required ? 'true' : undefined
-                                "
-                                :name="field.key"
-                                :type="field.type ?? 'text'"
-                                :maxlength="field.max"
-                                :aria-invalid="!!form.errors[field.key]"
-                                :aria-describedby="
-                                    field.help
-                                        ? `${field.key}-help ${field.key}-error`
-                                        : `${field.key}-error`
-                                "
-                            />
-                            <InputError
-                                :id="`${field.key}-error`"
-                                :message="form.errors[field.key]"
-                            />
-                            <p
-                                :id="`${field.key}-help`"
-                                v-if="field.help"
-                                class="mt-1 text-[12px] text-muted-foreground"
-                            >
-                                {{ field.help }}
-                            </p>
-                        </div>
-                        <div class="sm:col-span-2">
-                            <Label
-                                for="logo"
-                                class="mb-1.5 text-[13px] font-semibold"
-                                >Company logo</Label
-                            >
-                            <div
-                                class="flex flex-wrap items-center gap-3 rounded-[10px] border border-dashed border-[#c7c7cc] px-3 py-2.5 dark:border-white/20"
-                            >
-                                <img
-                                    v-if="logoUrl"
-                                    :src="logoUrl"
-                                    alt="Company logo preview"
-                                    class="h-10 w-16 object-contain"
-                                    @error="previewError"
+                                {{ letterhead.branchName }} branch details
+                            </h3>
+                            <div v-for="field in boxFields" :key="field.key">
+                                <Label
+                                    :id="`${field.key}-label`"
+                                    :for="field.key"
+                                    class="mb-1.5 text-[13px] font-semibold"
+                                    >{{ field.label
+                                    }}<template v-if="field.required">
+                                        *</template
+                                    ></Label
+                                >
+                                <OperationalSelect
+                                    v-if="field.key === 'registration_type'"
+                                    id="registration_type"
+                                    v-model="form.registration_type"
+                                    :disabled="
+                                        !canEdit || form.processing || blocked
+                                    "
+                                    label="Registration type"
+                                    labelledby="registration_type-label"
+                                    describedby="registration_type-error"
+                                    :invalid="!!form.errors.registration_type"
+                                    :options="registrationTypes"
+                                    :trigger-class="boxInput"
                                 />
-                                <div v-if="canEdit" class="min-w-0 flex-1">
-                                    <FileChooseButton
-                                        id="logo"
-                                        ref="fileInput"
-                                        accept="image/jpeg,image/png"
-                                        :label="
+                                <Input
+                                    v-else
+                                    :id="field.key"
+                                    v-model="form[field.key]"
+                                    :class="boxInput"
+                                    :aria-required="
+                                        field.required ? 'true' : undefined
+                                    "
+                                    :name="field.key"
+                                    :type="field.type ?? 'text'"
+                                    :maxlength="field.max"
+                                    :aria-invalid="!!form.errors[field.key]"
+                                    :aria-describedby="
+                                        field.help
+                                            ? `${field.key}-help ${field.key}-error`
+                                            : `${field.key}-error`
+                                    "
+                                />
+                                <InputError
+                                    :id="`${field.key}-error`"
+                                    :message="form.errors[field.key]"
+                                />
+                                <p
+                                    :id="`${field.key}-help`"
+                                    v-if="field.help"
+                                    class="mt-1 text-[12px] text-muted-foreground"
+                                >
+                                    {{ field.help }}
+                                </p>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <Label
+                                    for="logo"
+                                    class="mb-1.5 text-[13px] font-semibold"
+                                    >Company logo</Label
+                                >
+                                <div
+                                    class="flex flex-wrap items-center gap-3 rounded-[10px] border border-dashed border-[#c7c7cc] px-3 py-2.5 dark:border-white/20"
+                                >
+                                    <img
+                                        v-if="logoUrl"
+                                        :src="logoUrl"
+                                        alt="Company logo preview"
+                                        class="h-10 w-16 object-contain"
+                                        @error="previewError"
+                                    />
+                                    <div v-if="canEdit" class="min-w-0 flex-1">
+                                        <FileChooseButton
+                                            id="logo"
+                                            ref="fileInput"
+                                            accept="image/jpeg,image/png"
+                                            :label="
+                                                logoUrl
+                                                    ? 'Replace logo'
+                                                    : 'Choose file'
+                                            "
+                                            :status="logoStatus"
+                                            status-id="logo-file-name"
+                                            aria-describedby="logo-error"
+                                            data-testid="choose-logo"
+                                            @change="chooseLogo"
+                                        >
+                                            <InputError
+                                                id="logo-error"
+                                                :message="form.errors.logo"
+                                            />
+                                        </FileChooseButton>
+                                    </div>
+                                    <span
+                                        v-else
+                                        class="text-muted-foreground"
+                                        >{{
                                             logoUrl
-                                                ? 'Replace logo'
-                                                : 'Choose file'
-                                        "
-                                        :status="logoStatus"
-                                        status-id="logo-file-name"
-                                        aria-describedby="logo-error"
-                                        data-testid="choose-logo"
-                                        @change="chooseLogo"
+                                                ? 'Current logo saved.'
+                                                : 'No logo'
+                                        }}</span
                                     >
-                                        <InputError
-                                            id="logo-error"
-                                            :message="form.errors.logo"
-                                        />
-                                    </FileChooseButton>
+                                    <Button
+                                        v-if="canEdit && logoUrl"
+                                        type="button"
+                                        variant="outline"
+                                        class="h-9 rounded-full text-[13px]"
+                                        @click="removeLogo"
+                                        >Remove logo</Button
+                                    >
                                 </div>
-                                <span v-else class="text-muted-foreground">{{
-                                    logoUrl ? 'Current logo saved.' : 'No logo'
-                                }}</span>
-                                <Button
-                                    v-if="canEdit && logoUrl"
-                                    type="button"
-                                    variant="outline"
-                                    class="h-9 rounded-full text-[13px]"
-                                    @click="removeLogo"
-                                    >Remove logo</Button
+                                <p
+                                    class="mt-1 text-[12px] text-muted-foreground"
+                                >
+                                    One logo for all branches. JPG or PNG, up to
+                                    2 MB and 4096 × 4096 pixels.
+                                </p>
+                            </div>
+                        </fieldset>
+                        <div>
+                            <label
+                                id="print-footer-heading"
+                                for="footer_text"
+                                tabindex="-1"
+                                class="mb-1.5 block text-[13px] font-semibold focus-visible:outline-none"
+                                >Branch print footer</label
+                            >
+                            <Textarea
+                                id="footer_text"
+                                v-model="footerForm.footer_text"
+                                rows="3"
+                                maxlength="1000"
+                                class="!rounded-[10px] !border-[1px] border-0 border-solid !border-[#c7c7cc] !bg-white !px-3 !py-2.5 text-[14px] dark:!border-white/20 dark:!bg-card"
+                                :disabled="blocked || footerForm.processing"
+                                :aria-invalid="!!footerForm.errors.footer_text"
+                                aria-describedby="print-footer-error"
+                            />
+                            <div
+                                class="mt-1 flex items-start justify-between gap-3 text-xs text-muted-foreground"
+                            >
+                                <InputError
+                                    id="print-footer-error"
+                                    :message="
+                                        footerForm.errors.footer_text ||
+                                        footerForm.errors.lock_version ||
+                                        footerForm.errors.idempotency_key ||
+                                        footerForm.errors.expected_branch_id
+                                    "
+                                />
+                                <span class="ml-auto tabular-nums"
+                                    >{{
+                                        footerForm.footer_text.length
+                                    }}/1000</span
                                 >
                             </div>
-                            <p class="mt-1 text-[12px] text-muted-foreground">
-                                One logo for all branches. JPG or PNG, up to 2
-                                MB and 4096 × 4096 pixels.
-                            </p>
-                        </div>
-                    </fieldset>
-                    <div>
-                        <label
-                            id="print-footer-heading"
-                            for="footer_text"
-                            tabindex="-1"
-                            class="mb-1.5 block text-[13px] font-semibold focus-visible:outline-none"
-                            >Branch print footer</label
-                        >
-                        <Textarea
-                            id="footer_text"
-                            v-model="footerForm.footer_text"
-                            rows="3"
-                            maxlength="1000"
-                            class="!rounded-[10px] !border-[1px] border-0 border-solid !border-[#c7c7cc] !bg-white !px-3 !py-2.5 text-[14px] dark:!border-white/20 dark:!bg-card"
-                            :disabled="blocked || footerForm.processing"
-                            :aria-invalid="!!footerForm.errors.footer_text"
-                            aria-describedby="print-footer-error"
-                        />
-                        <div
-                            class="mt-1 flex items-start justify-between gap-3 text-xs text-muted-foreground"
-                        >
-                            <InputError
-                                id="print-footer-error"
-                                :message="
-                                    footerForm.errors.footer_text ||
-                                    footerForm.errors.lock_version ||
-                                    footerForm.errors.idempotency_key ||
-                                    footerForm.errors.expected_branch_id
-                                "
-                            />
-                            <span class="ml-auto tabular-nums"
-                                >{{ footerForm.footer_text.length }}/1000</span
-                            >
                         </div>
                     </div>
-                    <div class="flex justify-end gap-2">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="h-10 rounded-full px-4 text-[14px] font-bold"
                             @click="cancelEdit"
                             >Cancel</Button
                         >
                         <Button
                             type="submit"
-                            class="h-10 rounded-full px-5 text-[14px] font-bold"
                             data-testid="header-save"
                             :disabled="
                                 blocked ||
@@ -1010,8 +1013,8 @@ const reload = () =>
                             }}</Button
                         >
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
     </PageFrame>
 </template>

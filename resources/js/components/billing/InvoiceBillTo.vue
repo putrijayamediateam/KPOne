@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
-import { Eraser } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import BillToRecipient from '@/components/billing/BillToRecipient.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { requestJson } from '@/lib/json-client';
@@ -364,158 +362,171 @@ onBeforeUnmount(() => {
         </p>
         <Dialog v-model:open="open">
             <DialogContent
-                class="max-h-[90dvh] w-[calc(100%-2rem)] max-w-[640px] overflow-y-auto"
+                class="confirm-card form-card sm:max-w-[640px]"
                 data-testid="bill-to-dialog"
             >
-                <DialogHeader>
-                    <DialogTitle>{{ title }}</DialogTitle>
+                <DialogTitle>{{ title }}</DialogTitle>
+                <ConfirmHero
+                    label="Invoice"
+                    :value="context.invoiceNumber"
+                    detail="Does not change payment"
+                    :destructive="mode === 'clear'"
+                />
+                <div class="form-panel">
                     <DialogDescription
                         >Invoice {{ context.invoiceNumber }}. Document
                         addressing only; this does not change payment or Panel
                         responsibility. Invoice reprints show the current Bill
                         to, not proof of an earlier issue.</DialogDescription
                     >
-                </DialogHeader>
-                <p
-                    v-if="error"
-                    role="alert"
-                    class="rounded border border-destructive/40 p-3 text-sm text-destructive"
-                >
-                    {{ error }}
-                </p>
-                <p v-if="loading && !loaded" role="status">Loading Bill to…</p>
-                <template v-if="loaded && mode === 'history'">
                     <p
-                        v-if="!entries.length"
-                        role="status"
-                        class="rounded border p-4 text-sm text-muted-foreground"
+                        v-if="error"
+                        role="alert"
+                        class="rounded border border-destructive/40 p-3 text-sm text-destructive"
                     >
-                        No Bill to revisions yet. The existing patient recipient
-                        presentation is used.
+                        {{ error }}
                     </p>
-                    <ol aria-label="Bill to revisions" class="grid gap-3">
-                        <li
-                            v-for="revision in entries"
-                            :key="revision.id"
-                            class="rounded-lg border p-3 text-sm"
+                    <p v-if="loading && !loaded" role="status">
+                        Loading Bill to…
+                    </p>
+                    <template v-if="loaded && mode === 'history'">
+                        <p
+                            v-if="!entries.length"
+                            role="status"
+                            class="rounded border p-4 text-sm text-muted-foreground"
                         >
-                            <div
-                                class="flex flex-wrap justify-between gap-1 text-xs text-muted-foreground"
+                            No Bill to revisions yet. The existing patient
+                            recipient presentation is used.
+                        </p>
+                        <ol aria-label="Bill to revisions" class="grid gap-3">
+                            <li
+                                v-for="revision in entries"
+                                :key="revision.id"
+                                class="rounded-lg border p-3 text-sm"
                             >
-                                <span>{{ revision.actor }}</span
-                                ><time>{{ revision.occurredAt }}</time>
-                            </div>
-                            <p class="my-2 font-medium">
-                                Bill to {{ revision.kind }}
-                            </p>
-                            <BillToRecipient
-                                v-if="revision.recipient"
-                                :recipient="revision.recipient"
-                            />
-                            <p v-else class="text-xs text-muted-foreground">
-                                Restored the existing patient recipient
-                                presentation.
-                            </p>
-                        </li>
-                    </ol>
-                    <Button
-                        v-if="nextCursor"
-                        type="button"
-                        variant="outline"
-                        :disabled="loading"
-                        @click="load(false, true)"
-                        >Load more</Button
-                    >
-                </template>
-                <form
-                    v-else-if="loaded && mode === 'change'"
-                    id="bill-to-form"
-                    class="grid gap-3 sm:grid-cols-2"
-                    @submit.prevent="save"
-                >
-                    <div class="sm:col-span-2">
-                        <label
-                            for="bill-to-party"
-                            class="mb-1 block text-sm font-medium"
-                            >Party type</label
-                        ><select
-                            id="bill-to-party"
-                            v-model="draft.party_type"
-                            :disabled="busy"
-                            class="w-full rounded border bg-background p-2 text-sm"
+                                <div
+                                    class="flex flex-wrap justify-between gap-1 text-xs text-muted-foreground"
+                                >
+                                    <span>{{ revision.actor }}</span
+                                    ><time>{{ revision.occurredAt }}</time>
+                                </div>
+                                <p class="my-2 font-medium">
+                                    Bill to {{ revision.kind }}
+                                </p>
+                                <BillToRecipient
+                                    v-if="revision.recipient"
+                                    :recipient="revision.recipient"
+                                />
+                                <p v-else class="text-xs text-muted-foreground">
+                                    Restored the existing patient recipient
+                                    presentation.
+                                </p>
+                            </li>
+                        </ol>
+                        <Button
+                            v-if="nextCursor"
+                            type="button"
+                            variant="outline"
+                            :disabled="loading"
+                            @click="load(false, true)"
+                            >Load more</Button
                         >
-                            <option value="person">Person</option>
-                            <option value="company">Company</option>
-                            <option value="panel">Panel</option>
-                        </select>
-                    </div>
-                    <div
-                        v-for="field in fields"
-                        :key="field.key"
-                        :class="
-                            field.key === 'display_name' ||
-                            field.key.startsWith('address_line')
-                                ? 'sm:col-span-2'
-                                : ''
-                        "
+                    </template>
+                    <form
+                        v-else-if="loaded && mode === 'change'"
+                        id="bill-to-form"
+                        class="grid gap-3 sm:grid-cols-2"
+                        @submit.prevent="save"
                     >
-                        <label
-                            :for="'bill-to-' + field.key"
-                            class="mb-1 block text-sm font-medium"
-                            >{{ field.label }}</label
-                        >
-                        <input
-                            :id="'bill-to-' + field.key"
-                            v-model="draft[field.key]"
-                            :maxlength="field.max"
-                            :required="field.key === 'display_name'"
-                            :disabled="busy"
-                            :placeholder="
-                                field.key === 'country_code'
-                                    ? 'e.g. MY'
-                                    : undefined
+                        <div class="sm:col-span-2">
+                            <label
+                                for="bill-to-party"
+                                class="mb-1 block text-sm font-medium"
+                                >Party type</label
+                            ><select
+                                id="bill-to-party"
+                                v-model="draft.party_type"
+                                :disabled="busy"
+                                class="w-full rounded border bg-background p-2 text-sm"
+                            >
+                                <option value="person">Person</option>
+                                <option value="company">Company</option>
+                                <option value="panel">Panel</option>
+                            </select>
+                        </div>
+                        <div
+                            v-for="field in fields"
+                            :key="field.key"
+                            :class="
+                                field.key === 'display_name' ||
+                                field.key.startsWith('address_line')
+                                    ? 'sm:col-span-2'
+                                    : ''
                             "
-                            :autocomplete="'off'"
-                            class="w-full rounded border bg-background px-3 py-2 text-sm"
-                        />
-                    </div>
-                    <p class="text-xs text-muted-foreground sm:col-span-2">
-                        Do not enter phone, email, identity-document,
-                        registration or tax numbers. Nothing is copied from the
-                        patient or Panel.
+                        >
+                            <label
+                                :for="'bill-to-' + field.key"
+                                class="mb-1 block text-sm font-medium"
+                                >{{ field.label }}</label
+                            >
+                            <input
+                                :id="'bill-to-' + field.key"
+                                v-model="draft[field.key]"
+                                :maxlength="field.max"
+                                :required="field.key === 'display_name'"
+                                :disabled="busy"
+                                :placeholder="
+                                    field.key === 'country_code'
+                                        ? 'e.g. MY'
+                                        : undefined
+                                "
+                                :autocomplete="'off'"
+                                class="w-full rounded border bg-background px-3 py-2 text-sm"
+                            />
+                        </div>
+                        <p class="text-xs text-muted-foreground sm:col-span-2">
+                            Do not enter phone, email, identity-document,
+                            registration or tax numbers. Nothing is copied from
+                            the patient or Panel.
+                        </p>
+                    </form>
+                    <p v-else-if="loaded && mode === 'clear'" class="text-sm">
+                        Clear the current Bill to and restore the existing
+                        patient recipient presentation? This appends a cleared
+                        revision; earlier addressing remains in history.
                     </p>
-                </form>
-                <p v-else-if="loaded && mode === 'clear'" class="text-sm">
-                    Clear the current Bill to and restore the existing patient
-                    recipient presentation? This appends a cleared revision;
-                    earlier addressing remains in history.
-                </p>
-                <DialogFooter class="flex-wrap gap-2">
                     <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
-                    <Button
-                        v-if="
-                            loaded && canManage && current && mode === 'change'
-                        "
-                        type="button"
-                        variant="ghost"
-                        class="text-destructive sm:mr-auto"
-                        :disabled="busy || loading"
-                        @click="prepareClear"
-                        ><Eraser class="size-4" />Clear Bill to</Button
-                    >
-                    <Button
-                        type="button"
-                        variant="outline"
-                        :disabled="busy || loading"
-                        @click="load()"
-                        >Refresh</Button
-                    >
+                    <div class="form-more">
+                        <Button
+                            v-if="
+                                loaded &&
+                                canManage &&
+                                current &&
+                                mode === 'change'
+                            "
+                            type="button"
+                            variant="ghost"
+                            class="text-destructive"
+                            :disabled="busy || loading"
+                            @click="prepareClear"
+                            >Clear Bill to</Button
+                        >
+                        <Button
+                            type="button"
+                            variant="outline"
+                            :disabled="busy || loading"
+                            @click="load()"
+                            >Refresh</Button
+                        >
+                    </div>
+                </div>
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="outline"
                         :disabled="busy"
                         @click="open = false"
-                        >Close</Button
+                        >{{ mode === 'history' ? 'Close' : 'Cancel' }}</Button
                     >
                     <Button
                         v-if="loaded && canManage && mode !== 'history'"
@@ -531,8 +542,8 @@ onBeforeUnmount(() => {
                                   : 'Save Bill to'
                         }}</Button
                     >
-                </DialogFooter>
-            </DialogContent>
+                </div></DialogContent
+            >
         </Dialog>
     </section>
 </template>

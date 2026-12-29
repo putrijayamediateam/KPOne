@@ -8,6 +8,7 @@ import { router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
@@ -475,30 +476,36 @@ const openDate = (iso: string) => {
     </section>
 
     <Dialog :open="changing" @update:open="changing = $event">
-        <DialogContent class="p-5 sm:max-w-[420px]">
-            <DialogTitle class="text-lg font-bold">Change day</DialogTitle>
-            <DialogDescription class="text-[13px] text-muted-foreground">
-                {{ terminal.branch.name }}
-            </DialogDescription>
-            <form class="grid gap-3" @submit.prevent="openDate(newDate.value)">
-                <label
-                    class="grid gap-1 text-sm font-medium"
-                    for="terminal-date"
-                    >Date
-                    <DateField id="terminal-date" v-model="newDate.value" />
-                </label>
-                <div class="flex justify-end gap-2">
+        <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+            <DialogTitle>Change day</DialogTitle>
+            <ConfirmHero
+                label="Card terminal"
+                :value="formatDate(terminal.businessDate)"
+                :detail="terminal.branch.name"
+            />
+            <form @submit.prevent="openDate(newDate.value)">
+                <div class="form-panel">
+                    <DialogDescription class="sr-only">{{
+                        terminal.branch.name
+                    }}</DialogDescription
+                    ><label
+                        class="grid gap-1 text-sm font-medium"
+                        for="terminal-date"
+                        >Date
+                        <DateField id="terminal-date" v-model="newDate.value" />
+                    </label>
+                </div>
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="outline"
-                        class="rounded-full"
                         @click="changing = false"
                         >Cancel</Button
                     >
-                    <Button type="submit" class="rounded-full">Open</Button>
+                    <Button type="submit">Open</Button>
                 </div>
-            </form>
-        </DialogContent>
+            </form></DialogContent
+        >
     </Dialog>
 
     <Dialog
@@ -506,243 +513,248 @@ const openDate = (iso: string) => {
         @update:open="!form.processing && (recording = $event)"
     >
         <DialogContent
-            class="max-h-[92dvh] overflow-y-auto p-5 sm:max-w-[620px]"
+            class="confirm-card form-card sm:max-w-[640px]"
             data-testid="terminal-record"
         >
-            <DialogTitle class="text-lg font-bold"
-                >Record terminal close</DialogTitle
-            >
-            <DialogDescription class="text-[13px] text-muted-foreground">
-                {{ formatDate(terminal.businessDate) }} ·
-                {{ terminal.branch.name }}. Enter the terminal's approved sales
-                totals and transaction counts for this method and day.
-            </DialogDescription>
-            <form
-                id="terminal-record-form"
-                class="grid content-start gap-4"
-                @submit.prevent="recordClose"
-            >
-                <label
-                    class="grid gap-1 text-sm font-medium"
-                    for="payment-method"
-                >
-                    <span>Payment method</span>
-                    <select
-                        id="payment-method"
-                        v-model="form.payment_method_id"
-                        class="h-10 rounded-[10px] border border-input bg-field-fill px-3 text-sm max-lg:h-11"
-                        required
+            <DialogTitle>Record terminal close</DialogTitle>
+            <ConfirmHero
+                label="KPJaya receipts"
+                :value="myr(selectedTotals.postedTotalSen)"
+                :detail="`${plural(selectedTotals.postedCount, 'card payment')} · ${formatDate(terminal.businessDate)}`"
+            />
+            <form id="terminal-record-form" @submit.prevent="recordClose">
+                <div class="form-panel">
+                    <DialogDescription
+                        >{{ formatDate(terminal.businessDate) }} ·
+                        {{ terminal.branch.name }}. Enter the terminal's
+                        approved sales totals and transaction counts for this
+                        method and day.</DialogDescription
+                    ><label
+                        class="grid gap-1 text-sm font-medium"
+                        for="payment-method"
                     >
-                        <option value="" disabled>
-                            Select a payment method
-                        </option>
-                        <option
-                            v-for="method in terminalMethods"
-                            :key="method.id"
-                            :value="String(method.id)"
+                        <span>Payment method</span>
+                        <select
+                            id="payment-method"
+                            v-model="form.payment_method_id"
+                            class="h-10 rounded-[10px] border border-input bg-field-fill px-3 text-sm max-lg:h-11"
+                            required
                         >
-                            {{ method.name
-                            }}{{ method.isActive ? '' : ' (inactive)' }}
-                        </option>
-                    </select>
-                    <InputError :message="form.errors.payment_method_id" />
-                </label>
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <label
-                        class="grid gap-1 text-sm font-medium"
-                        for="sales-count"
-                    >
-                        <span>Approved sales transactions</span>
-                        <Input
-                            id="sales-count"
-                            v-model="form.terminal_sales_count"
-                            type="number"
-                            min="0"
-                            max="1000000"
-                            required
-                        />
-                        <span class="text-xs font-normal text-muted-foreground"
-                            >KPJaya receipts recorded for this method and day:
-                            {{ selectedTotals.postedCount }} · Posted total
-                            {{ myr(selectedTotals.postedTotalSen) }}</span
+                            <option value="" disabled>
+                                Select a payment method
+                            </option>
+                            <option
+                                v-for="method in terminalMethods"
+                                :key="method.id"
+                                :value="String(method.id)"
+                            >
+                                {{ method.name
+                                }}{{ method.isActive ? '' : ' (inactive)' }}
+                            </option>
+                        </select>
+                        <InputError :message="form.errors.payment_method_id" />
+                    </label>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label
+                            class="grid content-start gap-1 text-sm font-medium"
+                            for="sales-count"
                         >
-                        <InputError
-                            :message="form.errors.terminal_sales_count"
-                        />
-                    </label>
-                    <label
-                        class="grid gap-1 text-sm font-medium"
-                        for="sales-total"
+                            <span>Approved sales transactions</span>
+                            <Input
+                                id="sales-count"
+                                v-model="form.terminal_sales_count"
+                                type="number"
+                                min="0"
+                                max="1000000"
+                                required
+                            />
+                            <span
+                                class="text-xs font-normal text-muted-foreground"
+                                >KPJaya receipts recorded for this method and
+                                day: {{ selectedTotals.postedCount }} · Posted
+                                total
+                                {{ myr(selectedTotals.postedTotalSen) }}</span
+                            >
+                            <InputError
+                                :message="form.errors.terminal_sales_count"
+                            />
+                        </label>
+                        <label
+                            class="grid content-start gap-1 text-sm font-medium"
+                            for="sales-total"
+                        >
+                            <span>Terminal approved sales total (RM)</span>
+                            <Input
+                                id="sales-total"
+                                v-model="form.terminal_sales_total"
+                                inputmode="decimal"
+                                placeholder="0.00"
+                                required
+                            />
+                            <InputError
+                                :message="form.errors.terminal_sales_total"
+                            />
+                        </label>
+                    </div>
+                    <div
+                        class="grid gap-3 rounded-xl bg-muted/70 p-3 sm:grid-cols-2 dark:bg-white/5"
                     >
-                        <span>Terminal approved sales total (RM)</span>
-                        <Input
-                            id="sales-total"
-                            v-model="form.terminal_sales_total"
-                            inputmode="decimal"
-                            placeholder="0.00"
-                            required
-                        />
-                        <InputError
-                            :message="form.errors.terminal_sales_total"
-                        />
-                    </label>
-                </div>
-                <div
-                    class="grid gap-3 rounded-xl bg-muted/70 p-3 sm:grid-cols-2 dark:bg-white/5"
-                >
-                    <label
-                        class="grid gap-1 text-sm font-medium"
-                        for="refund-count"
+                        <label
+                            class="grid gap-1 text-sm font-medium"
+                            for="refund-count"
+                        >
+                            <span>Terminal refunds (count)</span>
+                            <Input
+                                id="refund-count"
+                                v-model="form.terminal_refunds_count"
+                                type="number"
+                                min="0"
+                                max="1000000"
+                                required
+                            />
+                            <InputError
+                                :message="form.errors.terminal_refunds_count"
+                            />
+                        </label>
+                        <label
+                            class="grid gap-1 text-sm font-medium"
+                            for="refund-total"
+                        >
+                            <span>Terminal refunds (RM)</span>
+                            <Input
+                                id="refund-total"
+                                v-model="form.terminal_refunds_total"
+                                inputmode="decimal"
+                                required
+                            />
+                            <InputError
+                                :message="form.errors.terminal_refunds_total"
+                            />
+                        </label>
+                        <label
+                            class="grid gap-1 text-sm font-medium"
+                            for="void-count"
+                        >
+                            <span>Voided transactions (count)</span>
+                            <Input
+                                id="void-count"
+                                v-model="form.terminal_voids_count"
+                                type="number"
+                                min="0"
+                                max="1000000"
+                                required
+                            />
+                            <InputError
+                                :message="form.errors.terminal_voids_count"
+                            />
+                        </label>
+                        <label
+                            class="grid gap-1 text-sm font-medium"
+                            for="void-total"
+                        >
+                            <span>Voided transactions (RM)</span>
+                            <Input
+                                id="void-total"
+                                v-model="form.terminal_voids_total"
+                                inputmode="decimal"
+                                required
+                            />
+                            <InputError
+                                :message="form.errors.terminal_voids_total"
+                            />
+                        </label>
+                        <p class="text-xs text-muted-foreground sm:col-span-2">
+                            Refunds and voids are saved as terminal-reported
+                            information. They are not subtracted from approved
+                            sales and do not trigger a KPJaya refund or
+                            reversal.
+                        </p>
+                    </div>
+                    <p
+                        class="rounded-xl bg-warning-wash px-3 py-2 text-xs text-warning-strong"
                     >
-                        <span>Terminal refunds (count)</span>
-                        <Input
-                            id="refund-count"
-                            v-model="form.terminal_refunds_count"
-                            type="number"
-                            min="0"
-                            max="1000000"
-                            required
-                        />
-                        <InputError
-                            :message="form.errors.terminal_refunds_count"
-                        />
-                    </label>
-                    <label
-                        class="grid gap-1 text-sm font-medium"
-                        for="refund-total"
-                    >
-                        <span>Terminal refunds (RM)</span>
-                        <Input
-                            id="refund-total"
-                            v-model="form.terminal_refunds_total"
-                            inputmode="decimal"
-                            required
-                        />
-                        <InputError
-                            :message="form.errors.terminal_refunds_total"
-                        />
-                    </label>
-                    <label
-                        class="grid gap-1 text-sm font-medium"
-                        for="void-count"
-                    >
-                        <span>Voided transactions (count)</span>
-                        <Input
-                            id="void-count"
-                            v-model="form.terminal_voids_count"
-                            type="number"
-                            min="0"
-                            max="1000000"
-                            required
-                        />
-                        <InputError
-                            :message="form.errors.terminal_voids_count"
-                        />
-                    </label>
-                    <label
-                        class="grid gap-1 text-sm font-medium"
-                        for="void-total"
-                    >
-                        <span>Voided transactions (RM)</span>
-                        <Input
-                            id="void-total"
-                            v-model="form.terminal_voids_total"
-                            inputmode="decimal"
-                            required
-                        />
-                        <InputError
-                            :message="form.errors.terminal_voids_total"
-                        />
-                    </label>
-                    <p class="text-xs text-muted-foreground sm:col-span-2">
-                        Refunds and voids are saved as terminal-reported
-                        information. They are not subtracted from approved sales
-                        and do not trigger a KPJaya refund or reversal.
+                        Do not enter patient names or identifiers, cardholder
+                        data, full card numbers, credentials, or secrets.
                     </p>
+                    <label
+                        class="grid gap-1 text-sm font-medium"
+                        for="batch-reference"
+                    >
+                        <span>Batch reference (optional)</span>
+                        <Input
+                            id="batch-reference"
+                            v-model="form.terminal_batch_reference"
+                            maxlength="100"
+                        />
+                        <InputError
+                            :message="form.errors.terminal_batch_reference"
+                        />
+                    </label>
+                    <p
+                        v-if="estimatedDifference !== null"
+                        class="text-sm font-medium"
+                        data-testid="terminal-estimated-difference"
+                    >
+                        Estimated sales difference:
+                        <span
+                            :class="
+                                estimatedDifference === 0
+                                    ? 'text-success'
+                                    : 'text-warning-strong'
+                            "
+                            >{{ formatDifference(estimatedDifference) }}</span
+                        >
+                        <span
+                            v-if="
+                                Number(form.terminal_sales_count) !==
+                                selectedTotals.postedCount
+                            "
+                            class="block text-xs font-normal text-warning-strong"
+                            >Transaction count also differs.</span
+                        >
+                    </p>
+                    <label
+                        v-if="hasDifference"
+                        class="grid gap-1 text-sm font-medium"
+                        for="variance-reason"
+                    >
+                        <span>Difference explanation (required)</span>
+                        <textarea
+                            id="variance-reason"
+                            v-model="form.variance_reason"
+                            maxlength="1000"
+                            rows="3"
+                            class="rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm"
+                            required
+                        />
+                        <InputError :message="form.errors.variance_reason" />
+                    </label>
+                    <label
+                        class="grid gap-1 text-sm font-medium"
+                        for="close-notes"
+                    >
+                        <span>Notes (optional)</span>
+                        <textarea
+                            id="close-notes"
+                            v-model="form.notes"
+                            maxlength="1000"
+                            rows="2"
+                            class="rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm"
+                        />
+                        <InputError :message="form.errors.notes" />
+                    </label>
+                    <InputError :message="pageErrors?.reconciliation" />
                 </div>
-                <p
-                    class="rounded-xl bg-warning-wash px-3 py-2 text-xs text-warning-strong"
-                >
-                    Do not enter patient names or identifiers, cardholder data,
-                    full card numbers, credentials, or secrets.
-                </p>
-                <label
-                    class="grid gap-1 text-sm font-medium"
-                    for="batch-reference"
-                >
-                    <span>Batch reference (optional)</span>
-                    <Input
-                        id="batch-reference"
-                        v-model="form.terminal_batch_reference"
-                        maxlength="100"
-                    />
-                    <InputError
-                        :message="form.errors.terminal_batch_reference"
-                    />
-                </label>
-                <p
-                    v-if="estimatedDifference !== null"
-                    class="text-sm font-medium"
-                    data-testid="terminal-estimated-difference"
-                >
-                    Estimated sales difference:
-                    <span
-                        :class="
-                            estimatedDifference === 0
-                                ? 'text-success'
-                                : 'text-warning-strong'
-                        "
-                        >{{ formatDifference(estimatedDifference) }}</span
-                    >
-                    <span
-                        v-if="
-                            Number(form.terminal_sales_count) !==
-                            selectedTotals.postedCount
-                        "
-                        class="block text-xs font-normal text-warning-strong"
-                        >Transaction count also differs.</span
-                    >
-                </p>
-                <label
-                    v-if="hasDifference"
-                    class="grid gap-1 text-sm font-medium"
-                    for="variance-reason"
-                >
-                    <span>Difference explanation (required)</span>
-                    <textarea
-                        id="variance-reason"
-                        v-model="form.variance_reason"
-                        maxlength="1000"
-                        rows="3"
-                        class="rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm"
-                        required
-                    />
-                    <InputError :message="form.errors.variance_reason" />
-                </label>
-                <label class="grid gap-1 text-sm font-medium" for="close-notes">
-                    <span>Notes (optional)</span>
-                    <textarea
-                        id="close-notes"
-                        v-model="form.notes"
-                        maxlength="1000"
-                        rows="2"
-                        class="rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm"
-                    />
-                    <InputError :message="form.errors.notes" />
-                </label>
-                <InputError :message="pageErrors?.reconciliation" />
-                <div class="flex justify-end gap-2">
+                <div class="confirm-actions">
                     <Button
                         type="button"
                         variant="outline"
-                        class="rounded-full"
                         :disabled="form.processing"
                         @click="recording = false"
                         >Cancel</Button
                     >
                     <Button
                         type="submit"
-                        class="rounded-full font-semibold"
                         :disabled="form.processing || !form.payment_method_id"
                     >
                         {{
@@ -752,7 +764,7 @@ const openDate = (iso: string) => {
                         }}
                     </Button>
                 </div>
-            </form>
-        </DialogContent>
+            </form></DialogContent
+        >
     </Dialog>
 </template>

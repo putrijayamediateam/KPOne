@@ -6,11 +6,12 @@ import InputError from '@/components/InputError.vue';
 import InventoryEmpty from '@/components/inventory/InventoryEmpty.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import Recalls from '@/components/inventory/RecallsCard.vue';
+import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
@@ -277,153 +278,177 @@ watch(
         <Recalls v-if="recalls" ref="recallCard" :recalls="recalls" embedded />
 
         <Dialog v-model:open="pickOpen">
-            <DialogContent class="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-                <DialogHeader>
-                    <DialogTitle>Place safety hold</DialogTitle>
-                    <DialogDescription
-                        >Pick a batch at {{ holds.branchName }}, then a reason.
-                        No stock quantity will change.</DialogDescription
-                    >
-                </DialogHeader>
-                <form
-                    class="flex items-center gap-2"
-                    role="search"
-                    @submit.prevent="search()"
-                >
-                    <div class="relative flex-1">
-                        <label for="holds-search" class="sr-only"
-                            >Search SKU or batch</label
+            <DialogContent class="confirm-card form-card sm:max-w-[560px]">
+                <DialogTitle>Place safety hold</DialogTitle>
+                <ConfirmHero
+                    label="Safety hold"
+                    value="Pick a batch"
+                    :detail="`${holds.branchName} · no stock quantity changes`"
+                />
+                <div class="form-body">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only"
+                            >Pick a batch at {{ holds.branchName }}, then a
+                            reason. No stock quantity will
+                            change.</DialogDescription
                         >
-                        <Search
-                            class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        <input
-                            id="holds-search"
-                            v-model="query"
-                            type="search"
-                            maxlength="100"
-                            placeholder="Search SKU or batch"
-                            class="h-11 w-full rounded-full border border-input bg-card pr-4 pl-10 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9"
-                        />
+                        <form
+                            role="search"
+                            class="flex items-center gap-2"
+                            @submit.prevent="search()"
+                        >
+                            <div class="relative flex-1">
+                                <label for="holds-search" class="sr-only"
+                                    >Search SKU or batch</label
+                                >
+                                <Search
+                                    class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                                <input
+                                    id="holds-search"
+                                    v-model="query"
+                                    type="search"
+                                    maxlength="100"
+                                    placeholder="Search SKU or batch"
+                                    class="h-11 w-full rounded-full border border-input bg-card pr-4 pl-10 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9"
+                                />
+                            </div>
+                            <button
+                                class="inline-flex min-h-11 items-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent lg:min-h-9"
+                                type="submit"
+                            >
+                                Search
+                            </button>
+                        </form>
+                        <p
+                            v-if="placeable.length === 0"
+                            class="py-3 text-[13px] text-muted-foreground"
+                        >
+                            No batch to hold matches.
+                        </p>
+                        <ul v-else class="divide-y" aria-label="Batches">
+                            <li
+                                v-for="row in placeable"
+                                :key="row.public_id"
+                                class="flex items-center justify-between gap-3 py-2"
+                            >
+                                <span class="min-w-0">
+                                    <span
+                                        class="block font-medium wrap-anywhere"
+                                        >{{ row.sku_code }} ·
+                                        {{ row.batch_number }}</span
+                                    >
+                                    <span
+                                        class="block text-xs text-muted-foreground"
+                                        >Expiry
+                                        {{ formatDate(row.expiry_date) }}</span
+                                    >
+                                </span>
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-9 shrink-0 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    @click="show(row, 'place')"
+                                >
+                                    Choose
+                                </button>
+                            </li>
+                        </ul>
+                        <nav
+                            v-if="holds.lastPage > 1"
+                            aria-label="Batch pages"
+                            class="flex items-center gap-3 pt-2"
+                        >
+                            <button
+                                type="button"
+                                class="inline-flex min-h-11 items-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent disabled:opacity-50 lg:min-h-9"
+                                :disabled="holds.page <= 1"
+                                @click="search(holds.page - 1)"
+                            >
+                                Previous</button
+                            ><span class="text-[13px] text-muted-foreground"
+                                >{{ holds.page }} / {{ holds.lastPage }}</span
+                            ><button
+                                type="button"
+                                class="inline-flex min-h-11 items-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent disabled:opacity-50 lg:min-h-9"
+                                :disabled="holds.page >= holds.lastPage"
+                                @click="search(holds.page + 1)"
+                            >
+                                Next
+                            </button>
+                        </nav>
                     </div>
-                    <button
-                        class="inline-flex min-h-11 items-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent lg:min-h-9"
-                        type="submit"
-                    >
-                        Search
-                    </button>
-                </form>
-                <p
-                    v-if="placeable.length === 0"
-                    class="py-3 text-[13px] text-muted-foreground"
-                >
-                    No batch to hold matches.
-                </p>
-                <ul v-else class="divide-y" aria-label="Batches">
-                    <li
-                        v-for="row in placeable"
-                        :key="row.public_id"
-                        class="flex items-center justify-between gap-3 py-2"
-                    >
-                        <span class="min-w-0">
-                            <span class="block font-medium wrap-anywhere"
-                                >{{ row.sku_code }} ·
-                                {{ row.batch_number }}</span
-                            >
-                            <span class="block text-xs text-muted-foreground"
-                                >Expiry {{ formatDate(row.expiry_date) }}</span
-                            >
-                        </span>
-                        <button
+                    <div class="confirm-actions">
+                        <Button
                             type="button"
-                            class="inline-flex min-h-9 shrink-0 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            @click="show(row, 'place')"
+                            variant="outline"
+                            @click="pickOpen = false"
+                            >Cancel</Button
                         >
-                            Choose
-                        </button>
-                    </li>
-                </ul>
-                <nav
-                    v-if="holds.lastPage > 1"
-                    aria-label="Batch pages"
-                    class="flex items-center gap-3 pt-2"
-                >
-                    <button
-                        type="button"
-                        class="inline-flex min-h-11 items-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent disabled:opacity-50 lg:min-h-9"
-                        :disabled="holds.page <= 1"
-                        @click="search(holds.page - 1)"
-                    >
-                        Previous</button
-                    ><span class="text-[13px] text-muted-foreground"
-                        >{{ holds.page }} / {{ holds.lastPage }}</span
-                    ><button
-                        type="button"
-                        class="inline-flex min-h-11 items-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent disabled:opacity-50 lg:min-h-9"
-                        :disabled="holds.page >= holds.lastPage"
-                        @click="search(holds.page + 1)"
-                    >
-                        Next
-                    </button>
-                </nav>
-            </DialogContent>
+                    </div>
+                </div></DialogContent
+            >
         </Dialog>
         <Dialog v-model:open="open"
-            ><DialogContent class="max-h-[90dvh] overflow-y-auto"
-                ><DialogHeader
-                    ><DialogTitle>{{
-                        action === 'place'
-                            ? 'Place safety hold'
-                            : 'Release hold'
-                    }}</DialogTitle
-                    ><DialogDescription
-                        >{{ selected?.sku_code }} ·
-                        {{ selected?.batch_number }} · {{ holds.branchName }}.
-                        No stock quantity will change.</DialogDescription
-                    ></DialogHeader
-                >
-                <form class="space-y-4" @submit.prevent="submit">
-                    <label class="grid gap-2"
-                        ><span>Reason</span
-                        ><select
-                            v-model="form.reason"
-                            required
-                            class="h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
-                        >
-                            <option value="" disabled>Choose a reason</option>
-                            <option
-                                v-for="reason in action === 'place'
-                                    ? placeReasons
-                                    : releaseReasons"
-                                :key="reason"
-                                :value="reason"
+            ><DialogContent class="confirm-card form-card sm:max-w-[480px]"
+                ><DialogTitle>{{
+                    action === 'place' ? 'Place safety hold' : 'Release hold'
+                }}</DialogTitle>
+                <ConfirmHero
+                    :label="
+                        action === 'place' ? 'Batch to hold' : 'Batch on hold'
+                    "
+                    :value="selected?.sku_code"
+                    :detail="`Batch ${selected?.batch_number} · ${holds.branchName} · no stock quantity changes`"
+                />
+                <form @submit.prevent="submit">
+                    <div class="form-panel">
+                        <DialogDescription class="sr-only"
+                            >{{ selected?.sku_code }} ·
+                            {{ selected?.batch_number }} ·
+                            {{ holds.branchName }}. No stock quantity will
+                            change.</DialogDescription
+                        ><label class="grid gap-2"
+                            ><span>Reason</span
+                            ><select
+                                v-model="form.reason"
+                                required
+                                class="h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
                             >
-                                {{ formatInventoryReason(reason) }}
-                            </option>
-                        </select></label
-                    ><InputError
-                        v-for="(error, key) in form.errors"
-                        :key="key"
-                        :message="error"
-                    />
-                    <div class="flex flex-wrap justify-end gap-2">
-                        <button
+                                <option value="" disabled>
+                                    Choose a reason
+                                </option>
+                                <option
+                                    v-for="reason in action === 'place'
+                                        ? placeReasons
+                                        : releaseReasons"
+                                    :key="reason"
+                                    :value="reason"
+                                >
+                                    {{ formatInventoryReason(reason) }}
+                                </option>
+                            </select></label
+                        ><InputError
+                            v-for="(error, key) in form.errors"
+                            :key="key"
+                            :message="error"
+                        />
+                    </div>
+                    <div class="confirm-actions">
+                        <Button
+                            variant="outline"
                             type="button"
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
                             @click="open = false"
                         >
-                            Cancel</button
-                        ><button
-                            class="min-h-11 rounded-full bg-primary px-[22px] font-semibold text-primary-foreground lg:min-h-9"
-                            :disabled="form.processing"
+                            Cancel</Button
                         >
+                        <Button :disabled="form.processing">
                             {{
                                 action === 'place'
                                     ? 'Place hold'
                                     : 'Release hold'
                             }}
-                        </button>
+                        </Button>
                     </div>
                 </form></DialogContent
             ></Dialog

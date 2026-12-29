@@ -16,7 +16,7 @@ const sheet = page.slice(start, page.indexOf('</Dialog>', start));
 test('the cost pop-up is small and titled Cost for the SKU', () => {
     assert.match(
         page,
-        /sm:max-w-\[420px\][^"]*"\s*data-testid="hand-cost-sheet"/,
+        /form-card sm:max-w-\[480px\][^"]*"\s*data-testid="hand-cost-sheet"/,
     );
     assert.match(sheet, /'Cost for'/);
     assert.match(

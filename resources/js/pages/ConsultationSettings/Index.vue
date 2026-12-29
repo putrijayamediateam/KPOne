@@ -5,6 +5,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import SettingsFrame from '@/components/settings/SettingsFrame.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -626,37 +627,22 @@ const presetEmptyDescription = computed(() =>
                 @update:open="(open) => !open && closeSelected()"
             >
                 <DialogContent
-                    class="max-h-[92dvh] overflow-y-auto p-5 sm:max-w-[440px]"
-                    :show-close-button="false"
+                    class="confirm-card form-card sm:max-w-[480px]"
+                    v-if="selected"
                     data-testid="rename-diagnosis-dialog"
                 >
-                    <section
-                        v-if="selected"
-                        aria-labelledby="selected-diagnosis-title"
-                    >
-                        <div class="flex items-start justify-between gap-2">
-                            <DialogTitle
-                                id="selected-diagnosis-title"
-                                as="h2"
-                                class="text-[19px] font-bold [overflow-wrap:anywhere]"
-                            >
-                                Selected: {{ selected.name }}
-                            </DialogTitle>
-                            <button
-                                type="button"
-                                class="grid size-[34px] shrink-0 place-items-center rounded-full bg-black/[0.06] text-[18px] dark:bg-white/10"
-                                aria-label="Close"
-                                @click="closeSelected"
-                            >
-                                ×
-                            </button>
-                        </div>
-                        <p class="mt-1 text-sm text-muted-foreground">
-                            Changes the preset name only. Saved encounter
-                            diagnoses keep their text.
-                        </p>
-                        <form class="mt-3 grid gap-4" @submit.prevent="rename">
-                            <label class="grid gap-2 text-sm font-medium">
+                    <DialogTitle>Selected: {{ selected.name }}</DialogTitle>
+                    <ConfirmHero
+                        label="Diagnosis"
+                        :value="selected.name"
+                        detail="Saved diagnoses keep their text"
+                    />
+                    <form @submit.prevent="rename">
+                        <div class="form-panel">
+                            <DialogDescription
+                                >Changes the preset name only. Saved encounter
+                                diagnoses keep their text.</DialogDescription
+                            ><label class="grid gap-2 text-sm font-medium">
                                 <span
                                     >Diagnosis<span
                                         class="text-destructive"
@@ -696,17 +682,15 @@ const presetEmptyDescription = computed(() =>
                                 review before it is offered while typing.
                             </p>
                             <InputError :message="generalError" />
-                            <div class="flex flex-wrap gap-2">
-                                <Button
-                                    type="submit"
-                                    class="min-h-11 lg:min-h-9"
-                                    :disabled="renameForm.processing"
-                                    >Save</Button
-                                >
+                            <div class="form-more">
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    class="min-h-11 lg:min-h-9"
+                                    :class="
+                                        selected.active
+                                            ? 'text-destructive'
+                                            : ''
+                                    "
                                     :disabled="busy !== null"
                                     @click="toggle(selected)"
                                     >{{
@@ -714,40 +698,40 @@ const presetEmptyDescription = computed(() =>
                                     }}</Button
                                 >
                             </div>
-                        </form>
-                    </section>
-                </DialogContent>
+                        </div>
+                        <div class="confirm-actions">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                @click="closeSelected"
+                                >Cancel</Button
+                            >
+                            <Button
+                                type="submit"
+                                :disabled="renameForm.processing"
+                                >Save</Button
+                            >
+                        </div>
+                    </form></DialogContent
+                >
             </Dialog>
             <Dialog :open="showAdd" @update:open="showAdd = $event">
                 <DialogContent
-                    class="max-h-[92dvh] overflow-y-auto p-5 sm:max-w-[440px]"
-                    :show-close-button="false"
+                    class="confirm-card form-card sm:max-w-[480px]"
                     data-testid="add-diagnosis-dialog"
                 >
-                    <section aria-labelledby="add-diagnosis-title">
-                        <div class="flex items-start justify-between gap-2">
-                            <DialogTitle
-                                id="add-diagnosis-title"
-                                as="h2"
-                                class="text-[19px] font-bold"
+                    <DialogTitle>Add diagnosis</DialogTitle>
+                    <ConfirmHero
+                        label="Diagnosis list"
+                        value="New diagnosis"
+                        detail="Add more than one at a time"
+                    />
+                    <form @submit.prevent="save">
+                        <div class="form-panel">
+                            <DialogDescription
+                                >You can add more than one diagnosis at one
+                                time</DialogDescription
                             >
-                                Add diagnosis
-                            </DialogTitle>
-                            <button
-                                type="button"
-                                class="grid size-[34px] shrink-0 place-items-center rounded-full bg-black/[0.06] text-[18px] dark:bg-white/10"
-                                aria-label="Close"
-                                @click="showAdd = false"
-                            >
-                                ×
-                            </button>
-                        </div>
-                        <DialogDescription
-                            class="mt-1 text-sm text-muted-foreground"
-                        >
-                            You can add more than one diagnosis at one time
-                        </DialogDescription>
-                        <form class="mt-3 grid gap-4" @submit.prevent="save">
                             <div
                                 v-for="(_, index) in addForm.names"
                                 :key="index"
@@ -809,15 +793,20 @@ const presetEmptyDescription = computed(() =>
                                 "
                                 >Add more diagnosis</Button
                             >
+                        </div>
+                        <div class="confirm-actions">
                             <Button
-                                type="submit"
-                                class="min-h-11 lg:min-h-9"
-                                :disabled="addForm.processing"
+                                type="button"
+                                variant="outline"
+                                @click="showAdd = false"
+                                >Cancel</Button
+                            >
+                            <Button type="submit" :disabled="addForm.processing"
                                 >Add diagnosis</Button
                             >
-                        </form>
-                    </section>
-                </DialogContent>
+                        </div>
+                    </form></DialogContent
+                >
             </Dialog>
         </div>
     </PageFrame>

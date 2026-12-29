@@ -9,12 +9,12 @@ import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -334,148 +334,175 @@ const errors = (f: { errors: object }) =>
         :open="recording !== null"
         @update:open="(value) => !value && (recording = null)"
     >
-        <DialogContent class="sm:max-w-md">
-            <DialogHeader>
-                <DialogTitle>Item not on this list</DialogTitle>
-                <DialogDescription
-                    >{{ recording?.number }} · {{ recording?.supplier }}. The
-                    item goes into stock on hold. It cannot be used until a
-                    Finance Officer or Director decides.</DialogDescription
-                >
-            </DialogHeader>
-            <form class="grid gap-3" @submit.prevent="saveRecord">
-                <InventorySearchSelect
-                    v-model="form.sku_public_id"
-                    label="Item that came"
-                    :options="[]"
-                    kind="skus"
-                    context="operations"
-                    :expected-branch-id="data.expectedBranchId"
-                    @picked="stockUnit = $event.stockUnit ?? ''"
-                />
-                <InputError :message="errors(form).sku_public_id" />
-                <label class="grid gap-1.5 text-[13px] font-medium"
-                    ><span
-                        >Quantity{{ stockUnit ? ` (${stockUnit})` : '' }}</span
+        <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+            <DialogTitle>Item not on this list</DialogTitle>
+            <ConfirmHero
+                label="Delivery"
+                :value="recording?.number"
+                :detail="`${recording?.supplier} · goes into stock on hold`"
+            />
+            <form @submit.prevent="saveRecord">
+                <div class="form-panel">
+                    <DialogDescription
+                        >{{ recording?.number }} · {{ recording?.supplier }}.
+                        The item goes into stock on hold. It cannot be used
+                        until a Finance Officer or Director
+                        decides.</DialogDescription
+                    ><InventorySearchSelect
+                        v-model="form.sku_public_id"
+                        label="Item that came"
+                        :options="[]"
+                        kind="skus"
+                        context="operations"
+                        :expected-branch-id="data.expectedBranchId"
+                        @picked="stockUnit = $event.stockUnit ?? ''"
+                    />
+                    <InputError :message="errors(form).sku_public_id" />
+                    <label class="grid gap-1.5 text-[13px] font-medium"
+                        ><span
+                            >Quantity{{
+                                stockUnit ? ` (${stockUnit})` : ''
+                            }}</span
+                        >
+                        <Input
+                            v-model="form.quantity"
+                            inputmode="decimal"
+                            required
+                        />
+                    </label>
+                    <InputError :message="errors(form).quantity" />
+                    <label class="grid gap-1.5 text-[13px] font-medium"
+                        ><span>Batch number</span>
+                        <Input
+                            v-model="form.batch_number"
+                            maxlength="100"
+                            required
+                        />
+                    </label>
+                    <label class="grid gap-1.5 text-[13px] font-medium"
+                        ><span>Expiry date</span>
+                        <DateField v-model="form.expiry_date" required />
+                    </label>
+                    <InputError
+                        :message="
+                            errors(form).batch_number ??
+                            errors(form).expiry_date ??
+                            errors(form).lines
+                        "
+                    />
+                    <label class="grid gap-1.5 text-[13px] font-medium"
+                        ><span>Delivery order number</span>
+                        <Input
+                            v-model="form.delivery_reference"
+                            maxlength="120"
+                            required
+                        />
+                    </label>
+                    <InputError
+                        :message="
+                            errors(form).delivery_reference ??
+                            errors(form).purchase_order ??
+                            errors(form).lock_version ??
+                            errors(form).expected_branch_id ??
+                            errors(form).idempotency_key
+                        "
+                    />
+                </div>
+                <div class="confirm-actions">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="recording = null"
+                        >Cancel</Button
                     >
-                    <Input
-                        v-model="form.quantity"
-                        inputmode="decimal"
-                        required
-                    />
-                </label>
-                <InputError :message="errors(form).quantity" />
-                <label class="grid gap-1.5 text-[13px] font-medium"
-                    ><span>Batch number</span>
-                    <Input
-                        v-model="form.batch_number"
-                        maxlength="100"
-                        required
-                    />
-                </label>
-                <label class="grid gap-1.5 text-[13px] font-medium"
-                    ><span>Expiry date</span>
-                    <DateField v-model="form.expiry_date" required />
-                </label>
-                <InputError
-                    :message="
-                        errors(form).batch_number ??
-                        errors(form).expiry_date ??
-                        errors(form).lines
-                    "
-                />
-                <label class="grid gap-1.5 text-[13px] font-medium"
-                    ><span>Delivery order number</span>
-                    <Input
-                        v-model="form.delivery_reference"
-                        maxlength="120"
-                        required
-                    />
-                </label>
-                <InputError
-                    :message="
-                        errors(form).delivery_reference ??
-                        errors(form).purchase_order ??
-                        errors(form).lock_version ??
-                        errors(form).expected_branch_id ??
-                        errors(form).idempotency_key
-                    "
-                />
-                <Button
-                    type="submit"
-                    class="min-h-11 rounded-full"
-                    :disabled="form.processing"
-                    >Record on hold</Button
-                >
-            </form>
-        </DialogContent>
+                    <Button type="submit" :disabled="form.processing"
+                        >Record on hold</Button
+                    >
+                </div>
+            </form></DialogContent
+        >
     </Dialog>
 
     <Dialog
         :open="deciding !== null"
         @update:open="(value) => !value && (deciding = null)"
     >
-        <DialogContent class="sm:max-w-md">
-            <DialogHeader>
-                <DialogTitle>{{
+        <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+            <DialogTitle>{{
+                deciding?.decision === 'add'
+                    ? 'Add to the order'
+                    : 'Return to the supplier'
+            }}</DialogTitle>
+            <ConfirmHero
+                :label="
                     deciding?.decision === 'add'
-                        ? 'Add to the order'
-                        : 'Return to the supplier'
-                }}</DialogTitle>
-                <DialogDescription
-                    >{{ deciding?.item.sku }} ·
-                    {{ deciding?.item.quantity }}
-                    {{ deciding?.item.unit }} on
-                    {{ deciding?.item.orderNumber }}.
-                    {{
-                        deciding?.decision === 'add'
-                            ? 'The order gets a new line and the stock can be used.'
-                            : 'The stock leaves the branch. Nothing is paid in KPJaya.'
-                    }}</DialogDescription
-                >
-            </DialogHeader>
-            <form class="grid gap-3" @submit.prevent="saveDecision">
-                <OperationalSelect
-                    v-model="decision.reason"
-                    label="Reason"
-                    placeholder="Pick a reason"
-                    :options="
-                        deciding?.decision === 'add'
-                            ? addReasons
-                            : returnReasons
-                    "
-                />
-                <InputError :message="errors(decision).reason" />
-                <label
-                    v-if="deciding?.decision === 'return'"
-                    class="grid gap-1.5 text-[13px] font-medium"
-                    ><span>Credit note number (optional)</span>
-                    <Input
-                        v-model="decision.credit_note_reference"
-                        maxlength="120"
+                        ? 'Item to add'
+                        : 'Item to return'
+                "
+                :value="deciding?.item.sku"
+                :detail="`${deciding?.item.quantity} ${deciding?.item.unit} · ${deciding?.item.orderNumber}`"
+            />
+            <form @submit.prevent="saveDecision">
+                <div class="form-panel">
+                    <DialogDescription
+                        >{{ deciding?.item.sku }} ·
+                        {{ deciding?.item.quantity }}
+                        {{ deciding?.item.unit }} on
+                        {{ deciding?.item.orderNumber }}.
+                        {{
+                            deciding?.decision === 'add'
+                                ? 'The order gets a new line and the stock can be used.'
+                                : 'The stock leaves the branch. Nothing is paid in KPJaya.'
+                        }}</DialogDescription
+                    >
+                    <div class="grid gap-1.5">
+                        <span class="text-[13px] font-semibold">Reason</span
+                        ><OperationalSelect
+                            v-model="decision.reason"
+                            label="Reason"
+                            placeholder="Pick a reason"
+                            :options="
+                                deciding?.decision === 'add'
+                                    ? addReasons
+                                    : returnReasons
+                            "
+                        />
+                    </div>
+                    <InputError :message="errors(decision).reason" />
+                    <label
+                        v-if="deciding?.decision === 'return'"
+                        class="grid gap-1.5 text-[13px] font-medium"
+                        ><span>Credit note number (optional)</span>
+                        <Input
+                            v-model="decision.credit_note_reference"
+                            maxlength="120"
+                        />
+                    </label>
+                    <InputError
+                        :message="
+                            errors(decision).credit_note_reference ??
+                            errors(decision).purchase_order ??
+                            errors(decision).quantity ??
+                            errors(decision).lock_version ??
+                            errors(decision).expected_branch_id ??
+                            errors(decision).idempotency_key
+                        "
                     />
-                </label>
-                <InputError
-                    :message="
-                        errors(decision).credit_note_reference ??
-                        errors(decision).purchase_order ??
-                        errors(decision).quantity ??
-                        errors(decision).lock_version ??
-                        errors(decision).expected_branch_id ??
-                        errors(decision).idempotency_key
-                    "
-                />
-                <Button
-                    type="submit"
-                    class="min-h-11 rounded-full"
-                    :disabled="decision.processing"
-                    >{{
+                </div>
+                <div class="confirm-actions">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="deciding = null"
+                        >Cancel</Button
+                    >
+                    <Button type="submit" :disabled="decision.processing">{{
                         deciding?.decision === 'add'
                             ? 'Add to the order'
                             : 'Return to the supplier'
-                    }}</Button
-                >
-            </form>
-        </DialogContent>
+                    }}</Button>
+                </div>
+            </form></DialogContent
+        >
     </Dialog>
 </template>

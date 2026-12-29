@@ -683,6 +683,10 @@ body:has(#main-content[data-board-dialog])
     ) {
     z-index: 70 !important;
 }
+#main-content[data-board-dialog] > main.form-card {
+    background-color: var(--background);
+    overflow: hidden;
+}
 @media (width < 640px) {
     #main-content[data-board-dialog] > main {
         width: 100%;
@@ -691,7 +695,7 @@ body:has(#main-content[data-board-dialog])
     }
 }
 
-/* Input fields, outlined style (owner, 21 Dec 2026): every bordered field is a white pill with its label just above
+/* Input fields, outlined style (owner, 29 Dec 2026): every bordered field is a white box with 10 px corners and its label just above
    it, a blue glow on focus, a red edge and ! mark on error (aria-invalid), a green edge and tick when a
    field sets data-valid, a lock when disabled and a magnifier on a search box that draws none of its own. One block
    here instead of a change on each page; !important because many pages restyle their fields in scoped CSS. */
@@ -699,7 +703,11 @@ body:has(#main-content[data-board-dialog])
     @layer utilities {
         :root {
             --kp-field-bg: var(--card);
-            --kp-field-pad: 1.15rem;
+            --kp-field-pad: 0.85rem;
+            --kp-field-edge: #c7c7cc;
+        }
+        .dark {
+            --kp-field-edge: rgb(255 255 255 / 0.22);
         }
 
         /* The field. */
@@ -717,12 +725,58 @@ body:has(#main-content[data-board-dialog])
                 [data-slot='select-trigger']
             ).border:not(.border-0, .kp-fl) {
             background-color: var(--kp-field-bg) !important;
-            border-color: var(--input) !important;
+            border-color: var(--kp-field-edge) !important;
             font-weight: 500 !important;
             transition:
                 border-color 0.15s,
                 box-shadow 0.15s,
                 background-color 0.15s !important;
+        }
+        :is(
+                input:not(
+                    [type='checkbox'],
+                    [type='radio'],
+                    [type='range'],
+                    [type='hidden'],
+                    [type='file'],
+                    [type='color']
+                ),
+                select,
+                textarea,
+                [data-slot='select-trigger']
+            ).border:not(
+                .border-0,
+                .kp-fl,
+                .rounded-none,
+                [class*='rounded-l-'],
+                [class*='rounded-r-'],
+                [class*='rounded-t-'],
+                [class*='rounded-b-']
+            ) {
+            border-radius: 10px !important;
+        }
+        /* Fields that draw their own box (border-0 with a 1 px edge) share the same corners and edge. */
+        :is(
+                input,
+                select,
+                textarea,
+                [data-slot='select-trigger']
+            ).border-0[class*='border-[1px]']:not(
+                [class*='#007aff'],
+                [aria-invalid='true'],
+                :focus,
+                :focus-visible,
+                [data-state='open']
+            ) {
+            border-color: var(--kp-field-edge) !important;
+        }
+        :is(
+                input,
+                select,
+                textarea,
+                [data-slot='select-trigger']
+            ).border-0[class*='border-[1px]'] {
+            border-radius: 10px !important;
         }
         :is(input, textarea).border:not(.border-0, .kp-fl)::placeholder {
             font-weight: 400;
@@ -858,14 +912,14 @@ body:has(#main-content[data-board-dialog])
             align-self: flex-start !important;
             width: fit-content !important;
             max-width: calc(100% - 2rem) !important;
-            margin: 0 0 0.25rem 0.75rem !important;
+            margin: 0 0 0.25rem !important;
             padding: 0 !important;
             overflow: hidden !important;
-            white-space: nowrap !important;
+            white-space: var(--kp-label-wrap, nowrap) !important;
             text-overflow: ellipsis !important;
             font-size: 0.8125rem !important;
             line-height: 1.2rem !important;
-            font-weight: 500 !important;
+            font-weight: 600 !important;
             color: var(--foreground) !important;
         }
         /* The same when the field sits in a wrapper (a date box, a code and number pair). */
@@ -1023,8 +1077,151 @@ body:has(#main-content[data-board-dialog])
             ).border:not(.border-0, .kp-fl)
             ~ :is(p, div:has(> p[role='alert']), div:empty) {
             margin-top: 0.3rem !important;
-            padding-left: var(--kp-field-pad) !important;
+            padding-left: 0 !important;
         }
+    }
+}
+
+/* Choice buttons (owner, 29 Dec 2026): one look on every page.
+   Pick one: a grey bar with a white pill (any group that holds SlidingPill). When the options need more than one row
+   SlidingPill sets data-rows and every row fills the width, so no empty hole is left.
+   Pick several: separate chips, .kp-multi on each option; a chosen one is blue with a tick.
+   Options with a second line: .kp-option on each tile. */
+@layer utilities {
+    :root {
+        --kp-choice-bg: #ececee;
+        --kp-choice-ink: #5f5f66;
+    }
+    .dark {
+        --kp-choice-bg: rgb(255 255 255 / 0.1);
+        --kp-choice-ink: #b0b0b8;
+    }
+    :has(> .kp-pill):not([class*='bg-white/15']) {
+        gap: 2px !important;
+        border-radius: 20px !important;
+        background-color: var(--kp-choice-bg) !important;
+        padding: 3px !important;
+    }
+    .grid:has(> .kp-pill):not([class*='hidden'], [style*='display: none']) {
+        display: flex !important;
+        width: fit-content !important;
+        max-width: 100% !important;
+        flex-wrap: wrap;
+    }
+    :has(> .kp-pill) > :not(.kp-pill, .absolute, .sr-only) {
+        height: auto !important;
+        min-height: 34px !important;
+        justify-content: center;
+        border-radius: 17px !important;
+        padding-block: 0 !important;
+        padding-inline: 14px !important;
+        text-align: center;
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        white-space: nowrap;
+    }
+    @media (width < 1024px) {
+        :has(> .kp-pill) > :not(.kp-pill, .absolute, .sr-only) {
+            min-height: 44px !important;
+            border-radius: 22px !important;
+        }
+        :has(> .kp-pill):not([class*='bg-white/15']) {
+            border-radius: 25px !important;
+        }
+    }
+    :has(> .kp-pill):not([class*='bg-white/15'])
+        > :not(
+            .kp-pill,
+            [aria-pressed='true'],
+            [aria-checked='true'],
+            [aria-selected='true'],
+            [aria-current='page'],
+            [aria-current='true'],
+            :has(input:checked)
+        ) {
+        color: var(--kp-choice-ink) !important;
+    }
+    :has(> .kp-pill):not([class*='bg-white/15'])
+        > :is(
+            [aria-pressed='true'],
+            [aria-checked='true'],
+            [aria-selected='true'],
+            [aria-current='page'],
+            [aria-current='true'],
+            :has(input:checked)
+        ) {
+        color: var(--foreground) !important;
+    }
+    [data-rows]:has(> .kp-pill) {
+        display: grid !important;
+        width: 100% !important;
+        max-width: none !important;
+        grid-template-columns: repeat(
+            var(--kp-cols),
+            minmax(0, 1fr)
+        ) !important;
+    }
+    [data-rows]:has(> .kp-pill) > :not(.kp-pill, .absolute, .sr-only) {
+        grid-column: span var(--kp-span) !important;
+        width: 100% !important;
+        padding-inline: 4px !important;
+    }
+
+    .kp-multi {
+        display: inline-flex;
+        min-height: 36px;
+        cursor: pointer;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--kp-field-edge);
+        border-radius: 99px;
+        background-color: var(--card);
+        padding-inline: 14px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--foreground);
+        white-space: nowrap;
+    }
+    @media (width < 1024px) {
+        .kp-multi {
+            min-height: 44px;
+        }
+    }
+    .kp-multi:is(
+        [aria-pressed='true'],
+        [aria-checked='true'],
+        :has(input:checked)
+    ) {
+        border-color: var(--primary);
+        background-color: color-mix(in srgb, var(--primary) 9%, var(--card));
+        color: var(--primary);
+    }
+    .kp-multi:is(
+            [aria-pressed='true'],
+            [aria-checked='true'],
+            :has(input:checked)
+        )::before {
+        content: '\2713' / '';
+    }
+
+    .kp-option {
+        border: 1px solid var(--kp-field-edge) !important;
+        border-radius: 12px !important;
+        background-color: var(--card) !important;
+        box-shadow: none !important;
+    }
+    .kp-option:is(
+        [aria-pressed='true'],
+        [aria-checked='true'],
+        :has(input:checked)
+    ) {
+        border-color: var(--primary) !important;
+        background-color: color-mix(
+            in srgb,
+            var(--primary) 9%,
+            var(--card)
+        ) !important;
+        box-shadow: inset 0 0 0 1px var(--primary) !important;
     }
 }
 
@@ -1081,7 +1278,7 @@ body:has(#main-content[data-board-dialog])
     flex-flow: row wrap;
     gap: 0.625rem;
 }
-.confirm-actions > button {
+.confirm-actions > :is(button, a) {
     height: auto;
     min-width: max-content;
     max-width: 100%;
@@ -1090,18 +1287,29 @@ body:has(#main-content[data-board-dialog])
     font-weight: 600;
     white-space: normal;
 }
-.confirm-actions > button:not(:last-child) {
+.confirm-actions > :is(button, a):not(:last-child) {
     border: 1px solid var(--border);
     background-color: var(--card);
 }
-.confirm-actions > button:not(:last-child):hover {
+.confirm-actions > :is(button, a):not(:last-child):hover {
     background-color: var(--muted);
 }
-.confirm-actions > button:last-child {
+.confirm-actions > :is(button, a):last-child {
     flex-grow: 1.7;
 }
+/* A button that comes in its own wrapper (Print receipt). */
+.confirm-actions > div {
+    flex: 1 1 0;
+}
+.confirm-actions > div > button {
+    width: 100%;
+    height: auto;
+    min-height: 2.75rem;
+    background-color: var(--card);
+    font-weight: 600;
+}
 /* Three choices: the main one on its own row, the other two under it. */
-.confirm-actions > button:nth-child(3) {
+.confirm-actions > :is(button, a):nth-child(3) {
     order: -1;
     flex-basis: 100%;
 }
@@ -1154,4 +1362,123 @@ body:has(#main-content[data-board-dialog])
 .confirm-panel label:has(> input[type='radio']:disabled) {
     cursor: not-allowed;
     opacity: 0.5;
+}
+
+/* Fill-in pop-ups (owner pick A, 28-29 Dec 2026): the same card as the confirmations. The title, the big card
+   (ConfirmHero) and the buttons stay; only the white panel with the fields scrolls. */
+.confirm-card.form-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.form-card > :not(.form-panel, .form-body, form, [data-slot='dialog-close']) {
+    flex-shrink: 0;
+}
+.form-card > :is(form, .form-body) {
+    display: flex;
+    min-height: 0;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.form-panel {
+    /* A long label wraps here instead of ending in "…". */
+    --kp-label-wrap: normal;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: 0.875rem;
+    overflow-y: auto;
+    border-radius: 16px;
+    background-color: var(--card);
+    padding: 0.875rem 1rem;
+    font-size: 0.8125rem;
+}
+.form-panel fieldset,
+.form-panel > .grid > * {
+    min-width: 0;
+}
+.form-panel .grid:not([class*='grid-cols']) {
+    grid-template-columns: minmax(0, 1fr);
+}
+.form-panel > * {
+    flex-shrink: 0;
+}
+.form-panel > button {
+    align-self: flex-start;
+}
+.form-panel [data-slot='dialog-description'] {
+    font-size: inherit;
+}
+/* Other actions of a fill-in pop-up: small text links under the fields. */
+.form-more {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    padding-top: 0.625rem;
+}
+.form-more > :is(button, a) {
+    height: auto;
+    min-height: 1.75rem;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--primary);
+}
+.form-more > .text-destructive {
+    color: var(--destructive);
+}
+@media (width < 1024px) {
+    .form-more > :is(button, a) {
+        min-height: 2.75rem;
+    }
+}
+/* The foot of the big forms (Register visit, Create and Edit patient): what will be saved, Cancel, then the main button. */
+.form-foot {
+    display: flex;
+    flex: none;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.625rem;
+    border-top: 1px solid var(--border);
+    padding-top: 0.875rem;
+}
+.form-foot > p {
+    min-width: 0;
+    flex: 1 1 8rem;
+    font-size: 13px;
+    color: var(--muted-foreground);
+}
+.form-foot > :is(a, button) {
+    height: auto;
+    min-width: 9rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+}
+.form-foot > :is(a, button):not(:last-child) {
+    border: 1px solid var(--kp-field-edge);
+    background-color: var(--card);
+}
+.form-foot > :is(a, button):last-child {
+    min-width: 15rem;
+}
+@media (max-width: 639px) {
+    .form-foot > p {
+        flex-basis: 100%;
+    }
+    .form-foot > :is(a, button) {
+        min-width: 0;
+        flex: 1 1 0;
+    }
+    .form-foot > :is(a, button):last-child {
+        min-width: 0;
+        flex-grow: 1.7;
+    }
 }

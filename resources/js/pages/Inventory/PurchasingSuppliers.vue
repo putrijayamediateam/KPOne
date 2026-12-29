@@ -10,11 +10,11 @@ import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
@@ -519,80 +519,83 @@ const canManageSupplierSettings = computed(() =>
             @update:open="(open: boolean) => !open && (terms = null)"
         >
             <DialogContent
-                :show-close-button="false"
-                class="gap-3 rounded-[22px] p-5 sm:max-w-[420px]"
+                class="confirm-card form-card sm:max-w-[480px]"
                 data-testid="edit-terms-dialog"
             >
-                <DialogHeader>
-                    <DialogTitle class="text-[19px] font-bold"
-                        >Edit terms</DialogTitle
-                    >
-                    <DialogDescription class="text-xs"
-                        >{{ terms?.name }}. Payment terms set the due date on
-                        each new bill. Bills already recorded keep their old
-                        terms.</DialogDescription
-                    >
-                </DialogHeader>
-                <form class="grid gap-3" @submit.prevent="saveTerms">
-                    <template v-if="suppliers.canEditTerms">
-                        <p
-                            id="terms-days-label"
-                            class="text-xs text-[#6e6e73] dark:text-muted-foreground"
-                        >
-                            Payment terms (days)
+                <DialogTitle>Edit terms</DialogTitle>
+                <ConfirmHero
+                    label="Supplier"
+                    :value="terms?.name"
+                    :detail="`Payment terms now: ${termsText(terms?.paymentTermsDays ?? null)}`"
+                />
+                <form @submit.prevent="saveTerms">
+                    <div class="form-panel">
+                        <DialogDescription
+                            >{{ terms?.name }}. Payment terms set the due date
+                            on each new bill. Bills already recorded keep their
+                            old terms.</DialogDescription
+                        ><template v-if="suppliers.canEditTerms">
+                            <p
+                                id="terms-days-label"
+                                class="text-[13px] font-semibold"
+                            >
+                                Payment terms (days)
+                            </p>
+                            <input
+                                v-model="termsText2"
+                                aria-labelledby="terms-days-label"
+                                inputmode="numeric"
+                                maxlength="3"
+                                placeholder="e.g. 30"
+                                :class="box"
+                            />
+                            <p
+                                class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                0 means cash on delivery. Leave it blank if not
+                                set.
+                            </p>
+                            <InputError
+                                :message="
+                                    termsForm.errors[
+                                        'fields.payment_terms_days'
+                                    ] ??
+                                    termsForm.errors.fields ??
+                                    (termsForm.errors as Record<string, string>)
+                                        .supplier
+                                "
+                            />
+                        </template>
+                        <p v-else class="text-sm text-muted-foreground">
+                            Payment terms:
+                            {{ termsText(terms?.paymentTermsDays ?? null) }}.
+                            Only the Director, Finance Officer or Administrator
+                            changes them.
                         </p>
-                        <input
-                            v-model="termsText2"
-                            aria-labelledby="terms-days-label"
-                            inputmode="numeric"
-                            maxlength="3"
-                            placeholder="e.g. 30"
-                            :class="box"
-                        />
-                        <p
-                            class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                        <a
+                            :href="`/inventory/supplier-terms?q=${encodeURIComponent(terms?.name ?? '')}`"
+                            class="text-xs font-semibold text-[#006ae0] hover:underline"
+                            >Price list, lead times and invoice names ›</a
                         >
-                            0 means cash on delivery. Leave it blank if not set.
-                        </p>
-                        <InputError
-                            :message="
-                                termsForm.errors['fields.payment_terms_days'] ??
-                                termsForm.errors.fields ??
-                                (termsForm.errors as Record<string, string>)
-                                    .supplier
-                            "
-                        />
-                    </template>
-                    <p v-else class="text-sm text-muted-foreground">
-                        Payment terms:
-                        {{ termsText(terms?.paymentTermsDays ?? null) }}. Only
-                        the Director, Finance Officer or Administrator changes
-                        them.
-                    </p>
-                    <a
-                        :href="`/inventory/supplier-terms?q=${encodeURIComponent(terms?.name ?? '')}`"
-                        class="text-xs font-semibold text-[#006ae0] hover:underline"
-                        >Price list, lead times and invoice names ›</a
-                    >
-                    <div class="flex gap-2.5">
-                        <button
+                    </div>
+                    <div class="confirm-actions">
+                        <Button
+                            variant="outline"
                             type="button"
-                            class="min-h-11 flex-1 rounded-full bg-black/5 text-sm font-semibold hover:bg-black/10 lg:min-h-10 dark:bg-white/10"
                             @click="terms = null"
                         >
                             Back
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             v-if="suppliers.canEditTerms"
                             type="submit"
-                            class="min-h-11 flex-[2] rounded-full bg-[#006ae0] text-sm font-semibold text-white hover:bg-[#006ae0]/90 disabled:opacity-60 lg:min-h-10"
                             :disabled="termsForm.processing"
                         >
                             Save
-                        </button>
+                        </Button>
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
 
         <Dialog
@@ -600,155 +603,150 @@ const canManageSupplierSettings = computed(() =>
             @update:open="(open: boolean) => !open && (adding = false)"
         >
             <DialogContent
-                :show-close-button="false"
-                class="gap-3 rounded-[22px] p-5 sm:max-w-[420px]"
+                class="confirm-card form-card sm:max-w-[480px]"
                 data-testid="add-seller-dialog"
             >
-                <DialogHeader>
-                    <DialogTitle class="text-[19px] font-bold"
-                        >Add new seller</DialogTitle
-                    >
-                    <DialogDescription class="text-xs"
-                        >KPJaya gives it the next code (SUP-001). Set payment
-                        terms and the price list after.</DialogDescription
-                    >
-                </DialogHeader>
-                <form class="grid gap-3" @submit.prevent="saveAdd">
-                    <div>
-                        <p
-                            id="seller-name-label"
-                            class="mb-1 text-xs text-[#6e6e73] dark:text-muted-foreground"
+                <DialogTitle>Add new seller</DialogTitle>
+                <ConfirmHero
+                    label="Supplier"
+                    :value="addForm.name.trim() || 'New seller'"
+                    detail="KPJaya gives it the next code"
+                />
+                <form @submit.prevent="saveAdd">
+                    <div class="form-panel">
+                        <DialogDescription
+                            >KPJaya gives it the next code (SUP-001). Set
+                            payment terms and the price list
+                            after.</DialogDescription
                         >
-                            Company name
-                        </p>
-                        <input
-                            v-model="addForm.name"
-                            aria-labelledby="seller-name-label"
-                            maxlength="200"
-                            placeholder="e.g. Apex Pharmacy Sdn Bhd"
-                            :class="box"
-                        />
-                        <InputError :message="addForm.errors.name" />
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
                         <div>
                             <p
-                                id="seller-pic-label"
-                                class="mb-1 text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                id="seller-name-label"
+                                class="mb-1 text-[13px] font-semibold"
                             >
-                                Contact person
+                                Company name
                             </p>
                             <input
-                                v-model="addForm.contacts[0].name"
-                                aria-labelledby="seller-pic-label"
+                                v-model="addForm.name"
+                                aria-labelledby="seller-name-label"
                                 maxlength="200"
+                                placeholder="e.g. Apex Pharmacy Sdn Bhd"
                                 :class="box"
                             />
+                            <InputError :message="addForm.errors.name" />
                         </div>
-                        <div>
-                            <p
-                                id="seller-phone-label"
-                                class="mb-1 text-xs text-[#6e6e73] dark:text-muted-foreground"
-                            >
-                                Phone
-                            </p>
-                            <input
-                                v-model="addForm.contacts[0].phone"
-                                aria-labelledby="seller-phone-label"
-                                inputmode="tel"
-                                maxlength="40"
-                                placeholder="03-2123 4567"
-                                :class="box"
-                            />
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <p
+                                    id="seller-pic-label"
+                                    class="mb-1 text-[13px] font-semibold"
+                                >
+                                    Contact person
+                                </p>
+                                <input
+                                    v-model="addForm.contacts[0].name"
+                                    aria-labelledby="seller-pic-label"
+                                    maxlength="200"
+                                    :class="box"
+                                />
+                            </div>
+                            <div>
+                                <p
+                                    id="seller-phone-label"
+                                    class="mb-1 text-[13px] font-semibold"
+                                >
+                                    Phone
+                                </p>
+                                <input
+                                    v-model="addForm.contacts[0].phone"
+                                    aria-labelledby="seller-phone-label"
+                                    inputmode="tel"
+                                    maxlength="40"
+                                    placeholder="03-2123 4567"
+                                    :class="box"
+                                />
+                            </div>
                         </div>
+                        <InputError
+                            :message="
+                                (addForm.errors as Record<string, string>)[
+                                    'contacts.0.phone'
+                                ] ?? addForm.errors.contacts
+                            "
+                        />
                     </div>
-                    <InputError
-                        :message="
-                            (addForm.errors as Record<string, string>)[
-                                'contacts.0.phone'
-                            ] ?? addForm.errors.contacts
-                        "
-                    />
-                    <div class="flex gap-2.5">
-                        <button
+                    <div class="confirm-actions">
+                        <Button
+                            variant="outline"
                             type="button"
-                            class="min-h-11 flex-1 rounded-full bg-black/5 text-sm font-semibold hover:bg-black/10 lg:min-h-10 dark:bg-white/10"
                             @click="adding = false"
                         >
                             Back
-                        </button>
-                        <button
-                            type="submit"
-                            class="min-h-11 flex-[2] rounded-full bg-[#006ae0] text-sm font-semibold text-white hover:bg-[#006ae0]/90 disabled:opacity-60 lg:min-h-10"
-                            :disabled="addForm.processing"
-                        >
+                        </Button>
+                        <Button type="submit" :disabled="addForm.processing">
                             Add seller
-                        </button>
+                        </Button>
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
         <Dialog
             :open="editing !== null"
             @update:open="(open: boolean) => !open && (editing = null)"
         >
-            <DialogContent
-                :show-close-button="false"
-                class="gap-3 rounded-[22px] p-5 sm:max-w-[420px]"
-            >
-                <DialogHeader>
-                    <DialogTitle class="text-[19px] font-bold"
-                        >Credit limit</DialogTitle
-                    >
-                    <DialogDescription class="text-xs"
-                        >{{ editing?.name }}. Leave it blank for no limit. A
-                        supplier over its limit is marked here; nothing is
-                        blocked.</DialogDescription
-                    >
-                </DialogHeader>
-                <form class="flex flex-col gap-3" @submit.prevent="saveLimit">
-                    <p
-                        id="credit-limit-label"
-                        class="text-xs text-[#6e6e73] dark:text-muted-foreground"
-                    >
-                        Limit in RM
-                    </p>
-                    <input
-                        id="credit-limit"
-                        v-model="limitText"
-                        aria-labelledby="credit-limit-label"
-                        inputmode="decimal"
-                        maxlength="13"
-                        placeholder="e.g. 5000"
-                        :class="box"
-                    />
-                    <InputError
-                        :message="
-                            limitError ??
-                            limitForm.errors['fields.credit_limit_sen'] ??
-                            limitForm.errors.fields ??
-                            (limitForm.errors as Record<string, string>)
-                                .supplier
-                        "
-                    />
-                    <div class="flex gap-2.5">
-                        <button
+            <DialogContent class="confirm-card form-card sm:max-w-[480px]">
+                <DialogTitle>Credit limit</DialogTitle>
+                <ConfirmHero
+                    label="Supplier"
+                    :value="editing?.name"
+                    :detail="`Credit limit now: ${editing?.creditLimitSen == null ? 'none' : formatRinggit(editing.creditLimitSen)}`"
+                />
+                <form @submit.prevent="saveLimit">
+                    <div class="form-panel">
+                        <DialogDescription
+                            >{{ editing?.name }}. Leave it blank for no limit. A
+                            supplier over its limit is marked here; nothing is
+                            blocked.</DialogDescription
+                        >
+                        <p
+                            id="credit-limit-label"
+                            class="text-[13px] font-semibold"
+                        >
+                            Limit in RM
+                        </p>
+                        <input
+                            id="credit-limit"
+                            v-model="limitText"
+                            aria-labelledby="credit-limit-label"
+                            inputmode="decimal"
+                            maxlength="13"
+                            placeholder="e.g. 5000"
+                            :class="box"
+                        />
+                        <InputError
+                            :message="
+                                limitError ??
+                                limitForm.errors['fields.credit_limit_sen'] ??
+                                limitForm.errors.fields ??
+                                (limitForm.errors as Record<string, string>)
+                                    .supplier
+                            "
+                        />
+                    </div>
+                    <div class="confirm-actions">
+                        <Button
+                            variant="outline"
                             type="button"
-                            class="min-h-11 flex-1 rounded-full bg-black/5 text-sm font-semibold hover:bg-black/10 lg:min-h-10 dark:bg-white/10"
                             @click="editing = null"
                         >
                             Back
-                        </button>
-                        <button
-                            type="submit"
-                            class="min-h-11 flex-[2] rounded-full bg-[#006ae0] text-sm font-semibold text-white hover:bg-[#006ae0]/90 disabled:opacity-60 lg:min-h-10"
-                            :disabled="limitForm.processing"
-                        >
+                        </Button>
+                        <Button type="submit" :disabled="limitForm.processing">
                             Save
-                        </button>
+                        </Button>
                     </div>
-                </form>
-            </DialogContent>
+                </form></DialogContent
+            >
         </Dialog>
     </main>
 </template>

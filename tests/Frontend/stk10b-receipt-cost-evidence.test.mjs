@@ -46,8 +46,8 @@ test('the order estimate says it is per stock unit, not per box', () => {
     const panel = read(
         'resources/js/components/inventory/InventoryOperationsPanel.vue',
     );
-    assert.match(panel, />Cost per stock unit \(RM\)</);
-    assert.match(panel, /not one box\./);
+    assert.match(panel, />\s*Cost per stock\s+unit\s+\(RM\)\s*</);
+    assert.match(panel, /not\s+one\s+box\./);
     assert.match(panel, /aria-describedby="po-estimate-help"/);
     assert.doesNotMatch(panel, /Estimated purchase unit cost/);
 });

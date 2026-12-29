@@ -82,7 +82,10 @@ test('action buttons follow server flags and each submission carries a retry key
     assert.match(page, /form\.retry_key = crypto\.randomUUID\(\)/);
     assert.match(page, /form\.lock_version = row\.lock_version/);
     assert.match(page, /credit_amount_sen: rmToSen\(data\.credit_amount_rm\)/);
-    assert.match(page, /<InputError :message="errors\.credit_amount_sen" \/>/);
+    assert.match(
+        page,
+        /<InputError\s+:message="errors\.credit_amount_sen"\s*\/>/,
+    );
     assert.doesNotMatch(page, /v-html/);
 });
 
