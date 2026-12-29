@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Clinical\Dispensary\Services\DispensaryReturnService;
 use App\Domain\Clinical\Triage\TriagePermissions;
 use App\Domain\Patient\Models\Patient;
 use App\Domain\Patient\Services\PatientGuardianService;
@@ -42,6 +43,8 @@ class RegistrationController extends Controller
                 && $request->user()->can(TriagePermissions::RECORD_BRANCH) ? ['board_status' => 'triage'] : []),
             'options' => fn () => $directory->consoleOptions($request->user()),
             'canCreate' => $request->user()->can('create', Visit::class),
+            // Owner, 29 Dec 2026: the Returns to check link shows only to a person that page lets in.
+            'canCheckReturns' => app(DispensaryReturnService::class)->canCheckReturns($request->user()),
             // Clinic operation rebuild (owner, 21 Dec 2026): the prototype's five tiles above the board.
             'boardStats' => fn () => app(RegistrationBoardStats::class)->for($request->user()),
             // REG-STAGE4: counts for every branch, only for an account that already sees all branches; null otherwise.

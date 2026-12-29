@@ -46,6 +46,7 @@ const props = defineProps<{
     };
     options: Pick<VisitOptions, 'branch' | 'doctors'>;
     canCreate: boolean;
+    canCheckReturns: boolean;
     // REG-STAGE4: counts for every branch; null unless the account already sees all branches.
     branchesToday: BranchesToday | null;
     /** Clinic operation (owner, 21 Dec 2026): patients on Follow-ups due still to contact. */
@@ -1104,7 +1105,9 @@ const clearAll = () => resetFilters();
             </div>
             <DispensingSubTabs
                 v-if="
-                    activeTab === 'dispensary' && can('dispensary.view.branch')
+                    activeTab === 'dispensary' &&
+                    canCheckReturns &&
+                    can('dispensary.view.branch')
                 "
                 class="mt-3"
                 current="prepare"
