@@ -41,7 +41,10 @@ test('STK-45: one filled button, visible hints, the counter and the blue card', 
         ) || /The counter\s+won't\s+see\s+it\./.test(ui),
     );
     assert.ok(ui.includes("Don't write patient names or details."));
-    assert.match(ui, /\{\{ form\.note\.length \}\} \/ \{\{ NOTE_LIMIT \}\}/);
+    assert.match(
+        ui,
+        /\{\{ form\.note\.length \}\}\s+\/\s+\{\{ NOTE_LIMIT \}\}/,
+    );
     assert.match(ui, /confirm-card form-card/);
     assert.ok(ui.includes("'/inventory/difference-reports'"));
 });
