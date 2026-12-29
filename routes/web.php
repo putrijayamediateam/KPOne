@@ -72,6 +72,7 @@ use App\Http\Controllers\HR\PayrollController as HrPayrollController;
 use App\Http\Controllers\HR\RecordsController as HrRecordsController;
 use App\Http\Controllers\HR\RosterController;
 use App\Http\Controllers\HR\SopsController as HrSopsController;
+use App\Http\Controllers\HR\TrainingController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\InventoryBatchHoldController;
 use App\Http\Controllers\InventoryController;
@@ -495,6 +496,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     // EA forms (owner, 28 Dec 2026): the yearly pay statement; no permission of its own. Nothing is sent to LHDN.
+    Route::prefix('hr/training')->controller(TrainingController::class)->middleware('sensitive.no-store')->group(function (): void {
+        Route::get('/', 'index')->middleware('permission:hr.records.view.own,hr.records.manage.organisation')->name('hr.training.index');
+        Route::middleware(['permission:hr.records.manage.organisation', 'throttle:60,1'])->group(function (): void {
+            Route::post('/', 'store')->name('hr.training.store');
+            Route::put('{training}', 'update')->whereUuid('training')->name('hr.training.update');
+            Route::post('{training}/participants', 'addPeople')->whereUuid('training')->name('hr.training.participants.store');
+            Route::post('{training}/participants/{participant}/remove', 'removePerson')->whereUuid(['training', 'participant'])->name('hr.training.participants.remove');
+            Route::post('{training}/participants/{participant}/certificate', 'certificate')->whereUuid(['training', 'participant'])->name('hr.training.certificate');
+            Route::post('{training}/attendance', 'attendance')->whereUuid('training')->name('hr.training.attendance');
+            Route::post('{training}/cancel', 'cancel')->whereUuid('training')->name('hr.training.cancel');
+        });
+    });
     Route::prefix('hr/ea-forms')->controller(EaFormController::class)->middleware('sensitive.no-store')->group(function (): void {
         Route::get('/', 'index')->middleware('permission:hr.payroll.prepare.organisation')->name('hr.ea-forms.index');
         Route::post('{year}/issue', 'issueAll')->whereNumber('year')->middleware(['permission:hr.payroll.approve.organisation', 'throttle:60,1'])->name('hr.ea-forms.issue-all');

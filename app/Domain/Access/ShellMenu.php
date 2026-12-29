@@ -52,7 +52,7 @@ final class ShellMenu
         'hr' => ['HR', 'users', [
             ['Time and Attendance', ['/hr/dashboard', '/hr/roster', '/hr/open-shifts', '/hr/leave', '/hr/attendance']],
             ['Payroll and Claims', ['/hr/payroll', '/hr/locum-pay', '/hr/labour-cost', '/hr/claims', '/hr/ea-forms']],
-            ['Employee Management', ['/hr/records', '/hr/credentials', '/clinician-credentials', '/hr/applications', '/hr/incidents', '/hr/discipline', '/hr/appraisals', '/hr/memos', '/hr/sops', '/hr/letters', '/hr/messages']],
+            ['Employee Management', ['/hr/records', '/hr/credentials', '/clinician-credentials', '/hr/training', '/hr/applications', '/hr/incidents', '/hr/discipline', '/hr/appraisals', '/hr/memos', '/hr/sops', '/hr/letters', '/hr/messages']],
         ]],
         // Owner, 28 Dec 2026 (Reports idea 1): two rows; Management overview and Sales targets are Insights tabs (InsightsTabs).
         'reports' => ['Reports', 'chart', [
@@ -208,6 +208,7 @@ final class ShellMenu
         $prefix = match ($href) {
             '/hr/dashboard', '/hr/ea-forms', '/clinician-credentials' => null, // no "own" half: whoever sees the link manages it
             '/hr/appraisals' => 'hr.appraisal.',
+            '/hr/training' => 'hr.records.manage.', // training records go with the staff files
             default => 'hr.'.str_replace('-', '_', basename($href)).'.',
         };
 

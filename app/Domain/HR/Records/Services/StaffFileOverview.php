@@ -23,8 +23,10 @@ use App\Domain\HR\Payroll\Services\PayrollSetupService;
 use App\Domain\HR\Payroll\Services\PayslipService;
 use App\Domain\HR\Records\Models\EmploymentPeriod;
 use App\Domain\HR\Records\Models\Worker;
+use App\Domain\HR\Records\RecordPermissions;
 use App\Domain\HR\Roster\Models\RosterShift;
 use App\Domain\HR\Roster\RosterPermissions;
+use App\Domain\HR\Training\TrainingPageService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -32,7 +34,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Everything about one person on their staff file (owner, HR prototype idea 21): the tiles of the blue card and the
- * Leave, Credentials, Pay, Letters and Locum pay tabs. Read only. Each tile and tab needs the permission of the module it
+ * Leave, Credentials, Training, Pay, Letters and Locum pay tabs. Read only. Each tile and tab needs the permission of the module it
  * reads, so the file never shows more than that module would; one that is not allowed is left out.
  */
 final class StaffFileOverview
@@ -66,6 +68,7 @@ final class StaffFileOverview
         return array_keys(array_filter([
             'leave' => ! $locum && $actor->can(LeavePermissions::MANAGE),
             'credentials' => $actor->can(CredentialPermissions::MANAGE),
+            'training' => $actor->can(RecordPermissions::MANAGE),
             'pay' => ! $locum && $managed && $actor->can(PayrollPermissions::PREPARE),
             'letters' => $managed && $actor->can(LetterPermissions::ISSUE),
             'locum_pay' => $locum && $actor->can(LocumPayPermissions::MANAGE),
@@ -78,6 +81,7 @@ final class StaffFileOverview
         return match ($tab) {
             'leave' => $this->leave($worker),
             'credentials' => ['rows' => $this->credentials->forWorker($worker)],
+            'training' => ['rows' => app(TrainingPageService::class)->forWorker($worker)], // resolved late: that page lists the staff files
             'pay' => $this->pay($worker, $today),
             'letters' => ['rows' => $this->letters->forWorker($actor, $worker)],
             'locum_pay' => $this->locumPay($worker, $today),

@@ -166,6 +166,12 @@ const HUBS: Record<Hub, { label: string; tabs: Tab[] }> = {
                 any: ['clinician_credentials.manage.organisation'],
             },
             {
+                key: 'training',
+                label: 'Training',
+                href: '/hr/training',
+                any: ['hr.records.view.own', 'hr.records.manage.organisation'],
+            },
+            {
                 key: 'applications',
                 label: 'Job applications',
                 href: '/hr/applications',
@@ -262,7 +268,13 @@ const MY: { key: string; label: string; keys: string[] }[] = [
     {
         key: 'details',
         label: 'My HR details',
-        keys: ['records', 'credentials', 'clinician-credentials', 'messages'],
+        keys: [
+            'records',
+            'credentials',
+            'clinician-credentials',
+            'training',
+            'messages',
+        ],
     },
     {
         key: 'reports',
@@ -317,6 +329,11 @@ const payrollTabs = computed<Tab[]>(() => {
     // A run's files are on the run; the Exports tab is for someone who does not prepare runs.
     return tabs.length > 1 ? tabs.slice(0, 2) : tabs;
 });
+const TRAINER = ['hr.records.manage.organisation'];
+const TRAINING: Tab[] = [
+    part('records', 'Training records', '/hr/training?tab=records', TRAINER),
+    part('hours', 'Hours by staff', '/hr/training?tab=hours', TRAINER),
+];
 const locumTabs = computed<Tab[]>(() => {
     const ask = ['hr.open_shifts.request.own'];
 
@@ -474,6 +491,7 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
                                 'claims',
                                 'records',
                                 'credentials',
+                                'training',
                             ].includes(tab.key) &&
                             manages(tab) &&
                             holds(
@@ -518,22 +536,24 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
                         ? rosterTabs.value
                         : tab.key === 'payroll'
                           ? payrollTabs.value
-                          : tabs
-                                .filter(
-                                    (t) =>
-                                        t.key === tab.key ||
-                                        t.under === tab.key,
-                                )
-                                // Beside Clinician credentials, the pill's own page is its register.
-                                .map((t) =>
-                                    t.key === 'credentials'
-                                        ? {
-                                              ...t,
-                                              label: 'Register',
-                                              count: props.waiting,
-                                          }
-                                        : t,
-                                ),
+                          : tab.key === 'training'
+                            ? TRAINING
+                            : tabs
+                                  .filter(
+                                      (t) =>
+                                          t.key === tab.key ||
+                                          t.under === tab.key,
+                                  )
+                                  // Beside Clinician credentials, the pill's own page is its register.
+                                  .map((t) =>
+                                      t.key === 'credentials'
+                                          ? {
+                                                ...t,
+                                                label: 'Register',
+                                                count: props.waiting,
+                                            }
+                                          : t,
+                                  ),
             }));
     };
 

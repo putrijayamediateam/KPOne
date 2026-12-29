@@ -144,7 +144,7 @@ export type StaffFilesList = {
 
 /** The Leave, Credentials, Pay, Letters and Locum pay tabs of a staff file, matching StaffFileOverview. */
 export type StaffFileMore = {
-    // leave, credentials and letters
+    // leave, credentials, training and letters
     rows?: {
         id?: string;
         name?: string;
@@ -159,6 +159,10 @@ export type StaffFileMore = {
         statusLabel?: string;
         reference?: string;
         title?: string;
+        provider?: string;
+        heldOn?: string;
+        hours?: number;
+        documentId?: string | null;
     }[];
     // pay
     outside?: boolean;

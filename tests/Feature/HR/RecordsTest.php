@@ -161,13 +161,13 @@ class RecordsTest extends VisitTestCase
         $locum = Worker::query()->where('kind', 'locum')->firstOrFail();
         $tabs = fn (Worker $w, array $expected) => $this->get(route('hr.records.show', $w->public_id))->assertOk()->assertInertia(fn (Assert $page) => $page->where('file.moreTabs', $expected));
 
-        $tabs($caWorker, ['leave', 'credentials', 'pay', 'letters']);
-        $tabs($locum, ['credentials', 'letters', 'locum_pay']);
+        $tabs($caWorker, ['leave', 'credentials', 'training', 'pay', 'letters']);
+        $tabs($locum, ['credentials', 'training', 'letters', 'locum_pay']);
         $tabs($own, []);
         // A Director's pay and letters stay out for the HR Manager, as in Payroll and Letters.
-        $tabs($directorWorker, ['leave', 'credentials']);
+        $tabs($directorWorker, ['leave', 'credentials', 'training']);
         $this->get(route('hr.records.show', [$directorWorker->public_id, 'tab' => 'pay']))->assertInertia(fn (Assert $page) => $page->where('file.tab', 'employment')->where('file.more', null));
-        foreach (['leave', 'credentials', 'pay', 'letters'] as $tab) {
+        foreach (['leave', 'credentials', 'training', 'pay', 'letters'] as $tab) {
             $this->get(route('hr.records.show', [$caWorker->public_id, 'tab' => $tab]))->assertInertia(fn (Assert $page) => $page->where('file.tab', $tab)->has('file.more'));
         }
         $this->get(route('hr.records.show', [$locum->public_id, 'tab' => 'locum_pay']))->assertInertia(fn (Assert $page) => $page->where('file.tab', 'locum_pay')->has('file.more.total'));
@@ -177,7 +177,7 @@ class RecordsTest extends VisitTestCase
         // Without the module's permission its tab and its tile are gone, not greyed.
         Role::findByName('hr_manager')->revokePermissionTo(CredentialPermissions::MANAGE);
         $hr->unsetRelations();
-        $this->get(route('hr.records.show', $caWorker->public_id))->assertInertia(fn (Assert $page) => $page->where('file.moreTabs', ['leave', 'pay', 'letters'])
+        $this->get(route('hr.records.show', $caWorker->public_id))->assertInertia(fn (Assert $page) => $page->where('file.moreTabs', ['leave', 'training', 'pay', 'letters'])
             ->where('file.tiles', fn ($tiles) => ! collect($tiles)->pluck('label')->contains('Credentials')));
     }
 

@@ -18,7 +18,8 @@ import type {
 export type Tab =
     'employment' | 'personal' | 'bank' | 'documents' | 'checklist' | MoreTab;
 /** The tabs read from the person's other HR pages; only the ones this viewer may see are sent. */
-export type MoreTab = 'leave' | 'credentials' | 'pay' | 'letters' | 'locum_pay';
+export type MoreTab =
+    'leave' | 'credentials' | 'training' | 'pay' | 'letters' | 'locum_pay';
 export type Period = {
     id: string;
     type: string;
@@ -193,6 +194,7 @@ export function useStaffFilePage(props: StaffFilePageProps) {
     const MORE: Record<MoreTab, string> = {
         leave: 'Leave',
         credentials: 'Credentials',
+        training: 'Training',
         pay: 'Pay',
         letters: 'Letters',
         locum_pay: 'Locum pay',

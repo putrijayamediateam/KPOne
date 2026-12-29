@@ -1,12 +1,13 @@
 <script setup lang="ts">
-// The person's leave, credentials, pay, letters or locum pay, read from their own pages (owner, HR prototype idea 21).
+// The person's leave, credentials, training, pay, letters or locum pay, read from their own pages (owner, HR prototype idea 21).
 // Nothing is changed here; each card links to the page that does.
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { dateLabel } from '@/components/hr/records/types';
 import type { StaffFileMore } from '@/components/hr/records/types';
+import { ATTENDANCE, hoursWords } from '@/components/hr/training/training';
 import { Button } from '@/components/ui/button';
-import { dots, HR_CARD, HR_CHIP, HR_H2 } from '@/lib/hr-ui';
+import { dots, HR_CARD, HR_CHIP, HR_H2, HR_LINK } from '@/lib/hr-ui';
 import type { HrTone } from '@/lib/hr-ui';
 
 const props = defineProps<{
@@ -23,6 +24,8 @@ type Row = {
     tone: HrTone;
     href?: string;
     open?: string;
+    /** A stored document: a plain link, as it is not a page. */
+    file?: string;
 };
 const LEAVE: Record<string, HrTone> = {
     pending: 'amber',
@@ -90,6 +93,30 @@ const cards = computed<
                         ),
                         chip: r.words ?? '',
                         tone: CREDENTIAL[r.code ?? ''] ?? 'green',
+                    })),
+                },
+            ];
+        case 'training':
+            return [
+                {
+                    title: 'Training',
+                    none: 'No training yet.',
+                    link: { href: '/hr/training', label: 'Open Training' },
+                    rows: (m.rows ?? []).map((r) => ({
+                        key: r.id ?? '',
+                        title: r.title ?? '',
+                        sub: dots(
+                            r.heldOn && dateLabel(r.heldOn),
+                            hoursWords(r.hours ?? 0),
+                            r.provider,
+                        ),
+                        chip: word(r.status ?? ''),
+                        tone:
+                            ATTENDANCE[r.status as keyof typeof ATTENDANCE]
+                                ?.tone ?? 'grey',
+                        file: r.documentId
+                            ? `/hr/records/${props.workerId}/documents/${r.documentId}`
+                            : undefined,
                     })),
                 },
             ];
@@ -252,6 +279,13 @@ const PAD = 'flex min-w-0 flex-col gap-3 p-[18px]';
                     >
                 </span>
                 <span class="flex items-center gap-3">
+                    <a
+                        v-if="row.file"
+                        :href="row.file"
+                        :class="HR_LINK.blue"
+                        title="Opening a document is recorded."
+                        >View certificate</a
+                    >
                     <span v-if="row.chip" :class="HR_CHIP[row.tone]">{{
                         row.chip
                     }}</span>

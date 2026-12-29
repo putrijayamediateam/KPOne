@@ -81,6 +81,7 @@ class ClinicManagementTest extends VisitTestCase
             '/hr/attendance' => ['hr.attendance.clock.own', 'hr.attendance.review.organisation'],
             '/hr/records' => ['hr.records.view.own', 'hr.records.view.organisation'],
             '/hr/credentials' => ['hr.credentials.view.own', 'hr.credentials.manage.organisation'],
+            '/hr/training' => ['hr.records.view.own', 'hr.records.manage.organisation'],
             '/hr/sops' => ['hr.sops.acknowledge.own', 'hr.sops.manage.organisation'],
             '/hr/memos' => ['hr.memos.read.own', 'hr.memos.publish.organisation'],
             '/hr/letters' => ['hr.records.view.own', 'hr.letters.issue.organisation'],

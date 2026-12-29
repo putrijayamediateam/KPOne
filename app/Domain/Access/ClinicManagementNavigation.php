@@ -156,6 +156,7 @@ final class ClinicManagementNavigation
             [$actor->can('hr.attendance.clock.own') || $actor->can('hr.attendance.review.organisation'), 'Attendance', 'Clock in and out, correct your times and review attendance.', 'hr.attendance.index'],
             [$actor->can('hr.records.view.own') || $actor->can('hr.records.view.organisation'), 'Staff files', 'Your HR details, and staff files for HR.', 'hr.records.index'],
             [$actor->can('hr.credentials.view.own') || $actor->can('hr.credentials.manage.organisation'), 'Credentials', 'Your certificates and renewals, and the credentials register for HR.', 'hr.credentials.index'],
+            [$actor->can('hr.records.view.own') || $actor->can('hr.records.manage.organisation'), 'Training', 'Your training, and training records and hours for HR.', 'hr.training.index'],
             [$actor->can('hr.sops.acknowledge.own') || $actor->can('hr.sops.manage.organisation'), 'Standard Operating Procedures', 'SOPs to read for your role, and who has acknowledged them for HR.', 'hr.sops.index'],
             [$actor->can('hr.memos.read.own') || $actor->can('hr.memos.publish.organisation'), 'Memos', 'Memos from HR to read, and who has read them for HR.', 'hr.memos.index'],
             [$actor->can('hr.records.view.own') || $actor->can('hr.letters.issue.organisation'), 'Letters', 'Letters HR issued to you, and letter templates and issued letters for HR.', 'hr.letters.index'],

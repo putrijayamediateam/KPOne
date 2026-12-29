@@ -58,6 +58,7 @@ final class HrPriorityActions
             ...($actor->can(LetterPermissions::ISSUE) ? $this->letters($actor) : []),
             ...($actor->can(RecordPermissions::VIEW_ORGANISATION) ? $this->people($actor, $day) : []),
             ...($actor->can(CredentialPermissions::MANAGE) ? $this->credentials($actor, $today) : []),
+            ...($actor->can(RecordPermissions::MANAGE) ? $this->training($actor, $day) : []),
             ...$this->counted((int) $attention['accountsToConfirm'], 'week', ' bank change to confirm', ' bank changes to confirm', 'Staff files', '/hr/records'),
             ...$this->counted((int) $attention['sops'], 'soon', ' SOP not acknowledged', ' SOPs not acknowledged', 'Staff still to read them', '/hr/sops'),
             ...($actor->can(AppraisalPermissions::MANAGE) ? $this->appraisals($actor) : []),
@@ -197,6 +198,17 @@ final class HrPriorityActions
             $c['words'].' · '.$this->date($c['expiresOn']), 'Open', '/hr/credentials?tab=register'), WorkPermits::due((int) $actor->organisation_id, $today, permits: false));
 
         return [...$permits, ...$others];
+    }
+
+    /** @return list<Line> courses in the next month, and past ones whose attendance is not recorded */
+    private function training(User $actor, CarbonImmutable $day): array
+    {
+        return array_values(DB::table('hr_trainings as t')->join('hr_training_participants as p', 'p.training_id', '=', 't.id')->where('t.organisation_id', $actor->organisation_id)
+            ->whereNull('t.cancelled_at')->where('p.status', 'registered')->where('t.held_on', '<=', $day->addDays(30)->toDateString())->groupBy('t.id', 't.title', 't.held_on')->orderBy('t.held_on')
+            ->selectRaw('t.title, t.held_on, count(*) as n')->get()
+            ->map(fn (\stdClass $t): array => (string) $t->held_on > $day->toDateString()
+                ? $this->line('soon', (string) $t->title, $this->date((string) $t->held_on).' · '.$t->n.' registered', 'Open', '/hr/training')
+                : $this->line('week', 'Record attendance: '.$t->title, $this->date((string) $t->held_on).' · '.$t->n.' to record', 'Open', '/hr/training'))->all());
     }
 
     /** @return list<Line> */
