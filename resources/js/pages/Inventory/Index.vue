@@ -105,6 +105,7 @@ const props = defineProps<{
         branches: Array<{ id: number; name: string }>;
         canViewStockValue?: boolean;
         canFillCosts?: boolean;
+        canImportOpening: boolean;
         canViewMedicineSales?: boolean;
     };
     // STK-45: Report a difference and "My reports", for P10 holders only.

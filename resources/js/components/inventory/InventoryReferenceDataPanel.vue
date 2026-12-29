@@ -14,6 +14,7 @@ import { formatDate } from '@/lib/presentation';
 
 type ReferenceData = {
     canManage: boolean;
+    canImportOpening: boolean;
     expectedBranchId: number;
     items: Array<{ publicId: string; code: string; genericName: string }>;
     skus: Array<{ publicId: string; skuCode: string; inventoryItemId: number }>;
@@ -358,7 +359,10 @@ const submitMapping = () => {
                     </button>
                 </li>
             </ol>
-            <p class="mt-3 text-[13px] text-muted-foreground">
+            <p
+                v-if="referenceData.canImportOpening"
+                class="mt-3 text-[13px] text-muted-foreground"
+            >
                 Adding many at once? The
                 <a
                     href="/inventory/opening-import"

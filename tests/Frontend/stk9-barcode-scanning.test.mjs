@@ -158,9 +158,9 @@ test('the Pilot readiness page lists shared barcodes', () => {
     );
     assert.match(readiness, /v-if="readiness\.canFixBarcodes"/);
     assert.doesNotMatch(readiness, /Fix in Stock setup/);
-    assert.match(readiness, /\{\{ sku\.item_name \}\}/);
-    assert.match(readiness, /`Save barcode for \$\{sku\.sku_code\}`/);
-    assert.match(readiness, /`Clear barcode for \$\{sku\.sku_code\}`/);
-    assert.match(readiness, /savedSku === sku\.public_id &&/);
+    assert.match(readiness, /\{\{\s*sku\.item_name\s*\}\}/);
+    assert.match(readiness, /`Save barcode for \$\{fixing\.sku\.sku_code\}`/);
+    assert.match(readiness, /`Clear barcode for \$\{fixing\.sku\.sku_code\}`/);
+    assert.match(readiness, /tried && !!page\.props\.errors\?\.barcode/);
     assert.doesNotMatch(readiness, /text-red-/);
 });

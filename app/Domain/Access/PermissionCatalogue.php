@@ -236,6 +236,7 @@ final class PermissionCatalogue
             'inventory.transfer.branch',
             'inventory.transfer.organisation',
             'inventory.references.manage.organisation',
+            'inventory.skus.edit.organisation',
             'inventory.suppliers.manage.organisation',
             'inventory.purchase_orders.create.organisation',
             'inventory.purchase_orders.approve.organisation',
@@ -715,8 +716,14 @@ final class PermissionCatalogue
         // accountant on 25 Nov 2026 (REL-STK).
         $roles['director'][] = 'inventory.valuation.view.organisation';
 
+        // Owner, 28 Dec 2026: only these four edit a SKU (names, barcode, storage, units, pack conversion, active). A CA
+        // Supervisor keeps inventory references (locations, opening stock, new SKUs) but only views existing ones.
+        foreach (['director', self::ADMINISTRATOR_ROLE, 'finance_officer', 'panel_officer'] as $holder) {
+            $roles[$holder][] = 'inventory.skus.edit.organisation';
+        }
+
         // STK-52 (owner decision 2026-11-21, "A for the bottle check"): only a CA Supervisor or the Director does the blind
-        // check of a pack conversion; anyone who manages inventory references proposes one. Never the proposer.
+        // check of a pack conversion; anyone who edits SKUs proposes one. Never the proposer.
         // Roles review (owner, 30 Nov 2026 and 1 Dec 2026): the Director and the Finance Officer, so a second checker always
         // exists; still never the proposer.
         foreach (['director', 'finance_officer'] as $holder) {

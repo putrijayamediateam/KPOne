@@ -23,6 +23,8 @@ test('the Stock tab lists its pages in order', () => {
         'Stock list',
         'Reorder levels',
         'Holds & recalls',
+        // Owner, 28 Dec 2026: no hidden pages.
+        'Low stock and expiry',
     ]);
     assert.deepEqual(
         [

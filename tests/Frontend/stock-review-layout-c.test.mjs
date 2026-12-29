@@ -11,14 +11,10 @@ const page = readFileSync(
 );
 const flat = page.replace(/\s+/g, ' ');
 
-// Page 46 (owner pick C, 8 Dec 2026).
-test('the blue card has four tabs that choose the list, and the choice stays in the URL and after saving', () => {
-    assert.match(page, /data-testid="stock-review-hero"/);
-    // Page 46 (owner pick B, 9 Dec 2026, assertion change approved): slim pill tabs with blue counts, as on Stock health.
-    assert.match(
-        flat,
-        /<OperationalTabs :model-value="view" :tabs="viewTabs"[^>]*variant="pill"/,
-    );
+// Owner, 28 Dec 2026: the Stock list look.
+test('tiles and four pills choose the list, and the choice stays in the URL and after saving', () => {
+    assert.match(page, /<InventoryTiles :tiles="tiles"/);
+    assert.match(flat, /<InventoryPills v-model="view" :pills="viewTabs"/);
     assert.match(
         flat,
         /v === 'at_risk' \? props\.atRisk\.total : props\.review\.lists\[v\]\.total/,
@@ -26,25 +22,24 @@ test('the blue card has four tabs that choose the list, and the choice stays in 
     assert.match(flat, /v-for="k in kinds" v-show="view === k"/);
     assert.match(flat, /v-show="view === 'at_risk'"/);
     assert.match(flat, /view: view\.value,/);
-    assert.match(flat, /preserveState: true/);
     assert.equal((page.match(/preserveState: true/g) ?? []).length, 2);
 });
 
-test('rows are one line on desktop with formatted dates, an overdue chip and history in the row menu', () => {
+test('rows have formatted dates, an overdue chip and one button; the pop-up holds the history and the difference', () => {
     assert.match(flat, /formatDate\(row\.expiry\)/);
     assert.match(flat, /formatDate\(\s*row\.latest\.reviewBy\s*\)/);
-    assert.match(page, /bg-destructive\/10[^"]*text-destructive"/);
-    assert.match(flat, /@select="history = row" >Review history \(last 10\)/);
-    assert.match(page, /min-w-0 truncate max-lg:whitespace-normal/);
-    assert.match(flat, /v-if="review\.lists\[k\]\.lastPage > 1"/);
-    assert.doesNotMatch(page, /BackLink|matching items/);
-});
-
-test('the note about the page opens on request', () => {
-    assert.match(flat, /:aria-expanded="aboutOpen"/);
-    assert.match(flat, /v-show="aboutOpen"/);
     assert.match(
         flat,
-        /Review evidence only\. Acknowledgements do not change stock/,
+        /v-if="row\.latest\.overdue" class="ml-1\.5" :class="chip\.red"/,
     );
+    assert.match(flat, /openRow\(\$event, \(\) => show\(k, row\)\)/);
+    assert.match(flat, /v-for="entry in selected\.history"/);
+    assert.match(flat, /v-if="canReportRow\(kind, selected\)"/);
+    assert.match(flat, /v-if="review\.lists\[k\]\.lastPage > 1"/);
+    assert.doesNotMatch(page, /BackLink|matching items|DifferenceRowMenu/);
+});
+
+test('no About box; the pop-up says an acknowledgement changes nothing', () => {
+    assert.doesNotMatch(page, /aboutOpen|About this page|linear-gradient/);
+    assert.match(flat, /It changes no stock and sends nothing\./);
 });

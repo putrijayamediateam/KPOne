@@ -49,11 +49,14 @@ const props = defineProps<{
     itemName?: string;
     block: PackConversion;
     filters?: { q: string; status: string };
+    from?: 'product';
 }>();
+const emit = defineEmits<{ changed: [] }>();
 // The list comes back filtered as it was, so this SKU and its message stay on screen.
 const back = () => ({
     return_q: props.filters?.q ?? '',
     return_status: props.filters?.status ?? 'active',
+    ...(props.from ? { from: props.from } : {}),
 });
 
 const proposal = useForm({
@@ -115,7 +118,10 @@ const propose = () =>
         .post(`/inventory/skus/${props.skuPublicId}/pack-conversions`, {
             preserveScroll: true,
             preserveState: true,
-            onFinish: () => (proposal.idempotency_key = fresh()),
+            onFinish: () => {
+                proposal.idempotency_key = fresh();
+                emit('changed');
+            },
         });
 const stop = () =>
     proposal
@@ -129,7 +135,10 @@ const stop = () =>
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => (stopping.value = false),
-            onFinish: () => (proposal.idempotency_key = fresh()),
+            onFinish: () => {
+                proposal.idempotency_key = fresh();
+                emit('changed');
+            },
         });
 const submitCheck = () =>
     check
@@ -149,6 +158,7 @@ const submitCheck = () =>
                 onFinish: () => {
                     check.idempotency_key = fresh();
                     check.checked_base_per_pack = '';
+                    emit('changed');
                 },
             },
         );
@@ -161,7 +171,10 @@ const submitRefusal = () =>
                 preserveScroll: true,
                 preserveState: true,
                 onSuccess: () => (refusing.value = false),
-                onFinish: () => (refusal.idempotency_key = fresh()),
+                onFinish: () => {
+                    refusal.idempotency_key = fresh();
+                    emit('changed');
+                },
             },
         );
 const withdraw = () =>
@@ -173,7 +186,10 @@ const withdraw = () =>
                 preserveScroll: true,
                 preserveState: true,
                 onSuccess: () => (withdrawing.value = false),
-                onFinish: () => (decision.idempotency_key = fresh()),
+                onFinish: () => {
+                    decision.idempotency_key = fresh();
+                    emit('changed');
+                },
             },
         );
 </script>

@@ -19,6 +19,7 @@ use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationS
 use App\Domain\Organisation\Inventory\Services\InventoryReportExportService;
 use App\Domain\Organisation\Inventory\Services\InventoryReportPeriod;
 use App\Domain\Organisation\Inventory\Services\MedicineSalesReportService;
+use App\Domain\Organisation\Inventory\Services\OpeningImportService;
 use App\Domain\Organisation\Inventory\Services\PurchaseRequestService;
 use App\Domain\Organisation\Inventory\Services\ReceivingLogService;
 use App\Domain\Organisation\Inventory\Services\ReceivingReviewService;
@@ -380,6 +381,7 @@ class InventoryController extends Controller
         return [
             'canManage' => $actor->can(InventoryReferenceAdministrationService::PERMISSION),
             // STK-28: both Inventory homes link "Stock value and cost" for its holders only (the Director).
+            'canImportOpening' => OpeningImportService::visible($actor),
             'canFillCosts' => HandCostPageService::visible($actor),
             'canViewStockValue' => $actor->can(StockValuationReportService::PERMISSION),
             // STK-44: the "Medicine sales" link, for its holders only (the Director and Finance Officer).
