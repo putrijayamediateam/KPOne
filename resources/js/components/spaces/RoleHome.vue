@@ -1198,7 +1198,7 @@ const panel = computed(() => {
 
     const figures = figureTiles();
     const branch = ph?.branchName ?? place.value;
-    const sides: HomeCard[] = figures.length
+    const mains: HomeCard[] = figures.length
         ? [
               {
                   key: 'figures',
@@ -1234,8 +1234,8 @@ const panel = computed(() => {
                 tiles,
             },
         ] as HomeCard[],
-        mains: [] as HomeCard[],
-        sides,
+        mains,
+        sides: [] as HomeCard[],
         forYou: c.value.forYou,
     };
 });
