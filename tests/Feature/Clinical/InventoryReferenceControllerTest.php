@@ -132,6 +132,19 @@ class InventoryReferenceControllerTest extends ClinicalTestCase
         $this->getJson(route('inventory-references.skus.batches', $foreignSku->public_id))->assertNotFound();
     }
 
+    public function test_the_opening_import_link_shows_only_to_the_roles_the_page_accepts(): void
+    {
+        foreach (['ca_supervisor' => true, 'director' => true, 'administrator' => false] as $role => $allowed) {
+            $actor = $this->actor($role);
+            $this->selectBranch($actor);
+            $this->actingAs($actor);
+
+            $this->get(route('inventory.index'))->assertOk()
+                ->assertInertia(fn ($page) => $page->where('referenceData.canManage', true)->where('referenceData.canImportOpening', $allowed));
+            $this->get(route('inventory.opening-import'))->assertStatus($allowed ? 200 : 403);
+        }
+    }
+
     public function test_inventory_page_no_longer_ships_batches_in_its_props(): void
     {
         $supervisor = $this->actor('ca_supervisor');

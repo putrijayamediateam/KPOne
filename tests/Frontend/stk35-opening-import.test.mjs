@@ -56,9 +56,7 @@ test('STK-35 (Daniel): shared file button, a confirm before recording, Problem o
     assert.match(page, /processing-label="Recording…"/);
     assert.match(page, />Problem<\/span/);
     assert.match(page, /data-testid="opening-sign-dialog"/);
+    // Owner, 28 Dec 2026 (Stock list look): the page note became one line above the openings.
     const readiness = read('resources/js/pages/Inventory/Readiness.vue');
-    assert.match(
-        readiness,
-        /Check each SKU and sign off openings\. Importing opening stock is a separate page\. No balance correction or pilot go-live approval\./,
-    );
+    assert.match(readiness, /Signing never\s+changes\s+a\s+count\./);
 });

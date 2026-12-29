@@ -43,6 +43,11 @@ final class OpeningImportService
     /** The columns, in this order. unit_cost is optional (RM per stock unit, the existing opening cost field). */
     public const COLUMNS = ['location_code', 'sku_code', 'batch_number', 'expiry_date', 'quantity', 'unit_cost'];
 
+    public static function visible(User $actor): bool
+    {
+        return $actor->can(self::PERMISSION) && $actor->hasAnyRole(self::ROLES);
+    }
+
     public function __construct(private AuditRecorder $audit) {}
 
     /**

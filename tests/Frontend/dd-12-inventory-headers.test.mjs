@@ -71,6 +71,12 @@ test('the Inventory page opens with its header, then the Stock hub tabs', () => 
 test('DD-75: the guarded hub tabs show only to the holders of their route permission', () => {
     const hubs = read('resources/js/lib/inventory-hubs.ts');
 
+    // Owner, 29 Dec 2026: only those who enter or check a cost see the tab; the server refuses the rest.
+    assert.match(
+        hubs,
+        /href: '\/inventory\/hand-costs',[^\]]*anyOf: \[\s*'inventory\.cost\.enter\.organisation',\s*'inventory\.cost\.check\.organisation',\s*\]/,
+    );
+
     for (const [href, permission] of [
         [
             '/inventory/controlled-register',
@@ -81,7 +87,6 @@ test('DD-75: the guarded hub tabs show only to the holders of their route permis
             '/inventory/medicine-sales',
             'inventory.medicine_sales.view.organisation',
         ],
-        ['/inventory/hand-costs', 'inventory.cost.view.organisation'],
     ]) {
         assert.match(
             hubs,

@@ -121,7 +121,7 @@ class StockUnitReadinessTest extends ClinicalTestCase
         $copy->save();
         $this->unit($opener, $copy);
         try {
-            app(InventoryReferenceAdministrationService::class)->updateSku($opener, $copy, ['stock_unit' => 'pack']);
+            app(InventoryReferenceAdministrationService::class)->updateSku($this->actor('director'), $copy, ['stock_unit' => 'pack']);
             $this->fail('Domain allowed changing a verified unit without other stock evidence');
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('sku', $e->errors());
@@ -278,6 +278,17 @@ class StockUnitReadinessTest extends ClinicalTestCase
         $this->assertNotContains('SYN-PAGED-0029', array_column($page['rows'], 'sku_code'));
         $this->expectException(ValidationException::class);
         InventoryReadinessService::assertUnambiguous($opener->organisation_id, $medicine->id, $second->id);
+    }
+
+    public function test_the_sku_list_is_searched_by_medicine_name_and_shows_it(): void
+    {
+        $actor = $this->actor('ca_supervisor');
+        [$sku] = $this->opening($actor);
+        $page = app(InventoryReadinessService::class)->page($actor, ['q' => 'synthetic UNIT']);
+
+        $this->assertSame([$sku->sku_code], array_column($page['rows'], 'sku_code'));
+        $this->assertSame(['Synthetic unit item'], array_column($page['rows'], 'item_name'));
+        $this->assertSame([], app(InventoryReadinessService::class)->page($actor, ['q' => 'no such medicine'])['rows']);
     }
 
     public function test_signoff_changes_only_new_evidence_and_audit_and_postgresql_protects_it(): void

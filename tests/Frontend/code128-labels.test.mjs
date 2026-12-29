@@ -36,7 +36,15 @@ test('every stock holder opens Barcode label on the Masterlist; the sticker is 3
     const dialog = read(
         'resources/js/components/inventory/BarcodeLabelDialog.vue',
     );
-    assert.match(skus, /data-testid="sku-barcode-label"/);
+    // Owner pick B, 28 Dec 2026: on the row for a viewer, inside Edit SKU for a manager.
+    assert.match(
+        read('resources/js/components/inventory/SkuListTable.vue'),
+        /data-testid="sku-barcode-label"/,
+    );
+    assert.match(
+        read('resources/js/components/inventory/SkuEditDialog.vue'),
+        />Barcode label<\/Button\s*>/,
+    );
     assert.match(skus, /<BarcodeLabelDialog :sku="labelFor"/);
     assert.match(dialog, /const LABEL_WIDTH_MM = 38;/);
     assert.match(dialog, /const LABEL_HEIGHT_MM = 25;/);

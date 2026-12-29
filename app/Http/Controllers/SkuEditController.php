@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Organisation\Inventory\Services\PackConversionService;
 use App\Domain\Organisation\Inventory\Services\SkuEditDirectoryService;
 use App\Domain\Organisation\Inventory\Services\SkuEditService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -14,9 +15,14 @@ use Inertia\Response;
 /** STK-14: the general SKU edit screen. Business rules live in the domain services. */
 final class SkuEditController extends Controller
 {
-    public function index(Request $request, SkuEditDirectoryService $directory): Response
+    /** The All SKUs pop-up on Product & service (owner pick B, 28 Dec 2026) reads the same list as JSON. */
+    public function index(Request $request, SkuEditDirectoryService $directory): Response|JsonResponse
     {
-        return Inertia::render('Inventory/Skus', ['skus' => $directory->page($request->user(), $request->query())]);
+        $skus = $directory->page($request->user(), $request->query());
+
+        return $request->expectsJson() && ! $request->hasHeader('X-Inertia')
+            ? response()->json($skus)
+            : Inertia::render('Inventory/Skus', ['skus' => $skus]);
     }
 
     public function update(Request $request, string $sku, SkuEditService $service): RedirectResponse
@@ -24,12 +30,12 @@ final class SkuEditController extends Controller
         try {
             $service->save($request->user(), $sku, $request->all());
         } catch (ValidationException $e) {
-            throw $e->redirectTo(route('inventory.skus'));
+            throw $e->redirectTo($this->backToList($request));
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'SKU saved.']);
 
-        return to_route('inventory.skus');
+        return redirect($this->backToList($request));
     }
 
     /** STK-52: propose a pack conversion version (or to stop using one). */
@@ -89,11 +95,14 @@ final class SkuEditController extends Controller
         return redirect($this->backToList($request));
     }
 
-    /** STK-52: back to the same filtered list, so the SKU (and its message) stays on screen. */
+    /** STK-52: back to the same filtered list, so the SKU (and its message) stays on screen; the pop-ups stay on their page. */
     private function backToList(Request $request): string
     {
+        if ($request->input('from') === 'product') {
+            return url()->previous(route('medicines.index'));
+        }
         $q = mb_substr(trim((string) $request->input('return_q', '')), 0, 100);
-        $status = in_array($request->input('return_status'), ['active', 'inactive', 'all'], true) ? (string) $request->input('return_status') : null;
+        $status = in_array($request->input('return_status'), ['active', 'inactive', 'all', 'no_barcode'], true) ? (string) $request->input('return_status') : null;
 
         return route('inventory.skus', array_filter(['q' => $q === '' ? null : $q, 'status' => $status]));
     }
