@@ -92,7 +92,7 @@ final class LeavePageService
                     $today = CarbonImmutable::now($zone)->toDateString();
                     $canCancel = $r->status === 'pending' || ($r->status === 'approved' && $r->start_date->toDateString() > $today);
 
-                    return [...$this->requestRow($r, (string) ($typeNames[$r->leave_type_id] ?? 'Leave')), 'reason' => $r->reason_encrypted, 'canCancel' => $canCancel,
+                    return [...self::requestRow($r, (string) ($typeNames[$r->leave_type_id] ?? 'Leave')), 'reason' => $r->reason_encrypted, 'canCancel' => $canCancel,
                         'evidence' => $this->evidence($r, $types->firstWhere('id', $r->leave_type_id), $actor, true, $zone, $files)];
                 })->values()->all();
             })(),
@@ -150,7 +150,7 @@ final class LeavePageService
             $before = $r->type->uses_balance ? $this->balances->left($r->user_id, $r->leave_type_id, $r->year, $r->id) : null;
             $left = $before === null ? null : $before - $r->halves;
 
-            return [...$this->requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member', 'role' => $this->roleLabel($r->person),
+            return [...self::requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member', 'role' => $this->roleLabel($r->person),
                 'evidenceNeeded' => $r->type->evidence_needed, 'evidenceReference' => $r->evidence_reference_encrypted, 'reason' => $r->reason_encrypted,
                 'balanceNow' => $before === null ? null : LeaveSupport::days($before),
                 'leftAfter' => $left === null ? null : LeaveSupport::days($left), 'warnings' => $warnings,
@@ -160,7 +160,7 @@ final class LeavePageService
                 'evidence' => $canSee ? $this->evidence($r, $r->type, $actor, false, $zone, $files) : null];
         })->values()->all();
 
-        $approved = $approvedRequests->map(fn (LeaveRequest $r): array => [...$this->requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member',
+        $approved = $approvedRequests->map(fn (LeaveRequest $r): array => [...self::requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member',
             'role' => $this->roleLabel($r->person), 'rosterBranch' => (string) ($branchNames[$r->branch_id] ?? ''),
             'decidedOn' => $r->decided_at === null ? null : CarbonImmutable::parse($r->decided_at)->setTimezone((string) ($zones[$r->branch_id] ?? 'UTC'))->format('j M Y'), 'takenInMonth' => $taken[(int) $r->id] ?? null, 'evidence' => $canSee ? $this->evidence($r, $r->type, $actor, false, (string) ($zones[$r->branch_id] ?? 'UTC'), $files) : null])
             ->values()->all();
@@ -213,7 +213,7 @@ final class LeavePageService
     {
         return LeaveRequest::query()->with(['person.roles', 'type'])->where('organisation_id', $actor->organisation_id)->whereIn('status', ['approved', 'rejected'])
             ->where('user_id', '<>', $actor->id)->where('decided_at', '>=', CarbonImmutable::now()->subDays(30))->orderByDesc('decided_at')->orderByDesc('id')->limit(50)->get()
-            ->map(fn (LeaveRequest $r): array => [...$this->requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member', 'role' => $this->roleLabel($r->person),
+            ->map(fn (LeaveRequest $r): array => [...self::requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member', 'role' => $this->roleLabel($r->person),
                 'decidedOn' => CarbonImmutable::parse($r->decided_at)->setTimezone((string) ($zones[$r->branch_id] ?? 'UTC'))->format('D j M')])->values()->all();
     }
 
@@ -359,7 +359,7 @@ final class LeavePageService
     }
 
     /** @return array<string, mixed> */
-    private function requestRow(LeaveRequest $r, string $typeName): array
+    public static function requestRow(LeaveRequest $r, string $typeName): array
     {
         $start = $r->start_date;
         $end = $r->end_date;

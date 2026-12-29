@@ -85,6 +85,17 @@ final class LettersPageService
         })->all());
     }
 
+    /** @return list<array<string, mixed>> letters issued to one person, for their staff file; empty when the viewer may not manage them */
+    public function forWorker(User $actor, Worker $worker): array
+    {
+        if ($worker->user !== null && $this->letters->refusalFor($actor, $worker->user) !== null) {
+            return [];
+        }
+        $zone = $this->letters->zone((int) $actor->organisation_id);
+
+        return array_values($this->base($actor)->where('l.worker_id', $worker->id)->limit(50)->get()->map(fn (\stdClass $r): array => $this->row($r, $zone))->all());
+    }
+
     /** @return list<array<string, mixed>> */
     private function templates(User $actor): array
     {

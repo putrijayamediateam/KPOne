@@ -12,7 +12,7 @@ const read = (p) =>
 
 for (const page of [
     'HR/Memos.vue',
-    'HR/Records.vue',
+    // HR/Records.vue left (owner, 29 Dec 2026): its list is StaffFilesFrame.vue, checked in hr-records-layout-b.
     'HR/Letters.vue',
     'ClinicianCredentials/Index.vue',
     // Patient/MergeRequests.vue left (owner, 22 Dec 2026, rebuild page 7): two tables with Compare, no chosen row.

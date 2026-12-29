@@ -87,6 +87,20 @@ final class CredentialsPageService
     }
 
     /**
+     * One person's credentials for their staff file, status only: no reference and no document.
+     *
+     * @return list<array{name: string, code: string, words: string, expiresOn: string|null, required: bool, issuedOn: string|null}>
+     */
+    public function forWorker(Worker $worker): array
+    {
+        $org = (int) $worker->organisation_id;
+
+        return array_map(fn (array $c): array => ['name' => (string) $c['name'], 'code' => (string) $c['status']['code'], 'words' => (string) $c['status']['words'],
+            'expiresOn' => $c['inForce']['expiresOn'] ?? null, 'required' => (bool) $c['required'], 'issuedOn' => $c['inForce']['issuedOn'] ?? null],
+            $this->cards($worker, $worker->user === null ? [] : $this->roleNames($worker->user), $this->types($org), $this->credentials->today($org)));
+    }
+
+    /**
      * @param  Collection<int, array<string, mixed>>  $types
      * @return array<string, mixed>
      */

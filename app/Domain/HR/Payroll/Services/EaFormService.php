@@ -2,6 +2,7 @@
 
 namespace App\Domain\HR\Payroll\Services;
 
+use App\Domain\HR\Payroll\PayProfileMtd;
 use App\Domain\HR\Payroll\PayrollPermissions;
 use App\Domain\HR\Records\Models\EmploymentPeriod;
 use App\Domain\HR\Records\Models\Worker;
@@ -270,7 +271,18 @@ final class EaFormService
 
         return ['name' => $personal?->legal_name_encrypted ?: $worker->name(),
             'job' => DB::table('hr_positions')->where('worker_id', $worker->id)->where('from_date', '<=', "{$year}-12-31")->orderByDesc('from_date')->value('title') ?? self::roleLabel($worker->user),
-            'ic' => $personal?->identity_kind === 'ic' ? $identity : null, 'passport' => $personal?->identity_kind === 'passport' ? $identity : null, 'from' => $day($from), 'to' => $day($to)];
+            'ic' => $personal?->identity_kind === 'ic' ? $identity : null, 'passport' => $personal?->identity_kind === 'passport' ? $identity : null, 'from' => $day($from), 'to' => $day($to),
+            'tax' => $personal?->tax_number_encrypted, 'epf' => $personal?->epf_number_encrypted, 'socso' => $personal?->socso_number_encrypted, 'children' => $this->children($worker, $year)];
+    }
+
+    /** Children for tax relief, from the pay profile the year's last MTD was worked out on; null when it was not recorded. */
+    private function children(Worker $worker, int $year): ?int
+    {
+        $profile = DB::table('hr_pay_profiles')->where('worker_id', $worker->id)->where('status', 'confirmed')->where('effective_from', '<=', "{$year}-12-31")
+            ->orderByDesc('effective_from')->orderByDesc('id')->first();
+        $details = $profile instanceof \stdClass ? PayProfileMtd::read($profile) : null;
+
+        return $details === null ? null : (int) $details['children'];
     }
 
     /**

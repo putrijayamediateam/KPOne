@@ -6,6 +6,7 @@ use App\Domain\Audit\AuditRecorder;
 use App\Domain\HR\Letters\Services\LettersPageService;
 use App\Domain\HR\Memos\Services\MemosPageService;
 use App\Domain\HR\Records\Models\Worker;
+use App\Domain\HR\Records\RecordPermissions;
 use App\Domain\HR\Records\Services\BankDetailService;
 use App\Domain\HR\Records\Services\ChecklistService;
 use App\Domain\HR\Records\Services\DocumentService;
@@ -29,7 +30,7 @@ class RecordsController extends Controller
     private const PERIOD_FIELDS = ['type', 'starts_on', 'probation_ends_on', 'confirmed_on', 'ends_on', 'end_reason', 'note', 'edit_reason', 'expected_lock_version', 'idempotency_key'];
 
     private const PERSONAL_FIELDS = ['legal_name', 'preferred_name', 'identity_kind', 'identity_number', 'passport_country', 'date_of_birth', 'nationality', 'address',
-        'personal_phone', 'emergency_contact', 'expected_lock_version', 'idempotency_key'];
+        'personal_phone', 'emergency_contact', 'tax_number', 'epf_number', 'socso_number', 'expected_lock_version', 'idempotency_key'];
 
     public function index(Request $request, RecordsPageService $pages): Response
     {
@@ -46,7 +47,9 @@ class RecordsController extends Controller
     {
         $model = Worker::query()->where('organisation_id', $request->user()->organisation_id)->where('public_id', $worker)->firstOrFail();
 
-        return Inertia::render('HR/StaffFile', ['file' => $pages->file($request->user(), $model, $request->query('tab'))]);
+        return Inertia::render('HR/StaffFile', ['file' => $pages->file($request->user(), $model, $request->query('tab')),
+            // The people on the left stay while one file is open.
+            'files' => $pages->fileList($request->user()), 'canManage' => $request->user()->can(RecordPermissions::MANAGE)]);
     }
 
     /** One masked value, audited before it is returned (HR-PLAN 11.3 rule 7). JSON, never cached. */
@@ -172,7 +175,8 @@ class RecordsController extends Controller
         try {
             $prepared = DocumentService::prepare($request->file('file'));
         } catch (ValidationException $e) {
-            throw $e->redirectTo($back);
+            // Back to the page the form was on: the first person's file also shows on /hr/records itself.
+            throw $e->redirectTo(url()->previous($back));
         }
 
         return $this->run($request, $back, 'Document added.', fn () => $documents->upload($request->user(), $worker, $prepared,
@@ -233,12 +237,13 @@ class RecordsController extends Controller
         try {
             $action();
         } catch (ValidationException $e) {
-            throw $e->redirectTo($back);
+            // Back to the page the form was on: the first person's file also shows on /hr/records itself.
+            throw $e->redirectTo(url()->previous($back));
         } catch (AuthorizationException $e) {
             // Still audited as a denial, as the exception handler would (Suresh, N2); ids only.
             app(AuditRecorder::class)->record('authorization.denied', $request->user(), ['route' => $request->route()?->getName(), 'method' => $request->method()], $request->user());
             // A refused rule-3 write stays on its page with the reason (Suresh, S4); route permissions still give 403.
-            throw ValidationException::withMessages(['records' => $e->getMessage() !== '' ? $e->getMessage() : 'You may not do this.'])->redirectTo($back);
+            throw ValidationException::withMessages(['records' => $e->getMessage() !== '' ? $e->getMessage() : 'You may not do this.'])->redirectTo(url()->previous($back));
         }
         if ($message !== null) {
             Inertia::flash('toast', ['type' => 'success', 'message' => $message]);

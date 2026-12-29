@@ -1,4 +1,5 @@
-// Page review, page 87 (owner, 9 Dec 2026): Staff files in layout B, under the People hub.
+// Staff files rebuilt from the owner's HR prototype (29 Dec 2026): the people on the left, everything about the chosen one on
+// the right. It replaces layout B of 9 Dec 2026.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -6,58 +7,38 @@ import test from 'node:test';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const records = read('resources/js/pages/HR/Records.vue');
-const composable = read('resources/js/composables/hr/useRecordsPage.ts');
+const frame = read('resources/js/components/hr/records/StaffFilesFrame.vue');
 const hub = read('resources/js/components/hr/HrHubTabs.vue');
 const flat = records.replace(/\s+/g, ' ');
+const flatFrame = frame.replace(/\s+/g, ' ');
 
-test('People hub: the hub tabs beside the title and the sections as sliding pills with a blue count badge', () => {
+test('People hub: the hub tabs under the title; the pages of My Employment keep theirs beside it', () => {
+    assert.match(flatFrame, /<HrHubTabs hub="people" current="records" \/>/);
     assert.match(
         flat,
-        /<template #title-extra> <HrHubTabs hub="people" :current=" records\.tab === 'payslips' \? 'payslips' : 'records' " :own="records\.tab !== 'files'" \/>/,
+        /<template #title-extra> <HrHubTabs hub="people" :current=" records\.tab === 'payslips' \? 'payslips' : 'records' " own \/>/,
     );
-    assert.match(flat, /aria-label="Staff file sections"/);
-    assert.match(flat, /<SlidingPill remember="hr-records-tabs" \/>/);
-    assert.match(
-        records,
-        /rounded-full bg-primary px-1\.5 py-px text-\[11px\] font-semibold tabular-nums text-primary-foreground/,
-    );
-    assert.doesNotMatch(records, /<OperationalTabs/);
-    assert.doesNotMatch(composable, /`Staff files \(\$\{/);
-    assert.match(composable, /value === 'files' && props\.records\.files/);
+    assert.doesNotMatch(records + frame, /<OperationalTabs|<HelpfulInfo/);
     assert.match(hub, /people: \{\s+label: 'People',/);
     assert.match(hub, /notices: \{\s+label: 'Notices',/);
 });
 
-test('layout B: the list pane with All, Needs attention and Locums pills, and the chosen person beside it', () => {
-    assert.match(
-        records,
-        /lg:grid-cols-\[minmax\(0,1\.3fr\)_minmax\(0,1fr\)\]/,
-    );
-    assert.match(flat, /data-test="files-list-pane"/);
-    assert.match(flat, /role="group" aria-label="Show staff"/);
-    assert.match(flat, /:aria-pressed="listFilter === option\.key"/);
-    assert.match(records, /label: 'Needs attention'/);
-    assert.match(records, /label: 'Locums'/);
-    assert.match(flat, /:aria-pressed="chosenId === row\.id"/);
-    assert.match(flat, /data-test="chosen-file"/);
-    assert.match(flat, /rgba\(0,122,255,0\.16\)/);
-    assert.match(records, /:href="`\/hr\/records\/\$\{chosen\.id\}`"/);
+test('the list pane with All, Needs attention and Locums pills, and the first person beside it', () => {
+    assert.match(flatFrame, /data-test="files-list-pane"/);
+    assert.match(frame, /label: 'Needs attention'/);
+    assert.match(frame, /label: 'Locums'/);
+    assert.match(flatFrame, /:href="`\/hr\/records\/\$\{row\.id\}`"/);
+    assert.match(frame, /'row-chosen'/);
     assert.match(
         flat,
-        /<HelpfulInfo :about="filesHelpAbout" :tips="filesHelpTips" \/>/,
+        /<StaffFile v-else-if="records\.files && records\.file"/,
     );
 });
 
-test('layout B: the server search and filters are unchanged, and the list pills only narrow the loaded rows', () => {
-    assert.match(flat, /@submit\.prevent="applyFilters"/);
-    assert.match(
-        composable,
-        /router\.get\(\s+'\/hr\/records',\s+\{\s+tab: 'files',/,
-    );
-    assert.match(
-        records,
-        /const shownRows = computed\(\(\) =>\s+\(files\.value\?\.rows \?\? \[\]\)\.filter/,
-    );
+test('search, pills and filters narrow the people already loaded; a filter in an old link can be cleared', () => {
+    assert.match(frame, /props\.files\.rows\.filter\(/);
+    assert.match(flatFrame, /data-test="files-filter"/);
+    assert.match(frame, /router\.get\('\/hr\/records', \{ tab: 'files' \}\)/);
 });
 
 test('soft cards: no outlined cards left on the page or the export card', () => {

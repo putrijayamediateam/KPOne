@@ -70,10 +70,8 @@ for (const [name, path] of [
     ['Classic', 'resources/js/pages/HR/StaffFile.vue'],
 ]) {
     test(`${name} staff file shows its work permit lines`, () => {
-        assert.match(
-            read(path),
-            /:items="file\.workPermits\.map\(\(line\) => \(\{ line \}\)\)"/,
-        );
+        // Owner, 29 Dec 2026: under Needs attention on the blue card, each opening the Credentials tab.
+        assert.match(read(path), /v-for="line in file\.workPermits"/);
     });
 }
 

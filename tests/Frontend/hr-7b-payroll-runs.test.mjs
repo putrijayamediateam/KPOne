@@ -44,6 +44,7 @@ test('the run page and the Runs tab compile', () => {
 
 test('the run page carries the accountant line and shows money only with myr()', () => {
     assert.match(template('run'), /<AccountantNote \/>/);
+
     for (const key of ['steps', 'people', 'pay']) {
         assert.match(source[key], /import \{ myr \} from '@\/types\/billing';/);
         assert.doesNotMatch(source[key], /toFixed\(|\/ 100\b|parseFloat\(/);

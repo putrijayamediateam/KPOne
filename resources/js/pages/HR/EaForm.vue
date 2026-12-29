@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One issued EA form to read or print, in the order of LHDN's Form EA (C.P.8A, Pin. 2023): a frozen snapshot, A4, white in
-// every theme. What KPJaya does not keep (tax and scheme numbers, children) prints as a line to fill in by hand.
+// every theme. What KPJaya does not keep (the employer's numbers, or a number missing from the staff file) prints as a line to fill in by hand.
 import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import BackLink from '@/components/BackLink.vue';
@@ -18,6 +18,11 @@ const props = defineProps<{
         job: string;
         ic: string | null;
         passport: string | null;
+        // From the staff file and the pay profile; missing on forms issued before 29 Dec 2026.
+        tax?: string | null;
+        epf?: string | null;
+        socso?: string | null;
+        children?: number | null;
         from: string | null;
         to: string | null;
         figures: EaFigures;
@@ -42,9 +47,13 @@ const person = computed<Line[]>(() => [
     { no: '3', text: 'Staff or payroll no.' },
     { no: '4', text: 'New I.C. no.', value: props.form.ic },
     { no: '5', text: 'Passport no.', value: props.form.passport },
-    { no: '6', text: 'EPF no.' },
-    { no: '7', text: 'SOCSO no.' },
-    { no: '8', text: 'Number of children qualified for tax relief' },
+    { no: '6', text: 'EPF no.', value: props.form.epf },
+    { no: '7', text: 'SOCSO no.', value: props.form.socso },
+    {
+        no: '8',
+        text: 'Number of children qualified for tax relief',
+        value: props.form.children?.toString(),
+    },
     {
         no: '9',
         text: 'If the working period is less than a year',
@@ -251,16 +260,19 @@ const HERO =
                     class="grid gap-x-6 gap-y-1 sm:grid-cols-3 print:grid-cols-3"
                 >
                     <div
-                        v-for="label in [
-                            `Employer's no. E`,
-                            `Employee's TIN`,
-                            'LHDNM branch',
+                        v-for="[label, value] in [
+                            [`Employer's no. E`],
+                            [`Employee's TIN`, form.tax],
+                            ['LHDNM branch'],
                         ]"
-                        :key="label"
+                        :key="label ?? ''"
                         class="flex items-end gap-1.5"
                     >
                         <dt class="shrink-0">{{ label }}</dt>
-                        <dd class="ea-blank"></dd>
+                        <dd v-if="value" class="font-semibold break-words">
+                            {{ value }}
+                        </dd>
+                        <dd v-else class="ea-blank"></dd>
                     </div>
                 </dl>
 

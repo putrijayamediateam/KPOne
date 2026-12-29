@@ -1112,7 +1112,11 @@ body:has(#main-content[data-board-dialog])
         background-color: var(--kp-choice-bg) !important;
         padding: 3px !important;
     }
-    .grid:has(> .kp-pill):not([class*='hidden'], [style*='display: none']) {
+    .grid:has(> .kp-pill):not(
+            [class*='hidden'],
+            [style*='display: none'],
+            [data-rows]
+        ) {
         display: flex !important;
         width: fit-content !important;
         max-width: 100% !important;

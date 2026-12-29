@@ -14,6 +14,7 @@ const files = {
     correction: `${dir}CorrectionSheet.vue`,
     synthetic: `${dir}SyntheticNote.vue`,
     own: `${dir}OwnValue.vue`,
+    frame: `${dir}StaffFilesFrame.vue`,
 };
 const source = Object.fromEntries(
     Object.entries(files).map(([k, p]) => [k, read(p)]),
@@ -46,7 +47,9 @@ test('the synthetic-data line is one shared muted component on both pages, never
     );
     assert.doesNotMatch(template('synthetic'), /bg-|border/);
     assert.match(template('records'), /<SyntheticNote \/>/);
-    assert.match(template('file'), /<SyntheticNote \/>/);
+    // Owner, 29 Dec 2026: the staff file sits in the Staff files frame, which carries the line.
+    assert.match(template('file'), /<StaffFilesFrame/);
+    assert.match(template('frame'), /<SyntheticNote \/>/);
 });
 
 test('Show is audited by the server first, names the field, becomes Hide, and nothing is copied or kept', () => {
@@ -85,7 +88,7 @@ test('masked values never arrive in the staff file props; only masks and flags',
     assert.ok(props.length > 0);
 });
 
-test('the bank tab: the person who entered a change sees only Withdraw; other managers see Confirm and Reject as outline buttons', () => {
+test('the bank tab: the person who entered a change sees only Withdraw; other managers see one Confirm button and a red Reject link', () => {
     const file = template('file');
     assert.match(file, /Waiting for confirmation/);
     assert.match(file, /Someone else confirms this\./);
@@ -93,12 +96,16 @@ test('the bank tab: the person who entered a change sees only Withdraw; other ma
         file,
         /v-if="file\.bank\.waiting\.enteredByMe"[\s\S]*data-test="bank-withdraw"[\s\S]*v-else-if="file\.canManage"[\s\S]*data-test="bank-confirm"/,
     );
-    assert.match(file, /Recorded:[\s\S]{0,200}· New:/);
+    assert.match(file, /Recorded:[\s\S]{0,300}· New:/);
 
-    for (const b of buttons('file').filter((x) =>
-        /bank-(confirm|reject|withdraw)/.test(x),
-    )) {
-        assert.match(b, /variant="outline"/);
+    // Owner, 28 Dec 2026: one button per row; anything else is a word link, red when it stops something.
+    for (const name of ['bank-reject', 'bank-withdraw']) {
+        assert.match(
+            file,
+            new RegExp(
+                `<button\\s+type="button"\\s+:class="HR_LINK\\.red"\\s+data-test="${name}"`,
+            ),
+        );
     }
 });
 
@@ -118,35 +125,26 @@ test('My HR details: self-service fields have Edit, the rest Ask for a correctio
 
 test('the correction sheet reuses the HR-3a pattern: Recorded, reason, note warning, errors under fields', () => {
     const sheet = template('correction');
-    assert.match(sheet, /Recorded: \{\{ recorded \}\}/);
+    assert.match(sheet, /Recorded: \$\{recorded\}/);
     assert.match(sheet, /Do not write medical details here\./);
     assert.match(sheet, /<InputError :message="errors\.reason" \/>/);
     assert.match(sheet, /<InputError :message="errors\.note" \/>/);
     assert.match(sheet, /<InputError :message="errors\.account" \/>/);
 });
 
-test('Staff files: a table from 1024 px and cards below, attention in words with every reason listed', () => {
-    const records = template('records');
-    assert.match(records, /class="hidden lg:block"/);
-    // Layout B (owner, 9 Dec 2026): from 1024 px the rows are a list beside the chosen person, not a table.
-    assert.match(records, /class="hidden lg:block"[\s\S]*data-test="file-row"/);
-    assert.match(records, /class="flex flex-col gap-3 lg:hidden"/);
-    assert.match(
-        source.records,
-        /`\$\{reasons\.length\} things need attention`/,
-    );
-    assert.match(records, /v-for="reason in row\.attention"/);
-    assert.doesNotMatch(records, /<Tooltip/);
-    assert.match(records, /tone="warning"/);
-    assert.doesNotMatch(records, /tone="danger"/);
-    assert.match(records, /No KPJaya sign-in/);
-    assert.match(records, /No staff files match\./);
+test('Staff files: one list of people at every width; who needs attention is said in words, not only by the dot', () => {
+    const frame = template('frame');
+    assert.match(frame, /data-test="file-row"/);
+    assert.match(frame, /class="sr-only"\s*>, needs attention:/);
+    assert.match(frame, /row\.attention\.join\(', '\)/);
+    assert.doesNotMatch(frame, /<Tooltip/);
+    assert.match(frame, /No staff files match\./);
 });
 
 test('the staff file header has a back link and the status chip; nothing writes to the account', () => {
     const file = template('file');
     assert.match(file, /← Staff files/);
-    assert.match(file, /:label="w\.statusLabel"/);
+    assert.match(file, /\{\{\s*w\.statusLabel\s*\}\}/);
     assert.match(
         file,
         /Ending a period changes nothing on the KPJaya\s+account/,

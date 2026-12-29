@@ -240,6 +240,14 @@ export function useLettersPage(props: LettersPageProps) {
             preview.busy = false;
         }
     };
+    // ?worker= starts a letter for that person, from Write a letter on their staff file.
+    const asked = new URLSearchParams(page.url.split('?')[1]).get('worker');
+
+    if (asked && workerOptions.value.some((w) => w.value === asked)) {
+        startIssue();
+        issue.worker = asked;
+    }
+
     const confirmIssue = ref(false);
     const workerName = computed(
         () =>

@@ -43,10 +43,11 @@ test('each file downloads through a recorded POST and is never stored', () => {
     );
 });
 
-test('only managers see it, on the Staff files tab', () => {
+test('only managers see it, on Staff files', () => {
+    // Owner, 29 Dec 2026: under the first tab of a staff file, which Staff files itself shows.
     assert.match(
-        template('records'),
-        /<OutsideExportCard\s+v-if="records\.tab === 'files' && records\.canManage"/,
+        read('resources/js/pages/HR/StaffFile.vue'),
+        /<OutsideExportCard\s+v-if="canManage && file\.tab === 'employment'"/,
     );
 });
 

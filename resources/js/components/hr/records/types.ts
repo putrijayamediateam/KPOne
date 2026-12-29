@@ -120,3 +120,64 @@ export type ChecklistPeriod = {
     onboarding: ChecklistEntry[];
     offboarding: ChecklistEntry[] | null;
 };
+
+/** One line of the people on the left of Staff files. */
+export type FileRow = WorkerHeader & {
+    branchId: number | null;
+    branch: string | null;
+    attention: string[];
+};
+
+export type StaffFilesList = {
+    filters: {
+        q: string;
+        branch: number | null;
+        type: string | null;
+        status: string | null;
+    };
+    rows: FileRow[];
+    total: number;
+    attentionCount: number;
+    branches: { id: number; name: string }[];
+    withoutFile: { id: number; name: string }[];
+};
+
+/** The Leave, Credentials, Pay, Letters and Locum pay tabs of a staff file, matching StaffFileOverview. */
+export type StaffFileMore = {
+    // leave, credentials and letters
+    rows?: {
+        id?: string;
+        name?: string;
+        code?: string;
+        words?: string;
+        expiresOn?: string | null;
+        issuedOn?: string | null;
+        dates?: string;
+        type?: string;
+        days?: string;
+        status?: string;
+        statusLabel?: string;
+        reference?: string;
+        title?: string;
+    }[];
+    // pay
+    outside?: boolean;
+    profile?: string;
+    changeWaiting?: boolean;
+    payslips?: { id: string; period: string; kind: string; issuedOn: string }[];
+    claims?: {
+        id: string;
+        number: string;
+        category: string;
+        spentOn: string;
+        amount: string;
+        status: string;
+    }[];
+    // locum pay
+    month?: string;
+    monthLabel?: string;
+    rate?: string | null;
+    total?: string | null;
+    shifts?: number;
+    paid?: boolean;
+};

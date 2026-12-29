@@ -4,6 +4,7 @@ namespace Tests\Feature\HR;
 
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Audit\AuditRecorder;
+use App\Domain\HR\Credentials\CredentialPermissions;
 use App\Domain\HR\Records\Models\BankDetail;
 use App\Domain\HR\Records\Models\PersonalDetails;
 use App\Domain\HR\Records\Models\Worker;
@@ -136,16 +137,73 @@ class RecordsTest extends VisitTestCase
         $this->get(route('hr.records.show', $hrWorker->public_id))->assertInertia(fn (Assert $page) => $page->component('HR/StaffFile')
             ->where('file.isSelf', true)->where('file.canManage', false));
 
-        // Stage 3: the list beside the file carries the same people as the Staff files tab, by name, with role and status in
-        // words and nothing else (no pay, bank or identity), and is not capped while there are few.
+        // Staff files (owner, 29 Dec 2026): the list beside the file is the same list as the Staff files tab, by name, with role,
+        // status and what needs attention in words and nothing else (no pay, bank or identity).
         $everyone = Worker::query()->where('organisation_id', $hr->organisation_id)->count();
         $this->get(route('hr.records.show', $hrWorker->public_id))->assertInertia(fn (Assert $page) => $page
-            ->where('file.staffList.total', $everyone)->where('file.staffList.capped', false)
-            ->where('file.staffList.rows', fn ($rows) => count($rows) === $everyone
-                && collect($rows)->every(fn ($r) => array_keys($r) === ['id', 'name', 'kind', 'role', 'status', 'statusLabel'])
+            ->where('files.total', $everyone)
+            ->where('files.rows', fn ($rows) => count($rows) === $everyone
+                && collect($rows)->every(fn ($r) => array_keys($r) === ['id', 'name', 'kind', 'role', 'type', 'typeLabel', 'status', 'statusLabel', 'probationEndsOn', 'hasLocumPhone', 'branchId', 'branch', 'attention'])
                 && collect($rows)->firstWhere('id', $directorWorker->public_id)['role'] === 'Director'
                 && collect($rows)->firstWhere('id', $hrWorker->public_id)['role'] === 'HR Manager'
                 && collect($rows)->pluck('name')->all() === collect($rows)->pluck('name')->sortBy(fn ($n) => mb_strtolower($n))->values()->all()));
+    }
+
+    public function test_a_staff_file_shows_only_the_tabs_of_modules_the_viewer_holds_and_none_on_their_own_file(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $director = $this->actor('director');
+        $caWorker = $this->workerFor($hr, $this->actor('ca'));
+        $own = $this->workerFor($director, $hr);
+        $directorWorker = $this->workerFor($this->actor('director'), $director);
+        $this->selectBranch($hr);
+        $this->post(route('hr.records.locums.store'), ['display_name' => 'Dr Locum Synthetic', 'phone' => '012-345 6789', 'idempotency_key' => (string) Str::uuid()])->assertSessionHasNoErrors();
+        $locum = Worker::query()->where('kind', 'locum')->firstOrFail();
+        $tabs = fn (Worker $w, array $expected) => $this->get(route('hr.records.show', $w->public_id))->assertOk()->assertInertia(fn (Assert $page) => $page->where('file.moreTabs', $expected));
+
+        $tabs($caWorker, ['leave', 'credentials', 'pay', 'letters']);
+        $tabs($locum, ['credentials', 'letters', 'locum_pay']);
+        $tabs($own, []);
+        // A Director's pay and letters stay out for the HR Manager, as in Payroll and Letters.
+        $tabs($directorWorker, ['leave', 'credentials']);
+        $this->get(route('hr.records.show', [$directorWorker->public_id, 'tab' => 'pay']))->assertInertia(fn (Assert $page) => $page->where('file.tab', 'employment')->where('file.more', null));
+        foreach (['leave', 'credentials', 'pay', 'letters'] as $tab) {
+            $this->get(route('hr.records.show', [$caWorker->public_id, 'tab' => $tab]))->assertInertia(fn (Assert $page) => $page->where('file.tab', $tab)->has('file.more'));
+        }
+        $this->get(route('hr.records.show', [$locum->public_id, 'tab' => 'locum_pay']))->assertInertia(fn (Assert $page) => $page->where('file.tab', 'locum_pay')->has('file.more.total'));
+        $this->get(route('hr.records.show', $caWorker->public_id))->assertInertia(fn (Assert $page) => $page
+            ->where('file.tiles', fn ($tiles) => collect($tiles)->pluck('label')->all() === ['Works today', 'Credentials', 'Contract ends', 'Late this month', 'Claims waiting']));
+
+        // Without the module's permission its tab and its tile are gone, not greyed.
+        Role::findByName('hr_manager')->revokePermissionTo(CredentialPermissions::MANAGE);
+        $hr->unsetRelations();
+        $this->get(route('hr.records.show', $caWorker->public_id))->assertInertia(fn (Assert $page) => $page->where('file.moreTabs', ['leave', 'pay', 'letters'])
+            ->where('file.tiles', fn ($tiles) => ! collect($tiles)->pluck('label')->contains('Credentials')));
+    }
+
+    public function test_tax_epf_and_socso_numbers_are_encrypted_never_in_the_page_and_shown_with_an_audit_row(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $worker = $this->workerFor($hr, $this->actor('ca'));
+        $numbers = ['tax_number' => 'IG 98765432100', 'epf_number' => '87654321', 'socso_number' => 'S7654321'];
+
+        $this->personal($hr, $worker, ['tax_number' => '<b>1</b>'])->assertSessionHasErrors(['tax_number' => 'Use letters, digits and dashes only.']);
+        $this->personal($hr, $worker, $numbers)->assertSessionHasNoErrors();
+        $raw = (string) json_encode((array) DB::table('hr_personal_details')->where('worker_id', $worker->id)->first());
+        $response = $this->get(route('hr.records.show', [$worker->public_id, 'tab' => 'personal']))
+            ->assertInertia(fn (Assert $page) => $page->where('file.personal.taxNumber', true)->where('file.personal.epfNumber', true)->where('file.personal.socsoNumber', true));
+        $page = (string) $response->getContent();
+        foreach ($numbers as $field => $number) {
+            $this->assertStringNotContainsString($number, $raw);
+            $this->assertStringNotContainsString($number, $page);
+            $before = DB::table('audit_logs')->where('event', 'hr.records.value_shown')->count();
+            $this->postJson(route('hr.records.show-value', $worker->public_id), ['field' => $field])->assertOk()->assertJsonPath('value', $number);
+            $this->assertSame($before + 1, DB::table('audit_logs')->where('event', 'hr.records.value_shown')->count());
+        }
+        $this->assertNoValuesInEvidence(array_values($numbers));
+
+        // A refused form goes back to the page it was on: Staff files shows the first person on /hr/records itself.
+        $this->from('/hr/records?tab=files')->personal($hr, $worker, ['tax_number' => '<b>1</b>'])->assertRedirect('/hr/records?tab=files');
     }
 
     public function test_employment_periods_never_overlap_and_an_ended_period_changes_only_with_a_reason(): void
