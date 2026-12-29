@@ -281,7 +281,7 @@ const SMALL = 'h-11 rounded-full px-3.5 text-[13px] font-semibold lg:h-8';
                     <Link
                         :href="`/hr/records/${row.id}`"
                         preserve-scroll
-                        class="block rounded-[12px] px-2.5 py-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        class="block rounded-[12px] py-2 pr-2.5 pl-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         :class="
                             row.id === current
                                 ? [
