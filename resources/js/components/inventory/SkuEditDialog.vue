@@ -8,11 +8,11 @@ import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PackConversionBlock from '@/components/inventory/PackConversionBlock.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
@@ -224,8 +224,8 @@ const handling = [
     { key: 'protect_from_light', label: 'Protect from light' },
 ] as const;
 const box =
-    'h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-[36px] dark:border-white/25';
-const lbl = 'flex min-w-0 flex-col gap-1 text-xs text-muted-foreground';
+    'h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:border-white/25';
+const lbl = 'flex min-w-0 flex-col gap-1 text-[13px] font-semibold';
 const chip =
     'inline-flex min-h-11 items-center rounded-full border px-3 text-[13px] font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8';
 </script>
@@ -236,34 +236,20 @@ const chip =
         @update:open="(open: boolean) => !open && emit('close')"
     >
         <DialogContent
-            class="flex max-h-[92vh] flex-col gap-0 overflow-hidden rounded-[22px] p-0 sm:max-w-[760px]"
+            class="confirm-card form-card sm:max-w-[760px]"
             data-testid="sku-edit-dialog"
         >
-            <DialogHeader class="px-5 pt-4 pb-3 text-left">
-                <div class="flex flex-wrap items-center gap-2 pr-10">
-                    <div class="mr-auto min-w-0">
-                        <DialogTitle class="text-[17px]">Edit SKU</DialogTitle>
-                        <DialogDescription
-                            >{{
-                                sku?.item.brandName || sku?.item.genericName
-                            }}
-                            · {{ sku?.skuCode }}</DialogDescription
-                        >
-                    </div>
-                    <Button
-                        v-if="sku"
-                        type="button"
-                        variant="outline"
-                        class="h-11 rounded-full text-[13px] lg:h-8"
-                        @click="emit('label', sku)"
-                        >Barcode label</Button
-                    >
-                </div>
-            </DialogHeader>
-            <div
-                v-if="sku"
-                class="grid min-h-0 flex-1 gap-4 overflow-y-auto px-5 pb-4"
+            <DialogTitle>Edit SKU</DialogTitle>
+            <ConfirmHero
+                label="SKU"
+                :value="sku?.item.brandName || sku?.item.genericName"
+                :detail="sku?.skuCode"
+            />
+            <DialogDescription class="sr-only"
+                >Change the name, barcode, storage and status of this
+                SKU.</DialogDescription
             >
+            <div v-if="sku" class="form-panel">
                 <form
                     id="sku-edit-form"
                     class="grid gap-4"
@@ -311,7 +297,7 @@ const chip =
                                 v-model="form.storage_type"
                                 label="Storage"
                                 :options="storageOptions(sku.storageType)"
-                                trigger-class="h-11 w-full rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal text-foreground shadow-none data-[size=default]:h-11 lg:h-[36px] lg:data-[size=default]:h-[36px] dark:border-white/25"
+                                trigger-class="h-11 w-full rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal text-foreground shadow-none data-[size=default]:h-11 dark:border-white/25"
                             />
                             <InputError :message="errorFor('storage_type')" />
                         </div>
@@ -343,15 +329,10 @@ const chip =
                                 :key="item.key"
                                 type="button"
                                 :aria-pressed="form[item.key]"
-                                :class="[
-                                    chip,
-                                    form[item.key]
-                                        ? 'border-primary bg-primary text-primary-foreground'
-                                        : 'border-border bg-card text-foreground hover:bg-muted',
-                                ]"
+                                class="kp-multi"
                                 @click="form[item.key] = !form[item.key]"
                             >
-                                {{ form[item.key] ? '✓ ' : '' }}{{ item.label }}
+                                {{ item.label }}
                             </button>
                         </div>
                     </fieldset>
@@ -631,10 +612,15 @@ const chip =
                         />
                     </div>
                 </div>
-            </div>
-            <div v-if="sku" class="border-t border-border px-5 py-3">
+                <div class="form-more">
+                    <Button
+                        type="button"
+                        variant="link"
+                        @click="emit('label', sku)"
+                        >Barcode label</Button
+                    >
+                </div>
                 <InputError
-                    class="mb-2"
                     :message="
                         errorFor('expected_lock_version') ||
                         errorFor('sku') ||
@@ -642,26 +628,19 @@ const chip =
                         errorFor('inventory_item')
                     "
                 />
-                <div class="flex gap-2">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="h-11 rounded-full px-8 lg:h-10"
-                        @click="emit('close')"
-                        >Cancel</Button
-                    >
-                    <Button
-                        type="submit"
-                        form="sku-edit-form"
-                        class="h-11 flex-1 rounded-full lg:h-10"
-                        :disabled="form.processing"
-                        >{{
-                            form.processing ? 'Saving…' : 'Save changes'
-                        }}</Button
-                    >
-                </div>
             </div>
-        </DialogContent>
+            <div v-if="sku" class="confirm-actions">
+                <Button type="button" variant="outline" @click="emit('close')"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="sku-edit-form"
+                    :disabled="form.processing"
+                    >{{ form.processing ? 'Saving…' : 'Save changes' }}</Button
+                >
+            </div></DialogContent
+        >
     </Dialog>
     <OperationalConfirmDialog
         :open="confirming !== null"
