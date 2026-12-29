@@ -166,18 +166,6 @@ for (const [name, page, label] of [
     });
 }
 
-test('Clinical Service: the publication branch select is connected to its visible label', () => {
-    const service = read('resources/js/pages/ClinicalService/Index.vue');
-    assert.match(
-        service,
-        /<span id="service-publication-branch-label"\s*>Branch used for price publication<\/span/,
-    );
-    assert.match(
-        service,
-        /id="service-publication-branch"[\s\S]*?labelledby="service-publication-branch-label"/,
-    );
-});
-
 test('Daniel (CAT-5 review): Prescribing Options tabs fade at the right edge and bring the current or focused tab into view', () => {
     const source = read(
         'resources/js/pages/InventoryServicesSettings/MedicineDetails.vue',

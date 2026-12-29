@@ -51,9 +51,7 @@ class ClinicManagementTest extends VisitTestCase
             '/checkout-settings' => ['panels.manage.organisation'],
             '/payment-methods' => ['payment_methods.manage.organisation'],
             '/billing-approval-limits' => ['billing.approval_limits.manage.organisation'],
-            '/medicines' => ['medicines.manage.organisation', 'clinical_services.manage.organisation'], // one Catalogue entry for both tabs
-            '/pricing' => ['pricing.references.manage.organisation'],
-            '/pricing/price-check' => ['pricing.references.manage.organisation'],
+            '/medicines' => ['medicines.manage.organisation', 'clinical_services.manage.organisation', 'prices.publish.organisation'], // one Catalogue entry for both tabs
             '/inventory-services-settings/medicine-details' => ['catalogue.settings.manage.organisation'],
             '/inventory-services-settings/suppliers' => ['catalogue.settings.manage.organisation'],
             '/inventory' => ['inventory.view.branch'],
@@ -75,7 +73,6 @@ class ClinicManagementTest extends VisitTestCase
             '/panel-remittances' => ['panel.remittances.record.branch'],
             '/panel-medicine-lists' => ['panel.prices.propose.organisation', 'panel.prices.approve.organisation'],
             '/panel-payment-corrections' => ['panel.claim_payments.reverse.branch'],
-            '/panel-price-changes' => ['panel.prices.propose.organisation', 'panel.prices.approve.organisation'],
             '/panel-responsibility' => ['panel.work.view.branch'],
             '/panel-invoices' => ['panel.invoices.export.branch'],
             '/hr/dashboard' => ['hr.roster.manage.organisation', 'hr.attendance.review.organisation', 'hr.leave.manage.organisation'],
@@ -192,14 +189,14 @@ class ClinicManagementTest extends VisitTestCase
             ->where('groups', function ($groups): bool {
                 $hrefs = collect($groups)->flatMap(fn ($group) => $group['links'])->pluck('href')->all();
                 $this->assertContains('/queue-display-settings', $hrefs);
-                foreach (['/medicines', '/clinical-services', '/pricing'] as $removed) {
+                foreach (['/medicines', '/clinical-services'] as $removed) {
                     $this->assertNotContains($removed, $hrefs);
                 }
 
                 return true;
             }));
         $this->get('/queue-display-settings')->assertOk();
-        foreach (['/medicines', '/clinical-services', '/pricing'] as $destination) {
+        foreach (['/medicines', '/clinical-services'] as $destination) {
             $this->get($destination)->assertForbidden();
         }
     }

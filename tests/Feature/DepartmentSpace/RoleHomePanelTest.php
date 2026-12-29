@@ -14,7 +14,7 @@ use Tests\Support\ReportEvidence;
 
 /**
  * Role homes: the Panel Officer's My day reads the Panel Claims lists' counts and the Panel summary report's own totals for the active
- * branch, behind each page's permission, and the price changes waiting. Synthetic data only.
+ * branch, behind each page's permission. Synthetic data only.
  */
 final class RoleHomePanelTest extends BillingTestCase
 {
@@ -52,8 +52,6 @@ final class RoleHomePanelTest extends BillingTestCase
         $this->assertNull($rows['awaiting']['over90']);
         $this->assertSame('/reports/panel-summary', $home['figures']['href']);
         $this->assertArrayHasKey('toClaim', $home['work']);
-        $this->assertSame('/panel-price-changes', $home['priceChanges']['href']);
-        $this->assertSame(0, $home['priceChanges']['count']);
         $this->assertStringNotContainsString('Synthetic Panel', json_encode($home), 'no Panel name leaves');
 
         // The first load carries the same block.

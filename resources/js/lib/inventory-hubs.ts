@@ -255,14 +255,20 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         key: 'medicine',
                         label: 'Medicine',
                         href: '/medicines',
-                        anyOf: ['medicines.manage.organisation'],
+                        anyOf: [
+                            'medicines.manage.organisation',
+                            'prices.publish.organisation',
+                        ],
                         legacy: ['setup.medicine'],
                     },
                     {
                         key: 'service',
                         label: 'Service',
                         href: '/clinical-services',
-                        anyOf: ['clinical_services.manage.organisation'],
+                        anyOf: [
+                            'clinical_services.manage.organisation',
+                            'prices.publish.organisation',
+                        ],
                         legacy: ['setup.service'],
                     },
                     // PKG-1 (owner, 14 Dec 2026): packages, for the Director and the Administrator.

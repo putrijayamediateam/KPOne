@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineList;
 use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineListService;
@@ -203,6 +204,13 @@ class PanelMedicineListTest extends ClinicalTestCase
                 $this->assertSame('23514', $e->getCode(), $e->getMessage());
             }
         }
+    }
+
+    public function test_the_permissions_are_held_by_exactly_the_approved_roles(): void
+    {
+        $holders = fn (string $permission): array => array_keys(array_filter(PermissionCatalogue::roles(), fn (array $permissions): bool => in_array($permission, $permissions, true)));
+        $this->assertEqualsCanonicalizing(['panel_officer'], $holders(PanelMedicineListService::PROPOSE));
+        $this->assertEqualsCanonicalizing(['finance_officer', 'director'], $holders(PanelMedicineListService::APPROVE));
     }
 
     public function test_pages_follow_the_panel_price_permissions(): void

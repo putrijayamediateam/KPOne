@@ -73,15 +73,6 @@ const hubs = {
                 show: has('panels.manage.organisation'),
             },
             {
-                key: 'prices',
-                label: 'Price changes',
-                href: '/panel-price-changes',
-                show: has(
-                    'panel.prices.propose.organisation',
-                    'panel.prices.approve.organisation',
-                ),
-            },
-            {
                 key: 'medicines',
                 label: 'Medicine lists',
                 href: '/panel-medicine-lists',
@@ -95,7 +86,7 @@ const hubs = {
 } as const;
 
 // Billing and Panel page 9 (owner, 28 Dec 2026, from the prototype): one pill bar for the whole Panel menu. Panel setup is
-// its last pill; its three pages are an underlined row below.
+// its last pill; its two pages are an underlined row below.
 const setupTabs = computed(() => hubs.setup.tabs().filter((tab) => tab.show));
 const pill = computed(() => (props.hub === 'setup' ? 'setup' : props.current));
 const tabs = computed(() =>

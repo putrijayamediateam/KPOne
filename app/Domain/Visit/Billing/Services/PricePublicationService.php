@@ -10,7 +10,6 @@ use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\PriceBook;
 use App\Domain\Visit\Billing\Models\PriceEntry;
 use App\Models\User;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -23,7 +22,7 @@ class PricePublicationService
     // Owner decision 2026-11-29: publishing the amount that is already the current version only adds noise to the history.
     public const UNCHANGED_AMOUNT_MESSAGE = 'This is already the published price. Enter a different amount.';
 
-    public const PANEL_BY_PROPOSAL_MESSAGE = 'Panel prices are changed by proposal. Use Panel price changes.';
+    public const PANEL_PRICE_MESSAGE = 'A Panel price is changed on the item in Product & service.';
 
     public function publish(User $actor, PriceBook $book, ChargeDefinition $charge, mixed $amountSen, int $expectedVersion, int $expectedBranch, bool $confirmNotLower = false): PriceEntry
     {
@@ -43,9 +42,8 @@ class PricePublicationService
             $book = PriceBook::query()->whereKey($book->id)->where('organisation_id', $actor->organisation_id)->where('is_active', true)->where('currency', 'MYR')->lockForUpdate()->firstOrFail();
             abort_unless($book->branch_id === null || $book->branch_id === $branch->id, 404);
             if ($book->price_tier === 'panel') {
-                // Owner decision 27 (21 Nov 2026): a Panel price changes only by proposal and approval
-                // (PanelPriceProposalService), so direct publishing is closed for every Panel price book.
-                throw ValidationException::withMessages(['prices' => self::PANEL_BY_PROPOSAL_MESSAGE]);
+                // Owner, 28 Dec 2026: a Panel price is saved on the item, with every Panel's price (ItemPriceService).
+                throw ValidationException::withMessages(['prices' => self::PANEL_PRICE_MESSAGE]);
             } elseif ($book->panel_id !== null) {
                 abort(404);
             }
@@ -93,22 +91,5 @@ class PricePublicationService
         }
 
         return $notLower;
-    }
-
-    /**
-     * Writes the PriceEntry of an approved Panel price change (PanelPriceProposalService). The only way a Panel price
-     * is meant to be written once direct publishing of Panel books is closed. The caller holds the charge, price book and
-     * proposal locks, has checked the version and the effective time, and records its own audit.
-     */
-    public function publishApproved(User $actor, PriceBook $book, ChargeDefinition $charge, int $amountSen, int $expectedVersion, CarbonImmutable $effectiveAt): PriceEntry
-    {
-        $version = (int) PriceEntry::query()->where('price_book_id', $book->id)->where('charge_definition_id', $charge->id)->max('version');
-        if ($version !== $expectedVersion) {
-            throw ValidationException::withMessages(['price' => 'The price changed after this was proposed. Propose it again.']);
-        }
-        $entry = new PriceEntry;
-        $entry->forceFill(['organisation_id' => $actor->organisation_id, 'price_book_id' => $book->id, 'charge_definition_id' => $charge->id, 'unit_price_sen' => $amountSen, 'version' => $version + 1, 'effective_at' => $effectiveAt, 'published_by_user_id' => $actor->id])->save();
-
-        return $entry;
     }
 }

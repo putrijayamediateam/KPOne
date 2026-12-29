@@ -14,6 +14,7 @@ use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\PriceBook;
 use App\Domain\Visit\Billing\Models\PriceEntry;
 use App\Domain\Visit\Billing\Services\ExactMoney;
+use App\Domain\Visit\Billing\Services\ItemPriceService;
 use App\Domain\Visit\Billing\Services\PricePublicationService;
 use App\Domain\Visit\Billing\Services\PricingReferenceAdministrationService;
 use App\Domain\Visit\Models\Panel;
@@ -31,6 +32,7 @@ final class UnifiedCatalogueSetupService
         private readonly InventoryMovementService $movements,
         private readonly PricingReferenceAdministrationService $pricing,
         private readonly PricePublicationService $publication,
+        private readonly ItemPriceService $itemPrices,
     ) {}
 
     /** @param array<string, mixed> $attributes */
@@ -45,6 +47,7 @@ final class UnifiedCatalogueSetupService
             ]));
             $sku = $this->ensureMedicineSku($actor, $medicine, $attributes);
             $this->publishPrices($actor, $medicine, $attributes['prices'] ?? [], $attributes['expected_branch_id'] ?? null);
+            $this->firstPrices($actor, $medicine, $attributes['prices'] ?? [], $attributes['expected_branch_id'] ?? null);
             $this->recordOpeningStock($actor, $sku, $attributes['opening_stock'] ?? [], $attributes['batch'] ?? [], $attributes['supplier_public_id'] ?? null);
 
             return $medicine->refresh();
@@ -102,6 +105,7 @@ final class UnifiedCatalogueSetupService
                 'code', 'display_name', 'order_unit', 'category',
             ]));
             $this->publishPrices($actor, $service, $attributes['prices'] ?? [], $attributes['expected_branch_id'] ?? null);
+            $this->firstPrices($actor, $service, $attributes['prices'] ?? [], $attributes['expected_branch_id'] ?? null);
 
             return $service->refresh();
         }, 3);
@@ -266,6 +270,31 @@ final class UnifiedCatalogueSetupService
                 continue;
             }
             $this->publication->publish($actor, $book, $charge, $entry['amount_sen'], $latestVersion, (int) $branchId);
+        }
+    }
+
+    /**
+     * Owner, 28 Dec 2026: a new item is given its cost price and a price for every active Panel when it is added.
+     * An import sends no `panels`, so its items wait under "Prices to check".
+     *
+     * @param  array<string, mixed>  $prices
+     */
+    private function firstPrices(User $actor, MedicineCatalogueItem|ClinicalServiceCatalogueItem $source, array $prices, mixed $expectedBranchId): void
+    {
+        $amounts = [];
+        if (($prices['cost_sen'] ?? null) !== null) {
+            $amounts[] = ['key' => 'cost', 'sen' => (int) $prices['cost_sen'], 'version' => 0];
+        }
+        if (is_array($prices['panels'] ?? null)) {
+            foreach (Panel::query()->where('organisation_id', $actor->organisation_id)->where('is_active', true)->pluck('id') as $panelId) {
+                if (($prices['panels'][$panelId] ?? null) === null) {
+                    throw ValidationException::withMessages(['prices.panels' => ItemPriceService::EVERY_PANEL_MESSAGE]);
+                }
+                $amounts[] = ['key' => 'panel:'.$panelId, 'sen' => (int) $prices['panels'][$panelId], 'version' => 0];
+            }
+        }
+        if ($amounts !== []) {
+            $this->itemPrices->save($actor, $source, $amounts, null, $expectedBranchId);
         }
     }
 

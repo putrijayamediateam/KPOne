@@ -39,8 +39,8 @@ class OwnerRolesReviewTest extends BillingTestCase
         // Inventory permission review (owner, 17 Dec 2026): the Branch Manager does the weekly shelf check too.
         $this->assertSame(['branch_manager', 'ca_supervisor', 'director', 'finance_officer'], $this->holders('inventory.controlled_register.check.branch'));
 
-        $this->assertSame(['administrator', 'director', 'finance_officer'], $this->holders('prices.publish.organisation'));
-        $this->assertSame(['administrator', 'director', 'finance_officer'], $this->holders('pricing.references.manage.organisation'));
+        $this->assertSame(['administrator', 'director', 'finance_officer', 'panel_officer'], $this->holders('prices.publish.organisation'));
+        $this->assertSame(['administrator', 'director', 'finance_officer', 'panel_officer'], $this->holders('pricing.references.manage.organisation'));
         $this->assertSame(['administrator', 'director'], $this->holders('medicines.manage.organisation'));
         $this->assertSame(['administrator', 'director'], $this->holders('clinical_services.manage.organisation'));
         // Owner decision 1 Dec 2026: the Finance Officer is a second checker.
@@ -60,19 +60,17 @@ class OwnerRolesReviewTest extends BillingTestCase
 
     public function test_the_ca_supervisor_is_refused_catalogue_pricing_and_purchasing_actions(): void
     {
-        [, , , , $charge, $book] = $this->billingFixture();
         $supervisor = $this->actor('ca_supervisor');
         $this->selectBranch($supervisor);
 
-        $this->get(route('pricing.index'))->assertForbidden();
-        $this->post(route('pricing.charges.publish', $charge), ['price_book_public_id' => $book->public_id, 'amount_sen' => 8000, 'expected_version' => 1, 'expected_branch_id' => $this->branch->id])->assertForbidden();
+        $this->post(route('item-prices.update', 'consultation'), ['expected_branch_id' => $this->branch->id, 'date' => now($this->branch->timezone)->toDateString(), 'amounts' => [['key' => 'self_pay', 'sen' => 8000, 'version' => 0]]])->assertForbidden();
         $this->get(route('medicines.index'))->assertForbidden();
         $this->post(route('medicines.store'), [])->assertForbidden();
         $this->post(route('clinical-services.store'), [])->assertForbidden();
         $this->post(route('inventory.purchase-orders.store'), [])->assertForbidden();
         $this->post(route('inventory.supplier-invoices.store'), [])->assertForbidden();
         $this->post(route('inventory.pack-conversions.check', (string) Str::uuid()), ['idempotency_key' => (string) Str::uuid(), 'checked_base_per_pack' => 60])->assertForbidden();
-        $this->assertDatabaseMissing('price_entries', ['charge_definition_id' => $charge->id, 'unit_price_sen' => 8000]);
+        $this->assertDatabaseMissing('price_entries', ['unit_price_sen' => 8000]);
     }
 
     public function test_the_medical_assistant_is_refused_finalising_taking_payment_and_reconciling(): void

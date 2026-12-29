@@ -84,6 +84,7 @@ use App\Http\Controllers\InventoryStockReviewController;
 use App\Http\Controllers\InvoiceActivityController;
 use App\Http\Controllers\InvoiceBillToController;
 use App\Http\Controllers\InvoiceNoteController;
+use App\Http\Controllers\ItemPriceController;
 use App\Http\Controllers\JobApplicationController;
 use App\Http\Controllers\MedicalCertificateController;
 use App\Http\Controllers\MedicineCatalogueController;
@@ -100,7 +101,6 @@ use App\Http\Controllers\PanelInvoicesController;
 use App\Http\Controllers\PanelMedicineListsController;
 use App\Http\Controllers\PanelMedicineMatchesController;
 use App\Http\Controllers\PanelPaymentCorrectionsController;
-use App\Http\Controllers\PanelPriceChangesController;
 use App\Http\Controllers\PanelRemittancesController;
 use App\Http\Controllers\PanelSettingsController;
 use App\Http\Controllers\PatientBillingReportController;
@@ -114,7 +114,6 @@ use App\Http\Controllers\PayLaterCollectionController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\PaymentReconciliationController;
 use App\Http\Controllers\PrescribingPhraseSettingsController;
-use App\Http\Controllers\PricingController;
 use App\Http\Controllers\PublicCheckInController;
 use App\Http\Controllers\PublicCheckInLinkController;
 use App\Http\Controllers\PublicIntakeReviewController;
@@ -883,15 +882,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('panel-medicines', [PanelMedicineMatchesController::class, 'lookup'])->middleware('throttle:60,1')->name('panel-medicines.lookup');
     });
 
-    Route::middleware(['permission:panel.prices.propose.organisation,panel.prices.approve.organisation', 'sensitive.no-store'])->group(function () {
-        Route::get('panel-price-changes', [PanelPriceChangesController::class, 'index'])->name('panel-price-changes.index');
-        Route::post('panel-price-changes', [PanelPriceChangesController::class, 'store'])->middleware('throttle:20,1')->name('panel-price-changes.store');
-        Route::post('panel-price-changes/approve-selected', [PanelPriceChangesController::class, 'approveSelected'])->middleware(['throttle:6,1', 'approvals.forget'])->name('panel-price-changes.approve-selected');
-        Route::post('panel-price-changes/{proposal}/approve', [PanelPriceChangesController::class, 'approve'])->whereUuid('proposal')->middleware(['throttle:20,1', 'approvals.forget'])->name('panel-price-changes.approve');
-        Route::post('panel-price-changes/{proposal}/reject', [PanelPriceChangesController::class, 'reject'])->whereUuid('proposal')->middleware(['throttle:20,1', 'approvals.forget'])->name('panel-price-changes.reject');
-        Route::post('panel-price-changes/{proposal}/withdraw', [PanelPriceChangesController::class, 'withdraw'])->whereUuid('proposal')->middleware('throttle:20,1')->name('panel-price-changes.withdraw');
-    });
-
     Route::middleware(['permission:panel.invoices.export.branch', 'sensitive.no-store'])->group(function () {
         Route::get('panel-invoices', [PanelInvoicesController::class, 'index'])->name('panel-invoices.index');
         Route::get('panel-invoices/download', [PanelInvoicesController::class, 'download'])->middleware('throttle:10,1')->name('panel-invoices.download');
@@ -1457,8 +1447,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory/reorder-levels/current', [InventoryOperationsController::class, 'currentReorderLevel'])->middleware(['permission:inventory.reorder.manage.branch', 'throttle:120,1'])->name('inventory.reorder-levels.current');
         Route::put('inventory/reorder-levels', [InventoryOperationsController::class, 'reorderLevel'])->middleware(['permission:inventory.reorder.manage.branch', 'throttle:30,1'])->name('inventory.reorder-levels.update');
 
+        // Owner, 28 Dec 2026: every price is on the item, so the price publishers open both lists; only the item managers change items.
+        Route::get('medicines', [MedicineCatalogueController::class, 'index'])
+            ->middleware('permission:medicines.manage.organisation,prices.publish.organisation')->name('medicines.index');
+        Route::get('clinical-services', [ClinicalServiceCatalogueController::class, 'index'])
+            ->middleware('permission:clinical_services.manage.organisation,prices.publish.organisation')->name('clinical-services.index');
+        Route::post('item-prices/{priced}', ItemPriceController::class)->where('priced', 'consultation|(?:medicine|service):[0-9a-f-]{36}')
+            ->middleware(['permission:prices.publish.organisation', 'throttle:30,1'])->name('item-prices.update');
+
         Route::middleware(['permission:medicines.manage.organisation'])->prefix('medicines')->group(function () {
-            Route::get('/', [MedicineCatalogueController::class, 'index'])->name('medicines.index');
             Route::get('{medicine}/setup', [MedicineCatalogueController::class, 'editSetup'])
                 ->whereUuid('medicine')->name('medicines.setup');
             Route::get('inventory-skus', [MedicineCatalogueController::class, 'searchInventorySkus'])
@@ -1473,9 +1470,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
 
         Route::middleware(['permission:clinical_services.manage.organisation'])->prefix('clinical-services')->group(function () {
-            Route::get('/', [ClinicalServiceCatalogueController::class, 'index'])->name('clinical-services.index');
-            Route::post('consultation-tariffs', [ClinicalServiceCatalogueController::class, 'storeConsultationTariff'])
-                ->middleware('throttle:20,1')->name('clinical-services.consultation-tariffs.store');
             Route::post('/', [ClinicalServiceCatalogueController::class, 'store'])->middleware('throttle:30,1')->name('clinical-services.store');
             Route::get('{clinicalService}/setup', [ClinicalServiceCatalogueController::class, 'editSetup'])->whereUuid('clinicalService')->middleware('throttle:60,1')->name('clinical-services.edit-setup');
             Route::patch('{clinicalService}', [ClinicalServiceCatalogueController::class, 'update'])->whereUuid('clinicalService')->middleware('throttle:30,1')->name('clinical-services.update');
@@ -1506,22 +1500,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware(['permission:inventory.suppliers.manage.organisation', 'throttle:30,1'])->name('catalogue-setup.suppliers.store');
         Route::post('catalogue-setup/locations', [CatalogueSetupReferenceController::class, 'storeLocation'])
             ->middleware(['permission:inventory.references.manage.organisation', 'throttle:30,1'])->name('catalogue-setup.locations.store');
-
-        Route::prefix('pricing')->group(function () {
-            Route::middleware(['permission:pricing.references.manage.organisation'])->group(function () {
-                Route::get('/', [PricingController::class, 'index'])->name('pricing.index');
-                Route::get('price-check', [PricingController::class, 'priceCheck'])->middleware('throttle:60,1')->name('pricing.price-check');
-                Route::get('charges/{charge}/history', [PricingController::class, 'history'])->whereUuid('charge')->middleware('throttle:60,1')->name('pricing.charges.history');
-                Route::post('charges', [PricingController::class, 'storeCharge'])->middleware('throttle:30,1')->name('pricing.charges.store');
-                Route::post('charges/{charge}/activate', [PricingController::class, 'activateCharge'])->whereUuid('charge')->middleware('throttle:20,1')->name('pricing.charges.activate');
-                Route::post('charges/{charge}/deactivate', [PricingController::class, 'deactivateCharge'])->whereUuid('charge')->middleware('throttle:20,1')->name('pricing.charges.deactivate');
-                Route::post('price-books', [PricingController::class, 'storePriceBook'])->middleware('throttle:30,1')->name('pricing.price-books.store');
-                Route::post('price-books/{priceBook}/activate', [PricingController::class, 'activatePriceBook'])->whereUuid('priceBook')->middleware('throttle:20,1')->name('pricing.price-books.activate');
-                Route::post('price-books/{priceBook}/deactivate', [PricingController::class, 'deactivatePriceBook'])->whereUuid('priceBook')->middleware('throttle:20,1')->name('pricing.price-books.deactivate');
-            });
-            Route::post('charges/{charge}/publish', [PricingController::class, 'publish'])
-                ->whereUuid('charge')->middleware(['permission:prices.publish.organisation', 'throttle:20,1'])->name('pricing.charges.publish');
-        });
 
         Route::middleware(['permission:panels.manage.organisation', 'sensitive.no-store'])->prefix('checkout-settings')->group(function () {
             Route::get('/', [PanelSettingsController::class, 'index'])->name('panel-settings.index');

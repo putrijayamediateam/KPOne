@@ -13,10 +13,10 @@ use App\Domain\Organisation\Models\Branch;
 use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\PriceBook;
 use App\Domain\Visit\Billing\Models\PriceEntry;
-use App\Domain\Visit\Billing\Services\PanelPriceProposalService;
-use App\Domain\Visit\Billing\Services\PanelPriceTarget;
+use App\Domain\Visit\Billing\Services\ItemPriceService;
 use App\Domain\Visit\Billing\Services\PricePublicationService;
 use App\Domain\Visit\Billing\Services\PricingReferenceAdministrationService;
+use App\Domain\Visit\Models\Panel;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +34,7 @@ use RuntimeException;
  * written in one transaction, or nothing is. A dry run does the whole write and rolls it back, so it reports exactly
  * what a real run would do. An existing code is refused (so running the same file twice changes nothing), branch prices are for this file's
  * medicines only, and an inactive branch book is refused rather than switched back on.
- * Panel prices are never published here: since owner decision 27 they are filed as proposals for someone to approve.
+ * An `hq_panel_rm` value becomes the price of every active Panel (owner, 28 Dec 2026: each Panel has its own price).
  */
 /** Not final, so the console test can stand in a service that a domain rule refuses. */
 class CatalogueImportService
@@ -59,19 +59,15 @@ class CatalogueImportService
         private PricePublicationService $publication,
         private BranchAccessService $branches,
         private AuditRecorder $audit,
-        private PanelPriceProposalService $proposals,
+        private ItemPriceService $itemPrices,
     ) {}
 
     /**
-     * Panel prices (owner, 25 Nov 2026): an `hq_panel_rm` value is never published. It is filed as a proposal for the
-     * default Panel book through PanelPriceProposalService, as the named Panel Officer, with one agreement reference and
-     * today's date; a Director or Finance Officer approves it on the Panel price changes page (owner decision 27).
-     *
-     * @return array{medicines:int, hqPrices:int, branchPrices:int, controlled:int, panelProposals:int, dryRun:bool}
+     * @return array{medicines:int, hqPrices:int, branchPrices:int, controlled:int, panelPrices:int, dryRun:bool}
      *
      * @throws CatalogueImportRefused when either file has a problem; nothing is written
      */
-    public function run(User $actor, Branch $homeBranch, string $cataloguePath, ?string $branchPricesPath, bool $dryRun, ?User $panelProposer = null, ?string $panelReference = null): array
+    public function run(User $actor, Branch $homeBranch, string $cataloguePath, ?string $branchPricesPath, bool $dryRun): array
     {
         $actor = $actor->fresh()?->load(['roles.permissions', 'permissions']);
         if ($actor === null || ! $actor->is_active || $homeBranch->organisation_id !== $actor->organisation_id || ! $homeBranch->is_active) {
@@ -87,14 +83,14 @@ class CatalogueImportService
 
         [$rows, $errors] = $this->readCatalogue($actor, $cataloguePath);
         [$branchRows, $branchErrors] = $branchPricesPath === null ? [[], []] : $this->readBranchPrices($actor, $branchPricesPath, $rows);
-        $errors = [...$errors, ...$branchErrors, ...$this->panelProblems($rows, $homeBranch, $panelProposer, $panelReference)];
+        $errors = [...$errors, ...$branchErrors, ...$this->panelProblems($rows, $homeBranch)];
         if ($errors !== []) {
             throw new CatalogueImportRefused($errors);
         }
 
-        $report = ['medicines' => 0, 'hqPrices' => 0, 'branchPrices' => 0, 'controlled' => 0, 'panelProposals' => 0, 'dryRun' => $dryRun];
+        $report = ['medicines' => 0, 'hqPrices' => 0, 'branchPrices' => 0, 'controlled' => 0, 'panelPrices' => 0, 'dryRun' => $dryRun];
         try {
-            DB::transaction(function () use ($actor, $homeBranch, $rows, $branchRows, $dryRun, $panelProposer, $panelReference, &$report): void {
+            DB::transaction(function () use ($actor, $homeBranch, $rows, $branchRows, $dryRun, &$report): void {
                 $this->branches->select($actor, $homeBranch);
                 $created = [];
                 foreach ($rows as $row) {
@@ -112,21 +108,10 @@ class CatalogueImportService
                         $this->medicines->setControlled($actor, $medicine, true, false);
                         $report['controlled']++;
                     }
-                    $created[Str::lower($row['code'])] = $medicine;
-                }
-                if ($panelProposer !== null) {
-                    $this->branches->select($panelProposer, $homeBranch);
-                    $today = now($homeBranch->timezone)->toDateString();
-                    foreach ($rows as $row) {
-                        if ($row['hq_panel_sen'] === null) {
-                            continue;
-                        }
-                        $this->proposals->propose($panelProposer, PanelPriceTarget::forPanel(null), $this->charge($actor, $created[Str::lower($row['code'])]), [
-                            'expected_branch_id' => $homeBranch->id, 'expected_version' => 0, 'amount_sen' => $row['hq_panel_sen'],
-                            'agreement_reference' => (string) $panelReference, 'effective_date' => $today, 'idempotency_key' => (string) Str::uuid(),
-                        ]);
-                        $report['panelProposals']++;
+                    if ($row['hq_panel_sen'] !== null) {
+                        $report['panelPrices'] += $this->itemPrices->priceEveryPanel($actor, $medicine, $row['hq_panel_sen'], $homeBranch->id);
                     }
+                    $created[Str::lower($row['code'])] = $medicine;
                 }
                 foreach ($this->groupByBranch($branchRows) as $branchId => $prices) {
                     $branch = Branch::query()->whereKey($branchId)->firstOrFail();
@@ -141,7 +126,7 @@ class CatalogueImportService
                     }
                 }
                 $this->branches->select($actor, $homeBranch);
-                abort_if($this->audit->record('inventory.catalogue_import.recorded', null, ['medicines' => $report['medicines'], 'hq_prices' => $report['hqPrices'], 'branch_prices' => $report['branchPrices'], 'controlled' => $report['controlled'], 'panel_proposals' => $report['panelProposals'], 'dry_run' => $dryRun], $actor, $homeBranch) === null, 503, 'The import could not be audited. Nothing was saved.');
+                abort_if($this->audit->record('inventory.catalogue_import.recorded', null, ['medicines' => $report['medicines'], 'hq_prices' => $report['hqPrices'], 'branch_prices' => $report['branchPrices'], 'controlled' => $report['controlled'], 'panel_prices' => $report['panelPrices'], 'dry_run' => $dryRun], $actor, $homeBranch) === null, 503, 'The import could not be audited. Nothing was saved.');
                 if ($dryRun) {
                     throw new CatalogueDryRunComplete;
                 }
@@ -226,27 +211,12 @@ class CatalogueImportService
      * @param  list<array<string,mixed>>  $rows
      * @return list<string>
      */
-    private function panelProblems(array $rows, Branch $homeBranch, ?User $proposer, ?string $reference): array
+    private function panelProblems(array $rows, Branch $homeBranch): array
     {
-        if (array_filter($rows, fn (array $row): bool => $row['hq_panel_sen'] !== null) === []) {
-            return $proposer === null ? [] : ['--panel-proposer was given, but no row has an hq_panel_rm value.'];
-        }
-        $proposer = $proposer?->fresh()?->load(['roles.permissions', 'permissions']);
-        if ($proposer === null) {
-            return ['hq_panel_rm values are filed as Panel price proposals: give --panel-proposer (a named Panel Officer) and --panel-reference.'];
-        }
-        $errors = [];
-        if (! $proposer->is_active || $proposer->organisation_id !== $homeBranch->organisation_id || ! $proposer->can(PanelPriceProposalService::PROPOSE_PERMISSION)) {
-            $errors[] = 'The --panel-proposer account must be an active account that may propose Panel prices.';
-        } elseif (! $this->branches->hasEffectiveAssignment($proposer, $homeBranch)) {
-            $errors[] = "The --panel-proposer account is not assigned to the home branch {$homeBranch->code}.";
-        }
-        $reference = trim((string) preg_replace('/\s+/u', ' ', (string) $reference));
-        if (mb_strlen($reference) < 3 || mb_strlen($reference) > 120 || preg_match('/[\p{Cc}\p{Cf}<>]/u', $reference) === 1) {
-            $errors[] = 'Give --panel-reference, the Panel agreement reference, 3 to 120 characters of plain text.';
-        }
+        $given = array_filter($rows, fn (array $row): bool => $row['hq_panel_sen'] !== null) !== [];
 
-        return $errors;
+        return $given && ! Panel::query()->where('organisation_id', $homeBranch->organisation_id)->where('is_active', true)->exists()
+            ? ['hq_panel_rm is filled in, but there is no active Panel. Add the Panels first, or leave that column empty.'] : [];
     }
 
     /**
@@ -268,7 +238,7 @@ class CatalogueImportService
             $where = "branch prices line {$line}";
             $code = Str::lower($r['code']);
             if ($code === '' || ! isset($inFile[$code])) {
-                $errors[] = "{$where}: code {$r['code']} is not in the catalogue file. This import prices new medicines only; change a live price in Pricing.";
+                $errors[] = "{$where}: code {$r['code']} is not in the catalogue file. This import prices new medicines only; change a live price in Product & service.";
             }
             $branch = $branches[Str::upper($r['branch_code'])] ?? null;
             if ($branch === null) {
@@ -281,7 +251,7 @@ class CatalogueImportService
                 }
                 $book = PriceBook::query()->where('organisation_id', $actor->organisation_id)->where('scope_key', 'branch:'.$branch->id)->first();
                 if ($book !== null && ! $book->is_active) {
-                    $errors[] = "{$where}: the branch price book for {$branch->code} is inactive; reactivate it in Pricing first.";
+                    $errors[] = "{$where}: the branch price book for {$branch->code} is closed: one Self-pay price applies at every branch, set in Product & service.";
                 }
             }
             $sen = $this->sen($r['self_pay_rm'], "{$where}: self_pay_rm", $errors);

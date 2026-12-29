@@ -12,7 +12,6 @@ test('the work cards carry the demo blocks and decide nothing', () => {
     for (const t of [
         'Invoices to claim',
         'Overdue claims',
-        'Price change waiting',
         'Panel figures',
         'Central store now',
         'POs waiting for the Director',

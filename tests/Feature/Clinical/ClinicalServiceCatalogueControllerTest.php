@@ -25,10 +25,10 @@ class ClinicalServiceCatalogueControllerTest extends ClinicalTestCase
             $this->selectBranch($actor);
             $this->actingAs($actor);
 
-            $this->get(route('clinical-services.index'))->assertForbidden();
+            // Owner, 28 Dec 2026: the Finance and Panel Officers open the list to change its prices, nothing else.
+            $this->get(route('clinical-services.index'))->assertStatus(in_array($role, ['panel_officer', 'finance_officer'], true) ? 200 : 403);
             $this->get(route('clinical-services.edit-setup', $service))->assertForbidden();
             $this->post(route('clinical-services.store'), $this->attributes())->assertForbidden();
-            $this->post(route('clinical-services.consultation-tariffs.store'), [])->assertForbidden();
             $this->patch(route('clinical-services.update', $service), ['display_name' => 'Denied update'])->assertForbidden();
             $this->post(route('clinical-services.deactivate', $service))->assertForbidden();
             $this->post(route('clinical-services.activate', $service))->assertForbidden();
@@ -80,7 +80,7 @@ class ClinicalServiceCatalogueControllerTest extends ClinicalTestCase
         $this->post(route('clinical-services.store'), [
             ...$this->attributes(['code' => 'EDIT-PRICED-SVC']),
             'expected_branch_id' => $this->branch->id,
-            'prices' => ['self_pay_sen' => 100],
+            'prices' => ['self_pay_sen' => 100, 'panels' => [$panel->id => 110]],
         ])->assertRedirect(route('clinical-services.index'));
         $service = ClinicalServiceCatalogueItem::query()
             ->where('code', 'EDIT-PRICED-SVC')
@@ -90,17 +90,13 @@ class ClinicalServiceCatalogueControllerTest extends ClinicalTestCase
         $charge = ChargeDefinition::query()->where('clinical_service_catalogue_item_id', $service->id)->sole();
         $references = app(PricingReferenceAdministrationService::class);
         $defaultBook = $references->createPriceBook($actor, null, ['name' => 'Panel', 'price_tier' => 'panel', 'panel_id' => null]);
-        $ownBook = $references->createPriceBook($actor, null, ['name' => 'Own', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
+        $ownBook = PriceBook::query()->where('scope_key', 'panel:'.$panel->id)->sole();
         PanelPriceFixture::insert($defaultBook, $charge, 120, $actor);
-        PanelPriceFixture::insert($ownBook, $charge, 110, $actor);
 
         $this->get(route('clinical-services.edit-setup', $service))
             ->assertOk()
             ->assertJsonPath('service.code', 'EDIT-PRICED-SVC')
-            ->assertJsonPath('prices.self_pay_rm', '1.00')
-            ->assertJsonPath('prices.panel_default_rm', '1.20')
-            ->assertJsonPath('prices.panel_overrides.0.panel_id', (string) $panel->id)
-            ->assertJsonPath('prices.panel_overrides.0.amount_rm', '1.10');
+            ->assertJsonMissingPath('prices');
 
         $this->patch(route('clinical-services.update', $service), [
             'expected_branch_id' => $this->branch->id,
@@ -138,8 +134,7 @@ class ClinicalServiceCatalogueControllerTest extends ClinicalTestCase
         $this->assertSame(4, PriceEntry::query()->where('charge_definition_id', $charge->id)->count());
 
         $this->get(route('clinical-services.index'))->assertInertia(fn ($page) => $page
-            ->where('services.data.0.selfPayAmountRm', '1.50')
-            ->where('services.data.0.panelDefaultAmountRm', '1.20'));
+            ->where('services.data.0.selfPayAmountRm', '1.50')->missing('services.data.0.panelDefaultAmountRm'));
     }
 
     public function test_a_foreign_organisation_service_is_not_found(): void
@@ -153,133 +148,6 @@ class ClinicalServiceCatalogueControllerTest extends ClinicalTestCase
 
         $this->patch(route('clinical-services.update', $foreignService), ['display_name' => 'Cross tenant'])->assertNotFound();
         $this->get(route('clinical-services.edit-setup', $foreignService))->assertNotFound();
-    }
-
-    public function test_consultation_tariff_is_managed_from_the_clinical_service_screen_and_billing_records(): void
-    {
-        $administrator = $this->actor('administrator');
-        $this->selectBranch($administrator);
-        $panel = Panel::factory()->create([
-            'organisation_id' => $administrator->organisation_id,
-            'code' => 'CONSULT-PANEL',
-            'name' => 'Synthetic Consultation Panel',
-        ]);
-        $payload = [
-            'code' => 'CONSULTATION',
-            'display_name' => 'Consultation fee',
-            'expected_branch_id' => $this->branch->id,
-            'prices' => ['self_pay_sen' => 2500],
-            'expected_versions' => ['self_pay' => 0, 'panel_default' => 0],
-        ];
-
-        $this->get(route('clinical-services.index'))->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->component('ClinicalService/Index')
-                ->where('consultationTariff.chargeExists', false)
-                ->where('setup.canPublishPrices', true));
-
-        $this->post(route('clinical-services.consultation-tariffs.store'), $payload)
-            ->assertRedirect(route('clinical-services.index'));
-
-        $charge = ChargeDefinition::query()->where('source_key', 'consultation')->sole();
-        $selfPayBook = PriceBook::query()
-            ->where('scope_key', 'organisation')->sole();
-        // Panel prices are not saved from this form (owner decision 27): put in place as an approved proposal leaves them.
-        $references = app(PricingReferenceAdministrationService::class);
-        $panelBook = $references->createPriceBook($administrator, null, ['name' => 'Panel', 'price_tier' => 'panel', 'panel_id' => null]);
-        $overrideBook = $references->createPriceBook($administrator, null, ['name' => 'Own', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
-        PanelPriceFixture::insert($panelBook, $charge, 2000, $administrator);
-        PanelPriceFixture::insert($overrideBook, $charge, 1800, $administrator);
-        $this->assertDatabaseHas('price_entries', [
-            'charge_definition_id' => $charge->id,
-            'price_book_id' => $selfPayBook->id,
-            'unit_price_sen' => 2500,
-            'version' => 1,
-        ]);
-        $this->assertDatabaseHas('price_entries', [
-            'charge_definition_id' => $charge->id,
-            'price_book_id' => $panelBook->id,
-            'unit_price_sen' => 2000,
-            'version' => 1,
-        ]);
-        $this->assertDatabaseHas('price_entries', [
-            'charge_definition_id' => $charge->id,
-            'price_book_id' => $overrideBook->id,
-            'unit_price_sen' => 1800,
-            'version' => 1,
-        ]);
-        $this->assertSame(3, PriceEntry::query()->where('charge_definition_id', $charge->id)->count());
-
-        $payload['expected_versions'] = ['self_pay' => 1, 'panel_default' => 1];
-        $this->post(route('clinical-services.consultation-tariffs.store'), $payload)
-            ->assertRedirect(route('clinical-services.index'));
-        $this->assertSame(3, PriceEntry::query()->where('charge_definition_id', $charge->id)->count());
-
-        // A save that carries a changed Panel price is refused whole; nothing is written.
-        $this->post(route('clinical-services.consultation-tariffs.store'), [
-            ...$payload,
-            'prices' => ['self_pay_sen' => 2500, 'panel_default_sen' => 2100],
-            'expected_versions' => ['self_pay' => 1, 'panel_default' => 1],
-        ])->assertSessionHasErrors('prices');
-        $this->assertSame(3, PriceEntry::query()->where('charge_definition_id', $charge->id)->count());
-
-        $this->get(route('clinical-services.index'))->assertInertia(fn ($page) => $page
-            ->where('consultationTariff.selfPayAmountRm', '25.00')
-            ->where('consultationTariff.panelDefaultAmountRm', '20.00')
-            ->where('consultationTariff.panelOverrides.0.amountRm', '18.00'));
-    }
-
-    public function test_director_can_publish_consultation_tariff_with_ordinary_role_permissions(): void
-    {
-        $director = $this->actor('director');
-        $this->selectBranch($director);
-        $this->actingAs($director);
-
-        $this->post(route('clinical-services.consultation-tariffs.store'), [
-            'code' => 'CONSULTATION',
-            'display_name' => 'Consultation fee',
-            'expected_branch_id' => $this->branch->id,
-            'prices' => ['self_pay_sen' => 2500, 'panel_default_sen' => null, 'panel_overrides' => []],
-            'expected_versions' => ['self_pay' => 0, 'panel_default' => 0, 'panel_overrides' => []],
-        ])->assertRedirect(route('clinical-services.index'))->assertSessionHasNoErrors();
-
-        $charge = ChargeDefinition::query()->where('organisation_id', $director->organisation_id)
-            ->where('source_key', 'consultation')->sole();
-        $book = PriceBook::query()->where('organisation_id', $director->organisation_id)
-            ->where('scope_key', 'organisation')->where('price_tier', 'self_pay')->sole();
-        $this->assertDatabaseHas('price_entries', [
-            'charge_definition_id' => $charge->id,
-            'price_book_id' => $book->id,
-            'unit_price_sen' => 2500,
-            'version' => 1,
-        ]);
-        $this->assertSame(1, PriceEntry::query()->where('charge_definition_id', $charge->id)->count());
-    }
-
-    public function test_consultation_tariff_publication_remains_separate_from_reference_management(): void
-    {
-        $director = $this->actor('director');
-        $director->roles()->firstOrFail()->revokePermissionTo('prices.publish.organisation');
-        $this->selectBranch($director);
-
-        $this->post(route('clinical-services.consultation-tariffs.store'), [
-            'code' => 'CONSULTATION',
-            'display_name' => 'Consultation fee',
-            'expected_branch_id' => $this->branch->id,
-            'prices' => [
-                'self_pay_sen' => 2500,
-                'panel_default_sen' => null,
-                'panel_overrides' => [],
-            ],
-            'expected_versions' => [
-                'self_pay' => 0,
-                'panel_default' => 0,
-                'panel_overrides' => [],
-            ],
-        ])->assertForbidden();
-
-        $this->assertDatabaseMissing('charge_definitions', ['source_key' => 'consultation']);
-        $this->assertDatabaseCount('price_entries', 0);
     }
 
     /** @return array<string, mixed> */

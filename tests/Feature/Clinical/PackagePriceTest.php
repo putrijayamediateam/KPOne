@@ -101,15 +101,10 @@ class PackagePriceTest extends ClinicalTestCase
         ]);
         $this->assertSame('Synthetic renamed', $charge->fresh()->display_name);
 
-        $this->actingAs($this->director)->get(route('pricing.index'))->assertInertia(fn (Assert $page) => $page
-            ->where('charges', fn ($charges) => collect($charges)->doesntContain('code', 'PKG-SYN')));
         $references = app(PricingReferenceAdministrationService::class);
         foreach ([fn () => $references->deactivateCharge($this->director, $charge), fn () => $references->updateCharge($this->director, $charge, ['display_name' => 'Other'])] as $call) {
             $this->assertArrayHasKey('charge', $this->refusal($call));
         }
-
-        $this->actingAs($this->director)->get('/panel-price-changes')->assertInertia(fn (Assert $page) => $page
-            ->where('charges', fn ($charges) => collect($charges)->doesntContain('code', 'PKG-SYN')));
     }
 
     public function test_a_package_is_priced_only_once_every_item_has_a_price_and_a_lower_price_publishes_plainly(): void

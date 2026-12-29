@@ -24,15 +24,15 @@ use Tests\Feature\Clinical\ClinicalTestCase;
 
 class PricingReferenceAdministrationServiceTest extends ClinicalTestCase
 {
-    public function test_permission_mapping_is_limited_to_director_finance_officer_and_administrator(): void
+    public function test_permission_mapping_is_limited_to_the_four_pricing_roles(): void
     {
         $roles = PermissionCatalogue::roles();
         $this->assertContains(PricingReferenceAdministrationService::PERMISSION, PermissionCatalogue::all());
         // Roles review (owner, 30 Nov 2026): the CA Supervisor (PX-01) no longer holds it; the Administrator does (ADM-01).
-        foreach (['director', 'finance_officer', 'administrator'] as $role) {
+        foreach (['director', 'finance_officer', 'administrator', 'panel_officer'] as $role) {
             $this->assertContains(PricingReferenceAdministrationService::PERMISSION, $roles[$role]);
         }
-        foreach (['ca', 'ca_supervisor', 'resident_doctor', 'panel_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin'] as $role) {
+        foreach (['ca', 'ca_supervisor', 'resident_doctor', 'business_development', 'marketing', 'hr_manager', 'technical_admin'] as $role) {
             $this->assertNotContains(PricingReferenceAdministrationService::PERMISSION, $roles[$role]);
         }
 
@@ -43,7 +43,7 @@ class PricingReferenceAdministrationServiceTest extends ClinicalTestCase
         $this->assertSame('SUP-CONSULT', $charge->code);
         $this->assertDatabaseHas('charge_definitions', ['code' => 'SUP-CONSULT', 'type' => 'consultation']);
 
-        foreach (['ca', 'resident_doctor', 'panel_officer', 'technical_admin'] as $role) {
+        foreach (['ca', 'resident_doctor', 'technical_admin'] as $role) {
             try {
                 $this->service()->createConsultationCharge($this->actor($role), [
                     'code' => 'DENY-'.$role,
