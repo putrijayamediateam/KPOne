@@ -62,6 +62,15 @@ class DispensaryReturnsToCheckTest extends VisitTestCase
         $this->assertStringNotContainsString('Synthetic private note', (string) $this->get(route('dispensary.returns-to-check'))->getContent());
     }
 
+    public function test_the_registration_board_offers_the_returns_link_only_to_who_the_page_lets_in(): void
+    {
+        foreach (['ca' => false, 'medical_assistant' => false, 'ca_supervisor' => true] as $role => $allowed) {
+            $this->selectBranch($this->actor($role));
+            $this->get(route('registration.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('canCheckReturns', $allowed));
+            $this->assertSame($allowed ? 200 : 403, $this->get(route('dispensary.returns-to-check'))->status(), $role);
+        }
+    }
+
     public function test_checked_returns_leave_the_list_and_the_recorder_is_told_another_supervisor_must_check(): void
     {
         $w = $this->waiting();
