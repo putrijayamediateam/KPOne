@@ -35,7 +35,6 @@ test('the pages that had their own back variants now use BackLink', () => {
         'Billing/Invoice',
         'Billing/Review',
         'Visits/History',
-        'Pricing/PriceHistory',
         'Staff/Show',
         // Patient/Show left (owner, 22 Dec 2026, rebuild page 7): the prototype's Patients tabs, no back button.
         'RegistrationReview/Index',
@@ -73,7 +72,7 @@ test('every Inventory page that links back to its parent uses BackLink, never a 
 });
 
 test("the back button is never placed in a page header's actions", () => {
-    for (const page of ['Staff/Show', 'Pricing/PriceHistory']) {
+    for (const page of ['Staff/Show']) {
         const source = read(`resources/js/pages/${page}.vue`);
         const header = source.slice(
             source.indexOf('<PageHeader'),

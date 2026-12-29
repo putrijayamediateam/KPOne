@@ -81,11 +81,8 @@ final class ClinicManagementNavigation
         $add('Inventory & services', 'inventory', [
             // Owner request 2026-11-29: one entry for both lists (Medicine and Service are tabs of the Catalogue). It opens the
             // Medicine tab when the person may manage medicines, otherwise the Service tab.
-            [$actor->can('medicines.manage.organisation') || $actor->can('clinical_services.manage.organisation'), 'Catalogue', 'Manage medicines, clinical services and consultation tariffs.', $actor->can('medicines.manage.organisation') ? 'medicines.index' : 'clinical-services.index'],
-            [$actor->can('pricing.references.manage.organisation'), 'Pricing', 'Manage charge definitions and governed price books.', 'pricing.index'],
-            // CAT-12 (B.E.R.N.I.S.S for the owner; wording and group from Staff Experience): the price check page
-            // shows results only with an active branch.
-            [$branch && $actor->can('pricing.references.manage.organisation'), 'Price Check', 'See the price billing uses for every active item, with gaps flagged.', 'pricing.price-check'],
+            // Owner, 28 Dec 2026: the price publishers open it too; every price is on the item, so Pricing and Price Check are gone.
+            [$actor->canAny(['medicines.manage.organisation', 'clinical_services.manage.organisation', 'prices.publish.organisation']), 'Catalogue', 'Manage medicines, clinical services and their prices.', $actor->canAny(['medicines.manage.organisation', 'prices.publish.organisation']) ? 'medicines.index' : 'clinical-services.index'],
             [$settings, 'Prescribing Options', 'Configure shared prescribing options.', 'medicine-details.index'],
             [$settings, 'Suppliers', 'Manage supplier names and contact details.', 'supplier-settings.index'],
             [$branch && $actor->can('inventory.view.branch'), 'Inventory', 'Review stock, batches and movements for this branch.', 'inventory.index'],
@@ -120,7 +117,6 @@ final class ClinicManagementNavigation
             [$branch && $actor->can('panel.claims.manage.branch'), 'Claims follow-up', "Open claims with no action for their Panel's follow-up days.", 'panel-claims.follow-up'],
             [$branch && $actor->can('panel.remittances.record.branch'), 'Panel payments', "Record a Panel's payment and split it across its accepted claims.", 'panel-remittances.index'],
             [$branch && $actor->can('panel.claim_payments.reverse.branch'), 'Reverse a Panel Payment', 'Reverse a wrongly recorded Panel payment.', 'panel-payment-corrections.index'],
-            [$branch && ($actor->can('panel.prices.propose.organisation') || $actor->can('panel.prices.approve.organisation')), 'Panel price changes', 'Propose a Panel price change, or approve one that someone else proposed.', 'panel-price-changes.index'],
             [$branch && ($actor->can('panel.prices.propose.organisation') || $actor->can('panel.prices.approve.organisation')), 'Panel medicine lists', "Upload a Panel's monthly medicine list, or approve one that someone else prepared.", 'panel-medicine-lists.index'],
             [$branch && $actor->can('panel.invoices.export.branch'), 'Panel invoices', 'Review the existing branch Panel invoice report.', 'panel-invoices.index'],
             [$panels, 'Claim Message Template', 'Manage the claim message in Panel Setup.', 'panel-settings.index'],

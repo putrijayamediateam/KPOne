@@ -7,10 +7,10 @@ import CatalogueAddMenu from '@/components/catalogue/CatalogueAddMenu.vue';
 import CatalogueFormSectionHeading from '@/components/catalogue/CatalogueFormSectionHeading.vue';
 import CatalogueOptionPicker from '@/components/catalogue/CatalogueOptionPicker.vue';
 import InventorySkuPicker from '@/components/catalogue/InventorySkuPicker.vue';
+import ItemPrices from '@/components/catalogue/ItemPrices.vue';
+import type { ItemPriceBook } from '@/components/catalogue/ItemPrices.vue';
 import LocationPicker from '@/components/catalogue/LocationPicker.vue';
-import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
-import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.vue';
-import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
+import NewItemPrices from '@/components/catalogue/NewItemPrices.vue';
 import PrescribingOptionsCard from '@/components/catalogue/PrescribingOptionsCard.vue';
 import type { PrescribingOptionList } from '@/components/catalogue/PrescribingOptionsCard.vue';
 import SupplierPicker from '@/components/catalogue/SupplierPicker.vue';
@@ -58,6 +58,7 @@ type MedicineRow = {
     dosageForm: string | null;
     orderUnit: string;
     isActive: boolean;
+    prices: ItemPriceBook | null;
     isControlled: boolean;
     allergyGroups: string[];
     allergyAliases: string[];
@@ -73,7 +74,6 @@ type MedicineRow = {
     defaultIndication?: string | null;
     usualQuantity?: string | null;
     selfPayAmountRm: string | null;
-    panelDefaultAmountRm: string | null;
     stock?: {
         skuCode: string;
         unit: string;
@@ -84,7 +84,6 @@ type MedicineRow = {
             held: boolean;
             quantity: number;
         }[];
-        averageCostMilliSen?: number | null;
     } | null;
 };
 
@@ -120,7 +119,9 @@ const props = defineProps<{
         currentPage: number;
         lastPage: number;
     };
-    filters: { search: string; status: string };
+    filters: { search: string; status: string; attention?: boolean };
+    attention: number;
+    canEditItem: boolean;
     setup: SetupOptions;
 }>();
 
@@ -161,6 +162,14 @@ const labelFor = ref<{ skuCode: string; name: string } | null>(null);
 
 const search = ref(props.filters.search);
 const status = ref(props.filters.status);
+const attention = ref(!!props.filters.attention);
+const phonePrices = ref<MedicineRow | null>(null);
+const phoneRow = computed(
+    () =>
+        props.medicines.data.find(
+            (row) => row.publicId === phonePrices.value?.publicId,
+        ) ?? null,
+);
 const statusOptions = [
     { value: '', label: 'All' },
     { value: 'active', label: 'Active' },
@@ -169,22 +178,6 @@ const statusOptions = [
 
 const onHand = (row: MedicineRow) =>
     (row.stock?.batches ?? []).reduce((sum, batch) => sum + batch.quantity, 0);
-// Run test (owner, 21 Dec 2026): the prototype's "Average cost per tablet" and "Margin on Self-pay" tiles (cost viewers only).
-const averageCostRm = (row: MedicineRow) => {
-    const milli = row.stock?.averageCostMilliSen;
-
-    return milli === null || milli === undefined
-        ? null
-        : (milli / 100000).toFixed(milli < 1000 ? 4 : 2);
-};
-const marginPercent = (row: MedicineRow) => {
-    const milli = row.stock?.averageCostMilliSen;
-    const price = Number(row.selfPayAmountRm ?? 0);
-
-    return milli === null || milli === undefined || !(price > 0)
-        ? null
-        : Math.round(((price - milli / 100000) / price) * 100);
-};
 const trimQty = (value: number) =>
     Number.isInteger(value) ? String(value) : value.toFixed(2);
 // The prototype's second line: SKU count for a medicine; here its SKU's batches, else the Self-pay price.
@@ -229,6 +222,8 @@ const visit = (overrides: Record<string, string | number> = {}) => {
         {
             search: search.value || undefined,
             status: status.value || undefined,
+            attention: attention.value ? '1' : undefined,
+            selected: undefined,
             ...overrides,
         },
         { preserveState: true, preserveScroll: true, replace: true },
@@ -300,8 +295,8 @@ const form = useForm({
     },
     prices: {
         self_pay_rm: '',
-        panel_default_rm: '',
-        panel_overrides: [] as { panel_id: string; amount_rm: string }[],
+        cost_rm: '',
+        panels: {} as Record<string, string>,
     },
     batch: { batch_number: '', expiry_date: '' },
     supplier_public_id: '',
@@ -313,10 +308,7 @@ const form = useForm({
     }[],
 });
 
-// Panel prices of the item being edited: read-only, loaded with its setup details (owner decision 27).
-const panelPriceLines = ref<PanelPriceLine[]>([]);
 const openCreate = () => {
-    panelPriceLines.value = [];
     editing.value = null;
     editingSkuLabel.value = '';
     editLoadError.value = '';
@@ -429,25 +421,8 @@ const openEdit = async (row: MedicineRow) => {
                 mal_number: string;
                 generic_name: string;
             };
-            panel_prices: PanelPriceLine[];
-            prices: {
-                self_pay_rm: string | null;
-                panel_default_rm: string | null;
-                panel_overrides: {
-                    panel_id: string;
-                    panel_name: string;
-                    amount_rm: string;
-                    version: number;
-                }[];
-            };
         }>(`/medicines/${row.publicId}/setup`);
         Object.assign(form, details.medicine);
-        form.prices.self_pay_rm = details.prices.self_pay_rm ?? '';
-        form.prices.panel_default_rm = details.prices.panel_default_rm ?? '';
-        panelPriceLines.value = details.panel_prices ?? [];
-        form.prices.panel_overrides = details.prices.panel_overrides.map(
-            ({ panel_id, amount_rm }) => ({ panel_id, amount_rm }),
-        );
 
         if (details.sku) {
             Object.assign(form.sku, details.sku);
@@ -510,10 +485,19 @@ const submit = () => {
         ...data,
         expected_branch_id: data.expected_branch_id || null,
         ...(props.setup.canManageInventory ? { sku: data.sku } : {}),
-        ...(props.setup.canPublishPrices
+        // Prices are typed when an item is added; later changes are made on its Prices card.
+        prices: undefined,
+        ...(props.setup.canPublishPrices && !editing.value
             ? {
                   prices: {
                       self_pay_sen: rmToSen(data.prices.self_pay_rm),
+                      cost_sen: rmToSen(data.prices.cost_rm),
+                      panels: Object.fromEntries(
+                          props.setup.panels.map((panel) => [
+                              panel.id,
+                              rmToSen(data.prices.panels[panel.id] ?? ''),
+                          ]),
+                      ),
                   },
               }
             : {}),
@@ -787,12 +771,35 @@ const saveAliases = () => {
                         </button>
                     </div>
                 </div>
+                <button
+                    v-if="props.attention"
+                    type="button"
+                    class="flex min-h-9 items-center justify-between gap-2 rounded-[12px] px-3 text-[13px] font-semibold"
+                    :class="
+                        attention
+                            ? 'bg-warning-strong text-white dark:text-black'
+                            : 'bg-warning-wash text-warning-strong'
+                    "
+                    :aria-pressed="attention"
+                    data-testid="price-attention"
+                    @click="
+                        attention = !attention;
+                        visit();
+                    "
+                >
+                    <span>Prices to check</span
+                    ><span class="tabular-nums">{{ props.attention }}</span>
+                </button>
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs text-muted-foreground tabular-nums">
                         {{ medicines.total }} of {{ counts.all }} medicines ·
                         {{ counts.controlled }} controlled
                     </p>
-                    <CatalogueAddMenu current="medicine" @add="openCreate" />
+                    <CatalogueAddMenu
+                        v-if="canEditItem"
+                        current="medicine"
+                        @add="openCreate"
+                    />
                 </div>
 
                 <section
@@ -893,39 +900,30 @@ const saveAliases = () => {
                                     }}
                                 </dd>
                             </div>
-                            <div class="grid gap-0.5">
-                                <dt class="text-muted-foreground">
-                                    Default Panel
-                                </dt>
-                                <dd class="font-medium tabular-nums">
-                                    {{
-                                        row.panelDefaultAmountRm
-                                            ? `RM ${row.panelDefaultAmountRm}`
-                                            : '—'
-                                    }}
-                                </dd>
-                            </div>
                         </dl>
                         <StatusBadge
-                            v-if="
-                                setup.canManagePrices &&
-                                !row.selfPayAmountRm &&
-                                !row.panelDefaultAmountRm
-                            "
+                            v-if="row.prices?.checks.length"
                             status="no_price"
-                            label="No price"
+                            label="Check price"
                             tone="warning"
                             class="justify-self-start"
                         />
                         <div class="flex items-center gap-2">
                             <Button
+                                v-if="row.prices"
+                                class="min-h-11 flex-1"
+                                @click="phonePrices = row"
+                                >Prices</Button
+                            >
+                            <Button
                                 variant="outline"
                                 class="min-h-11 flex-1"
+                                v-if="canEditItem"
                                 :aria-label="`Edit ${row.displayName}`"
                                 @click="openEdit(row)"
                                 >Edit</Button
                             >
-                            <DropdownMenu>
+                            <DropdownMenu v-if="canEditItem">
                                 <DropdownMenuTrigger as-child>
                                     <Button
                                         variant="outline"
@@ -1030,6 +1028,11 @@ const saveAliases = () => {
                                 >Inactive</span
                             >
                             <span
+                                v-else-if="row.prices?.checks.length"
+                                class="rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold text-warning-strong"
+                                >Check price</span
+                            >
+                            <span
                                 v-else
                                 class="rounded-full bg-[#e8f0fe] px-2 py-0.5 text-xs font-semibold text-[#1a4fa0] dark:bg-[#1a4fa0]/30 dark:text-[#9fc2ff]"
                                 >Medicine</span
@@ -1090,7 +1093,10 @@ const saveAliases = () => {
                             }}
                         </p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div
+                        v-if="canEditItem"
+                        class="flex flex-wrap items-center gap-2"
+                    >
                         <Button
                             type="button"
                             variant="outline"
@@ -1113,26 +1119,6 @@ const saveAliases = () => {
                         >
                     </div>
                     <div class="flex w-full flex-wrap gap-2 xl:flex-nowrap">
-                        <div
-                            v-if="setup.canManagePrices"
-                            class="rounded-[14px] bg-card/80 px-2.5 py-2"
-                        >
-                            <p class="text-lg font-bold tabular-nums">
-                                {{
-                                    selected.selfPayAmountRm
-                                        ? `RM ${selected.selfPayAmountRm}`
-                                        : 'No price'
-                                }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                Self-pay ·
-                                {{
-                                    selected.panelDefaultAmountRm
-                                        ? `Default Panel RM ${selected.panelDefaultAmountRm}`
-                                        : 'no Panel price'
-                                }}
-                            </p>
-                        </div>
                         <!-- Run test (owner, 21 Dec 2026): one stock tile, so the card has the prototype's four tiles. -->
                         <div
                             v-if="selected.stock"
@@ -1152,32 +1138,14 @@ const saveAliases = () => {
                                 }}
                             </p>
                         </div>
-                        <div
-                            v-if="averageCostRm(selected) !== null"
-                            class="rounded-[14px] bg-card/80 px-2.5 py-2"
-                            data-testid="medicine-average-cost"
-                        >
-                            <p class="text-lg font-bold tabular-nums">
-                                RM {{ averageCostRm(selected) }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                Average cost per {{ selected.stock?.unit }}
-                            </p>
-                        </div>
-                        <div
-                            v-if="marginPercent(selected) !== null"
-                            class="rounded-[14px] bg-card/80 px-2.5 py-2"
-                            data-testid="medicine-margin"
-                        >
-                            <p class="text-lg font-bold tabular-nums">
-                                {{ marginPercent(selected) }}%
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                Margin on Self-pay
-                            </p>
-                        </div>
                     </div>
                 </section>
+                <ItemPrices
+                    v-if="selected.prices"
+                    :key="selected.publicId"
+                    :prices="selected.prices"
+                    class="xl:col-span-2"
+                />
 
                 <div class="grid min-w-0 grid-cols-1 content-start gap-3">
                     <section
@@ -1334,7 +1302,10 @@ const saveAliases = () => {
                                     allergy warning at the Dispensary.
                                 </p>
                             </div>
-                            <div class="flex flex-wrap gap-1.5">
+                            <div
+                                v-if="canEditItem"
+                                class="flex flex-wrap gap-1.5"
+                            >
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -1430,6 +1401,27 @@ const saveAliases = () => {
                 </div>
             </aside>
         </div>
+
+        <Dialog
+            :open="!!phoneRow"
+            @update:open="!$event && (phonePrices = null)"
+        >
+            <DialogContent
+                v-if="phoneRow?.prices"
+                class="max-h-[92dvh] overflow-y-auto rounded-[22px] p-4"
+            >
+                <DialogTitle class="pr-8 text-[18px] font-bold">{{
+                    phoneRow.displayName
+                }}</DialogTitle>
+                <DialogDescription class="sr-only"
+                    >Every price of this item</DialogDescription
+                >
+                <ItemPrices
+                    :prices="phoneRow.prices"
+                    class="p-0! shadow-none! ring-0!"
+                />
+            </DialogContent>
+        </Dialog>
 
         <Dialog v-model:open="dialogOpen">
             <!-- Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): the prototype's short "Edit product" pop-up: name and
@@ -1732,131 +1724,6 @@ const saveAliases = () => {
                     </section>
 
                     <section
-                        v-if="setup.canManagePrices"
-                        class="grid min-w-0 gap-2"
-                    >
-                        <h3 class="text-[15px] font-bold">Price</h3>
-                        <div
-                            class="grid min-w-0 gap-3 rounded-[18px] bg-muted/60 p-3.5"
-                        >
-                            <template v-if="setup.canPublishPrices">
-                                <div class="grid gap-2">
-                                    <div>
-                                        <h4 class="text-sm font-medium">
-                                            Default pricing
-                                        </h4>
-                                        <p
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            The Self-pay price is typed here.
-                                            Panel prices are shown below.
-                                        </p>
-                                    </div>
-                                    <div
-                                        class="overflow-hidden rounded-lg border"
-                                    >
-                                        <div
-                                            class="hidden grid-cols-[minmax(8rem,0.8fr)_minmax(12rem,1.5fr)_minmax(10rem,1fr)] gap-3 bg-card-quiet px-3 py-2 text-[13px] font-semibold text-muted-foreground sm:grid"
-                                        >
-                                            <span>Price tier</span>
-                                            <span>Coverage</span>
-                                            <span>Default price (RM)</span>
-                                        </div>
-                                        <div
-                                            class="grid gap-2 border-t p-3 sm:grid-cols-[minmax(8rem,0.8fr)_minmax(12rem,1.5fr)_minmax(10rem,1fr)] sm:items-center"
-                                        >
-                                            <span class="font-medium"
-                                                >Self-pay</span
-                                            >
-                                            <span
-                                                class="text-xs text-muted-foreground"
-                                                >Patients paying directly</span
-                                            >
-                                            <div class="grid gap-1">
-                                                <Input
-                                                    v-model="
-                                                        form.prices.self_pay_rm
-                                                    "
-                                                    aria-label="Self-pay default price in RM"
-                                                    type="number"
-                                                    min="0"
-                                                    step="0.01"
-                                                />
-                                                <InputError
-                                                    :message="
-                                                        formError(
-                                                            'prices.self_pay_sen',
-                                                        )
-                                                    "
-                                                />
-                                            </div>
-                                        </div>
-                                        <div
-                                            class="grid gap-2 border-t p-3 sm:grid-cols-[minmax(8rem,0.8fr)_minmax(12rem,1.5fr)_minmax(10rem,1fr)] sm:items-center"
-                                        >
-                                            <span class="font-medium"
-                                                >Panel</span
-                                            >
-                                            <span
-                                                class="text-xs text-muted-foreground"
-                                                >Default for Panels without a
-                                                custom rate</span
-                                            >
-                                            <PanelPriceValue
-                                                :line="
-                                                    panelPriceLines.find(
-                                                        (line) =>
-                                                            line.isDefault,
-                                                    )
-                                                "
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="grid gap-2">
-                                    <h4 class="text-sm font-medium">
-                                        Panel prices
-                                    </h4>
-                                    <PanelPricesReadOnly
-                                        :lines="panelPriceLines"
-                                    />
-                                </div>
-                                <label class="grid gap-1 text-xs">
-                                    <span id="medicine-publication-branch-label"
-                                        >Branch used for price publication</span
-                                    >
-                                    <OperationalSelect
-                                        id="medicine-publication-branch"
-                                        v-model="form.expected_branch_id"
-                                        label="Branch used for price publication"
-                                        labelledby="medicine-publication-branch-label"
-                                        :options="
-                                            setup.branches.map((branch) => ({
-                                                value: String(branch.id),
-                                                label: branch.name,
-                                            }))
-                                        "
-                                    />
-                                    <InputError
-                                        :message="
-                                            form.errors.expected_branch_id
-                                        "
-                                    />
-                                </label>
-                            </template>
-                            <p v-else class="text-xs text-muted-foreground">
-                                Your account can manage catalogue references but
-                                cannot publish prices. An authorised pricing
-                                user can publish these prices later.
-                            </p>
-                        </div>
-                        <p class="text-xs text-muted-foreground">
-                            Panel prices change by proposal. Published prices
-                            are kept as versioned records, separate from
-                            purchase cost.
-                        </p>
-                    </section>
-                    <section
                         v-if="setup.canReceiveStock"
                         class="grid gap-4 rounded-lg border bg-background p-4 shadow-sm sm:p-5"
                     >
@@ -2087,13 +1954,21 @@ const saveAliases = () => {
                         <label
                             v-if="setup.canPublishPrices"
                             class="grid gap-1 text-xs"
-                            >Self-pay price per
-                            {{ form.sku.stock_unit || 'unit' }} (RM)<Input
+                            ><span
+                                >Self-pay price per
+                                {{ form.sku.stock_unit || 'unit' }} (RM)</span
+                            ><Input
                                 v-model="form.prices.self_pay_rm"
                                 inputmode="decimal"
                                 placeholder="0.00"
                         /></label>
-                        <label class="grid gap-1 text-xs"
+                        <NewItemPrices
+                            v-if="setup.canPublishPrices"
+                            v-model="form.prices"
+                            :panels="setup.panels"
+                            :error="formError('prices.panels')"
+                        />
+                        <label class="col-span-full grid gap-1 text-xs"
                             ><span>Strength</span
                             ><Input
                                 v-model="form.strength_text"
@@ -2129,9 +2004,10 @@ const saveAliases = () => {
                             />
                         </div>
                         <label class="grid gap-1 text-xs"
-                            >{{ form.sku.stock_unit || 'unit' }}s in one
-                            {{ form.sku.purchase_unit || 'pack'
-                            }}<Input
+                            ><span
+                                >{{ form.sku.stock_unit || 'unit' }}s in one
+                                {{ form.sku.purchase_unit || 'pack' }}</span
+                            ><Input
                                 v-model="form.sku.pack_size"
                                 inputmode="numeric"
                         /></label>
@@ -2268,17 +2144,6 @@ const saveAliases = () => {
                             </div>
                         </div>
                     </section>
-                    <section class="grid gap-1 rounded-[18px] bg-muted/50 p-4">
-                        <h3 class="text-sm font-bold">Panel price</h3>
-                        <p class="text-xs text-muted-foreground">
-                            Each Panel's own price comes from its approved Panel
-                            price list.
-                        </p>
-                    </section>
-                    <p class="text-xs text-muted-foreground">
-                        Cost is taken from purchase orders and cannot be entered
-                        here.
-                    </p>
                     <div class="flex justify-end gap-2">
                         <Button
                             type="button"

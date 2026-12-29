@@ -161,10 +161,8 @@ class DemoSetupSeederTest extends TestCase
 
         $chargeCount = count(KPOneDemoSetupSeeder::MEDICINES) + count(KPOneDemoSetupSeeder::SERVICES) + 1;
         $this->assertSame($chargeCount, DB::table('charge_definitions')->count());
-        foreach (['organisation', 'panel:default'] as $scope) {
-            $bookId = DB::table('price_books')->where('scope_key', $scope)->value('id');
-            $this->assertSame($chargeCount, DB::table('price_entries')->where('price_book_id', $bookId)->count(), $scope);
-        }
+        $bookId = DB::table('price_books')->where('scope_key', 'organisation')->value('id');
+        $this->assertSame($chargeCount, DB::table('price_entries')->where('price_book_id', $bookId)->count());
     }
 
     public function test_the_klinik_putrijaya_mark_becomes_the_business_details_logo_and_is_never_replaced(): void

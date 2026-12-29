@@ -117,7 +117,6 @@ type Ctx = {
             }>;
             href: string;
         } | null;
-        priceChanges: { count: number; href: string } | null;
     } | null;
     hrHome?: {
         roster: {
@@ -1197,32 +1196,9 @@ const panel = computed(() => {
         }
     }
 
-    if (ph?.priceChanges) {
-        tiles.push({
-            k: 'Price changes waiting',
-            v: ph.priceChanges.count,
-            sub: 'Panel price changes',
-            dot: '#af52de',
-            href: ph.priceChanges.href,
-        });
-    }
-
-    const panels: HomeRow[] = ph?.priceChanges
-        ? [
-              {
-                  key: 'price',
-                  tag: 'PC',
-                  tagCls: 'is-purple',
-                  title: 'Price changes',
-                  sub: `${ph.priceChanges.count} waiting · see Panel price changes`,
-                  btn: 'Open',
-                  href: ph.priceChanges.href,
-              },
-          ]
-        : [];
     const figures = figureTiles();
     const branch = ph?.branchName ?? place.value;
-    const sides: HomeCard[] = figures.length
+    const mains: HomeCard[] = figures.length
         ? [
               {
                   key: 'figures',
@@ -1258,17 +1234,8 @@ const panel = computed(() => {
                 tiles,
             },
         ] as HomeCard[],
-        mains: [
-            {
-                key: 'panels',
-                title: 'Panels',
-                count: panels.length,
-                note: 'Visit limits and price changes',
-                rows: panels,
-                empty: 'No Panel price change is waiting.',
-            },
-        ] as HomeCard[],
-        sides,
+        mains,
+        sides: [] as HomeCard[],
         forYou: c.value.forYou,
     };
 });

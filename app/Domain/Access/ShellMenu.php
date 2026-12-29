@@ -15,7 +15,7 @@ final class ShellMenu
     /**
      * department key => [title, icon, hubs]; a hub is [title, hrefs]. A href ending in "*" matches by prefix. The hubs follow
      * the hub pages' own page tabs (CollectCloseTabs, PanelHubTabs, inventory-hubs.ts, HrHubTabs, ReportNav, ClinicSettingsTabs,
-     * StaffAccessTabs, MoneySetupTabs, PricesTabs, AgentHub, WebsiteSectionNav), so every page is reachable from its hub.
+     * StaffAccessTabs, MoneySetupTabs, AgentHub, WebsiteSectionNav), so every page is reachable from its hub.
      */
     private const DEPARTMENTS = [
         'today' => ['Home', 'home', [
@@ -38,13 +38,13 @@ final class ShellMenu
         // pill tab on the pages themselves (BillingHubTabs, PanelHubTabs).
         'billing' => ['Billing and Panel', 'receipt', [
             ['Billing', ['/financial-work', '/panel-responsibility', '/pay-later-collections', '/cash-closings', '/payment-reconciliations']],
-            ['Panel', ['/panel-claims', '/panel-claims/follow-up', '/panel-invoices', '/panel-remittances', '/panel-payment-corrections', '/checkout-settings', '/panel-price-changes', '/panel-medicine-lists']],
+            ['Panel', ['/panel-claims', '/panel-claims/follow-up', '/panel-invoices', '/panel-remittances', '/panel-payment-corrections', '/checkout-settings', '/panel-medicine-lists']],
         ]],
         // Inventory build, slice 2, then the owner on 18 Dec 2026 (3:39pm, from the prototype): Inventory is one side panel
         // row with three menus, Product & service (catalogue and prices), Inventory (the five page tabs of inventory-hubs.ts)
         // and Reports (the stock reports).
         'inventory' => ['Inventory', 'package', [
-            ['Product & service', ['/medicines', '/clinical-services', '/catalogue/packages', '/inventory/skus', '/pricing', '/pricing/price-check']],
+            ['Product & service', ['/medicines', '/clinical-services', '/catalogue/packages', '/inventory/skus']],
             ['Inventory', ['/inventory', '/inventory/update-stock', '/inventory/reorder-suggestions', '/inventory/purchase-requests', '/inventory/transfers', '/inventory/receiving', '/inventory/counts', '/inventory/setup', '/inventory/opening-import', '/inventory/readiness', '/inventory-services-settings/suppliers']],
             ['Reports', ['/inventory/dashboard', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health', '/inventory/activity']],
         ]],

@@ -91,7 +91,7 @@ class PaymentMethodControllerTest extends ClinicalTestCase
         $this->selectBranch($finance);
         $this->actingAs($finance);
 
-        $this->from(route('pricing.index'))
+        $this->from(route('medicines.index'))
             ->post(route('payment-methods.store'), [
                 ...$this->attributes('INVALID CODE'),
                 'name' => '',
@@ -104,7 +104,7 @@ class PaymentMethodControllerTest extends ClinicalTestCase
             'name' => 'Existing Method',
         ]);
 
-        $this->from(route('pricing.index'))
+        $this->from(route('medicines.index'))
             ->post(route('payment-methods.store'), $this->attributes('existing'))
             ->assertRedirect(route('payment-methods.index'))
             ->assertSessionHasErrors('code');

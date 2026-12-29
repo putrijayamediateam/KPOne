@@ -4,8 +4,6 @@ namespace Tests\Feature\Billing;
 
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Access\StaffAuthorityService;
-use App\Domain\Visit\Billing\Models\ChargeDefinition;
-use App\Domain\Visit\Billing\Models\PriceBook;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Spatie\Permission\Models\Role;
@@ -47,9 +45,10 @@ class SupervisorPricingTest extends ClinicalTestCase
         $holders = fn (string $permission): array => collect($roles)
             ->filter(fn (array $permissions) => in_array($permission, $permissions, true))->keys()->sort()->values()->all();
 
+        // Owner, 28 Dec 2026: the Panel Officer also changes every price.
         // ADM-01: the clinic manager's Administrator role also manages and publishes prices.
-        $this->assertSame(['administrator', 'director', 'finance_officer'], $holders(self::REFERENCES));
-        $this->assertSame(['administrator', 'director', 'finance_officer'], $holders(self::PUBLISH));
+        $this->assertSame(['administrator', 'director', 'finance_officer', 'panel_officer'], $holders(self::REFERENCES));
+        $this->assertSame(['administrator', 'director', 'finance_officer', 'panel_officer'], $holders(self::PUBLISH));
     }
 
     public function test_the_grant_does_not_touch_staff_administration(): void
@@ -83,38 +82,11 @@ class SupervisorPricingTest extends ClinicalTestCase
                 ->missing('workspace.navigation.pricing')
                 ->where('workspace.navigation.clinicalServiceCatalogue', true));
 
-        $this->get(route('pricing.index'))->assertOk();
+        $this->get(route('medicines.index'))->assertOk();
 
         // Roles review (owner, 30 Nov 2026): the CA Supervisor is refused.
         $this->selectBranch($this->actor('ca_supervisor'));
-        $this->get(route('pricing.index'))->assertForbidden();
-    }
-
-    public function test_a_finance_officer_can_create_a_price_book_and_a_charge_and_publish_a_price(): void
-    {
-        $financeOfficer = $this->actor('finance_officer');
-        $this->selectBranch($financeOfficer);
-
-        $this->get(route('pricing.index'))->assertOk()
-            ->assertInertia(fn ($page) => $page->component('Pricing/Index')->where('canPublish', true));
-
-        $this->post(route('pricing.price-books.store'), ['name' => 'Finance price book', 'currency' => 'MYR'])
-            ->assertRedirect(route('pricing.index'));
-        $book = PriceBook::query()->where('name', 'Finance price book')->sole();
-
-        $this->post(route('pricing.charges.store'), ['type' => 'consultation', 'code' => 'SUP-CONSULT', 'display_name' => 'Supervisor consultation'])
-            ->assertRedirect(route('pricing.index'));
-        $charge = ChargeDefinition::query()->where('code', 'SUP-CONSULT')->sole();
-
-        $this->post(route('pricing.charges.publish', $charge), [
-            'price_book_public_id' => $book->public_id,
-            'amount_sen' => 8000,
-            'expected_version' => 0,
-            'expected_branch_id' => $this->branch->id,
-        ])->assertRedirect(route('pricing.index'));
-
-        $this->assertDatabaseHas('price_entries', ['charge_definition_id' => $charge->id, 'unit_price_sen' => 8000, 'version' => 1]);
-        $this->assertDatabaseHas('audit_logs', ['event' => 'price_book.created', 'actor_user_id' => $financeOfficer->id]);
+        $this->get(route('medicines.index'))->assertForbidden();
     }
 
     public function test_finance_officer_and_director_publish_without_granting_other_roles_access(): void
@@ -127,7 +99,7 @@ class SupervisorPricingTest extends ClinicalTestCase
         $this->assertTrue($director->can(self::REFERENCES));
         $this->assertTrue($director->can(self::PUBLISH));
 
-        foreach (['ca', 'ca_supervisor', 'resident_doctor', 'panel_officer', 'technical_admin', 'hr_manager', 'marketing', 'business_development'] as $role) {
+        foreach (['ca', 'ca_supervisor', 'resident_doctor', 'technical_admin', 'hr_manager', 'marketing', 'business_development'] as $role) {
             $user = $this->actor($role);
             $this->assertFalse($user->can(self::REFERENCES), $role);
             $this->assertFalse($user->can(self::PUBLISH), $role);

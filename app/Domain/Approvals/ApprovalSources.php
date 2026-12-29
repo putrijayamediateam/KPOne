@@ -9,7 +9,6 @@ use App\Domain\Approvals\Sources\DispensaryReturnSource;
 use App\Domain\Approvals\Sources\LeaveRequestSource;
 use App\Domain\Approvals\Sources\MemoToReadSource;
 use App\Domain\Approvals\Sources\OvertimeRequestSource;
-use App\Domain\Approvals\Sources\PanelPriceChangeSource;
 use App\Domain\Approvals\Sources\PatientMergeSource;
 use App\Domain\Approvals\Sources\PaymentRefundSource;
 use App\Domain\Approvals\Sources\PurchaseRequestSource;
@@ -34,7 +33,6 @@ final class ApprovalSources
         SupplierInvoiceSource::class,
         UnorderedItemSource::class,
         PurchaseRequestSource::class,
-        PanelPriceChangeSource::class,
         PatientMergeSource::class,
         PaymentRefundSource::class,
         DispensaryReturnSource::class,

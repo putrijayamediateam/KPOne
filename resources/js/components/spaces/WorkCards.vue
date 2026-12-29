@@ -23,7 +23,6 @@ type Panel = {
         }>;
         href: string;
     } | null;
-    priceChanges: { count: number; href: string } | null;
 } | null;
 type Store = {
     branchName: string;
@@ -85,17 +84,6 @@ const tiles = computed<Tile[]>(() => {
                     warn: false,
                 });
             }
-        }
-
-        if (props.panelHome?.priceChanges) {
-            t.push({
-                key: 'price',
-                label: 'Price change waiting',
-                value: String(props.panelHome.priceChanges.count),
-                sub: 'Panel price changes',
-                href: props.panelHome.priceChanges.href,
-                warn: false,
-            });
         }
     } else {
         if (props.storeHome?.requests) {

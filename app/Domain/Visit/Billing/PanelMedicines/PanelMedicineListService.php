@@ -5,7 +5,6 @@ namespace App\Domain\Visit\Billing\PanelMedicines;
 use App\Domain\Access\TransactionalActorAuthority;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Models\Branch;
-use App\Domain\Visit\Billing\Services\PanelPriceProposalService;
 use App\Domain\Visit\Models\Panel;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -28,9 +27,9 @@ use Illuminate\Validation\ValidationException;
  */
 final class PanelMedicineListService
 {
-    public const PROPOSE = PanelPriceProposalService::PROPOSE_PERMISSION;
+    public const PROPOSE = 'panel.prices.propose.organisation';
 
-    public const APPROVE = PanelPriceProposalService::APPROVE_PERMISSION;
+    public const APPROVE = 'panel.prices.approve.organisation';
 
     public const CHANGED = 'This list has changed. Reload and review it again.';
 

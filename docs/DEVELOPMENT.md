@@ -203,7 +203,7 @@ services as a named demo account, so permissions, branch checks, locks and audit
   GD extension; a logo that is already set is never replaced)
 - As `demo.ca_supervisor@kpone.test`: creates a CHERAS dispensary location, a General consultation tariff, three
   clinical services and six generic medicines (one SKU each, stock unit equal to dispensing unit) with published
-  Self-pay and default Panel prices; verifies each SKU's base stock unit; records 200 units of opening stock per
+  Self-pay prices; verifies each SKU's base stock unit; records 200 units of opening stock per
   medicine in one batch with a real expiry date 18 to 23 months ahead.
 - As `demo.ca_supervisor2@kpone.test`: signs off every opening count, so the recorder and the verifier are
   different people, as STK-1 requires.
@@ -271,7 +271,7 @@ branch two doctors, two Clinic Assistants, two CA Supervisors and the TV account
 Panel Officer, Finance Officer, Administrator, HR Manager, Business Development, Marketing and Technical Admin,
 assigned to every branch), payment methods, visit reasons and preset diagnoses, and for each branch its letterhead,
 footer, approval limits, rooms and verified fictional doctor credentials; 12 generic medicines (one controlled) and
-6 services with Self-pay prices and Panel prices (proposed by the Panel Officer, approved by Finance), two fictional Panels, stock at every branch with real future expiry dates
+6 services with Self-pay prices and a price for every Panel, two fictional Panels, stock at every branch with real future expiry dates
 signed off by that branch's second CA Supervisor, and 30 fictional patients. Running it again adds
 nothing and writes no audit row; a run that adds records writes one system audit row (`trial_data.phase_completed`,
 counts only). It is never called from a seeder, migration, scheduler or deploy.
@@ -287,8 +287,7 @@ one transaction and skipped on a rerun when the patient already has a visit.
 
 Phase 3 adds, at every branch, eleven fictional Panel patients with completed Panel visits and claims in every
 stage (prepared, submitted with a confirmed claim adjustment, queried, accepted, partly accepted, rejected, partly
-paid, paid by a remittance, a payment reversed by Finance, and a two-claim bulk claim on the second Panel), plus two
-Panel price changes from tomorrow (one approved, one waiting).
+paid, paid by a remittance, a payment reversed by Finance, and a two-claim bulk claim on the second Panel).
 
 Phase 4 runs the inventory workflows at every branch with the required independent people: purchasing with a matched
 and a waiting supplier invoice, a delivery exception, a supplier return, a batch hold, a governed count and write-offs,
@@ -431,7 +430,7 @@ same opening balance twice. An opening balance can also be recorded only once fo
 across submissions; use a governed transfer or manual adjustment to move or correct stock afterward.
 
 The Clinical Service Catalogue screen also contains a Consultation tariff section. It maintains the dedicated
-`consultation` Charge Definition and versioned Self-pay, default Panel, and Panel-specific prices consumed by
+`consultation` Charge Definition and versioned Self-pay and Panel-specific prices consumed by
 Billing; it does not create a separately ordered Clinical Service. The Pricing link is hidden from workspace
 navigation, but its permissioned route and backend records remain intact, so hiding the link does not change
 Billing, existing prices, or other workflows.

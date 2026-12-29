@@ -5,6 +5,7 @@ namespace Tests\Feature\Billing;
 use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\PriceBook;
 use App\Domain\Visit\Billing\Services\PricePublicationService;
+use App\Domain\Visit\Billing\Services\PricingReferenceAdministrationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,14 +20,11 @@ class PricePublishEmptyAmountTest extends ClinicalTestCase
     /** @return array{0: PriceBook, 1: ChargeDefinition} */
     private function bookAndCharge(): array
     {
-        $this->post(route('pricing.price-books.store'), ['name' => 'Empty amount book', 'currency' => 'MYR'])
-            ->assertRedirect(route('pricing.index'));
-        $this->post(route('pricing.charges.store'), ['type' => 'consultation', 'code' => 'EMPTY-AMOUNT', 'display_name' => 'Empty amount consultation'])
-            ->assertRedirect(route('pricing.index'));
+        $references = app(PricingReferenceAdministrationService::class);
 
         return [
-            PriceBook::query()->where('name', 'Empty amount book')->sole(),
-            ChargeDefinition::query()->where('code', 'EMPTY-AMOUNT')->sole(),
+            $references->createPriceBook($this->actor('administrator'), null, ['name' => 'Empty amount book', 'currency' => 'MYR']),
+            $references->createConsultationCharge($this->actor('administrator'), ['code' => 'EMPTY-AMOUNT', 'display_name' => 'Empty amount consultation']),
         ];
     }
 
@@ -39,48 +37,6 @@ class PricePublishEmptyAmountTest extends ClinicalTestCase
             'empty string' => ['', true],
             'spaces only' => ['   ', true],
         ];
-    }
-
-    #[DataProvider('emptyAmounts')]
-    public function test_an_empty_amount_is_refused_with_a_clear_message_and_nothing_is_published(mixed $amount, bool $send): void
-    {
-        $pricing = $this->actor('administrator');
-        $this->selectBranch($pricing);
-        [$book, $charge] = $this->bookAndCharge();
-        $auditCount = DB::table('audit_logs')->where('event', 'billing.price_published')->count();
-
-        $payload = [
-            'price_book_public_id' => $book->public_id,
-            'expected_version' => 0,
-            'expected_branch_id' => $this->branch->id,
-        ];
-        if ($send) {
-            $payload['amount_sen'] = $amount;
-        }
-
-        $this->from(route('pricing.index'))
-            ->post(route('pricing.charges.publish', $charge), $payload)
-            ->assertRedirect(route('pricing.index'))
-            ->assertSessionHasErrors(['amount_sen' => 'Enter an amount. Type 0.00 if this is free.']);
-
-        $this->assertDatabaseMissing('price_entries', ['charge_definition_id' => $charge->id]);
-        $this->assertSame($auditCount, DB::table('audit_logs')->where('event', 'billing.price_published')->count());
-    }
-
-    public function test_an_explicit_zero_amount_is_still_published(): void
-    {
-        $pricing = $this->actor('administrator');
-        $this->selectBranch($pricing);
-        [$book, $charge] = $this->bookAndCharge();
-
-        $this->post(route('pricing.charges.publish', $charge), [
-            'price_book_public_id' => $book->public_id,
-            'amount_sen' => 0,
-            'expected_version' => 0,
-            'expected_branch_id' => $this->branch->id,
-        ])->assertRedirect(route('pricing.index'))->assertSessionHasNoErrors();
-
-        $this->assertDatabaseHas('price_entries', ['charge_definition_id' => $charge->id, 'unit_price_sen' => 0, 'version' => 1]);
     }
 
     #[DataProvider('emptyAmounts')]
@@ -98,37 +54,6 @@ class PricePublishEmptyAmountTest extends ClinicalTestCase
         }
 
         $this->assertDatabaseMissing('price_entries', ['charge_definition_id' => $charge->id]);
-    }
-
-    /**
-     * Hand-checked example (RM 12.50 = 1250 sen): version 1 is 1250. Publishing 1250 again is refused and adds no row or
-     * audit; publishing 1300 becomes version 2; publishing 1250 again is then allowed (version 3) because it differs from
-     * the current version 2.
-     */
-    public function test_publishing_the_amount_that_is_already_current_is_refused(): void
-    {
-        $pricing = $this->actor('administrator');
-        $this->selectBranch($pricing);
-        [$book, $charge] = $this->bookAndCharge();
-        $publish = fn (int $sen, int $expected) => $this->from(route('pricing.index'))->post(route('pricing.charges.publish', $charge), [
-            'price_book_public_id' => $book->public_id,
-            'amount_sen' => $sen,
-            'expected_version' => $expected,
-            'expected_branch_id' => $this->branch->id,
-        ]);
-
-        $publish(1250, 0)->assertRedirect(route('pricing.index'))->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('price_entries', ['charge_definition_id' => $charge->id, 'unit_price_sen' => 1250, 'version' => 1]);
-        $audits = DB::table('audit_logs')->where('event', 'billing.price_published')->count();
-
-        $publish(1250, 1)->assertRedirect(route('pricing.index'))->assertSessionHasErrors(['amount_sen' => PricePublicationService::UNCHANGED_AMOUNT_MESSAGE]);
-        $this->assertSame(1, DB::table('price_entries')->where('charge_definition_id', $charge->id)->count());
-        $this->assertSame($audits, DB::table('audit_logs')->where('event', 'billing.price_published')->count());
-
-        $publish(1300, 1)->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('price_entries', ['charge_definition_id' => $charge->id, 'unit_price_sen' => 1300, 'version' => 2]);
-        $publish(1250, 2)->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('price_entries', ['charge_definition_id' => $charge->id, 'unit_price_sen' => 1250, 'version' => 3]);
     }
 
     public function test_the_publication_service_refuses_the_current_amount_on_every_path(): void

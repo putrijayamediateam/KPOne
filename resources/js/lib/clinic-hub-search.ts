@@ -89,8 +89,12 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
         'service',
         'tariff',
         'clinical service',
+        'price',
+        'price list',
+        'cost price',
+        'Panel price',
+        'charge',
     ],
-    Pricing: ['price list', 'price book', 'publish price', 'charge'],
     'Prescribing Options': [
         'dosage',
         'frequency',

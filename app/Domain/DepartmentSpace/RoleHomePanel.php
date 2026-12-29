@@ -5,12 +5,11 @@ namespace App\Domain\DepartmentSpace;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Shared\Services\PanelSummaryReportService;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 
 /**
- * Clean Look role home for the Panel Officer (and anyone else who may open these pages): "Panel work at <Branch>", the Panel figures and the
- * Panel price changes waiting. Read only and never cached. Every part reads the service its own page uses, for the person's active branch
- * (price changes are organisation-wide, as their page is), behind the permission that page needs; a missing permission leaves that part out.
+ * Clean Look role home for the Panel Officer (and anyone else who may open these pages): "Panel work at <Branch>" and the Panel figures.
+ * Read only and never cached. Every part reads the service its own page uses, for the person's active branch, behind the permission that
+ * page needs; a missing permission leaves that part out.
  * Money is integer sen formatted by `SpaceDisplay::rm`; no patient, claim number or Panel name leaves here.
  */
 final class RoleHomePanel
@@ -22,7 +21,7 @@ final class RoleHomePanel
     ) {}
 
     /**
-     * @return array{branchName: string, work: array{toClaim: array{count: int, href: string}, overdue: array{count: int, href: string}, followUp: array{count: int, href: string}|null}|null, figures: array{rows: list<array{key: string, label: string, text: string, over90: string|null, href: string}>, href: string}|null, priceChanges: array{count: int, href: string}|null}|null
+     * @return array{branchName: string, work: array{toClaim: array{count: int, href: string}, overdue: array{count: int, href: string}, followUp: array{count: int, href: string}|null}|null, figures: array{rows: list<array{key: string, label: string, text: string, over90: string|null, href: string}>, href: string}|null}|null
      */
     public function for(User $actor): ?array
     {
@@ -34,10 +33,9 @@ final class RoleHomePanel
             'branchName' => $branch->name,
             'work' => $this->work($actor),
             'figures' => $this->figures($actor),
-            'priceChanges' => $this->priceChanges($actor),
         ];
 
-        return $home['work'] === null && $home['figures'] === null && $home['priceChanges'] === null ? null : $home;
+        return $home['work'] === null && $home['figures'] === null ? null : $home;
     }
 
     /**
@@ -84,22 +82,5 @@ final class RoleHomePanel
             $row('outstanding', 'Accepted, not paid yet', $t['acceptedOutstandingSen'], $t['acceptedOutstandingOver90Sen']),
             $row('unclaimed', 'Not claimed yet', $t['unclaimedSen'], $t['unclaimedOver90Sen']),
         ], 'href' => $href];
-    }
-
-    /**
-     * Panel price changes proposed and not yet decided, for people who may open that page (propose or approve).
-     *
-     * @return array{count: int, href: string}|null
-     */
-    private function priceChanges(User $actor): ?array
-    {
-        if (! $actor->canAny(['panel.prices.propose.organisation', 'panel.prices.approve.organisation'])) {
-            return null;
-        }
-
-        return [
-            'count' => (int) DB::table('price_change_proposals')->where('organisation_id', $actor->organisation_id)->where('status', 'proposed')->count(),
-            'href' => route('panel-price-changes.index', absolute: false),
-        ];
     }
 }
