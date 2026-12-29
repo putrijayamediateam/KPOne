@@ -26,14 +26,12 @@ const open = defineModel<boolean>('open', { required: true });
     <Dialog v-model:open="open">
         <DialogContent
             v-bind="$attrs"
-            class="confirm-card flex flex-col"
+            class="confirm-card form-card"
             :class="width"
         >
             <DialogTitle>{{ title }}</DialogTitle>
-            <ConfirmHero v-bind="hero" class="shrink-0" />
-            <div
-                class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto rounded-[16px] bg-card px-4 py-3.5"
-            >
+            <ConfirmHero v-bind="hero" />
+            <div class="form-panel">
                 <DialogDescription
                     :class="description ? 'text-[13px]' : 'sr-only'"
                     >{{
@@ -42,14 +40,11 @@ const open = defineModel<boolean>('open', { required: true });
                 >
                 <slot />
                 <!-- Rare actions on the same record (owner, 28 Dec 2026: one button per table row). -->
-                <div
-                    v-if="$slots.more"
-                    class="flex flex-wrap items-center justify-between gap-x-5 border-t border-border/60 pt-2"
-                >
+                <div v-if="$slots.more" class="form-more">
                     <slot name="more" />
                 </div>
             </div>
-            <div class="confirm-actions shrink-0">
+            <div class="confirm-actions">
                 <slot name="foot" />
             </div>
         </DialogContent>

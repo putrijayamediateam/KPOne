@@ -276,8 +276,9 @@ const categoryChips = computed(() => {
                 >Claim back what you paid for the clinic. Someone else approves
                 it.</template
             ><template v-else
-                >Approve, pay and check the month in one table. KPJaya pays
-                nothing; it records that a claim was paid.</template
+                >{{ canApprove ? 'Approve, pay' : 'Pay' }} and check the month
+                in one table. KPJaya pays nothing; it records that a claim was
+                paid.</template
             >
         </p>
         <HrHubTabs hub="pay" current="claims" :own="own" />
@@ -311,12 +312,10 @@ const categoryChips = computed(() => {
                         v-if="claims.monthly"
                         variant="outline"
                         class="min-h-11 lg:min-h-9"
-                        :aria-expanded="monthOpen"
+                        aria-haspopup="dialog"
                         data-test="claims-month-toggle"
-                        @click="monthOpen = !monthOpen"
-                        >{{
-                            monthOpen ? 'Hide month totals' : 'Month totals'
-                        }}</Button
+                        @click="monthOpen = true"
+                        >Month totals</Button
                     >
                     <Button
                         v-if="claims.setUp && claims.tabs.includes('my')"
@@ -459,96 +458,124 @@ const categoryChips = computed(() => {
                         v-if="!own"
                         class="px-1 text-[12.5px] text-muted-foreground"
                     >
-                        Paid and rejected claims stay here for 60 days.
+                        {{ canApprove ? 'Paid and rejected' : 'Paid' }} claims
+                        stay here for 60 days.
                     </p>
                 </template>
             </section>
 
-            <section
-                v-if="claims.monthly && monthOpen"
-                :class="HR_CARD"
-                class="flex flex-col gap-3 p-[18px]"
-                aria-labelledby="claims-month-title"
+            <!-- A pop-up, not a card under the list: a long list would push it off the screen (owner, 28 Dec 2026). -->
+            <HrFormDialog
+                v-if="claims.monthly"
+                v-model:open="monthOpen"
+                title="Month totals"
+                :hero="{
+                    label: claims.monthly.monthLabel,
+                    value: myr(claims.monthly.total.totalSen),
+                    detail: `${claims.monthly.total.claims} ${claims.monthly.total.claims === 1 ? 'claim' : 'claims'} · approved and paid, by the date staff paid`,
+                }"
                 data-test="claim-monthly"
             >
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <div class="mr-auto min-w-0">
-                        <h2 id="claims-month-title" :class="HR_H2">
-                            Month totals
-                        </h2>
-                        <p class="text-[12.5px] text-muted-foreground">
-                            Approved and paid claims, by the date staff paid.
-                        </p>
-                    </div>
-                    <PeriodSwitch
-                        period="month"
-                        :label="claims.monthly.monthLabel"
-                        :at-current="
-                            claims.monthly.month === claims.today.slice(0, 7)
-                        "
-                        @previous="moveMonth(-1)"
-                        @next="moveMonth(1)"
-                        @current="showMonth(claims.today.slice(0, 7))"
-                    />
-                </div>
+                <PeriodSwitch
+                    period="month"
+                    :label="claims.monthly.monthLabel"
+                    :at-current="
+                        claims.monthly.month === claims.today.slice(0, 7)
+                    "
+                    @previous="moveMonth(-1)"
+                    @next="moveMonth(1)"
+                    @current="showMonth(claims.today.slice(0, 7))"
+                />
                 <EmptyState
                     v-if="!claims.monthly.rows.length"
                     :title="`No approved claims in ${claims.monthly.monthLabel}.`"
                     description=""
                 />
-                <OperationalTable
+                <table
                     v-else
-                    label="Month totals"
-                    :columns="6"
-                    fit
-                    min-width="640px"
-                    :class="HR_TABLE"
+                    class="w-full text-[13px] tabular-nums max-sm:text-xs"
                 >
-                    <template #head>
-                        <tr>
-                            <th scope="col">Branch</th>
-                            <th scope="col">Category</th>
-                            <th scope="col" class="text-right">Claims</th>
-                            <th scope="col" class="text-right">Total</th>
-                            <th scope="col" class="text-right">Paid</th>
-                            <th scope="col" class="text-right">Not paid yet</th>
+                    <caption class="sr-only">
+                        Month totals
+                    </caption>
+                    <thead>
+                        <tr class="text-[12.5px] text-muted-foreground">
+                            <th scope="col" class="pb-1 text-left font-medium">
+                                Claims
+                            </th>
+                            <th
+                                scope="col"
+                                class="pb-1 pl-2 text-right font-medium"
+                            >
+                                Total
+                            </th>
+                            <th
+                                scope="col"
+                                class="pb-1 pl-2 text-right font-medium"
+                            >
+                                Paid
+                            </th>
+                            <th
+                                scope="col"
+                                class="pb-1 pl-2 text-right font-medium"
+                            >
+                                Not paid
+                            </th>
                         </tr>
-                    </template>
-                    <template #body>
+                    </thead>
+                    <tbody class="[&_tr]:border-t [&_tr]:border-border/60">
                         <tr
                             v-for="r in claims.monthly.rows"
                             :key="r.branch + r.category"
-                            class="tabular-nums"
                         >
-                            <td>{{ r.branch }}</td>
-                            <td>{{ r.category }}</td>
-                            <td class="text-right">{{ r.claims }}</td>
-                            <td class="text-right">{{ myr(r.totalSen) }}</td>
-                            <td class="text-right">{{ myr(r.paidSen) }}</td>
-                            <td class="text-right">{{ myr(r.unpaidSen) }}</td>
+                            <td class="py-2">
+                                <span class="block font-semibold">{{
+                                    r.category
+                                }}</span
+                                ><span
+                                    class="block text-xs text-muted-foreground"
+                                    >{{ r.branch }} · {{ r.claims }}
+                                    {{
+                                        r.claims === 1 ? 'claim' : 'claims'
+                                    }}</span
+                                >
+                            </td>
+                            <td class="py-2 pl-2 text-right whitespace-nowrap">
+                                {{ myr(r.totalSen) }}
+                            </td>
+                            <td class="py-2 pl-2 text-right whitespace-nowrap">
+                                {{ myr(r.paidSen) }}
+                            </td>
+                            <td class="py-2 pl-2 text-right whitespace-nowrap">
+                                {{ myr(r.unpaidSen) }}
+                            </td>
                         </tr>
                         <tr
-                            class="font-semibold tabular-nums"
+                            class="font-semibold"
                             data-test="claim-monthly-total"
                         >
-                            <td>Total</td>
-                            <td></td>
-                            <td class="text-right">
-                                {{ claims.monthly.total.claims }}
-                            </td>
-                            <td class="text-right">
+                            <td class="py-2">Total</td>
+                            <td class="py-2 pl-2 text-right whitespace-nowrap">
                                 {{ myr(claims.monthly.total.totalSen) }}
                             </td>
-                            <td class="text-right">
+                            <td class="py-2 pl-2 text-right whitespace-nowrap">
                                 {{ myr(claims.monthly.total.paidSen) }}
                             </td>
-                            <td class="text-right">
+                            <td class="py-2 pl-2 text-right whitespace-nowrap">
                                 {{ myr(claims.monthly.total.unpaidSen) }}
                             </td>
                         </tr>
-                    </template>
-                </OperationalTable>
-            </section>
+                    </tbody>
+                </table>
+                <template #foot
+                    ><Button
+                        type="button"
+                        variant="outline"
+                        @click="monthOpen = false"
+                        >Close</Button
+                    ></template
+                >
+            </HrFormDialog>
 
             <ClaimDialog
                 v-if="claim"
@@ -659,24 +686,15 @@ const categoryChips = computed(() => {
                     <ErrorState v-if="errors.claims" :message="errors.claims" />
                     <div class="grid content-start gap-1.5">
                         <Label for="claim-director-level"
-                            >Director approves claims above</Label
+                            >Director approves claims above (RM)</Label
                         >
-                        <div
-                            class="flex items-stretch overflow-hidden rounded-[10px] border border-input bg-transparent focus-within:ring-2 focus-within:ring-ring dark:bg-field-fill/30"
-                        >
-                            <span
-                                class="flex items-center self-stretch rounded-l-md border-r bg-muted px-3 text-sm font-medium text-foreground"
-                                aria-hidden="true"
-                                >RM</span
-                            >
-                            <Input
-                                id="claim-director-level"
-                                v-model="settingsForm.level"
-                                inputmode="decimal"
-                                class="border-0 bg-transparent text-right tabular-nums shadow-none focus-visible:ring-0 max-lg:h-11 dark:bg-transparent"
-                                aria-describedby="claim-director-level-help"
-                            />
-                        </div>
+                        <Input
+                            id="claim-director-level"
+                            v-model="settingsForm.level"
+                            inputmode="decimal"
+                            class="tabular-nums"
+                            aria-describedby="claim-director-level-help"
+                        />
                         <p
                             id="claim-director-level-help"
                             class="text-xs text-muted-foreground"
@@ -1020,46 +1038,28 @@ const categoryChips = computed(() => {
                     <div class="grid grid-cols-2 items-end gap-3">
                         <div class="grid gap-1.5">
                             <Label for="category-per-claim"
-                                >Limit a claim</Label
+                                >Limit a claim (RM)</Label
                             >
-                            <div
-                                class="flex items-baseline gap-1.5 rounded-[16px] bg-muted px-3 py-1 focus-within:ring-2 focus-within:ring-ring"
-                            >
-                                <span
-                                    class="text-sm font-medium text-muted-foreground"
-                                    aria-hidden="true"
-                                    >RM</span
-                                >
-                                <Input
-                                    id="category-per-claim"
-                                    v-model="categoryForm.perClaim"
-                                    inputmode="decimal"
-                                    placeholder="No limit"
-                                    class="h-10 border-0 bg-transparent px-0 text-xl font-bold tabular-nums shadow-none placeholder:text-sm placeholder:font-normal focus-visible:ring-0 md:text-xl dark:bg-transparent"
-                                />
-                            </div>
+                            <Input
+                                id="category-per-claim"
+                                v-model="categoryForm.perClaim"
+                                inputmode="decimal"
+                                placeholder="No limit"
+                                class="tabular-nums"
+                            />
                             <InputError :message="errors.per_claim_limit" />
                         </div>
                         <div class="grid gap-1.5">
                             <Label for="category-monthly"
-                                >Limit a month for each person</Label
+                                >Limit a month for each person (RM)</Label
                             >
-                            <div
-                                class="flex items-baseline gap-1.5 rounded-[16px] bg-muted px-3 py-1 focus-within:ring-2 focus-within:ring-ring"
-                            >
-                                <span
-                                    class="text-sm font-medium text-muted-foreground"
-                                    aria-hidden="true"
-                                    >RM</span
-                                >
-                                <Input
-                                    id="category-monthly"
-                                    v-model="categoryForm.monthly"
-                                    inputmode="decimal"
-                                    placeholder="No limit"
-                                    class="h-10 border-0 bg-transparent px-0 text-xl font-bold tabular-nums shadow-none placeholder:text-sm placeholder:font-normal focus-visible:ring-0 md:text-xl dark:bg-transparent"
-                                />
-                            </div>
+                            <Input
+                                id="category-monthly"
+                                v-model="categoryForm.monthly"
+                                inputmode="decimal"
+                                placeholder="No limit"
+                                class="tabular-nums"
+                            />
                             <InputError :message="errors.monthly_limit" />
                         </div>
                     </div>

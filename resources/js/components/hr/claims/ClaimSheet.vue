@@ -107,24 +107,13 @@ const bandChips = computed(() => {
                         v-for="c in categories"
                         :key="c.value"
                         type="button"
-                        class="flex min-h-14 flex-col items-start justify-center rounded-[14px] px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        :class="
-                            form.categoryId === c.value
-                                ? 'bg-primary/15 text-foreground'
-                                : 'bg-muted text-foreground/80 hover:bg-muted/70'
-                        "
+                        class="kp-option flex min-h-14 flex-col items-start justify-center px-3 py-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         :aria-pressed="form.categoryId === c.value"
                         @click="form.categoryId = c.value"
                     >
-                        <span
-                            class="text-[13px] leading-tight"
-                            :class="
-                                form.categoryId === c.value
-                                    ? 'font-semibold'
-                                    : 'font-medium'
-                            "
-                            >{{ c.label }}</span
-                        >
+                        <span class="text-[13px] leading-tight font-semibold">{{
+                            c.label
+                        }}</span>
                         <span class="text-xs text-muted-foreground">{{
                             limitLine(c)
                         }}</span>
@@ -135,32 +124,22 @@ const bandChips = computed(() => {
 
             <section class="grid grid-cols-2 items-start gap-3">
                 <div class="grid gap-1.5">
-                    <Label for="claim-amount">Amount *</Label>
-                    <div
-                        class="flex items-baseline gap-1.5 rounded-[16px] bg-muted px-3 py-1.5 focus-within:ring-2 focus-within:ring-ring"
-                        :class="errors.amount ? 'ring-2 ring-destructive' : ''"
-                    >
-                        <span
-                            class="text-sm font-medium text-muted-foreground"
-                            aria-hidden="true"
-                            >RM</span
-                        >
-                        <Input
-                            id="claim-amount"
-                            v-model="form.amount"
-                            inputmode="decimal"
-                            autocomplete="off"
-                            placeholder="0.00"
-                            class="h-10 border-0 bg-transparent px-0 text-2xl font-bold tabular-nums shadow-none focus-visible:ring-0 md:text-2xl dark:bg-transparent"
-                            aria-describedby="claim-amount-help"
-                            :aria-invalid="!!errors.amount"
-                        />
-                    </div>
+                    <Label for="claim-amount">Amount (RM) *</Label>
+                    <Input
+                        id="claim-amount"
+                        v-model="form.amount"
+                        inputmode="decimal"
+                        autocomplete="off"
+                        placeholder="0.00"
+                        class="tabular-nums"
+                        aria-describedby="claim-amount-help"
+                        :aria-invalid="!!errors.amount"
+                    />
                     <p
                         id="claim-amount-help"
                         class="text-xs text-muted-foreground"
                     >
-                        In RM. For example 45.60
+                        For example 45.60
                     </p>
                     <InputError :message="errors.amount" />
                 </div>

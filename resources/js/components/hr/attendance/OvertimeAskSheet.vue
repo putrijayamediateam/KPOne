@@ -191,7 +191,7 @@ const send = () => {
                             ><Minus class="size-4"
                         /></Button>
                         <div
-                            class="flex min-w-0 flex-1 flex-col items-center rounded-[16px] bg-muted px-3 py-1 focus-within:ring-2 focus-within:ring-ring"
+                            class="flex min-w-0 flex-1 flex-col items-center rounded-[10px] border border-(--kp-field-edge) bg-card px-3 py-1 focus-within:ring-2 focus-within:ring-ring"
                         >
                             <Input
                                 id="overtime-minutes"

@@ -11,6 +11,7 @@ const files = {
     page: 'resources/js/pages/HR/Claims.vue',
     sheet: 'resources/js/components/hr/claims/ClaimSheet.vue',
     receipts: 'resources/js/components/hr/claims/ReceiptList.vue',
+    dialog: 'resources/js/components/hr/claims/ClaimDialog.vue',
 };
 const source = Object.fromEntries(
     Object.entries(files).map(([k, p]) => [k, read(p)]),
@@ -37,33 +38,21 @@ test('the new page and components compile', () => {
     }
 });
 
-test('Approved and Paid are success, told apart by their words, and nothing is red', () => {
-    assert.match(
-        types,
-        /status === 'approved' \|\| status === 'paid' \? 'success' : 'neutral'/,
-    );
+test('Approved and Paid are green, told apart by their words; waiting is amber and only Rejected is red', () => {
+    assert.match(types, /approved: \{ label: 'Approved', tone: 'green' \}/);
+    assert.match(types, /paid: \{ label: 'Paid', tone: 'green' \}/);
+    assert.match(types, /waiting: \{ label: '[^']+', tone: 'amber' \}/);
+    assert.equal((types.match(/tone: 'red'/g) ?? []).length, 1);
     assert.match(types, /`Paid \$\{row\.paid\.paidOn\}`/);
     assert.match(types, /`Ref\\u00a0••••\\u00a0\$\{row\.paid\.last4\}`/);
-
-    for (const key of Object.keys(files)) {
-        assert.doesNotMatch(
-            source[key],
-            /tone="danger"|'danger'|text-red|bg-red/,
-            files[key],
-        );
-    }
-
-    assert.match(
-        template('page'),
-        /`Payment reversed: \$\{selectedPay\.reversed\.reason\}`[\s\S]{0,40}tone="neutral"/,
-    );
+    assert.match(script('dialog'), /reversed\.reason/);
 });
 
-test('the New claim sheet: RM prefix with decimal input, help text, receipt rules and one submit', () => {
+test('the New claim sheet: amount in RM with decimal input, help text, receipt rules and one submit', () => {
     const sheet = template('sheet');
-    assert.match(sheet, /aria-hidden="true"\s*>RM<\/span/);
+    assert.match(sheet, />Amount \(RM\) \*<\/Label/);
     assert.match(sheet, /inputmode="decimal"/);
-    assert.match(sheet, /In RM\. For example 45\.60/);
+    assert.match(sheet, /For example 45\.60/);
     assert.match(sheet, /Do not write medical details here\./);
     assert.match(
         sheet,
@@ -78,31 +67,40 @@ test('the New claim sheet: RM prefix with decimal input, help text, receipt rule
     }
 });
 
-test('Approvals: the claimant never gets Approve or Reject, warnings are worded chips, receipts have alt text and PDFs a tile', () => {
-    const page = template('page');
+test('a claim the reader may not decide has no Approve or Reject; receipts have alt text and PDFs a tile', () => {
+    const dialog = template('dialog');
     assert.match(
-        page,
-        /v-if="row\.refusal"[\s\S]{0,260}\{\{ row\.refusal \}\}/,
+        script('dialog'),
+        /free = computed\(\(\) => !props\.row\.refusal\)/,
     );
     assert.match(
-        page,
-        /<div v-else class="flex flex-wrap gap-2">[\s\S]{0,200}<Button\s+class="max-lg:min-h-11"\s+data-test="claim-approve"[\s\S]{0,160}askDecision\(selectedApproval, 'approve'\)/,
+        script('dialog'),
+        /props\.canApprove && props\.row\.status === 'waiting' && free\.value/,
     );
-    assert.match(page, /tone="warning"/);
+    assert.match(
+        script('dialog'),
+        /props\.canPay && props\.row\.status === 'approved' && free\.value/,
+    );
+    assert.match(dialog, /v-if="decides"[\s\S]*data-test="claim-reject"/);
+    assert.match(dialog, /v-if="pays"/);
+    assert.match(dialog, /\{\{ row\.refusal \}\}/);
+    assert.match(dialog, /data-test="claim-warnings"/);
     const receipts = template('receipts');
     assert.match(receipts, /v-if="thumbnails && r\.kind !== 'pdf'"/);
     assert.match(receipts, /:alt="r\.label"/);
     assert.match(receipts, /<FileText/);
-    assert.match(page, /Send a new claim/);
+    assert.match(dialog, /Send a new claim/);
 });
 
-test('Pay: a table from 1024 px and cards below, outline actions, and every write sends an idempotency key', () => {
+test('one list with status pills, month totals in a pop-up, and every write sends an idempotency key', () => {
     const page = template('page');
-    assert.match(page, /max-lg:hidden/);
-    assert.match(page, /lg:hidden/);
-    assert.match(page, /KPJaya pays nothing\./);
-    assert.match(page, /Not linked to daily cash closing\./);
-    assert.match(page, /On screen only: there is no download\./);
+    assert.doesNotMatch(page, /<Sheet|InfoDisclosure/);
+    assert.match(page, /<PolicyTabs/);
+    assert.match(page, /KPJaya pays\s+nothing/);
+    assert.match(
+        page,
+        /<HrFormDialog\s+v-if="claims\.monthly"\s+v-model:open="monthOpen"/,
+    );
     const s = script('page');
     assert.equal((s.match(/idempotency_key:/g) ?? []).length, 6);
     assert.equal((s.match(/expected_lock_version:/g) ?? []).length, 5);

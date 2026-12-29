@@ -1681,25 +1681,14 @@ const pill = (on: boolean) =>
                             v-for="t in leave.my?.types ?? []"
                             :key="t.id"
                             type="button"
-                            class="flex min-h-14 flex-col items-start justify-center rounded-[14px] px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            :class="
-                                String(applyForm.leave_type_id) === String(t.id)
-                                    ? 'bg-primary/15 text-foreground'
-                                    : 'bg-muted text-foreground/80 hover:bg-muted/70'
-                            "
+                            class="kp-option flex min-h-14 flex-col items-start justify-center px-3 py-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                             :aria-pressed="
                                 String(applyForm.leave_type_id) === String(t.id)
                             "
                             @click="applyForm.leave_type_id = t.id"
                         >
                             <span
-                                class="text-[13px] leading-tight"
-                                :class="
-                                    String(applyForm.leave_type_id) ===
-                                    String(t.id)
-                                        ? 'font-semibold'
-                                        : 'font-medium'
-                                "
+                                class="text-[13px] leading-tight font-semibold"
                                 >{{ t.name }}</span
                             >
                             <span class="text-xs text-muted-foreground">{{
