@@ -32,7 +32,7 @@ const choice =
     >
         <div class="flex items-start justify-between gap-3">
             <div
-                class="flex size-14 items-center justify-center rounded-full bg-brand/10 text-brand-strong"
+                class="flex size-14 items-center justify-center rounded-full bg-link/10 text-link"
                 aria-hidden="true"
             >
                 <MapPin class="size-7" />
