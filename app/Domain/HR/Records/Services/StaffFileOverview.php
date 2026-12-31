@@ -90,6 +90,36 @@ final class StaffFileOverview
     }
 
     /**
+     * The contract that ends soon with nothing after it, and what a renewal starts with: the day after, one more year.
+     *
+     * @param  Collection<int, EmploymentPeriod>  $periods  newest first
+     * @return array{typeLabel: string, endsOn: string, daysLeft: int, startsOn: string, suggestedEnd: string, types: list<array{value: string, label: string}>}|null
+     */
+    public function contractEnding(Worker $worker, Collection $periods, CarbonImmutable $today): ?array
+    {
+        // Stored days have no time zone, so the branch's day is compared as a plain day.
+        $today = CarbonImmutable::parse($today->toDateString());
+        $period = $periods->first(fn (EmploymentPeriod $p): bool => $p->starts_on->lessThanOrEqualTo($today));
+        $ends = $period?->ends_on;
+        // Someone who resigned or retired has a last day, not a contract to renew.
+        if ($period === null || $ends === null || $period->end_reason !== 'contract_ended' || $ends->lessThan($today)
+            || $ends->greaterThan($today->addDays(self::CONTRACT_ALERT_DAYS)) || self::continues($periods, $today)) {
+            return null;
+        }
+        $types = $worker->kind === 'locum' ? ['locum'] : array_values(array_unique([$period->type, 'contract', 'permanent']));
+
+        return ['typeLabel' => StaffFileService::TYPES[$period->type] ?? $period->type, 'endsOn' => $ends->toDateString(), 'daysLeft' => (int) $today->diffInDays($ends),
+            'startsOn' => $ends->addDay()->toDateString(), 'suggestedEnd' => $ends->addYear()->toDateString(),
+            'types' => array_map(fn (string $t): array => ['value' => $t, 'label' => StaffFileService::TYPES[$t]], $types)];
+    }
+
+    /** @param Collection<int, EmploymentPeriod> $periods */
+    private static function continues(Collection $periods, CarbonImmutable $today): bool
+    {
+        return $periods->contains(fn (EmploymentPeriod $p): bool => $p->starts_on->greaterThan($today));
+    }
+
+    /**
      * @param  Collection<int, EmploymentPeriod>  $periods  newest first
      * @param  array{label: string, state: string}|null  $signIn
      * @return list<array{label: string, value: string, tone: string}> tone is plain, green, amber or red
@@ -117,7 +147,7 @@ final class StaffFileOverview
         }
         $ends = $current?->ends_on;
         $tiles[] = $tile('Contract ends', $current === null ? 'Not recorded' : ($ends === null ? 'No end date' : $ends->format('j M Y')),
-            $ends !== null && $ends->lessThanOrEqualTo($today->addDays(self::CONTRACT_ALERT_DAYS)) && $ends->greaterThanOrEqualTo($today) ? 'amber' : 'plain');
+            $ends !== null && $ends->toDateString() <= $today->addDays(self::CONTRACT_ALERT_DAYS)->toDateString() && $ends->toDateString() >= $today->toDateString() && ! self::continues($periods, $today) ? 'amber' : 'plain');
         if ($worker->user !== null && $actor->can(LeavePermissions::MANAGE)) {
             $type = $this->leaveSettings->types($org)->first(fn (LeaveType $t): bool => $t->code === 'ANNUAL' && $t->is_active);
             if ($type !== null) {

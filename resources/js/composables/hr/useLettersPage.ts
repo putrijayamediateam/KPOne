@@ -51,6 +51,8 @@ export type WorkerOption = {
     position: string | null;
     branchId: string | null;
     startsOn: string | null;
+    /** The next employment period, already entered: what a new appointment letter is for. */
+    nextStartsOn: string | null;
 };
 
 export type LettersPageProps = {
@@ -206,9 +208,13 @@ export function useLettersPage(props: LettersPageProps) {
         if (issue.appointment && w) {
             issue.job_title = w.position ?? '';
             issue.branch_id = w.branchId ?? '';
-            issue.start_date = w.startsOn ?? '';
+            issue.start_date = w.nextStartsOn ?? w.startsOn ?? '';
             issue.pay_unit = w.kind === 'locum' ? 'hour' : 'month';
-            issue.probation = w.kind === 'locum' ? 'none' : '3';
+            // A renewal is not a new hire, so it starts without probation.
+            issue.probation =
+                w.kind === 'locum' || (w.startsOn && w.nextStartsOn)
+                    ? 'none'
+                    : '3';
         }
     };
     watch(() => issue.worker, fillTerms);

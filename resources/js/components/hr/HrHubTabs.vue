@@ -255,7 +255,7 @@ const MY_PAYSLIPS: Tab = {
     href: '/hr/records?tab=payslips',
     any: ['hr.records.view.own'],
 };
-const READ = ['memos', 'sops', 'letters'];
+const READ = ['memos', 'sops'];
 const MY: { key: string; label: string; keys: string[] }[] = [
     { key: 'roster', label: 'Roster', keys: ['roster'] },
     { key: 'open-shifts', label: 'Open shifts', keys: ['open-shifts'] },
@@ -273,6 +273,7 @@ const MY: { key: string; label: string; keys: string[] }[] = [
             'credentials',
             'clinician-credentials',
             'training',
+            'letters',
             'messages',
         ],
     },
@@ -522,7 +523,7 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
                     .map((tab) => ({ ...tab, href: `${tab.href}?tab=my` })),
             );
 
-        // Memos, SOPs and letters are opened from the Inbox (owner, 29 Dec 2026), so they are not a pill of My Employment.
+        // Memos and SOPs are opened from the Inbox (owner, 29 Dec 2026), so they are not a pill of My Employment.
         const inbox = READ.includes(props.current);
 
         return {

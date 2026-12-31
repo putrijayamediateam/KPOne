@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\HR;
 
 use App\Domain\Audit\AuditRecorder;
+use App\Domain\HR\Letters\LetterPermissions;
 use App\Domain\HR\Letters\Services\LettersPageService;
 use App\Domain\HR\Memos\Services\MemosPageService;
 use App\Domain\HR\Records\Models\Worker;
@@ -106,7 +107,12 @@ class RecordsController extends Controller
 
     public function addPeriod(Request $request, StaffFileService $files, string $worker): RedirectResponse
     {
-        return $this->run($request, $this->file($worker, 'employment'), 'Employment period added.', fn () => $files->addPeriod($request->user(), $worker, $request->only(self::PERIOD_FIELDS)));
+        // A renewal is a new period; the next step is its appointment letter.
+        $renewal = $request->boolean('renewal');
+        $letter = $renewal && $request->user()->can(LetterPermissions::ISSUE);
+
+        return $this->run($request, $this->file($worker, $letter ? 'letters' : 'employment'),
+            $renewal ? 'Contract renewed.'.($letter ? ' Issue the new appointment letter here.' : '') : 'Employment period added.', fn () => $files->addPeriod($request->user(), $worker, $request->only(self::PERIOD_FIELDS)));
     }
 
     public function updatePeriod(Request $request, StaffFileService $files, string $worker, string $period): RedirectResponse

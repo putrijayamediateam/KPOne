@@ -121,6 +121,7 @@ final class RecordsPageService
             // Owner, HR prototype idea 21: the tiles of the blue card, and the person's leave, credentials, pay and letters.
             'tiles' => $this->overview->tiles($actor, $worker, $periods, $signIn, $today),
             'moreTabs' => $more,
+            'contractEnding' => $this->overview->contractEnding($worker, $periods, $today),
             'payOutside' => PayrollSetupService::isManager($worker),
             'more' => $this->overview->tab($actor, $worker, $tab, $today),
             'attention' => $this->attention($periods, $waiting !== null, $corrections->isNotEmpty(), $today),

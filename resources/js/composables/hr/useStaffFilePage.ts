@@ -1,6 +1,6 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router, usePage } from '@inertiajs/vue3';
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import type {
     ChecklistPeriod,
     RecordOptions,
@@ -75,6 +75,15 @@ export type StaffFilePageProps = {
             tone: 'plain' | 'green' | 'amber' | 'red';
         }[];
         moreTabs: MoreTab[];
+        /** The contract that ends within 60 days with nothing after it. */
+        contractEnding: {
+            typeLabel: string;
+            endsOn: string;
+            daysLeft: number;
+            startsOn: string;
+            suggestedEnd: string;
+            types: { value: string; label: string }[];
+        } | null;
         more: StaffFileMore | null;
         /** The pay of a manager is kept outside KPJaya. */
         payOutside: boolean;
@@ -300,6 +309,52 @@ export function useStaffFilePage(props: StaffFilePageProps) {
             router.post(`/hr/records/${w.value.id}/periods`, data, options);
         }
     };
+
+    const renewal = reactive({
+        open: false,
+        type: '',
+        endsOn: '',
+        key: '',
+        processing: false,
+    });
+    const openRenewal = () =>
+        Object.assign(renewal, {
+            open: true,
+            type: props.file.contractEnding?.types[0].value ?? '',
+            endsOn: props.file.contractEnding?.suggestedEnd ?? '',
+            key: crypto.randomUUID(),
+        });
+    const saveRenewal = () => {
+        // Permanent has no end date, so its box is not shown.
+        const endsOn = renewal.type === 'permanent' ? '' : renewal.endsOn;
+        renewal.processing = true;
+        router.post(
+            `/hr/records/${w.value.id}/periods`,
+            {
+                renewal: true,
+                type: renewal.type,
+                starts_on: props.file.contractEnding?.startsOn,
+                ends_on: endsOn,
+                end_reason: endsOn ? 'contract_ended' : '',
+                idempotency_key: renewal.key,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => (renewal.open = false),
+                onFinish: () => (renewal.processing = false),
+            },
+        );
+    };
+    // "Renew contract" on the HR dashboard opens the pop-up at once.
+    onMounted(() => {
+        if (
+            props.file.canManage &&
+            props.file.contractEnding &&
+            new URLSearchParams(window.location.search).has('renew')
+        ) {
+            openRenewal();
+        }
+    });
 
     const position = reactive({
         open: false,
@@ -711,6 +766,9 @@ export function useStaffFilePage(props: StaffFilePageProps) {
         fieldWords,
         period,
         openPeriod,
+        renewal,
+        openRenewal,
+        saveRenewal,
         needsEditReason,
         savePeriod,
         position,

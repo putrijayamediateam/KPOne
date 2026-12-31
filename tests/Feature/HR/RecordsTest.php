@@ -5,6 +5,7 @@ namespace Tests\Feature\HR;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\HR\Credentials\CredentialPermissions;
+use App\Domain\HR\Dashboard\HrPriorityActions;
 use App\Domain\HR\Records\Models\BankDetail;
 use App\Domain\HR\Records\Models\PersonalDetails;
 use App\Domain\HR\Records\Models\Worker;
@@ -204,6 +205,39 @@ class RecordsTest extends VisitTestCase
 
         // A refused form goes back to the page it was on: Staff files shows the first person on /hr/records itself.
         $this->from('/hr/records?tab=files')->personal($hr, $worker, ['tax_number' => '<b>1</b>'])->assertRedirect('/hr/records?tab=files');
+    }
+
+    public function test_a_contract_that_ends_within_sixty_days_is_renewed_from_the_day_after_and_the_card_goes(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $ca = $this->actor('ca');
+        $worker = $this->workerFor($hr, $ca);
+        $show = fn () => $this->get(route('hr.records.show', $worker->public_id));
+        // Today is 8 Mar 2027: 7 May is 60 days away.
+        $this->period($hr, $worker, ['type' => 'contract', 'starts_on' => '2026-05-08', 'ends_on' => '2027-05-07', 'end_reason' => 'contract_ended'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('hr.records.show', ['worker' => $worker->public_id, 'tab' => 'employment']));
+        $show()->assertInertia(fn (Assert $page) => $page->where('file.contractEnding', ['typeLabel' => 'Contract', 'endsOn' => '2027-05-07', 'daysLeft' => 60,
+            'startsOn' => '2027-05-08', 'suggestedEnd' => '2028-05-07', 'types' => [['value' => 'contract', 'label' => 'Contract'], ['value' => 'permanent', 'label' => 'Permanent']]]));
+        $line = fn (): ?array => collect(app(HrPriorityActions::class)->for($hr, [], today($this->branch->timezone)->toDateString(), [], ['sops' => null, 'accountsToConfirm' => null]))
+            ->first(fn (array $l): bool => str_contains($l['what'], 'contract ends'));
+        $this->assertSame(['Renew contract', '/hr/records/'.$worker->public_id.'?tab=employment&renew=1'], [$line()['action'] ?? null, $line()['href'] ?? null]);
+        $this->travelTo(CarbonImmutable::parse('2027-03-07 09:00', $this->branch->timezone));
+        $show()->assertInertia(fn (Assert $page) => $page->where('file.contractEnding', null));
+        $this->travelTo(CarbonImmutable::parse('2027-05-07 09:00', $this->branch->timezone));
+        $show()->assertInertia(fn (Assert $page) => $page->where('file.contractEnding.daysLeft', 0));
+
+        // The next step is the new appointment letter, so the file opens on Letters.
+        $this->period($hr, $worker, ['renewal' => true, 'type' => 'contract', 'starts_on' => '2027-05-08', 'ends_on' => '2028-05-07', 'end_reason' => 'contract_ended'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('hr.records.show', ['worker' => $worker->public_id, 'tab' => 'letters']));
+        $show()->assertInertia(fn (Assert $page) => $page->where('file.contractEnding', null)->has('file.periods', 2)->where('file.periods.1.endsOn', '2027-05-07'));
+        $this->assertNull($line());
+        $this->get(route('hr.letters.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('letters.workers', fn ($all): bool => collect($all)->firstWhere('id', $worker->public_id)['nextStartsOn'] === '2027-05-08'));
+
+        // Someone who resigned has a last day, not a contract to renew.
+        $left = $this->workerFor($hr, $this->actor('ca'));
+        $this->period($hr, $left, ['type' => 'contract', 'starts_on' => '2026-05-08', 'ends_on' => '2027-05-20', 'end_reason' => 'resigned'])->assertSessionHasNoErrors();
+        $this->get(route('hr.records.show', $left->public_id))->assertInertia(fn (Assert $page) => $page->where('file.contractEnding', null));
     }
 
     public function test_employment_periods_never_overlap_and_an_ended_period_changes_only_with_a_reason(): void

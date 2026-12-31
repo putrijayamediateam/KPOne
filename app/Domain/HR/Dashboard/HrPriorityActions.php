@@ -16,6 +16,7 @@ use App\Domain\HR\Payroll\PayrollPermissions;
 use App\Domain\HR\Records\Models\EmploymentPeriod;
 use App\Domain\HR\Records\Models\Worker;
 use App\Domain\HR\Records\RecordPermissions;
+use App\Domain\HR\Records\Services\RecordSupport;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +39,7 @@ final class HrPriorityActions
 
     private const APPROVALS = ['hr_leave', 'hr_attendance_correction', 'hr_overtime', 'hr_staff_claim'];
 
-    public function __construct(private ApprovalInbox $inbox, private HiringDeadlines $deadlines, private LetterService $letters) {}
+    public function __construct(private ApprovalInbox $inbox, private HiringDeadlines $deadlines, private LetterService $letters, private RecordSupport $records) {}
 
     /**
      * @param  list<array<string, mixed>>  $branches  the dashboard's own branch cards (today's staffing is not worked out twice)
@@ -164,6 +165,8 @@ final class HrPriorityActions
         $workers = Worker::query()->with('user')->whereIn('id', $periods->pluck('worker_id')->unique()->all())->get()->keyBy('id');
         // A later period already entered means the contract was renewed.
         $renewed = EmploymentPeriod::query()->where('organisation_id', $actor->organisation_id)->whereDate('starts_on', '>', $day->toDateString())->pluck('worker_id')->flip();
+        $continued = EmploymentPeriod::query()->where('organisation_id', $actor->organisation_id)->whereDate('ends_on', '<', $day->toDateString())
+            ->whereDate('ends_on', '>=', $day->subDays(self::ONBOARDING_DAYS + 1)->toDateString())->get(['id', 'worker_id', 'ends_on']);
         $items = DB::table('hr_checklist_items')->where('organisation_id', $actor->organisation_id)->where('list', 'onboarding')->where('is_active', true)->pluck('id');
         $ticked = DB::table('hr_checklist_ticks')->whereIn('period_id', $periods->pluck('id')->all())->whereIn('item_id', $items->all())
             ->groupBy('period_id')->selectRaw('period_id, count(*) as n')->pluck('n', 'period_id');
@@ -177,10 +180,12 @@ final class HrPriorityActions
             if ($period->end_reason === 'contract_ended' && $period->ends_on !== null && ! $renewed->has($period->worker_id) && $period->ends_on->lessThanOrEqualTo($day->addDays(self::CONTRACT_DAYS))) {
                 $left = (int) $day->diffInDays($period->ends_on);
                 $lines[] = $this->line('week', $worker->name().': contract ends '.($left === 0 ? 'today' : ($left === 1 ? 'tomorrow' : "in {$left} days")),
-                    'Ends '.$this->date($period->ends_on->toDateString()), 'Open file', $file.'?tab=employment');
+                    'Ends '.$this->date($period->ends_on->toDateString()), ...($actor->can(RecordPermissions::MANAGE) && $this->records->refusal($actor, $worker->user_id) === null
+                        ? ['Renew contract', $file.'?tab=employment&renew=1'] : ['Open file', $file.'?tab=employment']));
             }
             $done = (int) ($ticked[$period->id] ?? 0);
-            if ($done < $items->count() && $period->starts_on->greaterThanOrEqualTo($day->subDays(self::ONBOARDING_DAYS))) {
+            // A renewed contract carries on from the day before: the person is not new.
+            if (! $continued->contains(fn (EmploymentPeriod $p): bool => $p->worker_id === $period->worker_id && $p->ends_on?->addDay()->equalTo($period->starts_on) === true) && $done < $items->count() && $period->starts_on->greaterThanOrEqualTo($day->subDays(self::ONBOARDING_DAYS))) {
                 $lines[] = $this->line('week', $worker->name().': onboarding not finished', $done.' of '.$items->count().' done · started '.$this->date($period->starts_on->toDateString()),
                     'Open checklist', $file.'?tab=checklist');
             }

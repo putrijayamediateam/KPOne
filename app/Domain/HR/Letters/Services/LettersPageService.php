@@ -112,7 +112,7 @@ final class LettersPageService
             'bodyEn' => (string) $t->body_en, 'bodyBm' => (string) $t->body_bm, 'hasDetails' => str_contains((string) $t->body_en.$t->body_bm, '{details}')])->all());
     }
 
-    /** @return list<array{id:string, name:string, kind:string, refusal:?string, position:?string, branchId:?string, startsOn:?string}> the position, branch and start date fill the letter's live preview */
+    /** @return list<array{id:string, name:string, kind:string, refusal:?string, position:?string, branchId:?string, startsOn:?string, nextStartsOn:?string}> the position, branch and start date fill the letter's live preview */
     private function workers(User $actor): array
     {
         $workers = Worker::query()->with(['user.roles'])->where('organisation_id', $actor->organisation_id)->limit(500)->get()
@@ -121,6 +121,8 @@ final class LettersPageService
         // Oldest first, so the newest one that has started is kept.
         $positions = DB::table('hr_positions')->whereIn('worker_id', $workers->modelKeys())->where('from_date', '<=', $today)->orderBy('from_date')->pluck('title', 'worker_id');
         $starts = DB::table('hr_employment_periods')->whereIn('worker_id', $workers->modelKeys())->where('starts_on', '<=', $today)->orderBy('starts_on')->pluck('starts_on', 'worker_id');
+        // A renewed contract or a new hire: the appointment letter is for the period that is about to start.
+        $next = DB::table('hr_employment_periods')->whereIn('worker_id', $workers->modelKeys())->where('starts_on', '>', $today)->orderByDesc('starts_on')->pluck('starts_on', 'worker_id');
         $branches = DB::table('staff_branch_assignments as a')->join('staff_profiles as p', 'p.id', '=', 'a.staff_profile_id')->whereIn('p.user_id', $workers->pluck('user_id')->filter()->all())
             ->where('a.is_primary', true)->whereDate('a.valid_from', '<=', $today)->where(fn ($q) => $q->whereNull('a.valid_until')->orWhereDate('a.valid_until', '>=', $today))
             ->orderBy('a.valid_from')->pluck('a.branch_id', 'p.user_id');
@@ -129,7 +131,8 @@ final class LettersPageService
             ->map(fn (Worker $w): array => ['id' => (string) $w->public_id, 'name' => $this->name($w), 'kind' => (string) $w->kind,
                 'refusal' => $w->user === null ? null : $this->letters->refusalFor($actor, $w->user),
                 'position' => $positions[$w->id] ?? null, 'branchId' => isset($branches[$w->user_id]) ? (string) $branches[$w->user_id] : null,
-                'startsOn' => isset($starts[$w->id]) ? substr((string) $starts[$w->id], 0, 10) : null])
+                'startsOn' => isset($starts[$w->id]) ? substr((string) $starts[$w->id], 0, 10) : null,
+                'nextStartsOn' => isset($next[$w->id]) ? substr((string) $next[$w->id], 0, 10) : null])
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all());
     }
 
