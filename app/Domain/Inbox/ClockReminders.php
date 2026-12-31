@@ -59,8 +59,8 @@ final class ClockReminders
         if ($sessions->whereNull('clock_out_at')->isEmpty()) {
             return [];
         }
-        $waiting = AttendanceCorrection::query()->where('user_id', $actor->id)->where('status', 'pending')->whereNotNull('clock_session_id')->pluck('clock_session_id')
-            ->mapWithKeys(fn ($id): array => [(int) $id => true])->all();
+        $waiting = array_fill_keys(AttendanceCorrection::query()->where('user_id', $actor->id)->where('status', 'pending')->whereNotNull('clock_session_id')->pluck('clock_session_id')
+            ->map(fn ($id): int => (int) $id)->all(), true);
         $shifts = $this->days->shifts((int) $actor->organisation_id, [(int) $actor->id], $today->subDays(self::LOOK_BACK_DAYS), $today);
 
         return array_values(array_filter($this->days->rows((int) $actor->organisation_id, $sessions, $shifts, $waiting),

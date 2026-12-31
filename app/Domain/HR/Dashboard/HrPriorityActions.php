@@ -16,6 +16,8 @@ use App\Domain\HR\Payroll\PayrollPermissions;
 use App\Domain\HR\Records\Models\EmploymentPeriod;
 use App\Domain\HR\Records\Models\Worker;
 use App\Domain\HR\Records\RecordPermissions;
+use App\Domain\HR\Records\Services\RecordSupport;
+use App\Domain\HR\Records\Services\StaffFileOverview;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +40,7 @@ final class HrPriorityActions
 
     private const APPROVALS = ['hr_leave', 'hr_attendance_correction', 'hr_overtime', 'hr_staff_claim'];
 
-    public function __construct(private ApprovalInbox $inbox, private HiringDeadlines $deadlines, private LetterService $letters) {}
+    public function __construct(private ApprovalInbox $inbox, private HiringDeadlines $deadlines, private LetterService $letters, private RecordSupport $records) {}
 
     /**
      * @param  list<array<string, mixed>>  $branches  the dashboard's own branch cards (today's staffing is not worked out twice)
@@ -137,10 +139,11 @@ final class HrPriorityActions
     {
         $next = ['draft' => 'Next: send it for approval', 'sent' => 'Next: the HR Manager or the Director approves it', 'approved' => 'Next: lock the run'];
 
-        return array_values(DB::table('hr_payroll_runs')->where('organisation_id', $actor->organisation_id)->where('status', '<>', 'locked')->orderBy('month')->orderBy('id')
-            ->get(['public_id', 'month', 'kind', 'status', 'group_name'])
-            ->map(fn (\stdClass $r): array => $this->line('week', ($r->kind === 'adjustment' ? 'Payroll adjustment for ' : 'Payroll for ').CarbonImmutable::parse((string) $r->month)->format('F Y'),
-                $next[$r->status].' · '.$r->group_name, 'Open Payroll', '/hr/payroll/runs/'.$r->public_id))->all());
+        $runs = DB::table('hr_payroll_runs')->where('organisation_id', $actor->organisation_id)->where('status', '<>', 'locked')->orderBy('month')->orderBy('id')
+            ->get(['public_id', 'month', 'kind', 'status', 'group_name'])->all();
+
+        return array_values(array_map(fn (\stdClass $r): array => $this->line('week', ($r->kind === 'adjustment' ? 'Payroll adjustment for ' : 'Payroll for ').CarbonImmutable::parse((string) $r->month)->format('F Y'),
+            $next[$r->status].' · '.$r->group_name, 'Open Payroll', '/hr/payroll/runs/'.$r->public_id), $runs));
     }
 
     /** @return list<Line> */
@@ -164,6 +167,8 @@ final class HrPriorityActions
         $workers = Worker::query()->with('user')->whereIn('id', $periods->pluck('worker_id')->unique()->all())->get()->keyBy('id');
         // A later period already entered means the contract was renewed.
         $renewed = EmploymentPeriod::query()->where('organisation_id', $actor->organisation_id)->whereDate('starts_on', '>', $day->toDateString())->pluck('worker_id')->flip();
+        $continued = EmploymentPeriod::query()->where('organisation_id', $actor->organisation_id)->whereDate('ends_on', '<', $day->toDateString())
+            ->whereDate('ends_on', '>=', $day->subDays(self::ONBOARDING_DAYS + 1)->toDateString())->get(['id', 'worker_id', 'ends_on']);
         $items = DB::table('hr_checklist_items')->where('organisation_id', $actor->organisation_id)->where('list', 'onboarding')->where('is_active', true)->pluck('id');
         $ticked = DB::table('hr_checklist_ticks')->whereIn('period_id', $periods->pluck('id')->all())->whereIn('item_id', $items->all())
             ->groupBy('period_id')->selectRaw('period_id, count(*) as n')->pluck('n', 'period_id');
@@ -174,13 +179,22 @@ final class HrPriorityActions
                 continue;
             }
             $file = '/hr/records/'.$worker->public_id;
+            $manages = $actor->can(RecordPermissions::MANAGE) && $this->records->refusal($actor, $worker->user_id) === null;
+            $probation = StaffFileOverview::probation($period, $day);
+            if ($probation !== null && $probation['soon']) {
+                $lines[] = $this->line('week', $worker->name().': '.lcfirst(StaffFileOverview::probationWords($probation['daysLeft'])),
+                    ($probation['daysLeft'] < 0 ? 'Ended ' : 'Ends ').$this->date($probation['endsOn']), ...($manages
+                        ? ['Confirm staff', $file.'?tab=employment&confirm=1'] : ['Open file', $file.'?tab=employment']));
+            }
             if ($period->end_reason === 'contract_ended' && $period->ends_on !== null && ! $renewed->has($period->worker_id) && $period->ends_on->lessThanOrEqualTo($day->addDays(self::CONTRACT_DAYS))) {
                 $left = (int) $day->diffInDays($period->ends_on);
                 $lines[] = $this->line('week', $worker->name().': contract ends '.($left === 0 ? 'today' : ($left === 1 ? 'tomorrow' : "in {$left} days")),
-                    'Ends '.$this->date($period->ends_on->toDateString()), 'Open file', $file.'?tab=employment');
+                    'Ends '.$this->date($period->ends_on->toDateString()), ...($manages
+                        ? ['Renew contract', $file.'?tab=employment&renew=1'] : ['Open file', $file.'?tab=employment']));
             }
             $done = (int) ($ticked[$period->id] ?? 0);
-            if ($done < $items->count() && $period->starts_on->greaterThanOrEqualTo($day->subDays(self::ONBOARDING_DAYS))) {
+            // A renewed contract carries on from the day before: the person is not new.
+            if (! $continued->contains(fn (EmploymentPeriod $p): bool => $p->worker_id === $period->worker_id && $p->ends_on?->addDay()->equalTo($period->starts_on) === true) && $done < $items->count() && $period->starts_on->greaterThanOrEqualTo($day->subDays(self::ONBOARDING_DAYS))) {
                 $lines[] = $this->line('week', $worker->name().': onboarding not finished', $done.' of '.$items->count().' done · started '.$this->date($period->starts_on->toDateString()),
                     'Open checklist', $file.'?tab=checklist');
             }
@@ -203,22 +217,24 @@ final class HrPriorityActions
     /** @return list<Line> courses in the next month, and past ones whose attendance is not recorded */
     private function training(User $actor, CarbonImmutable $day): array
     {
-        return array_values(DB::table('hr_trainings as t')->join('hr_training_participants as p', 'p.training_id', '=', 't.id')->where('t.organisation_id', $actor->organisation_id)
+        $courses = DB::table('hr_trainings as t')->join('hr_training_participants as p', 'p.training_id', '=', 't.id')->where('t.organisation_id', $actor->organisation_id)
             ->whereNull('t.cancelled_at')->where('p.status', 'registered')->where('t.held_on', '<=', $day->addDays(30)->toDateString())->groupBy('t.id', 't.title', 't.held_on')->orderBy('t.held_on')
-            ->selectRaw('t.title, t.held_on, count(*) as n')->get()
-            ->map(fn (\stdClass $t): array => (string) $t->held_on > $day->toDateString()
+            ->selectRaw('t.title, t.held_on, count(*) as n')->get()->all();
+
+        return array_values(array_map(fn (\stdClass $t): array => (string) $t->held_on > $day->toDateString()
                 ? $this->line('soon', (string) $t->title, $this->date((string) $t->held_on).' · '.$t->n.' registered', 'Open', '/hr/training')
-                : $this->line('week', 'Record attendance: '.$t->title, $this->date((string) $t->held_on).' · '.$t->n.' to record', 'Open', '/hr/training'))->all());
+                : $this->line('week', 'Record attendance: '.$t->title, $this->date((string) $t->held_on).' · '.$t->n.' to record', 'Open', '/hr/training'), $courses));
     }
 
     /** @return list<Line> */
     private function appraisals(User $actor): array
     {
-        return array_values(DB::table('hr_appraisals as a')->join('hr_appraisal_cycles as c', 'c.id', '=', 'a.cycle_id')->where('a.organisation_id', $actor->organisation_id)
+        $cycles = DB::table('hr_appraisals as a')->join('hr_appraisal_cycles as c', 'c.id', '=', 'a.cycle_id')->where('a.organisation_id', $actor->organisation_id)
             ->where('c.status', 'open')->where('a.status', 'draft')->groupBy('c.public_id', 'c.name', 'c.period_end')->orderBy('c.period_end')
-            ->selectRaw('c.public_id, c.name, count(*) as n')->get()
-            ->map(fn (\stdClass $c): array => $this->line('soon', $c->n.((int) $c->n === 1 ? ' appraisal not sent yet' : ' appraisals not sent yet'), (string) $c->name,
-                'Open', '/hr/appraisals?tab=cycles&cycle='.$c->public_id))->all());
+            ->selectRaw('c.public_id, c.name, count(*) as n')->get()->all();
+
+        return array_values(array_map(fn (\stdClass $c): array => $this->line('soon', $c->n.((int) $c->n === 1 ? ' appraisal not sent yet' : ' appraisals not sent yet'), (string) $c->name,
+            'Open', '/hr/appraisals?tab=cycles&cycle='.$c->public_id), $cycles));
     }
 
     /**

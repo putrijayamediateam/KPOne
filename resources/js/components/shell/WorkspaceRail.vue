@@ -78,7 +78,6 @@ const inboxPages = computed(() => {
         [
             ['Memos', '/hr/memos?tab=my', 'hr.memos.read.own'],
             ['SOPs', '/hr/sops?tab=my', 'hr.sops.acknowledge.own'],
-            ['Letters', '/hr/letters?tab=my', 'hr.records.view.own'],
         ] as const
     )
         .filter(([, , permission]) => held.includes(permission))

@@ -148,7 +148,7 @@ final class ApplicationsPageService
             ->get(['a.public_id', 'a.status', 'a.name_encrypted', 'p.title', 'i.starts_at'])
             ->map(fn (\stdClass $a): array => $row($a, 'Interview today at '.CarbonImmutable::parse($a->starts_at)->setTimezone($zone)->format('g:i A').'.'))->all();
 
-        return [['picks' => $picks, 'today' => $today, 'closing' => $closing, 'new' => $new], $noDays !== []];
+        return [['picks' => array_values($picks), 'today' => array_values($today), 'closing' => $closing, 'new' => $new], $noDays !== []];
     }
 
     /**
@@ -187,7 +187,7 @@ final class ApplicationsPageService
             ->whereIn('s.application_id', $rows->pluck('id'))->get(['s.application_id', 's.checklist_version', 's.ticked', 's.rating', 's.note_encrypted', 's.outcome', 's.reject_reason', 's.created_at', 'u.name'])
             ->keyBy('application_id');
         $lists = DB::table('hr_job_screening_checklists')->where('organisation_id', $actor->organisation_id)->get(['version', 'items'])->keyBy('version');
-        $offers = OfferLetters::latest(array_map('intval', $rows->pluck('id')->all()), $zone);
+        $offers = OfferLetters::latest(array_values(array_map('intval', $rows->pluck('id')->all())), $zone);
         $counts = DB::table('hr_job_applications as a')->join('hr_job_positions as p', 'p.id', '=', 'a.position_id')->where('a.organisation_id', $actor->organisation_id)
             ->when($position !== '', fn ($q) => $q->where('p.public_id', $position))->groupBy('a.status')->selectRaw('a.status, count(*) as n')->pluck('n', 'status')
             ->map(fn (mixed $n): int => (int) $n)->all();

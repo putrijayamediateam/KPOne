@@ -41,7 +41,7 @@ final class ClaimsPageService
         $tabs = array_keys(array_filter($can));
         // Owner, 29 Dec 2026: whoever decides or pays opens on the clinic's claims; their own are in My Employment (tab=my).
         $asked = in_array($query['tab'] ?? null, $tabs, true) ? (string) $query['tab'] : null;
-        $tab = $asked ?? array_values([...array_intersect(['approvals', 'pay', 'monthly'], $tabs), ...$tabs, 'my'])[0];
+        $tab = $asked ?? [...array_intersect(['approvals', 'pay', 'monthly'], $tabs), ...$tabs, 'my'][0];
         $team = in_array($tab, ['approvals', 'pay', 'monthly'], true);
         $org = $actor->organisation_id;
         $settings = $this->claims->settings($org);

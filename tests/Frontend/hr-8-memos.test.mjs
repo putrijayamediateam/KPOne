@@ -112,7 +112,10 @@ test('The publish form: title hint, plain text with a count, audience with a liv
     );
     assert.match(page, /Plain text, \{\{ form\.body\.length \}\} of/);
     assert.match(page, /· none ticked = all/);
-    assert.match(formSource, /key: 'branches'[\s\S]*key: 'roles'/);
+    assert.match(
+        page,
+        /v-for="o in options\.branches"[\s\S]*<StaffPicker[\s\S]*?noun="roles"/,
+    );
     assert.match(
         page,
         /Branch and role ticked together means both must\s+match\./,
@@ -125,7 +128,7 @@ test('The publish form: title hint, plain text with a count, audience with a liv
     assert.match(page, /title="Publish this memo\?"/);
     assert.match(page, /A published memo cannot be edited; to correct it/);
     assert.match(page, /@submit\.prevent="confirmPublish = true"/);
-    assert.match(page, /:aria-pressed="\s*form\[c\.key\]\.includes/);
+    assert.match(page, /:aria-pressed="\s*form\.branches\.includes/);
     assert.match(script, /\/hr\/memos\/audience\?/);
     assert.match(page, />Open until</);
     assert.match(page, /:min="options\.today"/);

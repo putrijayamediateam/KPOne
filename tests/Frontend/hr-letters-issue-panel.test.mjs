@@ -1,5 +1,5 @@
-// Owner, 10 Dec 2026 (side panels, A): the Issue / Replace letter panel follows the Open shifts panel: a blue band
-// that follows the form, soft field groups, a non-bold language pill and a sticky Cancel / Issue letter footer.
+// The letter template pop-up. The Issue / Replace side panel left (owner, 31 Dec 2026): it is LetterForm.vue, checked in
+// hr-10a-letters and hr-letters-layout-b.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -9,40 +9,6 @@ const source = readFileSync(
     'utf8',
 );
 const flat = source.replace(/\s+/g, ' ');
-const start = flat.indexOf('<Sheet v-model:open="issue.open">');
-const sheet = flat.slice(start, flat.indexOf('</Sheet>', start));
-
-test('the issue panel opens with a blue band that follows the form', () => {
-    assert.match(sheet, /data-test="issue-letter-band"/);
-    assert.match(sheet, /bg-\[linear-gradient\(135deg,#0a84ff_0%/);
-    assert.match(sheet, /\{\{ workerName \|\| 'Choose a staff file' \}\}/);
-    assert.match(sheet, /Replaces \{\{ issue.replacesReference \}\}/);
-    assert.match(sheet, /<SheetDescription class="sr-only">/);
-});
-
-test('fields sit in soft groups and the chosen language pill is not bold', () => {
-    const groups = sheet.match(
-        /class="flex flex-col gap-3 rounded-\[18px\] bg-muted\/50 px-4 py-3"/g,
-    );
-    assert.equal(groups?.length, 2);
-    assert.doesNotMatch(sheet, /'font-semibold text-foreground'/);
-});
-
-test('Cancel and Issue letter sit in a sticky footer outside the form', () => {
-    assert.match(
-        sheet,
-        /<\/form> <div class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3" data-test="issue-letter-foot"/,
-    );
-    assert.match(
-        sheet,
-        /class="min-h-11 flex-1" @click="issue.open = false" >Cancel/,
-    );
-    assert.match(
-        sheet,
-        /type="submit" form="letter-form" class="min-h-11 flex-\[2\]" :disabled="preview.text === null \|\| issue.processing"/,
-    );
-});
-
 // Owner, 10 Dec 2026 (template panel, B): band, kind pills, English / Malay tabs over one group, sticky footer.
 const tStart = flat.indexOf('<HrFormDialog v-model:open="tpl.open"');
 const tplSheet = flat.slice(tStart, flat.indexOf('</HrFormDialog', tStart));

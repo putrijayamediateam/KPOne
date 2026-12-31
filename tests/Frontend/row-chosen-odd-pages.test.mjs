@@ -13,7 +13,7 @@ const read = (p) =>
 for (const page of [
     // HR/Memos.vue left (owner, 31 Dec 2026): one table with a pop-up; the chosen row is checked in hr-memos-layout-b.
     // HR/Records.vue left (owner, 29 Dec 2026): its list is StaffFilesFrame.vue, checked in hr-records-layout-b.
-    'HR/Letters.vue',
+    // HR/Letters.vue left (owner, 31 Dec 2026): one table with a pop-up; the chosen row is checked in hr-letters-layout-b.
     // ClinicianCredentials/Index.vue left (owner, 29 Dec 2026, HR page 10): one table with a pop-up, no chosen row.
     // Patient/MergeRequests.vue left (owner, 22 Dec 2026, rebuild page 7): two tables with Compare, no chosen row.
     // PublicCheckInLinks/Index.vue left (Settings rebuild (owner, 31 Dec 2026)): one card per branch, no chosen row.

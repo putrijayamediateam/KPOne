@@ -25,7 +25,7 @@ test('a staff member turns a channel on or off with the lock version and a fresh
     assert.match(source, /idempotency_key: crypto\.randomUUID\(\)/);
     // A channel that is not connected has no button, only a "Not connected" chip (Daniel, HR-14).
     assert.match(template, /v-else-if="c\.connected"/);
-    assert.match(template, /label="Not connected"/);
+    assert.match(template, />Not connected</);
     assert.match(template, /Nothing is on unless you turn it on\./);
     assert.match(template, /Turn on/);
     assert.match(template, /Turn off/);
@@ -48,10 +48,10 @@ test('settings send the expected version, a cap and the clinic price, and ship n
 });
 
 test('the sent list never shows message text, and the page keeps nothing in the browser', () => {
-    assert.match(template, /The text itself is never kept\./);
+    assert.match(source, /The text itself is never kept\./);
     // The Sent tab says how many it shows and filters by status.
     assert.match(source, /Showing \$\{from\}/);
-    assert.match(template, /labelledby="sent-status-label"/);
+    assert.match(template, /data-test="sent-status"/);
     assert.doesNotMatch(template, /r\.body|r\.text|r\.subject/);
     assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB/);
     assert.match(

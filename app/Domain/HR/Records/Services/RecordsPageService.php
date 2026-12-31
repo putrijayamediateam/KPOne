@@ -31,8 +31,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class RecordsPageService
 {
-    public const PROBATION_ALERT_DAYS = 14;
-
     public function __construct(private RecordSupport $support, private PayslipService $payslips, private EaFormService $eaForms,
         private StaffFileOverview $overview) {}
 
@@ -121,6 +119,8 @@ final class RecordsPageService
             // Owner, HR prototype idea 21: the tiles of the blue card, and the person's leave, credentials, pay and letters.
             'tiles' => $this->overview->tiles($actor, $worker, $periods, $signIn, $today),
             'moreTabs' => $more,
+            'probation' => StaffFileOverview::probation($this->current($periods, $today), $today),
+            'contractEnding' => $this->overview->contractEnding($worker, $periods, $today),
             'payOutside' => PayrollSetupService::isManager($worker),
             'more' => $this->overview->tab($actor, $worker, $tab, $today),
             'attention' => $this->attention($periods, $waiting !== null, $corrections->isNotEmpty(), $today),
@@ -314,10 +314,9 @@ final class RecordsPageService
     {
         $out = [];
         $latest = $this->current($periods, $today);
-        if ($latest !== null && $latest->probation_ends_on !== null && $this->onProbation($latest, $today)
-            && $latest->probation_ends_on->lessThanOrEqualTo($today->addDays(self::PROBATION_ALERT_DAYS))) {
-            $days = (int) $today->diffInDays($latest->probation_ends_on);
-            $out[] = $days === 0 ? 'Probation ends today' : ($days === 1 ? 'Probation ends tomorrow' : "Probation ends in {$days} days");
+        $probation = StaffFileOverview::probation($latest, $today);
+        if ($probation !== null && $probation['soon']) {
+            $out[] = StaffFileOverview::probationWords($probation['daysLeft']);
         }
         if ($bankWaiting) {
             $out[] = 'Bank change waiting';
@@ -428,7 +427,7 @@ final class RecordsPageService
 
     private function onProbation(EmploymentPeriod $p, CarbonImmutable $today): bool
     {
-        return $p->probation_ends_on !== null && $p->confirmed_on === null && $p->probation_ends_on->greaterThanOrEqualTo($today)
+        return $p->probation_ends_on !== null && ($p->confirmed_on === null || $p->confirmed_on->toDateString() > $today->toDateString()) && $p->probation_ends_on->greaterThanOrEqualTo($today)
             && ($p->ends_on === null || $p->ends_on->greaterThanOrEqualTo($today));
     }
 

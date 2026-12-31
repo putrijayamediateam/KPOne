@@ -232,7 +232,7 @@ final class CredentialsPageService
                 'branchId' => $branch['id'] ?? null, 'branch' => $branch['name'] ?? null,
                 'mmc' => in_array('resident_doctor', $roles, true) ? ($mmc->has($w->user_id) ? ((bool) $mmc[$w->user_id] ? 'verified' : 'not_verified') : 'none') : null,
                 // Someone who resigned or retired has a last day, not a contract to renew.
-                'contractEndsOn' => $contract?->end_reason === 'contract_ended' ? CredentialStatus::day($contract?->ends_on) : null,
+                'contractEndsOn' => $contract?->end_reason === 'contract_ended' ? CredentialStatus::day($contract->ends_on) : null,
                 'canEnter' => $refusal === null, 'cells' => $cells];
         }
 

@@ -263,8 +263,12 @@ const HERO_TILE =
                     <div>
                         <div class="h-[30mm] border-b border-current"></div>
                         <p class="mt-1 text-xs">
-                            {{ offer ? words.accepted : words.received }}:
-                            {{ letter.recipient }} · {{ words.receivedDate }}:
+                            {{
+                                offer || letter.type === 'appointment'
+                                    ? words.accepted
+                                    : words.received
+                            }}: {{ letter.recipient }} ·
+                            {{ words.receivedDate }}:
                         </p>
                     </div>
                 </section>

@@ -60,6 +60,11 @@ export const toneChip = (
         warning: HR_CHIP.amber,
         neutral: HR_CHIP.grey,
     })[tone];
+/** The dark blue card with the main figure, and the tiles on it. */
+export const HR_HERO =
+    'flex flex-wrap items-center gap-x-6 gap-y-4 rounded-[24px] bg-[linear-gradient(135deg,#072a66,#0b4fb8_60%,#1b72ec)] px-5 py-5 text-white sm:px-6';
+export const HR_HERO_TILE =
+    'flex w-full items-baseline justify-between gap-3 rounded-[16px] bg-white/12 px-4 py-2.5 sm:block sm:w-auto sm:flex-1';
 /** The heading of a card. */
 export const HR_H2 = 'text-[17px] font-semibold tracking-[-0.01em]';
 
@@ -117,6 +122,27 @@ export const hrTeams = <T extends { role: string }>(rows: T[]) =>
             (row) => TEAMS.find((t) => t.has.test(row.role || '-')) === team,
         ),
     })).filter((team) => team.rows.length > 0);
+
+const ROLE_GROUPS: Record<string, string[]> = {
+    Clinic: ['resident_doctor', 'ca', 'ca_supervisor', 'medical_assistant'],
+    'Finance and Panel': [
+        'finance_officer',
+        'account_assistant',
+        'panel_officer',
+    ],
+    Management: ['director', 'administrator', 'branch_manager', 'hr_manager'],
+};
+/** Roles as rows of the staff list (StaffPicker), under their group; a role added later goes under Other roles. */
+export const roleRows = (roles: { value: string; label: string }[]) =>
+    roles.map((r) => ({
+        id: r.value,
+        name: r.label,
+        branch:
+            Object.keys(ROLE_GROUPS).find((g) =>
+                ROLE_GROUPS[g].includes(r.value),
+            ) ?? 'Other roles',
+        position: null,
+    }));
 
 // ---- HR Policies (owner, 28 Dec 2026) ----
 /** The one button of a table row, as on Money setup (owner, 28 Dec 2026); anything else is a link in its pop-up. */

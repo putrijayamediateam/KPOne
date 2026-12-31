@@ -1,6 +1,6 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router, usePage } from '@inertiajs/vue3';
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import type {
     ChecklistPeriod,
     RecordOptions,
@@ -75,6 +75,25 @@ export type StaffFilePageProps = {
             tone: 'plain' | 'green' | 'amber' | 'red';
         }[];
         moreTabs: MoreTab[];
+        /** Probation nobody has confirmed yet; daysLeft is below zero once it has ended. */
+        probation: {
+            periodId: string;
+            lockVersion: number;
+            endsOn: string;
+            daysLeft: number;
+            soon: boolean;
+            confirmOn: string;
+            extendTo: string;
+        } | null;
+        /** The contract that ends within 60 days with nothing after it. */
+        contractEnding: {
+            typeLabel: string;
+            endsOn: string;
+            daysLeft: number;
+            startsOn: string;
+            suggestedEnd: string;
+            types: { value: string; label: string }[];
+        } | null;
         more: StaffFileMore | null;
         /** The pay of a manager is kept outside KPJaya. */
         payOutside: boolean;
@@ -300,6 +319,91 @@ export function useStaffFilePage(props: StaffFilePageProps) {
             router.post(`/hr/records/${w.value.id}/periods`, data, options);
         }
     };
+
+    const renewal = reactive({
+        open: false,
+        type: '',
+        endsOn: '',
+        key: '',
+        processing: false,
+    });
+    const openRenewal = () =>
+        Object.assign(renewal, {
+            open: true,
+            type: props.file.contractEnding?.types[0].value ?? '',
+            endsOn: props.file.contractEnding?.suggestedEnd ?? '',
+            key: crypto.randomUUID(),
+        });
+    const saveRenewal = () => {
+        // Permanent has no end date, so its box is not shown.
+        const endsOn = renewal.type === 'permanent' ? '' : renewal.endsOn;
+        renewal.processing = true;
+        router.post(
+            `/hr/records/${w.value.id}/periods`,
+            {
+                renewal: true,
+                type: renewal.type,
+                starts_on: props.file.contractEnding?.startsOn,
+                ends_on: endsOn,
+                end_reason: endsOn ? 'contract_ended' : '',
+                idempotency_key: renewal.key,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => (renewal.open = false),
+                onFinish: () => (renewal.processing = false),
+            },
+        );
+    };
+    const probation = reactive({
+        open: false,
+        result: 'confirm',
+        confirmOn: '',
+        extendTo: '',
+        key: '',
+        processing: false,
+    });
+    const openProbation = () =>
+        Object.assign(probation, {
+            open: true,
+            result: 'confirm',
+            confirmOn: props.file.probation?.confirmOn ?? '',
+            extendTo: props.file.probation?.extendTo ?? '',
+            key: crypto.randomUUID(),
+        });
+    const saveProbation = () => {
+        probation.processing = true;
+        router.put(
+            `/hr/records/${w.value.id}/periods/${props.file.probation?.periodId}`,
+            {
+                probation: probation.result,
+                ...(probation.result === 'confirm'
+                    ? { confirmed_on: probation.confirmOn }
+                    : { probation_ends_on: probation.extendTo }),
+                expected_lock_version: props.file.probation?.lockVersion,
+                idempotency_key: probation.key,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => (probation.open = false),
+                onFinish: () => (probation.processing = false),
+            },
+        );
+    };
+    // "Renew contract" and "Confirm staff" on the HR dashboard open their pop-up at once.
+    onMounted(() => {
+        const asked = new URLSearchParams(window.location.search);
+
+        if (!props.file.canManage) {
+            return;
+        }
+
+        if (props.file.contractEnding && asked.has('renew')) {
+            openRenewal();
+        } else if (props.file.probation && asked.has('confirm')) {
+            openProbation();
+        }
+    });
 
     const position = reactive({
         open: false,
@@ -711,6 +815,12 @@ export function useStaffFilePage(props: StaffFilePageProps) {
         fieldWords,
         period,
         openPeriod,
+        probation,
+        openProbation,
+        saveProbation,
+        renewal,
+        openRenewal,
+        saveRenewal,
         needsEditReason,
         savePeriod,
         position,

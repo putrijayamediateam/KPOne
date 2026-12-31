@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Choose several staff (owner's pick A, 31 Dec 2026): the staff in one list by branch, with a search. The tick on a branch
- * takes everyone listed under it; while a search is on, that is only the people found.
+ * takes everyone listed under it; while a search is on, that is only the people found. Roles use the same list (`roleRows`).
  */
 import { Check, Minus } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -15,7 +15,10 @@ type Person = {
     branch: string;
     position: string | null;
 };
-const props = defineProps<{ staff: Person[]; labelledby: string }>();
+const props = withDefaults(
+    defineProps<{ staff: Person[]; labelledby: string; noun?: string }>(),
+    { noun: 'staff' },
+);
 const chosen = defineModel<string[]>({ required: true });
 const search = ref('');
 
@@ -49,8 +52,8 @@ const set = (ids: string[], on: boolean) => {
         <Input
             v-model="search"
             type="search"
-            placeholder="Search staff"
-            aria-label="Search staff"
+            :placeholder="`Search ${noun}`"
+            :aria-label="`Search ${noun}`"
             @keydown.enter.prevent
         />
         <div
@@ -119,7 +122,7 @@ const set = (ids: string[], on: boolean) => {
                 v-if="!groups.length"
                 class="px-3.5 py-6 text-center text-[13px] text-muted-foreground"
             >
-                No staff found.
+                No {{ noun }} found.
             </p>
         </div>
     </div>

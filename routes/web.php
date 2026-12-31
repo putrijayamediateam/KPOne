@@ -58,6 +58,7 @@ use App\Http\Controllers\HR\CredentialsController as HrCredentialsController;
 use App\Http\Controllers\HR\DashboardController as HrDashboardController;
 use App\Http\Controllers\HR\DisciplineController as HrDisciplineController;
 use App\Http\Controllers\HR\EaFormController;
+use App\Http\Controllers\HR\HrReportController;
 use App\Http\Controllers\HR\IncidentsController as HrIncidentsController;
 use App\Http\Controllers\HR\LabourCostController as HrLabourCostController;
 use App\Http\Controllers\HR\LeaveController;
@@ -310,6 +311,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // HR-18 labour cost (owner, 18 and 20 Nov 2026). Read-only branch-by-month aggregates; rules in app/Domain/HR/LabourCost.
     Route::get('hr/labour-cost', [HrLabourCostController::class, 'index'])
         ->middleware(['permission:hr.labour_cost.view.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('hr.labour-cost.index');
+    // Staff reports (owner, 28 Dec 2026): totals for a period and a CSV of each. The service checks each report's own permission.
+    Route::middleware(['permission:hr.attendance.review.organisation,hr.leave.manage.organisation,hr.records.manage.organisation,hr.claims.approve.organisation,hr.claims.manage.organisation,hr.claims.pay.organisation,hr.labour_cost.view.organisation', 'sensitive.no-store'])->group(function (): void {
+        Route::get('hr/reports', [HrReportController::class, 'index'])->middleware('throttle:60,1')->name('hr.reports.index');
+        Route::get('hr/reports/{report}/csv', [HrReportController::class, 'download'])->middleware('throttle:10,1')
+            ->whereIn('report', ['labour-cost', 'attendance', 'overtime', 'leave', 'training', 'claims'])->name('hr.reports.csv');
+    });
 
     // HR-3a attendance (owner, 2026-11-06). Rules live in app/Domain/HR/Attendance. Server time; HR-16a may keep a location result, never a position.
     Route::prefix('hr/attendance')->controller(HrAttendanceController::class)->middleware('sensitive.no-store')->group(function (): void {

@@ -72,7 +72,7 @@ export function useMessagesPage(props: MessagesPageProps) {
     const tabLabels: Record<Tab, string> = {
         my: 'My messages',
         settings: 'Settings',
-        sent: 'Sent',
+        sent: 'Sent messages',
     };
     const tabs = computed(() =>
         // settings opens from HR Policies (owner, 28 Dec 2026).

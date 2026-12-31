@@ -53,7 +53,7 @@ final class CoverSuggestions
         $staff = User::query()->with('roles')->where('organisation_id', $actor->organisation_id)->where('is_active', true)
             ->whereIn('id', $assignments->keys())->whereHas('roles', fn ($q) => $q->whereIn('name', array_unique(array_column($gaps, 'role'))))
             ->orderBy('name')->get();
-        $ids = $staff->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
+        $ids = array_values($staff->pluck('id')->map(fn ($id): int => (int) $id)->all());
         $branchNames = Branch::query()->where('organisation_id', $actor->organisation_id)->pluck('name', 'id');
 
         // Everything these people already do around the week: this draft, and the current version of every other week.
@@ -133,7 +133,9 @@ final class CoverSuggestions
     {
         $last = RosterShift::query()->where('branch_id', $branch->id)->where('session_type', $session)->orderByDesc('starts_at')->first();
         if ($last === null) {
-            return [...(self::TIMES[$session] ?? self::TIMES['other']), 0];
+            [$start, $end] = self::TIMES[$session] ?? self::TIMES['other'];
+
+            return [$start, $end, 0];
         }
 
         return $this->timesOf($last, $branch->timezone);

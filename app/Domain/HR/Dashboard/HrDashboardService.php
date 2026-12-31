@@ -178,6 +178,7 @@ final class HrDashboardService
     {
         $localToday = $now->setTimezone($branch->timezone)->startOfDay();
         $out = ['date' => $localToday->format('D j M'), 'rostered' => null, 'clockedIn' => null, 'onLeave' => null, 'staffing' => null];
+        $onShift = null;
         if ($can['roster']) {
             // HR-22a: the same answer Queue and AUTO-1 get (approved weeks, active accounts, leave covering now removed). The
             // names map still decides who is listed by name; on-call people show on their own line and never count as the
@@ -209,7 +210,7 @@ final class HrDashboardService
             $open = ClockSession::query()->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)->whereNull('clock_out_at')
                 ->where('clock_in_at', '>=', $now->subHours(16))->orderBy('clock_in_at')->get();
             $active = $open->filter(fn (ClockSession $s): bool => isset($names[$s->user_id]));
-            if ($out['rostered'] !== null) {
+            if ($onShift !== null) {
                 // How many of the people rostered now have clocked in ("4 of 5 in"); someone clocked in without a shift is not one.
                 $out['rostered']['in'] = $onShift->pluck('userId')->unique()->intersect($active->pluck('user_id'))->count();
             }
