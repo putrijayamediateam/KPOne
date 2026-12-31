@@ -8,6 +8,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PreventSensitiveResponseCaching;
 use App\Http\Middleware\RefuseCrossSiteOpen;
 use App\Http\Middleware\RequireAnyPermission;
+use App\Http\Middleware\ReturnToApprovals;
 use App\Http\Middleware\RouteIsolatedThrottle;
 use App\Http\Middleware\ValidatePublicIntakeProxy;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -36,6 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+            ReturnToApprovals::class,
         ]);
 
         $middleware->alias([

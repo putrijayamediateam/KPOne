@@ -3,7 +3,8 @@
 namespace App\Domain\Approvals\Sources;
 
 use App\Domain\Approvals\ApprovalItem;
-use App\Domain\Approvals\ApprovalSource;
+use App\Domain\Approvals\ApprovalRequest;
+use App\Domain\Approvals\ListsRequests;
 use App\Domain\Clinical\Dispensary\Services\DispensaryReturnService;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
@@ -16,8 +17,10 @@ use Illuminate\Support\Facades\DB;
  * check page (`DispensaryReturnService::canCheckReturns` and its waiting list): a branch source, counted only for someone who may check.
  * A row shows no reference, because a return has no document number of its own.
  */
-final class DispensaryReturnSource implements ApprovalSource
+final class DispensaryReturnSource implements ListsRequests
 {
+    use BuildsRequests;
+
     public function key(): string
     {
         return 'dispensary_return';
@@ -92,5 +95,27 @@ final class DispensaryReturnSource implements ApprovalSource
     public function items(User $actor, ?Branch $branch, int $limit): array
     {
         return [];
+    }
+
+    public function requests(User $actor, ?Branch $branch): array
+    {
+        if ($branch === null || ! $this->mayCheck($actor)) {
+            return [];
+        }
+        $rows = self::waitingFor($actor, $branch)->join('dispensary_items as i', 'i.id', '=', 'r.dispensary_item_id')->join('dispensary_cases as c', 'c.id', '=', 'r.dispensary_case_id')->join('visits as v', 'v.id', '=', 'c.visit_id')
+            ->orderBy('r.recorded_at')->orderBy('r.id')
+            ->get(['r.public_id', 'r.quantity', 'r.reason', 'r.condition', 'r.recorded_by_user_id', 'r.recorded_at', 'c.public_id as case_id', 'v.visit_number', 'i.medicine_name_snapshot', 'i.strength_snapshot', 'i.unit_snapshot']);
+        $name = self::people($actor, $rows->pluck('recorded_by_user_id'));
+        $reasons = ['not_used' => 'Patient did not use it', 'wrong_medicine_or_strength' => 'Wrong medicine or strength given', 'patient_reaction' => 'Patient reaction', 'dispensing_error' => 'Dispensing error'];
+        $conditions = ['sealed_in_date' => 'Sealed and in date', 'opened_or_damaged' => 'Opened or damaged', 'cannot_tell' => 'Cannot tell'];
+
+        return array_values($rows->map(function (\stdClass $r) use ($branch, $name, $reasons, $conditions): ApprovalRequest {
+            $quantity = self::quantity($r->quantity, (string) $r->unit_snapshot);
+
+            // Where the medicine goes (returns location or disposal) is chosen on the Dispensary page.
+            return new ApprovalRequest('medicine-'.$r->public_id, 'Medicine return', 'Stock', trim($r->medicine_name_snapshot.' '.$r->strength_snapshot), $quantity.', visit '.$r->visit_number, $branch->name,
+                self::at($r->recorded_at), $quantity, [['Returned', self::day($r->recorded_at, $branch->timezone)], ['Reason', $reasons[$r->reason] ?? 'Other'], ['Condition', $conditions[$r->condition] ?? 'Cannot tell'], ['Recorded by', $name($r->recorded_by_user_id)]],
+                null, self::open('Check return', route('dispensary.show', $r->case_id, false)), null);
+        })->all());
     }
 }

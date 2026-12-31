@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { Clock, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { clockPhotoState } from '@/composables/useClockPhoto';
@@ -18,8 +19,11 @@ const stored = () => {
     }
 };
 const closed = ref(stored());
+const page = usePage();
+// My day already has the Clock in button at the top, so the reminder would only cover it there.
 const visible = computed(
     () =>
+        page.component !== 'MyDay/Index' &&
         props.shift !== null &&
         props.shift.id !== closed.value &&
         clockPhotoState.step === 'idle',

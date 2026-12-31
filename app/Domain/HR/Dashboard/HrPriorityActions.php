@@ -120,8 +120,8 @@ final class HrPriorityActions
             $new->every(fn (\stdClass $r): bool => $r->category === 'patient_care') ? '/hr/incidents?tab=clinical' : '/hr/incidents?tab=open')];
     }
 
-    /** @return list<Line> */
-    private function applications(User $actor): array
+    /** @return list<Line> also read by My day */
+    public function applications(User $actor): array
     {
         $new = DB::table('hr_job_applications')->where('organisation_id', $actor->organisation_id)->where('status', 'new')->whereNull('purged_at')->orderBy('stage_entered_at')->get();
         $n = $new->count();

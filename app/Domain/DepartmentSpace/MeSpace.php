@@ -16,6 +16,7 @@ use App\Domain\Organisation\Models\Branch;
 use App\Domain\Queue\Models\BranchRoom;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 /**
  * DS-11: the Me space home. Everything here is the signed-in person's own data, read from the existing own-scope HR
@@ -75,6 +76,7 @@ final class MeSpace
         $my = $this->attendanceMine($actor);
         $ring = $my === null ? null : $this->ring($actor, $my);
         $week = $my === null ? null : $this->week($my);
+        $shifts = $this->shiftDays($actor);
 
         return [
             'branchName' => $branch?->name,
@@ -85,7 +87,8 @@ final class MeSpace
             'station' => $station = $this->station($actor),
             'stationHref' => $station === null ? null : StationLink::for($actor, $station['station']),
             'week' => $week,
-            'tiles' => $this->tiles($actor, $week),
+            'sevenDays' => $this->sevenDays($my, $shifts),
+            'tiles' => $this->tiles($actor, $week, $shifts),
             'credentials' => $this->credentialsDue($actor),
             'payslip' => $payslip,
             'primaryAction' => $primary,
@@ -188,27 +191,10 @@ final class MeSpace
         $missed = 0;
         for ($i = 0; $i < 5; $i++) {
             $date = $monday->addDays($i);
-            $items = $rows->get($date->toDateString(), collect());
-            $codes = $items->flatMap(fn (array $r): array => array_column((array) $r['flags'], 'code'))->all();
-            $session = $items->first(fn (array $r): bool => is_array($r['session'] ?? null));
-            $result = 'none';
-            $word = $date->greaterThan($today) ? 'Not yet' : 'No shift';
-            if (in_array('on_leave', $codes, true)) {
-                $result = 'leave';
-                $word = 'On leave';
-            } elseif ($session !== null && in_array('late', $codes, true)) {
-                $result = 'late';
-                $word = 'Late';
-                $late++;
-            } elseif ($session !== null) {
-                $result = 'ontime';
-                $word = 'On time';
-                $onTime++;
-            } elseif (in_array('no_clock_in', $codes, true) && $date->lessThan($today)) {
-                $result = 'missed';
-                $word = 'Missed';
-                $missed++;
-            }
+            [$result, $word] = $this->dayResult($rows->get($date->toDateString(), collect()), $date, $today);
+            $onTime += (int) ($result === 'ontime');
+            $late += (int) ($result === 'late');
+            $missed += (int) ($result === 'missed');
             $days[] = ['day' => $date->format('D'), 'date' => $date->toDateString(), 'result' => $result, 'word' => $word];
         }
         $parts = [];
@@ -226,19 +212,68 @@ final class MeSpace
     }
 
     /**
+     * One day of the week in one word, by the same Late rule as HR Review.
+     *
+     * @param  Collection<int, array<string, mixed>>  $items
+     * @return array{0: string, 1: string}
+     */
+    private function dayResult(Collection $items, CarbonImmutable $date, CarbonImmutable $today): array
+    {
+        $codes = $items->flatMap(fn (array $r): array => array_column((array) $r['flags'], 'code'))->all();
+        $session = $items->first(fn (array $r): bool => is_array($r['session'] ?? null));
+
+        return match (true) {
+            in_array('on_leave', $codes, true) => ['leave', 'On leave'],
+            $session !== null && in_array('late', $codes, true) => ['late', 'Late'],
+            $session !== null => ['ontime', 'On time'],
+            in_array('no_clock_in', $codes, true) && $date->lessThan($today) => ['missed', 'Missed'],
+            default => ['none', $date->greaterThan($today) ? 'Not yet' : 'No shift'],
+        };
+    }
+
+    /**
+     * My day: this week, Monday to Sunday, with the days a shift is planned, and the next shift after today.
+     *
+     * @param  array<string, mixed>|null  $my
+     * @param  array{today: string, days: array<string, array{label: string, shifts: list<array<string, mixed>>}>}|null  $shifts
+     * @return array{days: list<array{day: string, number: string, result: string, word: string, today: bool}>, next: string|null}|null
+     */
+    private function sevenDays(?array $my, ?array $shifts): ?array
+    {
+        if ($my === null && $shifts === null) {
+            return null;
+        }
+        $today = CarbonImmutable::parse($shifts['today'] ?? now((string) ($my['timezone'] ?? 'UTC'))->toDateString());
+        $rows = collect((array) ($my['week'] ?? []))->groupBy(fn (array $r): string => (string) $r['date']);
+        $days = [];
+        for ($i = 0; $i < 7; $i++) {
+            $date = $today->startOfWeek(CarbonImmutable::MONDAY)->addDays($i);
+            [$result, $word] = $this->dayResult($rows->get($date->toDateString(), collect()), $date, $today);
+            if ($result === 'none') {
+                [$result, $word] = isset($shifts['days'][$date->toDateString()]) ? ['shift', 'Shift'] : ['off', 'No shift'];
+            }
+            $days[] = ['day' => $date->format('D'), 'number' => $date->format('j'), 'result' => $result, 'word' => $word, 'today' => $date->equalTo($today)];
+        }
+        $next = collect($shifts['days'] ?? [])->keys()->first(fn (string $d): bool => $d > $today->toDateString());
+
+        return ['days' => $days, 'next' => $next === null ? null : CarbonImmutable::parse($next)->format('D j M')];
+    }
+
+    /**
      * The four tiles. Each reads its own page's data under that page's permission and is null without it.
      *
      * @param  array{days: list<array<string, mixed>>, summary: string}|null  $week
+     * @param  array{today: string, days: array<string, array{label: string, shifts: list<array<string, mixed>>}>}|null  $shifts
      * @return array<string, array{title: string, text: string, href: string, action?: array{label: string, href: string}|null}|null>
      */
-    public function tiles(User $actor, ?array $week): array
+    private function tiles(User $actor, ?array $week, ?array $shifts): array
     {
         $leave = $this->leaveLeft($actor);
         $leaveText = null;
         if ($leave !== null) {
             $leaveText = isset($leave['notSetUp']) ? 'Not set up yet' : ($leave['rows'][0]['name'].': '.$leave['rows'][0]['left']);
         }
-        $shift = $this->nextShift($actor);
+        $shift = $this->nextShift($shifts);
         $claims = $this->claimCounts($actor);
 
         return [
@@ -283,11 +318,11 @@ final class MeSpace
     /**
      * The next shift: today's or the next one in this week or next week, from My roster.
      *
+     * @param  array{today: string, days: array<string, array{label: string, shifts: list<array<string, mixed>>}>}|null  $days
      * @return array{text: string, today: bool, empty: bool, href: string}|null
      */
-    public function nextShift(User $actor): ?array
+    private function nextShift(?array $days): ?array
     {
-        $days = $this->shiftDays($actor);
         if ($days === null) {
             return null;
         }

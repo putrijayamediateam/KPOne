@@ -67,6 +67,32 @@ final class FridgePageService
         ];
     }
 
+    /**
+     * My day: the branch's fridges with no reading yet today, or with fewer than they need once the time set for them has passed.
+     *
+     * @return list<array{name: string, taken: int, needed: int}>
+     */
+    public function readingsDue(User $actor, Branch $branch): array
+    {
+        if (! $actor->can(CompliancePermissions::FRIDGE_RECORD) || ! $this->assigned($actor, $branch->id)) {
+            return [];
+        }
+        $now = CarbonImmutable::now($branch->timezone);
+        $taken = DB::table('compliance_fridge_readings as r')->join('compliance_fridges as f', 'f.id', '=', 'r.fridge_id')
+            ->leftJoin('compliance_fridge_corrections as c', 'c.reading_id', '=', 'r.id')->whereNull('c.id')->where('f.branch_id', $branch->id)
+            ->where('r.taken_at', '>=', $now->startOfDay()->utc())->groupBy('r.fridge_id')->selectRaw('r.fridge_id, count(*) as n')->pluck('n', 'fridge_id');
+        $due = [];
+        foreach (DB::table('compliance_fridges')->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)->where('is_active', true)->orderBy('name')->get() as $f) {
+            $n = (int) ($taken[$f->id] ?? 0);
+            $late = $f->expect_by !== null && $now->format('H:i') > substr((string) $f->expect_by, 0, 5);
+            if ($n === 0 || ($late && $n < (int) $f->readings_per_day)) {
+                $due[] = ['name' => (string) $f->name, 'taken' => $n, 'needed' => (int) $f->readings_per_day];
+            }
+        }
+
+        return $due;
+    }
+
     /** @return array<int, array<string, mixed>> every fridge of the organisation for the Settings tab (archived ones last) */
     public function settingsFridges(User $actor): array
     {

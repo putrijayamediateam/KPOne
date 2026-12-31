@@ -3,7 +3,8 @@
 namespace App\Domain\Approvals\Sources;
 
 use App\Domain\Approvals\ApprovalItem;
-use App\Domain\Approvals\ApprovalSource;
+use App\Domain\Approvals\ApprovalRequest;
+use App\Domain\Approvals\ListsRequests;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Visit\Billing\Models\CashClosing;
 use App\Domain\Visit\Billing\Services\CashClosingService;
@@ -15,8 +16,10 @@ use Illuminate\Database\Eloquent\Builder;
  * A daily cash count waits for a second person to approve or return it (never the counter). Only the newest count of a
  * business date without a decision waits. The row shows the business date.
  */
-final class CashCloseSource implements ApprovalSource
+final class CashCloseSource implements ListsRequests
 {
+    use BuildsRequests;
+
     public function key(): string
     {
         return 'cash_close';
@@ -100,5 +103,36 @@ final class CashCloseSource implements ApprovalSource
         }
 
         return $items;
+    }
+
+    public function requests(User $actor, ?Branch $branch): array
+    {
+        if ($branch === null) {
+            return [];
+        }
+        $rows = self::waitingFor($actor, $branch)->orderBy('cash_closings.counted_at')->orderBy('cash_closings.id')->get();
+        $name = self::people($actor, $rows->pluck('counted_by_user_id'));
+        $today = CarbonImmutable::now($branch->timezone)->toDateString();
+        $requests = [];
+        foreach ($rows as $row) {
+            $day = $row->business_date->format('j M Y');
+            $gap = (int) $row->variance_sen;
+            $difference = $gap === 0 ? 'No difference' : self::rm(abs($gap)).($gap < 0 ? ' short' : ' over');
+            $href = route('cash-closings.index', ['date' => $row->business_date->toDateString()], false);
+            // A day is approved only after it ends (branch time); until then its page says so.
+            $ended = $row->business_date->toDateString() < $today;
+            $body = ['expected_branch_id' => $branch->id];
+            $requests[] = new ApprovalRequest('cash-'.$row->public_id, 'Cash closing', 'Money', 'Cash of '.$day, 'Counted '.self::rm((int) $row->counted_cash_sen), $branch->name,
+                self::at($row->counted_at), $difference, array_values(array_filter([
+                    ['Expected', self::rm((int) $row->expected_cash_sen)], ['Counted', self::rm((int) $row->counted_cash_sen)], ['Counted by', $name($row->counted_by_user_id)],
+                    $gap === 0 ? null : ['Reason', (string) (CashClosingService::REASONS[$row->variance_reason_code] ?? $row->variance_reason ?? 'None given')],
+                    $row->note ? ['Note', (string) $row->note] : null,
+                ])), ['label' => 'Daily cash closing', 'href' => $href],
+                $ended ? self::send('Approve', route('cash-closings.decide', [$row->public_id, 'approved'], false), $body) : null,
+                self::send('Send back', route('cash-closings.decide', [$row->public_id, 'returned'], false), $body, [self::text('Reason')]),
+                array_values(array_filter([$gap === 0 ? null : $difference, $ended ? null : 'Can be approved from tomorrow'])));
+        }
+
+        return $requests;
     }
 }

@@ -58,6 +58,10 @@ final class RoleHomeFinance
             'branches' => array_map(static fn (array $r): array => [
                 'name' => (string) $r['branch'],
                 'todayText' => SpaceDisplay::rm((int) $r['sales']['todaySoFarSen']),
+                'todaySen' => (int) $r['sales']['todaySoFarSen'],
+                'monthSen' => (int) $r['target']['achievedSen'],
+                'active' => (int) $r['branchId'] === $active->id,
+                'cashNotCounted' => in_array($r['yesterdayClose'], ['not_counted', 'returned'], true),
                 'monthText' => SpaceDisplay::rm((int) $r['target']['achievedSen']),
                 'percent' => $r['target']['percent'],
                 'targetText' => $r['target']['targetSen'] === null ? null : SpaceDisplay::rm((int) $r['target']['targetSen']),

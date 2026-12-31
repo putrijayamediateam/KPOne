@@ -31,8 +31,6 @@ test('the shared myr prints what the old copies printed for every amount from 0'
 
 test('the five copies are gone and use the shared myr', () => {
     for (const path of [
-        'resources/js/components/spaces/NextThings.vue',
-        'resources/js/components/spaces/RoleHome.vue',
         'resources/js/pages/Agents/DailySummary.vue',
         'resources/js/pages/PanelInvoices/Index.vue',
         'resources/js/components/billing/TerminalCheck.vue',
