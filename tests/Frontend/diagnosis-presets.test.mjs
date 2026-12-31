@@ -18,7 +18,6 @@ const controller = readFileSync(
 test('Consultation settings replicates diagnosis list, batch add and status filter', () => {
     for (const label of [
         'Consultation settings',
-        'Panel Setup',
         'Diagnosis list',
         'Add diagnosis',
         'Add more diagnosis',

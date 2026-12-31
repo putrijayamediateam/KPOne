@@ -114,7 +114,9 @@ const where = (key: string) =>
         : key.startsWith('roles')
           ? 'roles'
           : 'details';
-const wrong = computed(() => new Set<string>(Object.keys(form.errors).map(where)));
+const wrong = computed(
+    () => new Set<string>(Object.keys(form.errors).map(where)),
+);
 const badge = (name: string) =>
     wrong.value.has(name)
         ? { badge: { text: 'Check', srLabel: 'This tab has something to fix' } }

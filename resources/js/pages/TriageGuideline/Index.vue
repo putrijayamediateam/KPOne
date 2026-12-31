@@ -1102,7 +1102,8 @@ const sentence = (x: string) => {
                                         "
                                     >
                                         Approve version
-                                        {{ draft.versionNumber }}
+                                        {{ draft.versionNumber }}: it becomes
+                                        the guideline in force
                                     </Button>
                                 </form>
                                 <form

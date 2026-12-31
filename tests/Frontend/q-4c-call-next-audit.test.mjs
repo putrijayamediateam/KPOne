@@ -10,8 +10,9 @@ const page = readFileSync(
 
 test('the audit log shows a short detail line only when the server sends one', () => {
     assert.match(page, /detail\?: string \| null;/);
+    // Settings rebuild (owner, 31 Dec 2026): the note is the Remarks line of the activity's pop-up.
     assert.match(
         page,
-        /v-if="log\.detail"\s*class="text-xs text-muted-foreground"\s*data-testid="audit-detail"\s*>\s*\{\{ log\.detail \}\}/,
+        /\.\.\.\(log\.value\.detail \? \[\['Remarks', log\.value\.detail\]\] : \[\]\)/,
     );
 });

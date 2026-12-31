@@ -163,8 +163,8 @@ export const plain = (code: string) => {
         key = [area, ...rest].join('.');
 
     if (PHRASE[key]) {
-return PHRASE[key];
-}
+        return PHRASE[key];
+    }
 
     const last = rest.at(-1) ?? '',
         verb = VERBS.has(last) || WORDS[last]?.includes(' ');

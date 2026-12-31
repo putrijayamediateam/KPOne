@@ -24,6 +24,11 @@ runInNewContext(transpile(read('resources/js/lib/displayLabels.ts')), {
     exports: labels.exports,
     require,
 });
+const words = { exports: {} };
+runInNewContext(transpile(read('resources/js/lib/audit-words.ts')), {
+    exports: words.exports,
+    require,
+});
 const stub = () => ({
     inheritAttrs: false,
     props: ['label', 'title', 'description', 'hint', 'href', 'emptyMessage'],
@@ -41,9 +46,10 @@ const stub = () => ({
     },
 });
 const icons = new Proxy({}, { get: () => stub() });
-const compile = (path) => {
+// `edit` opens one row's pop-up; the page starts with it closed.
+const compile = (path, edit = (source) => source) => {
     const module = { exports: {} };
-    const code = compileScript(parse(read(path)).descriptor, {
+    const code = compileScript(parse(edit(read(path))).descriptor, {
         id: path,
         inlineTemplate: true,
     }).content;
@@ -65,6 +71,10 @@ const compile = (path) => {
 
             if (name === '@/lib/displayLabels') {
                 return labels.exports;
+            }
+
+            if (name === '@/lib/audit-words') {
+                return words.exports;
             }
 
             if (name === '@/composables/usePageCrumbs') {
@@ -103,17 +113,11 @@ const compile = (path) => {
                 return { OperationalSelect: stub() };
             }
 
-            // Page review 144/145 (owner OK, 9 Dec 2026): the Staff & access tabs and the page header render as stubs.
-            if (name === '@/components/staff/StaffAccessTabs.vue') {
-                return { __esModule: true, default: stub() };
-            }
-
-            if (name === '@/components/ui/page-header') {
-                return { PageHeader: stub() };
-            }
-
-            if (name === '@/components/ui/page-frame') {
-                return { PageFrame: stub() };
+            if (name.startsWith('@/components/')) {
+                return new Proxy(
+                    { __esModule: true, default: stub() },
+                    { get: (value, key) => value[key] ?? stub() },
+                );
             }
 
             return require(name);
@@ -143,6 +147,8 @@ const render = async (page, props) =>
                             branch: null,
                         },
                         branchOptions: [],
+                        staffOptions: [],
+                        eventCodes: [],
                         ...props,
                     }),
             }),
@@ -187,19 +193,41 @@ const logs = {
     ],
 };
 
-test('Classic Audit logs shows every field of each event and the total from the props', async () => {
-    const a = await render(classic, { logs });
+// Settings rebuild (owner, 31 Dec 2026), pick A: the list by day says who, what, where and when; a row opens every field in a pop-up.
+test('Audit logs shows each event in the list, every field in its pop-up, and the total from the props', async () => {
+    const list = await render(classic, { logs });
 
-    for (const log of logs.data) {
+    for (const [index, log] of logs.data.entries()) {
+        const popup = await render(
+            compile('resources/js/pages/AuditLogs/Index.vue', (source) => {
+                assert.match(source, /log = ref<Log \| null>\(null\)/);
+
+                return source.replace(
+                    'log = ref<Log | null>(null)',
+                    `log = ref<Log | null>(props.logs.data[${index}])`,
+                );
+            }),
+            { logs },
+        );
+        const roleNames = log.roleNames.map(labels.exports.formatRoleLabel);
+        const time = new Intl.DateTimeFormat('en-MY', {
+            timeStyle: 'short',
+            timeZone: 'Asia/Kuala_Lumpur',
+        }).format(new Date(log.occurredAt));
+
         for (const part of [
-            labels.exports.formatAuditEventLabel(log.event, log.roleNames),
+            words.exports.plainEvent(log.event),
+            ...roleNames,
             log.actor,
-            log.branch ?? 'Organisation',
-            new Intl.DateTimeFormat('en-MY', {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-                timeZone: 'Asia/Kuala_Lumpur',
-            }).format(new Date(log.occurredAt)),
+            log.branch ?? 'All branches',
+            time,
+        ]) {
+            assert.ok(list.includes(part), `list: ${part}`);
+            assert.ok(popup.includes(part), `pop-up: ${part}`);
+        }
+
+        for (const part of [
+            log.event,
             ...(log.detail ? [log.detail] : []),
             ...(log.subjectType
                 ? [
@@ -208,9 +236,9 @@ test('Classic Audit logs shows every field of each event and the total from the 
                   ]
                 : []),
         ]) {
-            assert.ok(a.includes(part), `classic: ${part}`);
+            assert.ok(popup.includes(part), `pop-up: ${part}`);
         }
     }
 
-    assert.ok(a.includes('51 recorded events'));
+    assert.ok(list.includes('51 records'));
 });

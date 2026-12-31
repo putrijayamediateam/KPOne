@@ -16,7 +16,7 @@ for (const page of [
     'HR/Letters.vue',
     // ClinicianCredentials/Index.vue left (owner, 29 Dec 2026, HR page 10): one table with a pop-up, no chosen row.
     // Patient/MergeRequests.vue left (owner, 22 Dec 2026, rebuild page 7): two tables with Compare, no chosen row.
-    'PublicCheckInLinks/Index.vue',
+    // PublicCheckInLinks/Index.vue left (Settings rebuild (owner, 31 Dec 2026)): one card per branch, no chosen row.
     'Triage/View.vue',
     // Billing/CashClosings.vue left this list on 24 Dec 2026: End of day's day table tints the chosen day like the
     // prototype (Billing and Panel build, page 4).

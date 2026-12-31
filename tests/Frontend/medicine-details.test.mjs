@@ -29,7 +29,8 @@ test('Prescribing Options retains the seven screenshot tabs and approved archive
     }
 
     for (const label of [
-        'Prescribing Options',
+        // Settings rebuild (owner, 31 Dec 2026): the option type is the heading; the page is a tab.
+        'Prescribing options',
         'Add new',
         'Edit',
         'Archive',
