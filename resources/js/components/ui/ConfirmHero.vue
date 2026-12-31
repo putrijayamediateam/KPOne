@@ -5,9 +5,10 @@ export type ConfirmHeroFacts = {
     label: string;
     value: string | null | undefined;
     detail?: string | null;
+    destructive?: boolean;
 };
 
-defineProps<ConfirmHeroFacts & { destructive?: boolean }>();
+defineProps<ConfirmHeroFacts>();
 </script>
 
 <template>
@@ -30,5 +31,6 @@ defineProps<ConfirmHeroFacts & { destructive?: boolean }>();
             {{ value }}
         </p>
         <p v-if="detail" class="mt-0.5 text-[13px] leading-5">{{ detail }}</p>
+        <slot />
     </div>
 </template>

@@ -58,6 +58,7 @@ final class HrDashboardService
         private StaffCostService $cost,
         private RosterOnDuty $onDuty,
         private SopsPageService $sops,
+        private HrPriorityActions $priorities,
     ) {}
 
     /**
@@ -82,7 +83,7 @@ final class HrDashboardService
         $now = CarbonImmutable::now('UTC');
         $months = $this->monthOptions($now);
         $month = $this->month($query['month'] ?? null, $months);
-        // HR-9b: the clinic-wide staff cost is the Director's alone, never per person or branch (StaffCostService).
+        // HR-9b: the clinic-wide staff cost is for the Director and HR Manager, never per person or branch (StaffCostService).
         $staffCost = $this->cost->forMonth($actor, $month);
         $sections = array_keys(array_filter($can));
         if ($staffCost !== null) {
@@ -91,6 +92,15 @@ final class HrDashboardService
         $this->audit->record('hr.dashboard.viewed', null, ['branch_ids' => $branches->pluck('id')->all(), 'month' => $month, 'sections' => $sections], $actor);
 
         $names = $this->names($actor->organisation_id);
+        $cards = array_values($branches->map(fn (Branch $branch): array => [
+            'id' => $branch->id,
+            'name' => $branch->name,
+            'today' => $this->today($actor, $branch, $now, $can, $names),
+            'month' => $this->monthFigures($actor, $branch, $month, $now, $can),
+        ])->all());
+
+        $attention = $this->attention($actor);
+        $waiting = $this->priorities->waiting($actor);
 
         return [
             'can' => $can,
@@ -103,13 +113,12 @@ final class HrDashboardService
             'workPermits' => $actor->can(CredentialPermissions::MANAGE)
                 ? count(WorkPermits::due((int) $actor->organisation_id, app(CredentialService::class)->today((int) $actor->organisation_id)))
                 : null,
-            'attention' => $this->attention($actor),
-            'branches' => $branches->map(fn (Branch $branch): array => [
-                'id' => $branch->id,
-                'name' => $branch->name,
-                'today' => $this->today($actor, $branch, $now, $can, $names),
-                'month' => $this->monthFigures($actor, $branch, $month, $now, $can),
-            ])->values()->all(),
+            'attention' => $attention,
+            // The "To decide" tile: the same requests as the first Priority actions line.
+            'toDecide' => (int) array_sum(array_column($waiting, 'count')),
+            // Owner, 28 Dec 2026 (HR prototype): what to do today, this week and soon.
+            'priorities' => $this->priorities->for($actor, $cards, $now->setTimezone('Asia/Kuala_Lumpur')->toDateString(), $waiting, $attention),
+            'branches' => $cards,
         ];
     }
 
@@ -169,6 +178,7 @@ final class HrDashboardService
     {
         $localToday = $now->setTimezone($branch->timezone)->startOfDay();
         $out = ['date' => $localToday->format('D j M'), 'rostered' => null, 'clockedIn' => null, 'onLeave' => null, 'staffing' => null];
+        $onShift = null;
         if ($can['roster']) {
             // HR-22a: the same answer Queue and AUTO-1 get (approved weeks, active accounts, leave covering now removed). The
             // names map still decides who is listed by name; on-call people show on their own line and never count as the
@@ -177,6 +187,7 @@ final class HrDashboardService
             $onCall = collect($this->onDuty->onCallNowForHrDashboard($branch, $now))->filter(fn (OnDutyShift $s): bool => isset($names[$s->userId]))->values();
             $doctors = $onShift->filter(fn (OnDutyShift $s): bool => $s->isDoctor)->pluck('userId')->unique()->count();
             $out['rostered'] = [
+                'in' => null,
                 'count' => $onShift->pluck('userId')->unique()->count(),
                 'doctors' => $doctors,
                 'people' => $onShift->unique('userId')->take(self::MAX_NAMES)->map(fn (OnDutyShift $s): array => [
@@ -199,6 +210,10 @@ final class HrDashboardService
             $open = ClockSession::query()->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)->whereNull('clock_out_at')
                 ->where('clock_in_at', '>=', $now->subHours(16))->orderBy('clock_in_at')->get();
             $active = $open->filter(fn (ClockSession $s): bool => isset($names[$s->user_id]));
+            if ($onShift !== null) {
+                // How many of the people rostered now have clocked in ("4 of 5 in"); someone clocked in without a shift is not one.
+                $out['rostered']['in'] = $onShift->pluck('userId')->unique()->intersect($active->pluck('user_id'))->count();
+            }
             $out['clockedIn'] = [
                 'count' => $active->pluck('user_id')->unique()->count(),
                 'people' => $active->unique('user_id')->take(self::MAX_NAMES)->map(fn (ClockSession $s): array => [

@@ -128,15 +128,15 @@ class CredentialsTest extends VisitTestCase
         $this->decide($hr, $v1, 'accept')->assertSessionHasNoErrors();
         $this->assertSame(['accepted', $hr->id], [$v1->refresh()->status, $v1->decided_by_user_id]);
 
-        // A manager enters the renewal for the doctor: another manager accepts it, never the one who entered it.
-        $this->enterFor($hr, $worker, ['type_id' => $apc->public_id, 'issued_on' => '2027-03-01', 'expires_on' => '2028-12-31'])->assertSessionHasNoErrors();
+        // A manager enters the renewal for the doctor: another manager accepts it, never a Director who entered it.
+        $this->enterFor($director, $worker, ['type_id' => $apc->public_id, 'issued_on' => '2027-03-01', 'expires_on' => '2028-12-31'])->assertSessionHasNoErrors();
         $v2 = CredentialRecord::query()->where('worker_id', $worker->id)->where('version', 2)->firstOrFail();
-        $this->decide($hr, $v2, 'accept')->assertSessionHasErrors(['credentials' => 'Someone else checks this. You entered it.']);
+        $this->decide($director, $v2, 'accept')->assertSessionHasErrors(['credentials' => 'Someone else checks this. You entered it.']);
         $this->selectBranch($doctor);
         $this->get(route('hr.credentials.index'))->assertInertia(fn (Assert $page) => $page
             ->where('credentials.my.cards.0.inForce.expiresOn', '2027-12-31')->where('credentials.my.cards.0.waiting.expiresOn', '2028-12-31'));
-        $this->decide($director, $v2, 'reject', null)->assertSessionHasErrors(['reason' => 'Choose why it is rejected.']);
-        $this->decide($director, $v2, 'reject', 'wrong_dates')->assertSessionHasNoErrors();
+        $this->decide($hr, $v2, 'reject', null)->assertSessionHasErrors(['reason' => 'Choose why it is rejected.']);
+        $this->decide($hr, $v2, 'reject', 'wrong_dates')->assertSessionHasNoErrors();
         $this->assertSame(['rejected', 'wrong_dates'], [$v2->refresh()->status, $v2->decision_reason]);
         $this->assertSame('accepted', $v1->refresh()->status);
 
@@ -150,10 +150,10 @@ class CredentialsTest extends VisitTestCase
         $this->assertRefused('23514', fn () => DB::table('hr_credential_records')->insert(['public_id' => (string) Str::uuid(), 'organisation_id' => $hr->organisation_id,
             'worker_id' => $worker->id, 'type_id' => $apc->id, 'version' => 9, 'issued_on' => '2027-01-01', 'expires_on' => '2028-01-01', 'status' => 'waiting',
             'entered_by_user_id' => $hr->id, 'created_at' => now(), 'updated_at' => now()]));
-        $this->enterFor($hr, $worker, ['type_id' => $apc->public_id, 'issued_on' => '2027-03-03', 'expires_on' => '2028-12-31'])->assertSessionHasNoErrors();
+        $this->enterFor($director, $worker, ['type_id' => $apc->public_id, 'issued_on' => '2027-03-03', 'expires_on' => '2028-12-31'])->assertSessionHasNoErrors();
         $v4 = CredentialRecord::query()->where('worker_id', $worker->id)->where('version', 4)->firstOrFail();
         $this->assertRefused('23514', fn () => DB::table('hr_credential_records')->where('id', $v4->id)->update(['status' => 'accepted', 'decided_by_user_id' => $doctor->id, 'decided_at' => now()]));
-        $this->assertRefused('23514', fn () => DB::table('hr_credential_records')->where('id', $v4->id)->update(['status' => 'accepted', 'decided_by_user_id' => $hr->id, 'decided_at' => now()]));
+        $this->assertRefused('23514', fn () => DB::table('hr_credential_records')->where('id', $v4->id)->update(['status' => 'accepted', 'decided_by_user_id' => $director->id, 'decided_at' => now()]));
         $this->assertRefused('P0001', fn () => DB::table('hr_credential_records')->where('id', $v3->id)->update(['expires_on' => '2030-01-01']));
         $this->assertRefused('P0001', fn () => DB::table('hr_credential_records')->where('id', $v2->id)->update(['status' => 'accepted', 'decision_reason' => null]));
         $this->assertRefused('P0001', fn () => DB::table('hr_credential_records')->where('id', $v1->id)->delete());
@@ -161,6 +161,51 @@ class CredentialsTest extends VisitTestCase
         // The change list names the area only.
         $this->assertContains('credential', DB::table('hr_record_changes')->where('worker_id', $worker->id)->pluck('area')->all());
         $this->assertNoValuesInAudit();
+    }
+
+    public function test_the_hr_manager_checks_what_they_entered_for_someone_else_but_never_their_own(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $director = $this->actor('director');
+        $doctor = $this->actor('resident_doctor');
+        $worker = $this->workerFor($hr, $doctor);
+        $own = $this->workerFor($director, $hr);
+        $apc = $this->type($hr, 'APC', 'Annual Practising Certificate (APC)', true, false, ['resident_doctor', 'hr_manager']);
+        $dates = ['type_id' => $apc->public_id, 'issued_on' => '2027-01-01', 'expires_on' => '2027-12-31'];
+
+        $this->enterFor($hr, $worker, $dates)->assertSessionHasNoErrors();
+        $this->sendOwn($hr, $dates)->assertSessionHasNoErrors();
+        // A manager opens on the register; only their own record waits for someone else.
+        $register = $this->get(route('hr.credentials.index'))->viewData('page')['props']['credentials']['register'];
+        $refusals = collect($register['waiting'])->pluck('decideRefusal', 'workerId');
+        $this->assertNull($refusals[$worker->public_id]);
+        $this->assertNotNull($refusals[$own->public_id]);
+        $this->assertSame([$worker->public_id], array_column($register['people'], 'id'));
+
+        $record = CredentialRecord::query()->where('worker_id', $worker->id)->firstOrFail();
+        $mine = CredentialRecord::query()->where('worker_id', $own->id)->firstOrFail();
+        $this->decide($hr, $record, 'accept')->assertSessionHasNoErrors();
+        $this->assertSame(['accepted', $hr->id, $hr->id], [$record->refresh()->status, $record->entered_by_user_id, $record->decided_by_user_id]);
+        $this->decide($hr, $mine, 'accept')->assertSessionHasErrors('credentials');
+        $this->assertRefused('23514', fn () => DB::table('hr_credential_records')->where('id', $mine->id)->update(['status' => 'accepted', 'decided_by_user_id' => $hr->id, 'decided_at' => now()]));
+        $this->decide($director, $mine, 'accept')->assertSessionHasNoErrors();
+        $this->assertSame('accepted', $mine->refresh()->status);
+    }
+
+    public function test_the_register_carries_a_contract_end_but_not_a_resignation(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $ends = [];
+        foreach (['contract_ended', 'resigned', null] as $reason) {
+            $worker = $this->workerFor($hr, $this->actor('ca'));
+            DB::table('hr_employment_periods')->where('worker_id', $worker->id)->delete();
+            DB::table('hr_employment_periods')->insert(['public_id' => (string) Str::uuid(), 'organisation_id' => $hr->organisation_id, 'worker_id' => $worker->id, 'type' => 'contract',
+                'starts_on' => '2026-01-01', 'ends_on' => $reason === null ? null : '2027-06-30', 'end_reason' => $reason, 'created_by_user_id' => $hr->id, 'lock_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            $ends[$worker->public_id] = $reason === 'contract_ended' ? '2027-06-30' : null;
+        }
+        $this->selectBranch($hr);
+        $rows = $this->get(route('hr.credentials.index'))->viewData('page')['props']['credentials']['register']['rows'];
+        $this->assertEqualsCanonicalizing($ends, array_column($rows, 'contractEndsOn', 'id'));
     }
 
     public function test_statuses_follow_the_branch_local_date_and_not_recorded_counts_only_for_roles_that_need_it(): void

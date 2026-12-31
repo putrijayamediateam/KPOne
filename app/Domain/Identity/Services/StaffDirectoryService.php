@@ -18,6 +18,8 @@ use Illuminate\Support\Collection;
 
 class StaffDirectoryService
 {
+    private const PER_PAGE = 20;
+
     public function __construct(
         private StaffAccessService $access,
         private BranchAccessService $branches,
@@ -28,7 +30,7 @@ class StaffDirectoryService
      * @param  array{search?:string|null,branch?:int|null,department?:int|null,role?:string|null,status?:string|null}  $filters
      * @return LengthAwarePaginator<int, array<string, mixed>>
      */
-    public function search(User $viewer, array $filters): LengthAwarePaginator
+    public function search(User $viewer, array $filters, ?int $page = null): LengthAwarePaginator
     {
         $query = $this->access->visibleUsers($viewer)
             ->with([
@@ -77,18 +79,25 @@ class StaffDirectoryService
         $query->when(($filters['status'] ?? null) === 'active', fn ($query) => $query->where('is_active', true));
         $query->when(($filters['status'] ?? null) === 'inactive', fn ($query) => $query->where('is_active', false));
 
-        return $query->orderBy('name')
-            ->paginate(20)
+        return $query->orderBy('name')->orderBy('id')
+            ->paginate(self::PER_PAGE, page: $page)
             ->withQueryString()
             ->through(fn (User $user): array => $this->summary($viewer, $user));
     }
 
+    /** The list page this person is on when nothing is filtered. */
+    public function pageOf(User $viewer, User $person): int
+    {
+        return intdiv($this->access->visibleUsers($viewer)->where(fn ($query) => $query
+            ->where('name', '<', $person->name)
+            ->orWhere(fn ($same) => $same->where('name', $person->name)->where('id', '<', $person->id)))->count(), self::PER_PAGE) + 1;
+    }
+
     /**
-     * Stage 3: what the Staff directory's selected-person panel needs beyond the list row: sign-in method, the
-     * account's creation date and recent access changes. Read-only, for one person the viewer may already see.
-     * recentAudit is null (not an empty list) for a viewer without audit access, so the screen can hide the card.
+     * The person shown beside the list, for someone the viewer may already see. recentAudit is null (not an empty
+     * list) for a viewer without audit access, so the screen can hide the history.
      *
-     * @return array{id:int,signInConfiguration:string,createdAt:string|null,recentAudit:list<array{id:int,event:string,roleNames:list<string>,actor:string|null,occurredAt:string}>|null}|null
+     * @return array<string, mixed>|null
      */
     public function selectedDetail(User $viewer, int $subjectId): ?array
     {
@@ -98,18 +107,9 @@ class StaffDirectoryService
             return null;
         }
 
-        $subject->load([
-            'staffProfile.branchAssignments:id,staff_profile_id',
-        ]);
+        $detail = $this->detail($viewer, $subject);
 
-        return [
-            'id' => $subject->id,
-            'signInConfiguration' => $subject->password
-                ? 'password'
-                : ($subject->google_subject ? 'google_linked' : 'google_awaiting_first_sign_in'),
-            'createdAt' => $subject->created_at?->toIso8601String(),
-            'recentAudit' => $viewer->can('audit.view.organisation') ? $this->recentAudit($viewer, $subject) : null,
-        ];
+        return $viewer->can('audit.view.organisation') ? $detail : [...$detail, 'recentAudit' => null];
     }
 
     /** @return array<string, mixed> */

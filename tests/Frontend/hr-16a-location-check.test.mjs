@@ -69,16 +69,18 @@ test('consent is shown once, in English and Bahasa Melayu, and clocking in witho
 });
 
 test('Review shows the result in plain muted words, never a warning tone', () => {
-    for (const id of ['review-location-in', 'review-location-out']) {
-        assert.match(
-            page,
-            new RegExp(
-                `class="text-xs text-muted-foreground"\\s*data-test="${id}"`,
-            ),
-        );
-    }
-
-    assert.doesNotMatch(page, /r\.location[^\n]*(destructive|danger|warning)/);
+    // Owner, 29 Dec 2026: the result sits under each press in the day's pop-up.
+    const day = read(
+        'resources/js/components/hr/attendance/AttendanceDayDialog.vue',
+    );
+    assert.match(
+        day,
+        /class="text-xs text-muted-foreground"\s*:data-test="`review-location-\$\{p\.way\}`"/,
+    );
+    assert.doesNotMatch(
+        page + day,
+        /\.location[^\n]*(destructive|danger|warning)/,
+    );
 });
 
 test('the Director turns it on at one branch with a consent text, and turning it off asks first', () => {
@@ -89,6 +91,6 @@ test('the Director turns it on at one branch with a consent text, and turning it
     assert.match(card, /OperationalConfirmDialog[\s\S]{0,200}form\.confirmOff/);
     assert.match(
         page,
-        /<LocationCheckSettings\s+v-if="attendance\.settings\.location"/,
+        /<LocationCheckSettings\s+v-if="\s*settingsSection === 'location' &&\s+attendance\.settings\.location\s*"/,
     );
 });

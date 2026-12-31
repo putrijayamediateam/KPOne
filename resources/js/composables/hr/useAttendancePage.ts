@@ -5,7 +5,6 @@ import {
     onMounted,
     reactive,
     ref,
-    useTemplateRef,
     watch,
 } from 'vue';
 import type { ClockPhotoEntry } from '@/components/hr/attendance/ClockPhotoThumb.vue';
@@ -20,12 +19,9 @@ import type {
     SummaryTabData,
     WeekHours,
 } from '@/components/hr/attendance/types';
-import { useScrollStrip } from '@/composables/useScrollStrip';
 
 /**
- * The Attendance page's state and actions for `pages/HR/Attendance.vue`: every request, lock version and idempotency
- * key. The `tabStrip` template ref is read here through `useTemplateRef`, so the page names its tab strip's wrapper
- * `ref="tabStrip"`.
+ * The Attendance page's state and actions for `pages/HR/Attendance.vue`: every request, lock version and idempotency key.
  */
 export type Tab = 'my' | 'review' | 'overtime' | 'summary' | 'settings';
 export type Kind = 'change_in' | 'set_out' | 'add_day';
@@ -49,6 +45,18 @@ export type Row = {
         outValue: string | null;
     } | null;
     worked: string | null;
+    /** Where the person is on that day; `time` counts while they are still in, or says how late they are. */
+    state?:
+        | 'later'
+        | 'not_yet'
+        | 'no_clock_in'
+        | 'working'
+        | 'no_clock_out'
+        | 'done'
+        | 'on_leave'
+        | 'on_call';
+    time?: string | null;
+    role?: string;
     flags: Flag[];
     correctionWaiting: boolean;
     needsClockOut: boolean;
@@ -67,6 +75,9 @@ export type Row = {
 };
 export type Correction = {
     publicId: string;
+    userId: number;
+    sessionId: string | null;
+    date: string | null;
     person: string;
     dayLabel: string;
     branch: string;
@@ -84,6 +95,25 @@ export type Correction = {
     lockVersion: number;
     // G2b: an hourly person's correction in a month whose payroll is already locked.
     lockedMonth?: string | null;
+};
+
+/** One branch's day, with every correction that waits and those decided in the month beside the overtime. */
+export type ReviewData = {
+    branches: { id: number; name: string }[];
+    branch: { id: number; name: string } | null;
+    date: string | null;
+    dateLabel?: string;
+    prevDate?: string;
+    nextDate?: string;
+    isToday?: boolean;
+    settingsReady?: boolean;
+    rows: Row[];
+    /** On approved leave that day, with no shift or clock time of their own row. */
+    away: { userId: number; person: string; role: string }[];
+    summary: string;
+    pending: Correction[];
+    decided: Correction[];
+    staff: { id: number; name: string }[];
 };
 
 type AttendanceProps = {
@@ -133,20 +163,8 @@ type AttendanceProps = {
                 lastResult: string | null;
             } | null;
         } | null;
-        review: {
-            branches: { id: number; name: string }[];
-            branch: { id: number; name: string } | null;
-            date: string | null;
-            dateLabel?: string;
-            prevDate?: string;
-            nextDate?: string;
-            isToday?: boolean;
-            settingsReady?: boolean;
-            rows: Row[];
-            summary: string;
-            pending: Correction[];
-            staff: { id: number; name: string }[];
-        } | null;
+        show: 'decide' | 'decided' | null;
+        review: ReviewData | null;
         settings: {
             today: string;
             current: {
@@ -189,60 +207,11 @@ export const useAttendancePage = (props: AttendanceProps) => {
     );
     const userName = computed(() => page.props.auth?.user?.name ?? '');
 
-    const tabLabels: Record<Tab, string> = {
-        my: 'My attendance',
-        review: 'Review',
-        overtime: 'Overtime',
-        summary: 'Summary',
-        settings: 'Settings',
-    };
-    const tabs = computed(() =>
-        props.attendance.tabs.map((value) => ({
-            value,
-            text: tabLabels[value],
-            // Owner rule (8 Dec 2026): the pill shows its count as a blue badge, on 0 too; label stays the tab's spoken name.
-            count:
-                value === 'review'
-                    ? props.attendance.pendingCount
-                    : value === 'overtime'
-                      ? props.attendance.overtimePendingCount
-                      : null,
-            label:
-                value === 'review' && props.attendance.pendingCount > 0
-                    ? `Review (${props.attendance.pendingCount})`
-                    : value === 'overtime' &&
-                        props.attendance.overtimePendingCount > 0
-                      ? `Overtime (${props.attendance.overtimePendingCount})`
-                      : tabLabels[value],
-        })),
-    );
     const reviewQuery = computed(() => ({
         review_branch: props.attendance.review?.branch?.id,
         review_date: props.attendance.review?.date ?? undefined,
+        overtime_month: props.attendance.overtime?.month,
     }));
-    const visit = (params: Record<string, string | number | undefined>) =>
-        router.get(
-            '/hr/attendance',
-            { tab: props.attendance.tab, ...params },
-            {
-                preserveScroll: true,
-            },
-        );
-
-    // ---- Tabs: the shared scroll strip brings the current tab into view and fades the hidden edge (Daniel, HR-PHOTO) ----
-    const tabStrip = useTemplateRef<HTMLElement>('tabStrip');
-    const tabNav = ref<HTMLElement | null>(null);
-    onMounted(() => {
-        tabNav.value =
-            tabStrip.value?.querySelector<HTMLElement>('[role="tablist"]') ??
-            null;
-    });
-    const { measure: measureTabs, fadeStyle: tabFade } = useScrollStrip(
-        tabNav,
-        '[aria-selected="true"]',
-    );
-    const selectTab = (tab: string) => visit({ tab });
-
     // HR-PHOTO (Daniel): reopen the notice from My attendance; and say that Show is recorded when the day has anyone else's photo.
     const aboutPhotos = ref(false);
     const reviewHasOthersPhotos = computed(() =>
@@ -297,13 +266,9 @@ export const useAttendancePage = (props: AttendanceProps) => {
     onMounted(() => {
         syncClock();
         timer = setInterval(() => (tick.value = Date.now()), 1000);
-        tabNav.value?.addEventListener('scroll', measureTabs, {
-            passive: true,
-        });
     });
     onBeforeUnmount(() => {
         clearInterval(timer);
-        tabNav.value?.removeEventListener('scroll', measureTabs);
     });
 
     // ---- One polite live region for state changes only (a refusal is read once, by its alert under the button) ----
@@ -633,7 +598,7 @@ export const useAttendancePage = (props: AttendanceProps) => {
         processing: false,
         key: crypto.randomUUID(),
     });
-    const sendSettings = () => {
+    const sendSettings = (done?: () => void) => {
         settingsForm.processing = true;
         router.put(
             '/hr/attendance/settings',
@@ -648,43 +613,26 @@ export const useAttendancePage = (props: AttendanceProps) => {
                 preserveScroll: true,
                 onSuccess: () => {
                     settingsForm.key = crypto.randomUUID();
+                    done?.();
                 },
                 onFinish: () => (settingsForm.processing = false),
             },
         );
     };
-    const saveSettings = () => sendSettings();
+    const saveSettings = (done?: () => void) => sendSettings(done);
 
-    const reviewBranchOptions = computed(() =>
-        (props.attendance.review?.branches ?? []).map((b) => ({
-            value: b.id,
-            label: b.name,
-        })),
-    );
     const staffOptions = computed(() =>
         (props.attendance.review?.staff ?? []).map((s) => ({
             value: s.id,
             label: s.name,
         })),
     );
-    const correctionStatusTone = (
-        status: Correction['status'],
-    ): 'neutral' | 'success' | 'danger' =>
-        status === 'approved'
-            ? 'success'
-            : status === 'rejected'
-              ? 'danger'
-              : 'neutral';
 
     return {
         errors,
         clockNotes,
         userName,
-        tabs,
         reviewQuery,
-        visit,
-        tabFade,
-        selectTab,
         aboutPhotos,
         reviewHasOthersPhotos,
         serverTime,
@@ -708,14 +656,11 @@ export const useAttendancePage = (props: AttendanceProps) => {
         openUndo,
         confirmUndo,
         ask,
-        myChoices,
         choiceFor,
         openAsk,
         openAskFor,
         settingsForm,
         saveSettings,
-        reviewBranchOptions,
         staffOptions,
-        correctionStatusTone,
     };
 };

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\HR;
 
 use App\Domain\Audit\AuditRecorder;
+use App\Domain\HR\Payroll\PayrollPermissions;
 use App\Domain\HR\Payroll\Services\MtdScheduleService;
 use App\Domain\HR\Payroll\Services\PayrollExportService;
 use App\Domain\HR\Payroll\Services\PayrollPageService;
@@ -26,7 +27,7 @@ class PayrollController extends Controller
 {
     public function index(Request $request, PayrollPageService $pages): Response
     {
-        return Inertia::render('HR/Payroll', ['payroll' => $pages->page($request->user(), $request->only(['tab']))]);
+        return Inertia::render('HR/Payroll', ['payroll' => $pages->page($request->user(), $request->only(['tab', 'month', 'group']))]);
     }
 
     /** HR-7c: the bank file or the accountant summary from a locked run, audited before its bytes and never stored. */
@@ -38,7 +39,8 @@ class PayrollController extends Controller
      */
     public function export(Request $request, PayrollExportService $exports, string $run, string $kind): HttpResponse|RedirectResponse
     {
-        $back = route('hr.payroll.index', ['tab' => 'exports']);
+        // A locked run's files are on the run; an exporter who does not prepare has the Exports tab instead.
+        $back = $request->user()->can(PayrollPermissions::PREPARE) ? route('hr.payroll.runs.show', $run) : route('hr.payroll.index', ['tab' => 'exports']);
         $password = $request->input('file_password');
         if (! is_string($password) || mb_strlen($password) < ProtectedZip::MIN_PASSWORD || mb_strlen($password) > 128) {
             throw ValidationException::withMessages(['file_password' => 'Type a password of at least '.ProtectedZip::MIN_PASSWORD.' characters for the file.'])->redirectTo($back);
@@ -96,20 +98,21 @@ class PayrollController extends Controller
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Run prepared. Check it, then send it for approval.']);
 
-        return redirect()->route('hr.payroll.runs.show', $id);
+        return redirect($this->closing($request, (string) $request->input('pay_group_id')) ?? route('hr.payroll.runs.show', $id));
     }
 
     public function runStep(Request $request, PayrollRunService $runs, string $run, string $step): RedirectResponse
     {
         $input = $request->only(['worker_id', 'mtd', 'item_type_id', 'amount', 'reason_code', 'reason', 'expected_lock_version', 'idempotency_key']);
         $messages = ['again' => 'Run prepared again.', 'mtd' => 'MTD saved.', 'manual' => 'Line added.', 'send' => 'Sent for approval. The run is frozen.',
-            'approve' => 'Run approved. Lock it to finish.', 'return' => 'Run returned to draft.', 'lock' => 'Run locked. Each person\'s payslip is ready on My HR details.'];
+            'approve' => 'Run approved. Lock it to finish.', 'finish' => 'Approved and locked. Payslips are ready in My Employment.', 'return' => 'Run returned to draft.', 'lock' => 'Run locked. Each person\'s payslip is ready in My Employment.'];
 
         return $this->runOn($request, $run, $messages[$step] ?? 'Saved.', fn () => match ($step) {
             'again' => $runs->prepareAgain($request->user(), $run, $input),
             'mtd' => $runs->setMtd($request->user(), $run, $input),
             'manual' => $runs->addManual($request->user(), $run, $input),
             'send' => $runs->send($request->user(), $run, $input),
+            'finish' => $runs->approveAndLock($request->user(), $run, $input),
             default => $runs->decide($request->user(), $run, $step, $input),
         });
     }
@@ -150,9 +153,15 @@ class PayrollController extends Controller
             $request->only(['overtime_type_id', 'unpaid_leave_type_id', 'claim_type_id', 'expected_version', 'idempotency_key'])));
     }
 
+    /** Back to "Close <month>" when the step was taken there. */
+    private function closing(Request $request, string $group): ?string
+    {
+        return $request->input('return_to') === 'payroll' ? route('hr.payroll.index', ['tab' => 'runs', 'month' => (string) $request->input('month'), 'group' => $group]) : null;
+    }
+
     private function runOn(Request $request, string $run, string $message, callable $action): RedirectResponse
     {
-        $back = route('hr.payroll.runs.show', $run);
+        $back = $this->closing($request, (string) $request->input('group')) ?? route('hr.payroll.runs.show', $run);
         try {
             $action();
         } catch (ValidationException $e) {
@@ -168,9 +177,9 @@ class PayrollController extends Controller
 
     public function enterProfile(Request $request, PayrollSetupService $setup): RedirectResponse
     {
-        return $this->run($request, 'profiles', 'Pay profile entered. Someone else confirms it.', fn () => $setup->enterProfile($request->user(),
+        return $this->run($request, 'profiles', 'Pay profile entered. It counts once it is confirmed.', fn () => $setup->enterProfile($request->user(),
             $request->only(['worker_id', 'pay_group_id', 'pay_type', 'rate', 'epf', 'epf_category', 'socso', 'socso_category', 'eis', 'mtd', 'hrd',
-                'mtd_category', 'mtd_children', 'mtd_disabled_self', 'mtd_disabled_spouse', 'effective_from', 'items', 'idempotency_key'])));
+                'mtd_category', 'mtd_children', 'mtd_disabled_self', 'mtd_disabled_spouse', 'effective_from', 'change_reason', 'items', 'idempotency_key'])));
     }
 
     public function decideProfile(Request $request, PayrollSetupService $setup, string $profile, string $decision): RedirectResponse
@@ -187,7 +196,7 @@ class PayrollController extends Controller
 
     public function enterTable(Request $request, PayrollSetupService $setup): RedirectResponse
     {
-        return $this->run($request, 'tables', 'Table entered. Someone else checks it before it counts.', fn () => $setup->enterTable($request->user(),
+        return $this->run($request, 'tables', 'Table entered. It is checked before it counts.', fn () => $setup->enterTable($request->user(),
             $request->only(['scheme', 'category', 'effective_from', 'rounding', 'source_note', 'rows', 'idempotency_key'])));
     }
 
@@ -206,7 +215,7 @@ class PayrollController extends Controller
     /** HR-7d: the year's MTD schedule (HR-PLAN 18.2), for someone else to check. */
     public function enterMtdSchedule(Request $request, MtdScheduleService $schedules): RedirectResponse
     {
-        return $this->run($request, 'tables', 'MTD schedule entered. Someone else checks it before it counts.', fn () => $schedules->enter($request->user(),
+        return $this->run($request, 'tables', 'MTD schedule entered. It is checked before it counts.', fn () => $schedules->enter($request->user(),
             $request->only(['year', 'rounding', 'minimum', ...array_keys(MtdScheduleService::RELIEFS), 'source_note', 'rows', 'idempotency_key'])));
     }
 

@@ -3,7 +3,9 @@
 // the attendance Settings tab.
 // Director and HR Manager only (the prop is sent only to them). Counts only: no names, photos or per-person figures, no
 // Save, and nothing is written when it opens.
+import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
 import { StatusBadge } from '@/components/ui/status';
+import { HR_NOTE } from '@/lib/hr-ui';
 import type { PhotoStorageCard } from './types';
 
 defineProps<{ card: PhotoStorageCard }>();
@@ -18,23 +20,16 @@ const word = (n: number) =>
 </script>
 
 <template>
-    <section
-        aria-labelledby="photo-storage-title"
-        class="flex flex-col gap-3"
-        data-test="photo-storage"
-    >
-        <h2 id="photo-storage-title" class="text-base font-semibold">
-            Clock-in photo storage
-        </h2>
-        <div>
+    <PolicyCard title="Clock-in photo storage" data-test="photo-storage">
+        <template #chip>
             <StatusBadge
                 status="photo_retention"
                 :tone="card.draft ? 'warning' : 'neutral'"
                 :label="`Retention: ${card.retentionYears} years${card.draft ? ' · draft, to confirm' : ` · ${card.basis}`}`"
                 data-test="photo-storage-retention"
             />
-        </div>
-        <p class="max-w-prose text-sm text-muted-foreground">
+        </template>
+        <p class="-mt-2 text-[12.5px] text-muted-foreground">
             Photos are kept with their attendance record, then deleted with it.
             <template v-if="card.earliestDelete">
                 The earliest delete is
@@ -54,39 +49,47 @@ const word = (n: number) =>
         </p>
         <template v-else>
             <dl
-                class="grid max-w-xl grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3"
+                class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2"
                 data-test="photo-storage-figures"
             >
-                <div class="flex min-w-0 flex-col">
+                <div
+                    class="flex min-w-0 flex-col rounded-[10px] bg-muted/60 px-3.5 py-2.5"
+                >
                     <dt class="text-xs text-muted-foreground">Stored</dt>
-                    <dd class="font-medium whitespace-nowrap tabular-nums">
+                    <dd class="text-[14px] font-semibold tabular-nums">
                         {{ plural(card.photos, 'photo', 'photos') }}
                     </dd>
                 </div>
-                <div class="flex min-w-0 flex-col">
+                <div
+                    class="flex min-w-0 flex-col rounded-[10px] bg-muted/60 px-3.5 py-2.5"
+                >
                     <dt class="text-xs text-muted-foreground">Size</dt>
-                    <dd class="font-medium whitespace-nowrap tabular-nums">
+                    <dd class="text-[14px] font-semibold tabular-nums">
                         {{ glue(card.size) }}
                     </dd>
                 </div>
-                <div class="flex min-w-0 flex-col">
+                <div
+                    class="flex min-w-0 flex-col rounded-[10px] bg-muted/60 px-3.5 py-2.5"
+                >
                     <dt class="text-xs text-muted-foreground">Oldest photo</dt>
-                    <dd class="font-medium whitespace-nowrap tabular-nums">
+                    <dd class="text-[14px] font-semibold tabular-nums">
                         {{ card.oldest }}
                     </dd>
                 </div>
-                <div class="flex min-w-0 flex-col">
+                <div
+                    class="flex min-w-0 flex-col rounded-[10px] bg-muted/60 px-3.5 py-2.5"
+                >
                     <dt class="text-xs text-muted-foreground">This month</dt>
-                    <dd class="font-medium whitespace-nowrap tabular-nums">
+                    <dd class="text-[14px] font-semibold tabular-nums">
                         {{ plural(card.thisMonth, 'photo', 'photos') }}
                     </dd>
                 </div>
                 <div
                     v-if="card.perMonth !== null && card.perMonthSize"
-                    class="flex min-w-0 flex-col"
+                    class="flex min-w-0 flex-col rounded-[10px] bg-muted/60 px-3.5 py-2.5"
                 >
                     <dt class="text-xs text-muted-foreground">Per month</dt>
-                    <dd class="font-medium whitespace-nowrap tabular-nums">
+                    <dd class="text-[14px] font-semibold tabular-nums">
                         ~{{ plural(card.perMonth, 'photo', 'photos') }} · ~{{
                             glue(card.perMonthSize)
                         }}
@@ -96,7 +99,7 @@ const word = (n: number) =>
 
             <p
                 v-if="card.forecastOneYear && card.forecastRetention"
-                class="max-w-prose text-sm"
+                class="text-[12.5px]"
                 data-test="photo-storage-forecast"
             >
                 <span class="font-medium"
@@ -122,9 +125,9 @@ const word = (n: number) =>
             </p>
         </template>
 
-        <p class="max-w-prose text-xs text-muted-foreground">
+        <p :class="HR_NOTE">
             Totals only. No names. Sizes are from the saved photos and
             thumbnails; the encrypted files on disk take about a third more.
         </p>
-    </section>
+    </PolicyCard>
 </template>

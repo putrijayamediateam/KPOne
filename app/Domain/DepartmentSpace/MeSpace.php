@@ -47,7 +47,7 @@ final class MeSpace
         $branch = $this->branches->activeBranch($actor);
         $primary = null;
         if ($branch !== null && $actor->can('hr.attendance.clock.own')) {
-            $primary = ['title' => 'Open attendance', 'href' => route('hr.attendance.index', absolute: false)];
+            $primary = ['title' => 'Open attendance', 'href' => route('hr.attendance.index', ['tab' => 'my'], false)];
         } elseif ($branch !== null && $actor->can('hr.roster.view.own')) {
             $primary = ['title' => 'Open my roster', 'href' => route('hr.roster.index', absolute: false)];
         }
@@ -61,7 +61,11 @@ final class MeSpace
                 [$actor->can('hr.records.view.own'), 'My HR details', 'hr.records.index'],
                 [$actor->can('hr.payslips.view.own') && $actor->can('hr.records.view.own'), 'My payslips', 'hr.records.index'],
             ] as [$ok, $title, $route]) {
-                $href = route($route, absolute: false);
+                $href = route($route, match ($title) {
+                    'My leave', 'My attendance', 'My claims', 'My HR details' => ['tab' => 'my'],
+                    'My payslips' => ['tab' => 'payslips'],
+                    default => [],
+                }, false);
                 if ($ok && ($primary === null || $primary['href'] !== $href)) {
                     $links[] = ['title' => $title, 'href' => $href];
                 }
@@ -238,10 +242,10 @@ final class MeSpace
         $claims = $this->claimCounts($actor);
 
         return [
-            'leave' => $leaveText === null ? null : ['title' => 'My leave', 'text' => $leaveText, 'href' => route('hr.leave.index', absolute: false), 'action' => $actor->can('hr.leave.request.own') && ! isset($leave['notSetUp']) ? ['label' => 'Apply', 'href' => route('hr.leave.index', absolute: false)] : null],
-            'claims' => $claims === null ? null : ['title' => 'My claims', 'text' => $claims['text'], 'href' => route('hr.claims.index', absolute: false)],
+            'leave' => $leaveText === null ? null : ['title' => 'My leave', 'text' => $leaveText, 'href' => route('hr.leave.index', ['tab' => 'my'], false), 'action' => $actor->can('hr.leave.request.own') && ! isset($leave['notSetUp']) ? ['label' => 'Apply', 'href' => route('hr.leave.index', ['tab' => 'my'], false)] : null],
+            'claims' => $claims === null ? null : ['title' => 'My claims', 'text' => $claims['text'], 'href' => route('hr.claims.index', ['tab' => 'my'], absolute: false)],
             'roster' => $shift === null ? null : ['title' => 'My roster', 'text' => $shift['text'], 'href' => route('hr.roster.index', absolute: false)],
-            'attendance' => $week === null ? null : ['title' => 'My attendance', 'text' => $week['summary'], 'href' => route('hr.attendance.index', absolute: false)],
+            'attendance' => $week === null ? null : ['title' => 'My attendance', 'text' => $week['summary'], 'href' => route('hr.attendance.index', ['tab' => 'my'], false)],
         ];
     }
 

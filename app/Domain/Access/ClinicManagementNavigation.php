@@ -8,7 +8,7 @@ use App\Models\User;
 /** Read-only destinations; their existing controllers remain the authority for access and scope. */
 final class ClinicManagementNavigation
 {
-    public function __construct(private BranchAccessService $branches, private BillingWorkAccess $billing, private ApprovalSources $approvals) {}
+    public function __construct(private BranchAccessService $branches, private BillingWorkAccess $billing, private ApprovalSources $approvals, private StaffAccessService $staff) {}
 
     /**
      * The hub's exact rows (ClinicManagementController).
@@ -156,6 +156,7 @@ final class ClinicManagementNavigation
             [$actor->can('hr.attendance.clock.own') || $actor->can('hr.attendance.review.organisation'), 'Attendance', 'Clock in and out, correct your times and review attendance.', 'hr.attendance.index'],
             [$actor->can('hr.records.view.own') || $actor->can('hr.records.view.organisation'), 'Staff files', 'Your HR details, and staff files for HR.', 'hr.records.index'],
             [$actor->can('hr.credentials.view.own') || $actor->can('hr.credentials.manage.organisation'), 'Credentials', 'Your certificates and renewals, and the credentials register for HR.', 'hr.credentials.index'],
+            [$actor->can('hr.records.view.own') || $actor->can('hr.records.manage.organisation'), 'Training', 'Your training, and training records and hours for HR.', 'hr.training.index'],
             [$actor->can('hr.sops.acknowledge.own') || $actor->can('hr.sops.manage.organisation'), 'Standard Operating Procedures', 'SOPs to read for your role, and who has acknowledged them for HR.', 'hr.sops.index'],
             [$actor->can('hr.memos.read.own') || $actor->can('hr.memos.publish.organisation'), 'Memos', 'Memos from HR to read, and who has read them for HR.', 'hr.memos.index'],
             [$actor->can('hr.records.view.own') || $actor->can('hr.letters.issue.organisation'), 'Letters', 'Letters HR issued to you, and letter templates and issued letters for HR.', 'hr.letters.index'],
@@ -166,10 +167,11 @@ final class ClinicManagementNavigation
             [$actor->can('hr.labour_cost.view.organisation'), 'Labour cost', 'Pay, employer contributions and locum pay by branch and month, from approved pay runs. Read only.', 'hr.labour-cost.index'],
             [$actor->can('hr.discipline.manage.organisation'), 'Discipline', 'Restricted discipline cases: allegation, show-cause letters, replies and outcome.', 'hr.discipline.index'],
             [$actor->can('hr.claims.submit.own') || $actor->can('hr.claims.approve.organisation') || $actor->can('hr.claims.pay.organisation') || $actor->can('hr.claims.manage.organisation'), 'Staff claims', 'Claim back what you paid for the clinic; approvals, payments recorded and settings for HR and Finance.', 'hr.claims.index'],
-            [$actor->can('hr.payroll.prepare.organisation') || $actor->can('hr.payroll.export.organisation'), 'Payroll', 'Payroll runs, pay profiles, statutory tables and exports, each checked by a second person.', 'hr.payroll.index'],
+            [$actor->can('hr.payroll.prepare.organisation') || $actor->can('hr.payroll.export.organisation'), 'Payroll', 'Payroll runs, pay profiles, statutory tables and files; each one counts after it is checked.', 'hr.payroll.index'],
+            [$actor->can('hr.payroll.prepare.organisation'), 'EA forms', 'Yearly income statement for each staff member, from the locked payroll runs.', 'hr.ea-forms.index'],
             [$actor->can('hr.applications.manage.organisation'), 'Job applications', 'Open positions and the applications sent from the public form.', 'hr.applications.index'],
             [$actor->can('hr.messages.receive.own') || $actor->can('hr.messages.manage.organisation'), 'Messages', 'Choose how KPJaya tells you about your leave, roster, payslip and claims; channel settings for HR.', 'hr.messages.index'],
-            [$actor->can('staff.view.own') || $actor->can('staff.view.branch') || $actor->can('staff.view.organisation'), 'Staff', 'Review staff within your existing access.', 'staff.index'],
+            [$this->staff->opensDirectory($actor) && ($actor->can('staff.view.own') || $actor->can('staff.view.branch') || $actor->can('staff.view.organisation')), 'Staff', 'Review staff within your existing access.', 'staff.index'],
             [$actor->can('branches.view.branch') || $actor->can('branches.view.organisation'), 'Branches', 'Review the clinic locations you may access.', 'branches.index'],
             [$actor->can('access.view.organisation'), 'User Access Management', 'Review existing roles and permissions.', 'access-control.index'],
             [$actor->can('audit.view.organisation'), 'Audit logs', 'Review authorized administrative and security activity.', 'audit-logs.index'],

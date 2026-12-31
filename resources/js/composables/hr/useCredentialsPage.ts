@@ -8,7 +8,6 @@ import type {
     RecordView,
     WorkPermitDue,
 } from '@/components/hr/credentials/types';
-import { dateLabel } from '@/components/hr/records/types';
 
 /**
  * The Credentials page's state and actions (HR-5a) for `pages/HR/Credentials.vue`: every request, lock version and
@@ -29,6 +28,8 @@ export type Row = {
     role: string;
     branchId: number | null;
     branch: string | null;
+    /** The current contract's last day; null when it has none, or the person is leaving for another reason. */
+    contractEndsOn: string | null;
     mmc: 'verified' | 'not_verified' | 'none' | null;
     canEnter: boolean;
     cells: Record<string, Cell>;
@@ -84,6 +85,8 @@ export type CredentialsPageProps = {
             types: CredentialTypeHead[];
             rows: Row[];
             total: number;
+            permits: WorkPermitDue[];
+            people: { id: string; name: string; role: string }[];
             summary: {
                 expiring: number;
                 expired: number;
@@ -91,7 +94,6 @@ export type CredentialsPageProps = {
                 waiting: number;
             };
             waiting: Waiting[];
-            permits: WorkPermitDue[];
             branches: { id: number; name: string }[];
         } | null;
         settings: { types: TypeSetting[] } | null;
@@ -103,37 +105,6 @@ export function useCredentialsPage(props: CredentialsPageProps) {
     const errors = computed(
         () => (page.props.errors ?? {}) as Record<string, string | undefined>,
     );
-    const tabLabels: Record<Tab, string> = {
-        my: 'My credentials',
-        register: 'Register',
-        settings: 'Credential types',
-    };
-    const tabs = computed(() =>
-        props.credentials.tabs.map((value) => ({
-            value,
-            label: tabLabels[value],
-            // Layout C (owner, 9 Dec 2026): the waiting count as a blue badge, 0 included, when the register is loaded.
-            count:
-                value === 'register' && props.credentials.register
-                    ? props.credentials.register.summary.waiting
-                    : null,
-        })),
-    );
-    // Owner, 9 Dec 2026 (smooth animation): the section pill moves on the click, and the page keeps its state while the
-    // section loads, so the pill slides instead of the whole page being drawn again.
-    const shownTab = ref<string>(props.credentials.tab);
-    watch(
-        () => props.credentials.tab,
-        (t) => (shownTab.value = t),
-    );
-    const selectTab = (value: string | number) => {
-        shownTab.value = String(value);
-        router.get(
-            '/hr/credentials',
-            { tab: value },
-            { preserveScroll: true, preserveState: true },
-        );
-    };
     const roleLabel = (role: string) =>
         props.credentials.options.roles.find((r) => r.value === role)?.label ??
         role;
@@ -159,14 +130,13 @@ export function useCredentialsPage(props: CredentialsPageProps) {
 
     // ---- Register ----
     const register = computed(() => props.credentials.register);
-    const filters = reactive({ branch: '', role: '', type: '', status: '' });
+    const filters = reactive({ branch: '', role: '', type: '' });
     watch(
         () => props.credentials.register?.filters,
         (f) => {
             filters.branch = f?.branch ? String(f.branch) : '';
             filters.role = f?.role ?? '';
             filters.type = f?.type ?? '';
-            filters.status = f?.status ?? '';
         },
         { immediate: true },
     );
@@ -178,16 +148,17 @@ export function useCredentialsPage(props: CredentialsPageProps) {
                 branch: filters.branch || undefined,
                 role: filters.role || undefined,
                 type: filters.type || undefined,
-                status: filters.status || undefined,
             },
             { preserveScroll: true, preserveState: true },
         );
     const clearFilters = () => {
-        Object.assign(filters, { branch: '', role: '', type: '', status: '' });
+        Object.assign(filters, { branch: '', role: '', type: '' });
         applyFilters();
     };
     const filtered = computed(() =>
-        Object.values(register.value?.filters ?? {}).some((v) => v),
+        ['branch', 'role', 'type'].some(
+            (k) => register.value?.filters[k as 'branch'],
+        ),
     );
     const branchOptions = computed(() => [
         { value: '', label: 'All branches' },
@@ -207,86 +178,52 @@ export function useCredentialsPage(props: CredentialsPageProps) {
             label: t.name,
         })),
     ]);
-    const statusOptions = [
-        { value: '', label: 'Any status' },
-        { value: 'expiring', label: 'Expiring' },
-        { value: 'expired', label: 'Expired' },
-        { value: 'not_recorded', label: 'Not recorded' },
-        { value: 'waiting', label: 'Waiting for check' },
-    ];
-    // "3 expiring · 1 expired · 2 not recorded · 1 waiting for check"
-    const summaryLine = computed(() => {
-        const s = register.value?.summary;
-
-        if (!s) {
-            return '';
-        }
-
-        const parts = [
-            s.expiring ? `${s.expiring} expiring` : '',
-            s.expired ? `${s.expired} expired` : '',
-            s.not_recorded ? `${s.not_recorded} not recorded` : '',
-            s.waiting ? `${s.waiting} waiting for check` : '',
-        ].filter((p) => p);
-
-        return parts.length
-            ? parts.join(' · ')
-            : 'Everything recorded is valid.';
-    });
-    const cellRecord = (cell: NonNullable<Cell>): RecordView | null =>
-        cell.expiresOn || cell.doneOn
-            ? ({
-                  expiresOn: cell.expiresOn,
-                  issuedOn: cell.doneOn,
-              } as RecordView)
-            : null;
-    // Below 1024 px: only what needs attention, then "All others valid".
-    const attention = (row: Row) =>
-        (register.value?.types ?? [])
-            .map((t) => ({ type: t, cell: row.cells[t.typeId] }))
-            .filter(
-                (
-                    x,
-                ): x is { type: CredentialTypeHead; cell: NonNullable<Cell> } =>
-                    !!x.cell &&
-                    (x.cell.waiting ||
-                        [
-                            'expiring',
-                            'expired',
-                            'not_recorded',
-                            'not_done',
-                        ].includes(x.cell.status.code)),
-            );
-
-    const enter = reactive({
-        open: false,
-        row: null as Row | null,
-        typeId: '',
-    });
-    const startEnter = (row: Row) =>
-        Object.assign(enter, { open: true, row, typeId: '' });
-    const continueEnter = () => {
-        const type = register.value?.types.find(
-            (t) => t.typeId === enter.typeId,
-        );
-
-        if (!type || !enter.row) {
-            return;
-        }
-
+    // ---- For someone from the register: "Add a record" picks the person and the credential in the same pop-up. ----
+    const enter = reactive({ picking: false, workerId: '', typeId: '' });
+    const openFor = (row: Row, typeId: string, renewing: boolean) => {
+        enter.picking = false;
         Object.assign(sheet, {
             open: true,
-            type,
-            url: `/hr/credentials/workers/${enter.row.id}`,
-            renewing:
-                !!enter.row.cells[type.typeId]?.status &&
-                !['not_recorded', 'not_required'].includes(
-                    enter.row.cells[type.typeId]?.status.code ?? '',
-                ),
-            person: enter.row.name,
+            type: register.value?.types.find((t) => t.typeId === typeId),
+            url: `/hr/credentials/workers/${row.id}`,
+            renewing,
+            person: row.name,
         });
-        enter.open = false;
     };
+    const startEnter = () => {
+        Object.assign(enter, { picking: true, workerId: '', typeId: '' });
+        Object.assign(sheet, {
+            open: true,
+            type: null,
+            url: '',
+            renewing: false,
+            person: 'Staff',
+        });
+    };
+    watch(
+        () => [enter.workerId, enter.typeId],
+        () => {
+            if (!enter.picking) {
+                return;
+            }
+
+            const person = register.value?.people.find(
+                (p) => p.id === enter.workerId,
+            );
+
+            sheet.person = person?.name ?? 'Staff';
+            sheet.url = person ? `/hr/credentials/workers/${person.id}` : '';
+            sheet.type =
+                register.value?.types.find((t) => t.typeId === enter.typeId) ??
+                null;
+        },
+    );
+    const peopleOptions = computed(() =>
+        (register.value?.people ?? []).map((p) => ({
+            value: p.id,
+            label: p.role ? `${p.name} · ${p.role}` : p.name,
+        })),
+    );
     const enterTypeOptions = computed(() =>
         (register.value?.types ?? []).map((t) => ({
             value: t.typeId,
@@ -330,27 +267,6 @@ export function useCredentialsPage(props: CredentialsPageProps) {
             },
         );
     };
-    const recordSummary = (r: RecordView | null, type: CredentialTypeHead) => {
-        if (!r) {
-            return 'Nothing recorded';
-        }
-
-        if (type.healthItem) {
-            return r.healthDone
-                ? `Done · ${dateLabel(r.issuedOn)}`
-                : 'Not done';
-        }
-
-        return [
-            `Issued ${dateLabel(r.issuedOn)}`,
-            r.expiresOn ? `expires ${dateLabel(r.expiresOn)}` : 'no expiry',
-            r.issuingBody,
-            r.referenceLast4 ? `reference •••• ${r.referenceLast4}` : null,
-        ]
-            .filter((p) => p)
-            .join(' · ');
-    };
-
     // ---- Credential types ----
     const newType = reactive({
         code: '',
@@ -504,9 +420,6 @@ export function useCredentialsPage(props: CredentialsPageProps) {
 
     return {
         errors,
-        tabs,
-        selectTab,
-        shownTab,
         roleList,
         sheet,
         openOwn,
@@ -518,18 +431,14 @@ export function useCredentialsPage(props: CredentialsPageProps) {
         branchOptions,
         roleOptions,
         typeOptions,
-        statusOptions,
-        summaryLine,
-        cellRecord,
-        attention,
         enter,
+        openFor,
         startEnter,
-        continueEnter,
+        peopleOptions,
         enterTypeOptions,
         decision,
         askDecision,
         sendDecision,
-        recordSummary,
         newType,
         yesNo,
         addType,

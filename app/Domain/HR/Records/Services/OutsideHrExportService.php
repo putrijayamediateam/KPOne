@@ -87,7 +87,7 @@ final class OutsideHrExportService
             // Someone rehired with a future start reads "Starting", not "Ended" (Suresh, minor 2).
             $rehired = $periods->get($w->id, collect())->contains(fn (EmploymentPeriod $f): bool => $f->starts_on->greaterThan($today));
             // The same words as the Staff files list, plus "Starting" for a period that has not begun.
-            $probation = $p !== null && $p->probation_ends_on !== null && $p->confirmed_on === null && $p->probation_ends_on->greaterThanOrEqualTo($today);
+            $probation = $p !== null && $p->probation_ends_on !== null && ($p->confirmed_on === null || $p->confirmed_on->toDateString() > $today->toDateString()) && $p->probation_ends_on->greaterThanOrEqualTo($today);
             $status = $p === null ? 'No employment period' : ($p->starts_on->greaterThan($today) ? 'Starting'
                 : ($p->ends_on !== null && $p->ends_on->lessThan($today) ? ($rehired ? 'Starting' : 'Left') : ($probation ? 'On probation' : 'Active')));
 

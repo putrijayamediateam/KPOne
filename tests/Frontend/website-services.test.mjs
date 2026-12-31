@@ -32,8 +32,8 @@ test('Services and categories compile with bounded fields and escaped saved prev
     }
 
     for (const text of [
-        'Nothing is public yet',
-        'manual',
+        'Nothing is public from here',
+        'typed by hand',
         'price',
         'guaranteed cures',
         'patient data',
@@ -51,7 +51,7 @@ test('Services and categories compile with bounded fields and escaped saved prev
 });
 test('Every write is permission-filtered and branch switch clears all loaded state and selections', () => {
     for (const text of [
-        'v-if="page.canManage"',
+        ':can-save="page.canManage && !page.item?.archived"',
         '!page.canManage ||',
         'form.isDirty || form.processing',
         'English (EN)',
@@ -70,7 +70,6 @@ test('Every write is permission-filtered and branch switch clears all loaded sta
         'drafts: {}',
         'onUnmounted(stop)',
         '<template v-else>',
-        'xl:grid-cols-[240px_minmax(0,1fr)_320px]',
         'min-w-0',
         'flex-wrap',
         '[overflow-wrap:anywhere]',

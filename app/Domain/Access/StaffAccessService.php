@@ -8,7 +8,16 @@ use Illuminate\Database\Eloquent\Builder;
 
 class StaffAccessService
 {
+    /** Owner, 31 Dec 2026: people holding only these roles could merely look at the staff list, so they do not get it. */
+    private const NO_DIRECTORY = ['ca', PermissionCatalogue::MEDICAL_ASSISTANT_ROLE, 'resident_doctor', 'marketing', 'business_development'];
+
     public function __construct(private BranchAccessService $branches) {}
+
+    /** Whether the Staff page opens for this person. Their staff permissions stay: other pages read staff names with them. */
+    public function opensDirectory(User $viewer): bool
+    {
+        return $viewer->roles->pluck('name')->diff(self::NO_DIRECTORY)->isNotEmpty();
+    }
 
     /** @return Builder<User> */
     public function visibleUsers(User $viewer): Builder

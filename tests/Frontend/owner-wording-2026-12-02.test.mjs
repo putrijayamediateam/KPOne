@@ -51,7 +51,7 @@ test('payslip and payroll run show the Net pay line from the server totals, in t
         /<NetPayLine :totals="payslip\.totals" \/>/,
     );
     assert.match(
-        read('resources/js/pages/HR/PayrollRun.vue'),
+        read('resources/js/components/hr/payroll/CheckPay.vue'),
         /<NetPayLine :totals="current\.totals" \/>/,
     );
     // The server works the net out in the same order.

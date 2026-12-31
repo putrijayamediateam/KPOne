@@ -301,14 +301,19 @@ final class RosterService
             if (! $version->shifts()->exists()) {
                 throw ValidationException::withMessages(['roster' => 'Add at least one shift before sending the week for approval.']);
             }
-            $version->forceFill(['status' => 'submitted', 'submitted_by_user_id' => $actor->id, 'submitted_at' => now()->utc(), 'return_reason' => null,
-                'lock_version' => $version->lock_version + 1])->save();
-            $this->action($week, $version, 'submitted', $actor);
+            $this->markSubmitted($actor, $branch, $week, $version);
             $this->remember($actor, $key, 'submit', $hash, $version);
-            $this->audit->record('hr.roster.submitted', $version, ['roster_week_id' => $week->id, 'version_number' => $version->version_number, 'shift_count' => $version->shifts()->count()], $actor, $branch);
 
             return $version;
         }, 3);
+    }
+
+    private function markSubmitted(User $actor, Branch $branch, RosterWeek $week, RosterVersion $version): void
+    {
+        $version->forceFill(['status' => 'submitted', 'submitted_by_user_id' => $actor->id, 'submitted_at' => now()->utc(), 'return_reason' => null,
+            'lock_version' => $version->lock_version + 1])->save();
+        $this->action($week, $version, 'submitted', $actor);
+        $this->audit->record('hr.roster.submitted', $version, ['roster_week_id' => $week->id, 'version_number' => $version->version_number, 'shift_count' => $version->shifts()->count()], $actor, $branch);
     }
 
     /** @param array<string, mixed> $input */
@@ -325,12 +330,20 @@ final class RosterService
             if (($replay = $this->replay($actor, $key, 'approve', $hash)) !== null) {
                 return $replay;
             }
-            if ($version->status !== 'submitted') {
+            // Owner, 28 Dec 2026: the HR Manager approves their own draft in one press. It is still recorded as sent, then approved.
+            $fromDraft = $version->status === 'draft' && $actor->hasRole('hr_manager') && $actor->can(RosterPermissions::MANAGE);
+            if ($version->status !== 'submitted' && ! $fromDraft) {
                 throw ValidationException::withMessages(['roster' => 'Only a week waiting for approval can be approved. Reload the page.']);
             }
             $this->assertVersionLock($version, $input);
-            if ($version->submitted_by_user_id === $actor->id) {
-                throw ValidationException::withMessages(['roster' => 'You sent this week for approval. Someone else must approve it.']);
+            if (($refusal = $this->rules->decideRefusal($actor, $version)) !== null) {
+                throw ValidationException::withMessages(['roster' => $refusal]);
+            }
+            if ($fromDraft) {
+                if (! $version->shifts()->exists()) {
+                    throw ValidationException::withMessages(['roster' => 'Add at least one shift before approving the week.']);
+                }
+                $this->markSubmitted($actor, $branch, $week, $version);
             }
             // Re-check every shift under lock: people, assignments and other approved weeks may have changed.
             $shifts = $version->shifts()->orderBy('staff_user_id')->orderBy('starts_at')->get();
@@ -387,8 +400,8 @@ final class RosterService
                 throw ValidationException::withMessages(['roster' => 'Only a week waiting for approval can be returned. Reload the page.']);
             }
             $this->assertVersionLock($version, $input);
-            if ($version->submitted_by_user_id === $actor->id) {
-                throw ValidationException::withMessages(['roster' => 'You sent this week for approval. Someone else must decide it.']);
+            if (($refusal = $this->rules->decideRefusal($actor, $version, 'decide')) !== null) {
+                throw ValidationException::withMessages(['roster' => $refusal]);
             }
             $version->forceFill(['status' => 'draft', 'submitted_by_user_id' => null, 'submitted_at' => null, 'return_reason' => $reason, 'returned_by_user_id' => $actor->id,
                 'lock_version' => $version->lock_version + 1])->save();

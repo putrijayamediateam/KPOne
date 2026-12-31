@@ -19,7 +19,7 @@ test('The settings page takes an optional ICD-10 code and says a change goes bac
     assert.match(settings, /ICD-10 code[^<]*<span[^>]*>\s*\(optional\)/);
     assert.match(settings, /addForm\.codes\.push\(''\)/);
     assert.match(settings, /icd10_code: ''/);
-    assert.match(settings, /Waiting for doctor review/);
+    assert.match(settings, /'Pending review'/);
     assert.match(
         settings,
         /A changed name or code goes back to a doctor for review/,
@@ -33,9 +33,12 @@ test('The review page approves with a retry key, the branch and the lock version
     assert.match(review, /lock_version: draft\.lockVersion/);
     assert.match(review, /idempotency_key: key/);
     assert.match(review, /draft\.ownEntry/);
-    assert.match(review, /\{\{ waiting \}\} waiting/);
-    assert.match(review, /draft\.enteredLabel/);
-    assert.match(review, /You entered this, so someone else approves it/);
+    assert.match(review, /count: props\.draftTotal/);
+    assert.match(review, /d\.enteredLabel/);
+    assert.match(
+        review,
+        /v-if="d\.ownEntry"[\s\S]*?>Your entry<\/span ?><Button v-else/,
+    );
     assert.match(review, /variant="outline"/);
     assert.match(review, /role="alert"/);
     assert.doesNotMatch(review, /localStorage|sessionStorage|fetch\(/);

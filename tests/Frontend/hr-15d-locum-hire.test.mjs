@@ -21,11 +21,11 @@ test('the row carries the locum file and its sign-in state', () => {
 
 for (const [name, page] of Object.entries(pages)) {
     test(`${name}: a passed Locum candidate offers one outline action, never a staff account`, () => {
-        assert.match(page, /data-test="application-locum-make"/);
+        assert.match(page, /data-test="application-account-ask"/);
         // Daniel: the button asks first; the confirm sends the request.
         assert.match(
             page,
-            /data-test="application-locum-make"\s+@click="askLocumFile"/,
+            /viewing\.value\?\.type === 'locum'\) \{\s+askLocumFile\(\);/,
         );
         assert.match(page, /data-test="application-locum-confirm"/);
         assert.match(
@@ -36,15 +36,15 @@ for (const [name, page] of Object.entries(pages)) {
         assert.match(page, /@confirm="makeLocumFile"/);
         assert.doesNotMatch(page, /destructive\s+:processing="accountAction/);
         assert.match(page, /Make the locum file and ask for a\s+sign-in/);
-        // Shown only for a Locum position, before a file exists and with no open or finished staff-account request.
+        // Shown only before a file exists and with no open or finished staff-account request.
         assert.match(
             page,
-            /viewing\.type === 'locum' &&\s+!viewing\.locumHire &&\s+viewing\.accountRequest\?\.status !==\s+'open'/,
+            /a\.locumHire \|\|\s+\['open', 'done'\]\.includes\(a\.accountRequest\?\.status/,
         );
-        // The staff-account button is for other position types.
+        // The staff account is for other position types.
         assert.match(
             page,
-            /viewing\.type !== 'locum' &&\s+viewing\.accountRequest/,
+            /a\.type === 'locum'\s+\? 'Make the locum file[^']+'\s+: 'Ask for a staff account'/,
         );
     });
 
@@ -64,10 +64,6 @@ for (const [name, page] of Object.entries(pages)) {
             /role="status"\s+data-test="application-locum-announce"/,
         );
         assert.match(page, /Open the locum file/);
-        assert.match(
-            page,
-            /When they accept,\s+make\s+the locum file\. KPJaya then asks the\s+account\s+administrator for their sign-in\./,
-        );
     });
 }
 

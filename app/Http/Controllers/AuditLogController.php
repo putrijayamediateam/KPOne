@@ -20,6 +20,7 @@ use App\Domain\Visit\Models\Visit;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -54,6 +55,7 @@ class AuditLogController extends Controller
 
     public function __invoke(Request $request, BranchAccessService $access): Response
     {
+        $organisationId = $request->user()->organisation_id;
         $branchOptions = $access->availableBranches($request->user())->values();
         $filters = $request->validate([
             'from' => ['nullable', 'date_format:Y-m-d'],
@@ -153,6 +155,11 @@ class AuditLogController extends Controller
                 'code' => $branch->code,
                 'name' => $branch->name,
             ])->values(),
+            // The names the log itself already shows, to pick a person instead of typing their number.
+            'staffOptions' => User::query()->where('organisation_id', $organisationId)->orderBy('name')->get(['id', 'name'])
+                ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name])->all(),
+            'eventCodes' => Cache::remember("audit-log-events:{$organisationId}", now()->addMinutes(10), fn (): array => AuditLog::query()
+                ->where('organisation_id', $organisationId)->distinct()->orderBy('event')->pluck('event')->all()),
         ]);
     }
 

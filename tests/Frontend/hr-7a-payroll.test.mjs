@@ -90,24 +90,28 @@ test('the table sheet names each band, keeps its error under the row and ships n
     assert.doesNotMatch(source.table, /\b(11|13|0\.5|0\.2)\s*%/);
 });
 
-test('decisions are outline buttons; the person who entered it sees why they cannot decide', () => {
+test('a no is an outline button; the person who entered it sees why they cannot decide', () => {
     const page = template('page');
 
-    for (const test of [
-        'profile-confirm',
-        'profile-reject',
-        'table-check',
-        'table-reject',
-    ]) {
-        assert.match(
-            page,
-            new RegExp(`variant="outline"[\\s\\S]{0,160}data-test="${test}"`),
-            test,
-        );
-    }
+    // Confirm is the one main button of the person's pop-up (owner, 28 Dec 2026).
+    assert.match(
+        page,
+        /variant="outline"[\s\S]{0,200}data-test="profile-reject"/,
+    );
+    assert.match(page, /data-test="profile-confirm"/);
 
+    // A table is checked or rejected inside its pop-up (owner pick 2B, 28 Dec 2026).
+    const tables = readFileSync(
+        'resources/js/components/hr/payroll/TablesPolicy.vue',
+        'utf8',
+    );
+    assert.match(
+        tables,
+        /variant="outline"[\s\S]{0,200}data-test="table-reject"/,
+    );
+    assert.match(tables, /data-test="table-check"/);
     assert.match(page, /\{\{ person\.waiting\.decideRefusal \}\}/);
-    assert.match(page, /\{\{ t\.decideRefusal \}\}/);
+    assert.match(tables, /\{\{ open\.row\.decideRefusal \}\}/);
     assert.match(
         page,
         /\(now\s+\{\{\s*money\(person\.current\.rateSen\)\s*\}\}\s*\)/,

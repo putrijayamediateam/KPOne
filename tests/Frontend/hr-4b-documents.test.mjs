@@ -44,7 +44,7 @@ test('a document shows its type, dates and an expiry chip in words, warning tone
     assert.doesNotMatch(source.list, /filename|originalName|\.name\b/);
 });
 
-test('the staff file gains Documents and Checklist tabs; upload is a sheet with visible labels and remove asks for a reason', () => {
+test('the staff file gains Documents and Checklist tabs; upload is a pop-up with visible labels and remove asks for a reason', () => {
     const file = template('file');
     assert.match(source.file, /value: 'documents', label: 'Documents'/);
     assert.match(source.file, /value: 'checklist', label: 'Checklist'/);
@@ -61,11 +61,11 @@ test('the staff file gains Documents and Checklist tabs; upload is a sheet with 
         /<Label for="document-remove-reason"[\s\S]{0,40}<span id="document-remove-reason-label"\s*>Why it is removed \*<\/span/,
     );
     assert.match(source.file, /forceFormData: true/);
-
-    for (const b of file.match(/<Button[^>]*data-test="add-document"[^>]*>/g) ??
-        []) {
-        assert.match(b, /variant="outline"/);
-    }
+    // Owner's HR prototype (29 Dec 2026): the card's one main button is blue.
+    assert.match(
+        file,
+        /<Button\s+v-if="file\.canManage"\s+data-test="add-document"/,
+    );
 });
 
 test('checklists: onboarding always, offboarding only for an ended period, account items ask the administrator', () => {
@@ -97,7 +97,7 @@ test('My HR details lists your own documents; settings sit under Staff files wit
     const records = template('records');
     assert.match(records, /data-test="my-documents"/);
     assert.match(records, /data-test="records-settings"/);
-    assert.match(records, /KPJaya ships no number/);
+    assert.match(records, /Leave it empty to keep these documents\./);
     assert.match(records, /placeholder="Not set"/);
     // Saving a retention is confirmed, and a first or shorter one waits (Suresh, S1).
     assert.match(records, /title="Save this retention\?"/);
@@ -107,5 +107,5 @@ test('My HR details lists your own documents; settings sit under Staff files wit
         /Changes to \$\{dayCount\(r\.pendingDays\)\} on/,
     );
     assert.match(source.records, /toLocaleString\('en-US'\)/);
-    assert.match(records, /\{\{ r\.label \}\} \(days\)/);
+    assert.match(records, /<Label for="retention-days">Days<\/Label>/);
 });

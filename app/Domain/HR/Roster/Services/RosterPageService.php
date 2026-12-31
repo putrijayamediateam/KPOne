@@ -11,6 +11,7 @@ use App\Domain\HR\Credentials\CredentialPermissions;
 use App\Domain\HR\Leave\Models\LeaveRequest;
 use App\Domain\HR\Leave\Services\LeaveCalendar;
 use App\Domain\HR\OpenShifts\OpenShiftPermissions;
+use App\Domain\HR\OpenShifts\Services\OpenShiftsPageService;
 use App\Domain\HR\Roster\Models\RosterShift;
 use App\Domain\HR\Roster\Models\RosterVersion;
 use App\Domain\HR\Roster\Models\RosterWeek;
@@ -75,6 +76,7 @@ final class RosterPageService
             'plannerView' => $planner && ($query['plannerView'] ?? null) === 'month' ? 'month' : 'week',
             'plannerMonth' => $planner && ($query['plannerView'] ?? null) === 'month' ? $this->plannerMonth($actor, $branch, $query['month'] ?? null, $canManage) : null,
             'minimums' => $canManage ? $this->minimumsPage($actor, $branches, $branch) : null,
+            'counts' => app(OpenShiftsPageService::class)->counts($actor),
         ];
     }
 
@@ -334,6 +336,7 @@ final class RosterPageService
             'approvedVersion' => $approved === null ? null : $this->versionSummary($approved, $people, $branch),
             'openVersion' => $open === null ? null : $this->versionSummary($open, $people, $branch),
             'shown' => $shown === null ? null : $this->versionSummary($shown, $people, $branch) + [
+                'ownShift' => $shifts->contains('staff_user_id', $actor->id),
                 'sentByYou' => $shown->submitted_by_user_id === $actor->id,
                 'returnReason' => $shown->return_reason === null ? null : RosterService::RETURN_REASONS[$shown->return_reason] ?? null,
             ],
@@ -345,6 +348,8 @@ final class RosterPageService
             'warnings' => $shown === null ? [] : [...$this->warnings($branch, $weekStart, $shown, $shifts, $people, $roomNames), ...$this->leaveWarnings($branch, $shifts, $leave, $people)],
             // HR-5b: compliance warnings in words and the month's rotation counts; warnings only, never a refusal.
             'compliance' => $shown === null ? null : $this->compliance->forWeek($branch, $weekStart, $shown, $shifts, $people),
+            // Owner, 28 Dec 2026: who can cover each short day, only while the draft may still change.
+            'cover' => $isDraft && $canManage ? app(CoverSuggestions::class)->forWeek($actor, $branch, $weekStart, $shown, $this->gaps($branch, $weekStart, $shifts, $people), $shifts, $people) : [],
             'staffOptions' => $isDraft ? $this->staffOptions($actor, $branch, $weekStart) : [],
             'rooms' => $rooms->where('is_active', true)->map(fn (BranchRoom $r): array => ['id' => $r->id, 'name' => $r->name])->values()->all(),
             'stations' => collect(RosterRules::STATIONS)->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values()->all(),
@@ -358,7 +363,8 @@ final class RosterPageService
                 'edit' => $canManage && $isDraft,
                 'submit' => $canManage && $isDraft,
                 'discard' => $canManage && $isDraft,
-                'decide' => $canApprove && $shown !== null && $shown->status === 'submitted' && $shown->submitted_by_user_id !== $actor->id,
+                'decide' => $canApprove && $shown !== null && $shown->status === 'submitted' && $this->rules->decideRefusal($actor, $shown) === null,
+                'approveDraft' => $canApprove && $canManage && $isDraft && $actor->hasRole('hr_manager') && $this->rules->decideRefusal($actor, $shown) === null,
             ],
         ];
     }
@@ -525,7 +531,7 @@ final class RosterPageService
     }
 
     /**
-     * One line per short day. A "Full day" shift also counts towards Morning and Afternoon. The HR dashboard (HR-9,
+     * One line per short day. The HR dashboard (HR-9,
      * HrDashboardService) depends on this method so that it can never disagree with the Planner: keep its output shape.
      *
      * @param  Collection<int, RosterShift>  $shifts
@@ -534,11 +540,33 @@ final class RosterPageService
      */
     public function shortfalls(Branch $branch, CarbonImmutable $weekStart, Collection $shifts, Collection $people): array
     {
+        $out = [];
+        foreach (collect($this->gaps($branch, $weekStart, $shifts, $people))->groupBy('date') as $date => $gaps) {
+            $day = $this->rules->shortDayLabel($weekStart->addDays((int) $weekStart->diffInDays(CarbonImmutable::parse($date, $weekStart->timezone))));
+            $lines = $gaps->map(function (array $g): string {
+                [$one, $many] = RosterRules::STAFFING_ROLES[$g['role']];
+
+                return RosterRules::SESSIONS[$g['session']].' '.$g['count'].' '.($g['count'] === 1 ? $one : $many)." (minimum {$g['minimum']})";
+            });
+            $out[] = ['date' => (string) $date, 'day' => $day, 'message' => "Short on {$day}: ".$lines->implode('; ').'.'];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Every day, session and role under its minimum. A "Full day" shift also counts towards Morning and Afternoon.
+     *
+     * @param  Collection<int, RosterShift>  $shifts
+     * @param  Collection<int, User>  $people
+     * @return list<array{date:string, session:string, role:string, count:int, minimum:int}>
+     */
+    private function gaps(Branch $branch, CarbonImmutable $weekStart, Collection $shifts, Collection $people): array
+    {
         $minimums = $this->minimums->minimums($branch);
         $out = [];
         for ($i = 0; $i < 7; $i++) {
             $day = $weekStart->addDays($i);
-            $gaps = [];
             foreach ($minimums as $session => $roles) {
                 foreach ($roles as $role => $minimum) {
                     if ($minimum <= 0) {
@@ -549,13 +577,9 @@ final class RosterPageService
                         && ($people->get($s->staff_user_id)?->roles->contains('name', $role) ?? false))
                         ->pluck('staff_user_id')->unique()->count();
                     if ($count < $minimum) {
-                        [$one, $many] = RosterRules::STAFFING_ROLES[$role];
-                        $gaps[] = RosterRules::SESSIONS[$session].' '.$count.' '.($count === 1 ? $one : $many)." (minimum {$minimum})";
+                        $out[] = ['date' => $day->toDateString(), 'session' => (string) $session, 'role' => (string) $role, 'count' => $count, 'minimum' => (int) $minimum];
                     }
                 }
-            }
-            if ($gaps !== []) {
-                $out[] = ['date' => $day->toDateString(), 'day' => $this->rules->shortDayLabel($day), 'message' => "Short on {$this->rules->shortDayLabel($day)}: ".implode('; ', $gaps).'.'];
             }
         }
 

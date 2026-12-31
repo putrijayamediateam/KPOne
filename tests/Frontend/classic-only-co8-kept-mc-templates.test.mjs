@@ -34,12 +34,13 @@ test('Classic Medical Certificate Template Previews keep the props and the langu
 test('Classic Medical Certificate Template Previews keep every wording string and the paper layout words', () => {
     for (const text of [
         'Medical Certificate Template Previews',
-        'Draft wording for review. Not production-approved. No patient data, numbering, issuance or printing is available here.',
+        // Settings rebuild (owner, 31 Dec 2026): no explanations on the page; each document says Draft or Approved in the list and in its pop-up.
+        ":label=\"row.approved ? 'Approved' : 'Draft'\"",
+        "selected?.productionApproved : letter?.productionApproved) ? 'Approved' : 'Draft'",
         'English',
         'Bahasa Melayu',
-        'System-controlled layout and plain-text wording. No editor, uploads or price to patient.',
         'Allowlisted fields',
-        'Diagnosis is not a merge field. No diagnosis is inserted automatically.',
+        'v-for="field in selected.mergeFields"',
         'Issuing branch letterhead and optional logo',
         'Preserved when a certificate is issued',
         'Date / Tarikh: [issue_date]',

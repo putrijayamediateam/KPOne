@@ -32,10 +32,6 @@ test('Classic Claims and its sheet take their requests from the shared composabl
 test('Classic Claims renders its own markup and no V2 part', () => {
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
     assert.doesNotMatch(classicSheet, /V2Dialog/);
-    assert.match(
-        classic,
-        /<ReceiptList\s+:receipts="selectedApproval\.receipts"\s+thumbnails\s*\/>/,
-    );
 });
 
 test('Record payment: starts empty and the action waits for the method and the reference, from the shared state', () => {

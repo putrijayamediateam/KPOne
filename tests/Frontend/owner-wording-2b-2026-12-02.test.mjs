@@ -9,10 +9,11 @@ const read = (path) =>
         ' ',
     );
 
-test('Leave: the approvals list is "Waiting for your approval"', () => {
-    const leave = read('resources/js/pages/HR/Leave.vue');
+test('Leave: the approvals list is "Waiting" under "Leave requests" (owner, 28 Dec 2026)', () => {
+    const leave = read('resources/js/components/hr/leave/RequestList.vue');
 
-    assert.match(leave, /Waiting for your approval/);
+    assert.match(leave, /Leave requests<\/h2>/);
+    assert.match(leave, /\['pending', 'Waiting'\]/);
     assert.doesNotMatch(leave, /Waiting for you </);
 });
 
@@ -29,7 +30,8 @@ test('Discipline: "Open a disciplinary case" and "Decision"', () => {
 
     assert.match(list, /Open a disciplinary case/);
     assert.doesNotMatch(list, /Open a case/);
-    assert.match(list, /<h2[^>]*> Decision <\/h2>/);
+    // Rebuild page 15 (29 Dec 2026): the list heads the closed cases' column with the same word.
+    assert.match(list, /closed \? 'Decision' : 'Status'/);
     assert.match(page, /id="outcome-title"[^>]*>Decision</);
     assert.match(page, /<Label id="outcome-label">Decision<\/Label>/);
 });

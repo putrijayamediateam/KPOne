@@ -5,7 +5,11 @@ import type { ExportRun } from '@/components/hr/payroll/types';
  * HR-7c Exports tab state: the password dialog and the recorded download. The request of
  * `components/hr/payroll/ExportsTab.vue` lives here; the password is sent once and never kept.
  */
-export type ExportsTabProps = { runs: ExportRun[] };
+export type ExportsTabProps = {
+    runs: ExportRun[];
+    /** On the run's own page: one card, no list. */
+    single?: boolean;
+};
 
 export function useExportsTab() {
     const MIN_PASSWORD = 12;

@@ -20,7 +20,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * HR-5a credential register (HR-PLAN 12.3). Types are clinic-entered and versioned; a person's credential is versioned,
- * and each new version waits until someone other than the person and other than whoever entered it accepts it. Evidence
+ * and each new version waits until someone other than the person accepts it: anyone who manages credentials and did not
+ * enter it, or the HR Manager. Evidence
  * goes into the HR-4b vault as a Certificate. Nothing here blocks clinical work (TEAM.md decision 4), and nothing touches
  * DOC-02a's clinician credentials. Audit holds ids, type codes and dates only; reference numbers never reach it.
  */
@@ -220,7 +221,7 @@ final class CredentialService
     }
 
     /**
-     * Accepts or rejects a waiting record. The decider is a manager who is neither the person nor whoever entered it;
+     * Accepts or rejects a waiting record. The decider is a manager who is not the person and, unless the HR Manager, did not enter it;
      * accepting replaces the version in force, a rejection is kept with its reason.
      *
      * @param  array<string, mixed>  $input
@@ -258,7 +259,8 @@ final class CredentialService
             if ($record->status !== 'waiting') {
                 throw ValidationException::withMessages(['credentials' => 'This record was already checked. Reload the page.']);
             }
-            if ($record->entered_by_user_id === $actor->id) {
+            // Owner, 28 Dec 2026: the HR Manager checks what they entered for someone else; assertManages refused their own file.
+            if ($record->entered_by_user_id === $actor->id && ! $actor->hasRole('hr_manager')) {
                 throw ValidationException::withMessages(['credentials' => 'Someone else checks this. You entered it.']);
             }
             $type = CredentialType::query()->whereKey($record->type_id)->firstOrFail();
@@ -455,5 +457,29 @@ final class CredentialService
         $zone = DB::table('branches')->where('organisation_id', $organisationId)->where('is_active', true)->orderBy('id')->value('timezone');
 
         return CarbonImmutable::now(is_string($zone) ? $zone : 'UTC')->toDateString();
+    }
+
+    /**
+     * For the roster's cover suggestions: credentials that expired or expire soon, and who has an accepted one.
+     *
+     * @param  list<int>  $ids
+     * @return array{due: array<int, list<array{type:string, expiresOn:string}>>, held: array<int, true>}
+     */
+    public function forCover(int $organisationId, array $ids): array
+    {
+        $workers = DB::table('hr_workers')->whereIn('user_id', $ids)->pluck('user_id', 'public_id');
+        $today = $this->today($organisationId);
+        $due = [];
+        foreach ([true, false] as $permits) {
+            foreach (WorkPermits::due($organisationId, $today, permits: $permits) as $c) {
+                if (isset($workers[$c['workerId']])) {
+                    $due[(int) $workers[$c['workerId']]][] = ['type' => $c['type'], 'expiresOn' => $c['expiresOn']];
+                }
+            }
+        }
+        $held = array_fill_keys(DB::table('hr_credential_records as r')->join('hr_workers as w', 'w.id', '=', 'r.worker_id')->whereIn('w.user_id', $ids)->where('r.status', 'accepted')
+            ->distinct()->pluck('w.user_id')->map(fn ($id): int => (int) $id)->all(), true);
+
+        return ['due' => $due, 'held' => $held];
     }
 }

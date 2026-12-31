@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/vue3';
-import { computed, reactive } from 'vue';
+import { computed, onMounted, reactive } from 'vue';
 import type { FreeTimesProps } from '@/composables/hr/useFreeTimes';
 
 /**
@@ -54,6 +54,7 @@ export type OpenShiftsPageProps = {
         sessions: Option[];
         roles: Option[];
         declineReasons: Option[];
+        counts: { open: number; free: number } | null;
         maxDaysAhead: number;
         today: string;
     };
@@ -69,21 +70,6 @@ export function useOpenShiftsPage(props: OpenShiftsPageProps) {
     const failure = computed(
         () => errors.value.open_shift ?? errors.value.records,
     );
-    const tabLabels: Record<Tab, string> = {
-        available: 'Open shifts',
-        mine: 'My asks',
-        open: 'Open',
-        free: 'Free times',
-        closed: 'Filled and withdrawn',
-    };
-    const tabs = computed(() =>
-        props.openShifts.tabs.map((value) => ({
-            value,
-            label: tabLabels[value],
-        })),
-    );
-    const selectTab = (value: string | number) =>
-        router.get('/hr/open-shifts', { tab: value }, { preserveScroll: true });
     const managed = computed(() =>
         props.openShifts.tab === 'closed'
             ? props.openShifts.closed
@@ -127,18 +113,36 @@ export function useOpenShiftsPage(props: OpenShiftsPageProps) {
         key: crypto.randomUUID(),
         processing: false,
     });
-    const startPost = () =>
+    const startPost = (from: Record<string, string> = {}) => {
+        const known = (list: Option[], value?: string) =>
+            list.some((o) => String(o.value) === value) ? value : undefined;
+
         Object.assign(form, {
             open: true,
-            branch: props.openShifts.branches[0]?.value ?? '',
-            date: props.openShifts.today,
-            start_time: '08:00',
-            end_time: '14:00',
-            break_minutes: '0',
-            session_type: 'morning',
-            role_needed: '',
+            branch:
+                known(props.openShifts.branches, from.branch) ??
+                props.openShifts.branches[0]?.value ??
+                '',
+            date: from.date ?? props.openShifts.today,
+            start_time: from.start ?? '08:00',
+            end_time: from.end ?? '14:00',
+            break_minutes: from.break ?? '0',
+            session_type:
+                known(props.openShifts.sessions, from.session) ?? 'morning',
+            role_needed: known(props.openShifts.roles, from.role) ?? '',
             key: crypto.randomUUID(),
         });
+    };
+    // The roster planner opens this form filled in for a short day.
+    onMounted(() => {
+        const query = Object.fromEntries(
+            new URLSearchParams(page.url.split('?')[1] ?? ''),
+        );
+
+        if (query.post && props.openShifts.canManage) {
+            startPost(query);
+        }
+    });
     const missing = computed(() =>
         !form.role_needed
             ? 'Choose who is needed.'
@@ -254,8 +258,6 @@ export function useOpenShiftsPage(props: OpenShiftsPageProps) {
     return {
         errors,
         failure,
-        tabs,
-        selectTab,
         managed,
         shiftTone,
         askTone,

@@ -58,17 +58,10 @@ test('ScanInput keeps its per-context help and the disabled camera button with i
     );
 });
 
-test('WorkPermitWarnings keeps its corners and WhatsAppLink keeps its label', () => {
-    const permits = read(
-        'resources/js/components/hr/credentials/WorkPermitWarnings.vue',
-    );
+// WorkPermitWarnings left (owner, 29 Dec 2026, HR rebuild page 10): each work permit is a row of the Credentials list.
+test('WhatsAppLink keeps its label', () => {
     const whatsapp = read('resources/js/components/patient/WhatsAppLink.vue');
 
-    assert.doesNotMatch(permits, /v2/);
-    assert.match(
-        permits,
-        /class="flex flex-col gap-2 rounded-xl border border-warning\/40 bg-warning\/10 p-4"/,
-    );
     assert.doesNotMatch(whatsapp, /label\?: string/);
     assert.match(whatsapp, /aria-label="Open WhatsApp chat"/);
 });

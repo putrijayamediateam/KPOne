@@ -31,7 +31,7 @@ class AttendanceController extends Controller
 {
     public function index(Request $request, AttendancePageService $pages): Response
     {
-        return Inertia::render('HR/Attendance', ['attendance' => $pages->page($request->user(), $request->only(['tab', 'branch', 'date', 'month', 'period'])),
+        return Inertia::render('HR/Attendance', ['attendance' => $pages->page($request->user(), $request->only(['tab', 'branch', 'date', 'month', 'period', 'show'])),
             // HR-5a: your own expiring or expired credentials, in words; inside KPJaya only.
             'credentialReminders' => app(CredentialsPageService::class)->reminders($request->user())]);
     }
@@ -244,16 +244,16 @@ class AttendanceController extends Controller
     {
         $query = ['tab' => $tab];
         $branch = filter_var($request->input('review_branch'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($tab === 'review' && $branch !== false) {
+        if (in_array($tab, ['review', 'overtime'], true) && $branch !== false) {
             $query['branch'] = $branch;
         }
         $date = $request->input('review_date');
-        if ($tab === 'review' && is_string($date) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $date) === 1) {
+        if (in_array($tab, ['review', 'overtime'], true) && is_string($date) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $date) === 1) {
             $query['date'] = $date;
         }
 
         $month = $request->input('overtime_month');
-        if ($tab === 'overtime' && is_string($month) && preg_match('/\A\d{4}-\d{2}\z/', $month) === 1) {
+        if (in_array($tab, ['review', 'overtime'], true) && is_string($month) && preg_match('/\A\d{4}-\d{2}\z/', $month) === 1) {
             $query['month'] = $month;
         }
 

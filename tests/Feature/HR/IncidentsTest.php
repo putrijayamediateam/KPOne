@@ -351,6 +351,51 @@ class IncidentsTest extends VisitTestCase
             'category' => 'workplace_safety', 'description' => self::TEXT, 'idempotency_key' => (string) Str::uuid(), 'photos' => $photos, ...$overrides]);
     }
 
+    public function test_a_manager_adds_an_incident_type_and_switches_one_off_without_touching_old_reports(): void
+    {
+        $staff = $this->actor('ca');
+        $add = fn (string $name): TestResponse => $this->post(route('hr.incidents.types.add'), ['name' => $name, 'idempotency_key' => (string) Str::uuid()]);
+        $switch = fn (string $code, bool $active, int $lock): TestResponse => $this->post(route('hr.incidents.types.switch', $code),
+            ['active' => $active, 'expected_lock_version' => $lock, 'idempotency_key' => (string) Str::uuid()]);
+
+        // Staff neither see the list nor change it.
+        $this->selectBranch($staff);
+        $add('Verbal abuse by a visitor')->assertForbidden();
+        $this->get(route('hr.incidents.index', ['tab' => 'types']))->assertInertia(fn (Assert $page) => $page->where('incidents.tab', 'mine')->where('incidents.types', null));
+
+        $this->selectBranch($this->hr);
+        $add('Verbal abuse by a visitor')->assertSessionHasNoErrors();
+        $add('verbal  abuse by a visitor')->assertSessionHasErrors('name');
+        $add('Near miss')->assertSessionHasErrors('name');
+        $code = (string) DB::table('hr_incident_kinds')->value('code');
+        $this->get(route('hr.incidents.index', ['tab' => 'types']))->assertInertia(fn (Assert $page) => $page->has('incidents.types', 6)->where('incidents.types.5.name', 'Verbal abuse by a visitor'));
+
+        $this->selectBranch($staff);
+        $this->report(['category' => $code])->assertSessionHasNoErrors();
+        $this->report(['category' => 'near_miss', 'occurred_time' => '08:00'])->assertSessionHasNoErrors();
+
+        // Switched off: nobody can choose it, and the reports already sent keep its name. A stale page is refused.
+        $this->selectBranch($this->hr);
+        $switch($code, false, 1)->assertSessionHasNoErrors();
+        $switch($code, true, 1)->assertSessionHasErrors();
+        $switch('near_miss', false, 0)->assertSessionHasNoErrors();
+        $switch('patient_care', false, 0)->assertSessionHasErrors('incident');
+        $switch('staff_conduct', false, 0)->assertSessionHasErrors('incident');
+        $this->get(route('hr.incidents.index', ['tab' => 'open']))->assertInertia(fn (Assert $page) => $page->has('incidents.categories', 4)
+            ->where('incidents.reports', fn ($rows) => collect($rows)->pluck('categoryLabel')->sort()->values()->all() === ['Near miss', 'Verbal abuse by a visitor']));
+        $this->selectBranch($staff);
+        $this->report(['category' => $code])->assertSessionHasErrors('category');
+        $this->report(['category' => 'near_miss'])->assertSessionHasErrors('category');
+        $this->assertRefused('23514', fn () => DB::table('hr_incidents')->insert(['category' => $code] + collect((array) DB::table('hr_incidents')->first())
+            ->except('id')->merge(['public_id' => (string) Str::uuid()])->all()));
+
+        $this->selectBranch($this->hr);
+        $switch('near_miss', true, 1)->assertSessionHasNoErrors();
+        $this->selectBranch($staff);
+        $this->report(['category' => 'near_miss', 'occurred_time' => '08:10'])->assertSessionHasNoErrors();
+        $this->assertSame(3, DB::table('hr_incidents')->count());
+    }
+
     private function assertRefused(string $state, callable $write): void
     {
         try {

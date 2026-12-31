@@ -1,4 +1,6 @@
 // HR-6 staff claims (HR-PLAN 13.6). Shared shapes for the page and its components.
+import type { HrTone } from '@/lib/hr-ui';
+
 export type Option = { value: string; label: string };
 
 export type CategoryOption = Option & {
@@ -32,8 +34,15 @@ export type ClaimRow = {
     rejectReason: string | null;
     rejectCode: string | null;
     rejectNote: string | null;
+    sentOn: string;
+    decidedOn: string | null;
     decidedBy: string | null;
-    paid: { paidOn: string; method: string; last4: string | null } | null;
+    paid: {
+        paidOn: string;
+        method: string;
+        last4: string | null;
+        by: string;
+    } | null;
     reversed: { reason: string; on: string } | null;
     waitingFor: string | null;
     canWithdraw: boolean;
@@ -52,9 +61,17 @@ export type ApprovalRow = ClaimRow & {
 
 export type PayRow = ClaimRow & { refusal: string | null };
 
-/** Approved and Paid are both success; the words tell them apart (Daniel). None is red. */
-export const statusTone = (status: ClaimStatus): 'neutral' | 'success' =>
-    status === 'approved' || status === 'paid' ? 'success' : 'neutral';
+/** Any claim of the page; the parts of a list it is not in are left out. */
+export type AnyClaimRow = ClaimRow & Partial<ApprovalRow>;
+
+/** The status chip of the approved prototype (owner, 28 Dec 2026); Approved and Paid are told apart by their words. */
+export const STATUS: Record<ClaimStatus, { label: string; tone: HrTone }> = {
+    waiting: { label: 'Waiting for approval', tone: 'amber' },
+    approved: { label: 'Approved', tone: 'green' },
+    paid: { label: 'Paid', tone: 'green' },
+    rejected: { label: 'Rejected', tone: 'red' },
+    withdrawn: { label: 'Cancelled', tone: 'grey' },
+};
 
 /** "Paid 6 Nov 2026 · Bank transfer · Ref •••• 4321" */
 export const paidLine = (row: ClaimRow): string =>

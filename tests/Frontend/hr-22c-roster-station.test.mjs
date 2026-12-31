@@ -31,10 +31,10 @@ test('the station shows on the planner, the day list, My roster and the month ca
 
 test('Plan stations is a switch saved with the minimums, a warning only', () => {
     assert.match(page, /data-test="plan-stations"/);
-    assert.match(page, /v-model="minimumForm\.plan_stations"/);
     assert.match(
         page,
-        /A warning\s+only: weeks can still be sent and approved\./,
+        /<Switch\s+:model-value="roster\.minimums\.planStations"[\s\S]{0,260}@update:model-value="togglePlanStations"/,
     );
+    assert.match(page, /They never\s+block\s+approval\./);
     assert.match(composable, /plan_stations: data\.plan_stations/);
 });

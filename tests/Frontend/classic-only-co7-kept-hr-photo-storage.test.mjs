@@ -16,7 +16,7 @@ const classicTemplate = parse(classicSource).descriptor.template.content;
 test('the Classic card sits on the Classic Settings tab (owner, 16 Nov 2026: "photo card in classic too")', () => {
     assert.match(
         classic,
-        /<PhotoStorageCard\s+v-if="attendance\.settings\.photoStorage"\s+:card="attendance\.settings\.photoStorage"/,
+        /<PhotoStorageCard\s+v-if="\s*settingsSection === 'photos' &&\s+attendance\.settings\.photoStorage\s*"\s+:card="attendance\.settings\.photoStorage"/,
     );
 });
 

@@ -31,6 +31,7 @@ if (authenticationHistory.ready) {
             switch (true) {
                 case name === 'Welcome':
                 case name === 'Dispensary/Labels':
+                case name === 'HR/EaForm':
                 case name === 'HR/Payslip':
                 case name === 'HR/Letter':
                 case name === 'Inventory/PurchaseOrderPrint':
@@ -46,7 +47,8 @@ if (authenticationHistory.ready) {
                     return PublicCheckInLayout;
                 case name.startsWith('auth/'):
                     return AuthLayout;
-                case name.startsWith('settings/'):
+                // Dispensary settings is a tab of Settings > Clinic settings > Consultation.
+                case name === 'Dispensary/Settings':
                     return [AdminLayout, SettingsLayout];
                 case name.startsWith('Registration/'):
                 case name.startsWith('Queue/'):
@@ -59,7 +61,7 @@ if (authenticationHistory.ready) {
                 case name.startsWith('Spaces/'):
                     return ClinicLayout;
                 default:
-                    return AdminLayout;
+                    return [AdminLayout, SettingsLayout];
             }
         },
         progress: {

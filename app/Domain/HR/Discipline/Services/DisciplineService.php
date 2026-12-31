@@ -4,6 +4,7 @@ namespace App\Domain\HR\Discipline\Services;
 
 use App\Domain\HR\Applications\Services\JobApplicationService;
 use App\Domain\HR\Discipline\DisciplinePermissions;
+use App\Domain\HR\Letters\Services\LetterService;
 use App\Domain\HR\Records\Services\DocumentService;
 use App\Domain\HR\Records\Services\RecordSupport;
 use App\Models\User;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Ramsey\Uuid\Uuid;
 
 /**
  * HR-10c discipline (HR-PLAN 20.5). A restricted case per staff file: the allegation (encrypted, never changed), then a
@@ -42,7 +44,7 @@ final class DisciplineService
 
     public const MAX_FILES = 20;
 
-    public function __construct(private RecordSupport $support) {}
+    public function __construct(private RecordSupport $support, private LetterService $letters) {}
 
     public static function zone(int $organisationId): string
     {
@@ -128,6 +130,35 @@ final class DisciplineService
 
             return ['letter_id' => $letter->id];
         });
+    }
+
+    /**
+     * Issues a show-cause or warning letter to the person of this case (owner, 28 Dec 2026). LetterService does the issuing
+     * with its own permission, rules, numbering and audit; a show-cause letter also goes on the timeline, in one step.
+     *
+     * @param  array<string, mixed>  $input  type, template_id, language, details, expected_template_version, idempotency_key
+     */
+    public function issueLetter(User $actor, string $caseId, array $input): void
+    {
+        $key = $this->support->key($input['idempotency_key'] ?? null);
+        $type = in_array($input['type'] ?? null, ['show_cause', 'warning'], true) ? $input['type'] : null;
+        $templateId = is_string($input['template_id'] ?? null) && Str::isUuid($input['template_id']) ? $input['template_id'] : null;
+        if ($type === null || $templateId === null) {
+            throw ValidationException::withMessages(['template_id' => 'Choose the letter template.']);
+        }
+        $subjectId = $this->subjectId($actor, $caseId);
+        DB::transaction(function () use ($actor, $caseId, $input, $key, $type, $templateId, $subjectId): void {
+            $actor = $this->support->lock($actor, DisciplinePermissions::MANAGE, [$subjectId]);
+            $case = $this->managed($actor, $caseId);
+            if (DB::table('hr_letter_templates')->where('organisation_id', $actor->organisation_id)->where('public_id', $templateId)->value('type') !== $type) {
+                throw ValidationException::withMessages(['template_id' => 'Choose a template of this kind of letter.']);
+            }
+            $letterId = $this->letters->issue($actor, [...$input, 'worker_id' => (string) DB::table('hr_workers')->where('id', $case->worker_id)->value('public_id'), 'replaces' => null]);
+            if ($type === 'show_cause') {
+                // Its own key, worked out from the first, so a retry of the whole step adds nothing twice.
+                $this->linkShowCause($actor, $caseId, ['letter_id' => $letterId, 'idempotency_key' => Uuid::uuid5($key, 'link')->toString()]);
+            }
+        }, 3);
     }
 
     /**

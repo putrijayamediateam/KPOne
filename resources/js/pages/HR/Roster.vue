@@ -1,33 +1,38 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ArrowRight, ChevronLeft, ChevronRight } from '@lucide/vue';
+import { ChevronRight, Ellipsis, Phone, Plus } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CompliancePanel from '@/components/hr/compliance/CompliancePanel.vue';
 import ComplianceRules from '@/components/hr/compliance/ComplianceRules.vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
+import HrPolicies from '@/components/hr/HrPolicies.vue';
+import PolicyLine from '@/components/hr/policies/PolicyLine.vue';
+import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
+import CoverDialog from '@/components/hr/roster/CoverDialog.vue';
 import MonthCalendar from '@/components/hr/roster/MonthCalendar.vue';
+import PeriodSwitch from '@/components/hr/roster/PeriodSwitch.vue';
 import PlannerMonth from '@/components/hr/roster/PlannerMonth.vue';
 import InputError from '@/components/InputError.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
+import { Switch } from '@/components/ui/switch';
 import { OperationalTable } from '@/components/ui/table';
 import { useRosterPage } from '@/composables/hr/useRosterPage';
 import type {
+    CoverDay,
     Minimums,
     Option,
     Planner,
@@ -35,7 +40,25 @@ import type {
     RosterMonth,
     Shift,
 } from '@/composables/hr/useRosterPage';
-import { formatDisplayDate } from '@/lib/date-field';
+import {
+    HR_CARD,
+    HR_CHIP,
+    HR_ROW,
+    SHIFT_LEAVE,
+    SHIFT_NEED,
+    SOFT_BUTTON,
+    SHIFT_DAY,
+    SHIFT_NIGHT,
+    shiftLook,
+    HR_TABLE,
+    hrDate,
+    hrSwitch,
+    hrTeams,
+    initials,
+    tightTime,
+    dots,
+    timeSpan,
+} from '@/lib/hr-ui';
 
 const props = defineProps<{
     /** HR-5a: your own expiring or expired credentials, in words. */
@@ -66,6 +89,7 @@ const props = defineProps<{
         // HR-22e: the planner's month view.
         plannerView?: 'week' | 'month';
         plannerMonth?: PlannerMonthData | null;
+        counts?: { open: number; free: number } | null;
     };
 }>();
 
@@ -73,7 +97,6 @@ const props = defineProps<{
 const {
     errors,
     skipped,
-    tabs,
     planner,
     shown,
     statusLabel,
@@ -100,6 +123,10 @@ const {
     openAdd,
     openEdit,
     saveShift,
+    coverForm,
+    coverErrors,
+    coverKey,
+    addCover,
     removing,
     removeError,
     removeShift,
@@ -114,7 +141,10 @@ const {
     timeText,
     minimumForm,
     saveMinimums,
-    minimumsEmpty,
+    minimumsOpen,
+    editMinimums,
+    closeMinimums,
+    togglePlanStations,
     onLeave,
     minimumError,
 } = useRosterPage(props);
@@ -122,8 +152,7 @@ const {
 const isMonth = computed(
     () => props.roster.tab === 'my' && props.roster.view === 'month',
 );
-// HR-22e: a plain word beside each copy result, so "not changed" never reads as an error (Daniel).
-// Shift panel (owner picked C, 9 Dec): a live preview, day pills and the person's other shifts this week.
+// Shift pop-up: day pills and the person's other shifts this week.
 const clock = (t: string) => {
     const [h, m] = t.split(':').map(Number);
 
@@ -170,58 +199,35 @@ const removePerson = computed(
             (o) => o.value === Number(shiftForm.staff_user_id),
         )?.label ?? '',
 );
-const shiftPreview = computed(() => {
-    const d = shiftForm.date ? new Date(`${shiftForm.date}T00:00:00`) : null;
-    const breakMin = Number(shiftForm.break_minutes) || 0;
-    const hours = shiftHours(
-        shiftForm.start_time,
-        shiftForm.end_time,
-        breakMin,
-    );
-    const [sh, sm] = shiftForm.start_time.split(':').map(Number);
-    const [eh, em] = shiftForm.end_time.split(':').map(Number);
-    const chips = Number.isFinite(hours)
-        ? [
-              hoursWord(hours),
-              breakMin > 0 ? `${breakMin} min break` : 'No break',
-          ]
-        : [];
-
-    if (Number.isFinite(hours) && eh * 60 + em <= sh * 60 + sm) {
-        chips.push('Ends the next day');
-    }
+const shiftTime = computed(() =>
+    shiftForm.start_time && shiftForm.end_time
+        ? `${clock(shiftForm.start_time)} to ${clock(shiftForm.end_time)}`
+        : '',
+);
+// The blue card says what will be saved, and follows the form (design E, owner 28 Dec 2026).
+const shiftHero = computed(() => {
+    const [name, role] = removePerson.value.split(' · ');
+    const option = (list: { value: unknown; label: string }[], v: unknown) =>
+        list.find((o) => String(o.value) === String(v))?.label;
 
     return {
-        tile:
-            d && !Number.isNaN(d.getTime())
-                ? {
-                      day: d.getDate(),
-                      weekday: d.toLocaleDateString('en-GB', {
-                          weekday: 'short',
-                      }),
-                  }
-                : null,
-        time:
-            shiftForm.start_time && shiftForm.end_time
-                ? `${clock(shiftForm.start_time)} to ${clock(shiftForm.end_time)}`
-                : 'Choose the time',
-        line: [
-            planner.value?.branch.name,
-            staffOptions.value.find(
-                (o) => o.value === Number(shiftForm.staff_user_id),
-            )?.label ?? 'Who works?',
-            sessionOptions.value.find((o) => o.value === shiftForm.session_type)
-                ?.label,
-        ]
-            .filter(Boolean)
-            .join(' · '),
-        chips,
+        label: dots(planner.value?.branch.name, role ?? 'Shift'),
+        value: name || 'Choose a staff member',
+        detail: dots(
+            shiftForm.date && hrDate(shiftForm.date),
+            timeSpan(shiftForm.start_time, shiftForm.end_time),
+            option(sessionOptions.value, shiftForm.session_type),
+            takesStation.value &&
+                shiftForm.station &&
+                option(stationOptions.value, shiftForm.station),
+        ),
     };
 });
 const pill = (on: boolean) =>
     on
         ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
         : 'text-muted-foreground';
+// HR-22e: a plain word beside each copy result, so "not changed" never reads as an error (Daniel).
 const outcomeWord = {
     created: 'Draft created',
     updated: 'Added to draft',
@@ -235,14 +241,6 @@ const isPlannerMonth = computed(
         !!props.roster.plannerMonth,
 );
 
-// Page 76 layout C (owner, 8 Dec 2026): a blue week card, the grid, and helpful info the person can hide.
-const showInfo = ref(true);
-const plannerWeek = computed(
-    () =>
-        props.roster.tab === 'planner' &&
-        !!planner.value &&
-        !isPlannerMonth.value,
-);
 // Page 77 A (owner, 9 Dec 2026): the server repeats one "Short on <day>: …" sentence per day, so days with the same gaps are
 // shown once. shortcut: this reads the server's sentence; send the shortfalls as data if their wording ever changes.
 const SHORT = /^Short on (.+?): (.+)\.$/;
@@ -297,911 +295,820 @@ const otherWarnings = computed(() =>
 const shiftCount = computed(() =>
     (planner.value?.totals ?? []).reduce((sum, n) => sum + n, 0),
 );
-const staffOnShifts = computed(
-    () => (planner.value?.rows ?? []).filter((r) => r.shifts.length > 0).length,
+
+const STATUS_CHIP = {
+    draft: HR_CHIP.grey,
+    submitted: HR_CHIP.amber,
+    approved: HR_CHIP.green,
+    superseded: HR_CHIP.grey,
+    discarded: HR_CHIP.grey,
+};
+const shortLine = computed(() => {
+    const days = planner.value?.shortDays ?? [];
+
+    return `Minimum staffing not met on ${days.length} ${days.length === 1 ? 'day' : 'days'}: ${days.map((d) => d.label).join(', ')}`;
+});
+// Someone may post open shifts only when the server sent them the counts of those lists.
+const canPost = computed(() => !!props.roster.counts);
+const postHref = (date: string, day?: CoverDay) =>
+    `/hr/open-shifts?tab=open&post=1&branch=${planner.value?.branch.id}&date=${date}${
+        day
+            ? `&role=${day.openShiftRole}&start=${day.startTime}&end=${day.endTime}&session=${day.session}&break=${day.breakMinutes}`
+            : ''
+    }`;
+const firstShort = computed(() =>
+    (planner.value?.shortDays ?? []).find(
+        (d) => d.date >= props.roster.week.today,
+    ),
 );
-const staffOnLeave = computed(
+const coverOpen = ref(false);
+const coverDay = ref<CoverDay | null>(null);
+const openCover = (day: CoverDay) => {
+    coverKey.value = crypto.randomUUID();
+    coverForm.clearErrors();
+    coverDay.value = day;
+    coverOpen.value = true;
+};
+const coverOn = (date: string) =>
+    (planner.value?.cover ?? []).filter((c) => c.date === date);
+
+// The one-card week (owner pick A1 "premium", 28 Dec 2026): people by team, a shift as a soft block, extras in pop-ups.
+const checksOpen = ref(false);
+const checkCount = computed(
     () =>
-        (planner.value?.rows ?? []).filter(
-            (r) => Object.keys(r.leaveDays).length > 0,
-        ).length,
+        (planner.value?.shortDays.length ?? 0) +
+        otherWarnings.value.length +
+        (planner.value?.compliance?.warnings ?? []).reduce(
+            (n, w) => n + (w.count ?? 1),
+            0,
+        ),
 );
-const heroLine = computed(() => {
-    const staff = `${staffOnShifts.value} staff rostered`;
-    const leave =
-        staffOnLeave.value === 0
-            ? 'nobody on leave'
-            : `${staffOnLeave.value} on leave this week`;
+const otherVersions = computed(() =>
+    [planner.value?.approvedVersion, planner.value?.openVersion].flatMap((v) =>
+        v && v.id !== shown.value?.id ? [v] : [],
+    ),
+);
+const teams = computed(() => hrTeams(planner.value?.rows ?? []));
+const shiftDetail = (shift: Shift) =>
+    dots(shift.sessionLabel, shift.roomName, shift.stationLabel);
+// "Morning: 1 Doctor, 3 CA": only the shifts and roles that need someone.
+const minimumLine = computed(() => {
+    const m = props.roster.minimums;
 
-    return `${staff} · ${leave}`;
+    return (
+        dots(
+            ...props.roster.staffingSessions.map((session) => {
+                const needs = (m?.roles ?? [])
+                    .filter((r) => m?.values[session.value]?.[r.value])
+                    .map((r) => {
+                        const n = m?.values[session.value][r.value];
+
+                        return `${n} ${n === 1 ? r.label : r.plural}`;
+                    });
+
+                return (
+                    needs.length > 0 && `${session.label}: ${needs.join(', ')}`
+                );
+            }),
+        ) || 'Not set yet'
+    );
 });
-const barTop = computed(() => Math.max(1, ...(planner.value?.totals ?? [0])));
-const barHeight = (n: number) =>
-    `${Math.max(6, Math.round((n / barTop.value) * 100))}%`;
-const dayWord = (label: string) => label.split(' ')[0];
-const initials = (name: string) =>
-    name
-        .split(/\s+/)
-        .filter(Boolean)
-        .filter((w, i, all) => i === 0 || i === all.length - 1)
-        .map((w) => w[0]?.toUpperCase() ?? '')
-        .join('');
-// Shift chips are tinted by session, never boxed (playbook: state is a tint).
-const SESSION_TINT: Record<string, string> = {
-    morning: 'bg-info-wash text-info',
-    afternoon:
-        'bg-[#efe6ff] text-[#5b2bb5] dark:bg-[#5b2bb5]/30 dark:text-[#d9c8ff]',
-    evening:
-        'bg-[#ffeadb] text-[#953b00] dark:bg-[#953b00]/30 dark:text-[#ffc9a3]',
-    night: 'bg-[#e4e6fb] text-[#2f3a9e] dark:bg-[#2f3a9e]/35 dark:text-[#c4caff]',
-    full_day: 'bg-success-wash text-success',
-    on_call: 'bg-muted text-foreground',
-};
-const sessionTint = (type: string) =>
-    SESSION_TINT[type] ?? 'bg-muted text-foreground';
-const sessionsShown = computed(() => {
-    const seen = new Map<string, string>();
-
-    for (const row of planner.value?.rows ?? []) {
-        for (const shift of row.shifts) {
-            seen.set(shift.sessionType, shift.sessionLabel);
-        }
-    }
-
-    return [...seen].map(([type, label]) => ({ type, label }));
-});
-// Readable on the blue card, light and dark.
-const HERO_CHIP: Record<string, string> = {
-    approved: 'bg-emerald-300 text-emerald-950',
-    submitted: 'bg-amber-300 text-amber-950',
-    draft: 'bg-white/20 text-white',
-};
+const myShifts = computed(() =>
+    (props.roster.my?.days ?? []).flatMap((day) =>
+        day.shifts.map((shift) => ({ day, shift })),
+    ),
+);
 </script>
 
 <template>
-    <Head title="Roster" />
-    <div class="flex w-full flex-col gap-4 px-4 py-4 md:px-5">
-        <PageHeader eyebrow="Human Capital" title="Roster">
-            <template #title-extra>
-                <HrHubTabs hub="time" current="roster" />
-            </template>
-            <template v-if="plannerWeek && planner?.shown" #actions>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    class="max-xl:hidden"
-                    :aria-expanded="showInfo"
-                    aria-controls="roster-helpful-info"
-                    data-test="helpful-info-toggle"
-                    @click="showInfo = !showInfo"
-                    >{{
-                        showInfo ? 'Hide helpful info' : 'Show helpful info'
-                    }}</Button
-                >
-            </template>
-        </PageHeader>
-
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-3">
-            <!-- Owner, 9 Dec 2026: the same grey track and sliding pill as every other HR section group. -->
-            <div
-                v-if="tabs.length > 1"
-                role="tablist"
-                aria-label="Roster sections"
-                class="relative mr-auto inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
-            >
-                <SlidingPill remember="hr-roster-tabs" />
-                <button
-                    v-for="t in tabs"
-                    :key="t.value"
-                    type="button"
-                    role="tab"
-                    :aria-selected="roster.tab === t.value"
-                    :class="[
-                        'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8',
-                        roster.tab === t.value
-                            ? 'font-semibold text-foreground'
-                            : '',
-                    ]"
-                    @click="roster.tab !== t.value && changeTab(t.value)"
-                >
-                    {{ t.label }}
-                </button>
-            </div>
-
-            <!-- Page 76 C: branches are sliding pills; more than four fall back to the dropdown. -->
-            <template v-if="roster.tab === 'planner' && planner">
-                <div
-                    v-if="planner.branches.length <= 4"
-                    class="relative inline-flex w-fit max-w-full flex-wrap rounded-full bg-muted p-[3px]"
-                    role="group"
-                    aria-label="Branch"
-                    data-test="planner-branch-pills"
-                >
-                    <SlidingPill remember="hr-roster-branch" />
-                    <Button
-                        v-for="b in planner.branches"
-                        :key="b.id"
-                        variant="ghost"
-                        size="sm"
-                        class="min-h-11 rounded-full sm:min-h-8"
-                        :class="
-                            b.id === planner.branch.id
-                                ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
-                                : 'text-muted-foreground'
-                        "
-                        :aria-pressed="b.id === planner.branch.id"
-                        @click="changeBranch(b.id)"
-                        >{{ b.name }}</Button
-                    >
-                </div>
-                <div v-else class="grid w-full gap-1 sm:w-56">
-                    <Label for="planner-branch" class="sr-only">Branch</Label>
-                    <OperationalSelect
-                        id="planner-branch"
-                        :model-value="planner.branch.id"
-                        :options="
-                            planner.branches.map((b) => ({
-                                value: b.id,
-                                label: b.name,
-                            }))
-                        "
-                        label="Branch"
-                        @update:model-value="changeBranch"
-                    />
-                </div>
-            </template>
-            <!-- HR-15f: Week or Month on My roster; the choice is in the address (Daniel: segmented, aria-pressed). -->
-            <div
-                v-if="roster.tab === 'my' && roster.my"
-                class="inline-flex w-fit rounded-full bg-muted p-[3px]"
-                role="group"
-                aria-label="Show my roster by"
-                data-test="roster-view-switch"
-            >
-                <SlidingPill />
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    class="min-h-11 rounded-full sm:min-h-8"
-                    :class="
-                        isMonth
-                            ? ''
-                            : 'bg-card text-foreground shadow-card ring-1 ring-foreground/15 hover:bg-card hover:text-foreground'
-                    "
-                    :aria-pressed="!isMonth"
-                    @click="showWeek"
-                    >Week</Button
-                >
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    class="min-h-11 rounded-full sm:min-h-8"
-                    :class="
-                        isMonth
-                            ? 'bg-card text-foreground shadow-card ring-1 ring-foreground/15 hover:bg-card hover:text-foreground'
-                            : ''
-                    "
-                    :aria-pressed="isMonth"
-                    @click="showMonth()"
-                    >Month</Button
-                >
-            </div>
-
-            <!-- HR-22e: Week or Month on the planner, the same segmented control. -->
-            <div
-                v-if="roster.tab === 'planner' && planner"
-                class="inline-flex w-fit rounded-full bg-muted p-[3px]"
-                role="group"
-                aria-label="Show the planner by"
-                data-test="planner-view-switch"
-            >
-                <SlidingPill />
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    class="min-h-11 rounded-full sm:min-h-8"
-                    :class="
-                        isPlannerMonth
-                            ? ''
-                            : 'bg-card text-foreground shadow-card ring-1 ring-foreground/15 hover:bg-card hover:text-foreground'
-                    "
-                    :aria-pressed="!isPlannerMonth"
-                    @click="showPlannerWeek()"
-                    >Week</Button
-                >
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    class="min-h-11 rounded-full sm:min-h-8"
-                    :class="
-                        isPlannerMonth
-                            ? 'bg-card text-foreground shadow-card ring-1 ring-foreground/15 hover:bg-card hover:text-foreground'
-                            : ''
-                    "
-                    :aria-pressed="isPlannerMonth"
-                    @click="showPlannerMonth()"
-                    >Month</Button
-                >
-            </div>
-
-            <div
-                v-if="isMonth && roster.month"
-                class="flex flex-wrap items-center gap-2"
-                data-test="month-switcher"
-            >
-                <div
-                    class="inline-flex items-center rounded-full bg-card p-[3px] shadow-card"
-                >
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        class="size-11 rounded-full text-primary sm:size-8"
-                        aria-label="Previous month"
-                        @click="showMonth(roster.month.previous)"
-                        ><ChevronLeft class="size-4" aria-hidden="true"
-                    /></Button>
-                    <span
-                        class="px-2 text-sm font-semibold whitespace-nowrap tabular-nums"
-                        data-test="month-label"
-                        >{{ roster.month.label }}</span
-                    >
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        class="size-11 rounded-full text-primary sm:size-8"
-                        aria-label="Next month"
-                        @click="showMonth(roster.month.next)"
-                        ><ChevronRight class="size-4" aria-hidden="true"
-                    /></Button>
-                </div>
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    class="min-h-11 rounded-full sm:min-h-8"
-                    @click="showMonth(roster.month.current)"
-                    >This month</Button
-                >
-            </div>
-
-            <div
-                v-else-if="isPlannerMonth && roster.plannerMonth"
-                class="flex flex-wrap items-center gap-2"
-                data-test="planner-month-switcher"
-            >
-                <div
-                    class="inline-flex items-center rounded-full bg-card p-[3px] shadow-card"
-                >
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        class="size-11 rounded-full text-primary sm:size-8"
-                        aria-label="Previous month"
-                        @click="showPlannerMonth(roster.plannerMonth.previous)"
-                        ><ChevronLeft class="size-4" aria-hidden="true"
-                    /></Button>
-                    <span
-                        class="px-2 text-sm font-semibold whitespace-nowrap tabular-nums"
-                        data-test="planner-month-label"
-                        >{{ roster.plannerMonth.label }}</span
-                    >
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        class="size-11 rounded-full text-primary sm:size-8"
-                        aria-label="Next month"
-                        @click="showPlannerMonth(roster.plannerMonth.next)"
-                        ><ChevronRight class="size-4" aria-hidden="true"
-                    /></Button>
-                </div>
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    class="min-h-11 rounded-full sm:min-h-8"
-                    @click="showPlannerMonth(roster.plannerMonth.current)"
-                    >This month</Button
-                >
-            </div>
-
-            <div
-                v-else-if="roster.tab !== 'minimums'"
-                class="flex flex-wrap items-center gap-2"
-                data-test="week-switcher"
-            >
-                <div
-                    class="inline-flex items-center rounded-full bg-card p-[3px] shadow-card"
-                >
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        class="size-11 rounded-full text-primary sm:size-8"
-                        aria-label="Previous week"
-                        @click="visit({ week: roster.week.previous })"
-                        ><ChevronLeft class="size-4" aria-hidden="true"
-                    /></Button>
-                    <span
-                        class="px-2 text-sm font-semibold whitespace-nowrap tabular-nums"
-                        data-test="week-label"
-                        >{{ roster.week.label }}</span
-                    >
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        class="size-11 rounded-full text-primary sm:size-8"
-                        aria-label="Next week"
-                        @click="visit({ week: roster.week.next })"
-                        ><ChevronRight class="size-4" aria-hidden="true"
-                    /></Button>
-                </div>
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    class="min-h-11 rounded-full sm:min-h-8"
-                    @click="visit({ week: roster.week.today })"
-                    >This week</Button
-                >
-            </div>
-        </div>
+    <Head :title="roster.tab === 'minimums' ? 'HR Policies' : 'Roster'" />
+    <HrPolicies v-if="roster.tab === 'minimums'" section="minimums" />
+    <div
+        class="flex min-w-0 flex-1 flex-col gap-4 pb-6 text-[14px] leading-[1.45]"
+        :class="
+            roster.tab === 'minimums'
+                ? 'px-4 pt-4 md:px-5'
+                : 'px-5 pt-5 lg:px-7'
+        "
+    >
+        <header v-if="roster.tab !== 'minimums'" class="flex flex-col gap-2">
+            <h1 class="text-[26px] font-semibold tracking-[-0.02em]">Roster</h1>
+            <p class="-mt-2 text-[13px] text-muted-foreground">
+                {{
+                    roster.tab === 'my'
+                        ? 'Your own shifts.'
+                        : 'Plan the week, and post a shift when nobody can cover it.'
+                }}
+            </p>
+            <HrHubTabs
+                hub="time"
+                current="roster"
+                :own="roster.tab === 'my'"
+                :section="roster.tab"
+                :counts="roster.counts"
+            />
+        </header>
 
         <!-- My roster -->
         <section
             v-if="roster.tab === 'my' && roster.my"
             aria-labelledby="my-shifts"
-            class="flex flex-col gap-3"
+            class="flex flex-col gap-4"
         >
-            <!-- HR-5a: your expiring or expired credentials, in words; inside KPJaya only. -->
-            <ul
-                v-if="credentialReminders?.length"
-                class="flex flex-col gap-1 text-sm"
-                data-test="credential-reminders"
-            >
-                <li v-for="r in credentialReminders" :key="r">
-                    <Link
-                        href="/hr/credentials"
-                        class="underline underline-offset-4"
-                        >{{ r }}</Link
-                    >
-                </li>
-            </ul>
-            <div class="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                    <h2 id="my-shifts" class="text-base font-semibold">
-                        My shifts
-                    </h2>
-                    <p class="text-xs text-muted-foreground">
-                        {{
-                            isMonth
-                                ? 'Your approved shifts and open shift asks for this month.'
-                                : 'Your approved shifts for this week.'
-                        }}
-                        Times are in each branch's time.
-                    </p>
+            <div :class="HR_CARD" class="flex flex-col gap-3 p-[18px]">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h2
+                            id="my-shifts"
+                            class="text-[17px] font-semibold tracking-[-0.01em]"
+                        >
+                            My shifts
+                        </h2>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{
+                                isMonth
+                                    ? 'Your approved shifts and open shift asks for this month.'
+                                    : 'Your approved shifts for this week.'
+                            }}
+                            Times are in each branch's time.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <!-- HR-15f: Week or Month; the choice is in the address. -->
+                        <div
+                            class="flex gap-2"
+                            role="group"
+                            aria-label="Show my roster by"
+                            data-test="roster-view-switch"
+                        >
+                            <Button
+                                variant="ghost"
+                                :class="hrSwitch(!isMonth)"
+                                :aria-pressed="!isMonth"
+                                @click="showWeek"
+                                >Week</Button
+                            >
+                            <Button
+                                variant="ghost"
+                                :class="hrSwitch(isMonth)"
+                                :aria-pressed="isMonth"
+                                @click="showMonth()"
+                                >Month</Button
+                            >
+                        </div>
+                        <PeriodSwitch
+                            v-if="isMonth && roster.month"
+                            period="month"
+                            data-test="month-switcher"
+                            @previous="showMonth(roster.month.previous)"
+                            @next="showMonth(roster.month.next)"
+                            @current="showMonth(roster.month.current)"
+                        />
+                        <PeriodSwitch
+                            v-else
+                            period="week"
+                            data-test="week-switcher"
+                            @previous="visit({ week: roster.week.previous })"
+                            @next="visit({ week: roster.week.next })"
+                            @current="visit({ week: roster.week.today })"
+                        />
+                    </div>
                 </div>
-                <Button
-                    v-if="roster.my.canClock"
-                    as-child
-                    class="min-h-11 sm:min-h-9"
+                <!-- HR-5a: your expiring or expired credentials, in words; inside KPJaya only. -->
+                <ul
+                    v-if="credentialReminders?.length"
+                    class="flex flex-col gap-1 rounded-xl bg-warning-wash px-3 py-2 text-[13px] text-warning"
+                    data-test="credential-reminders"
                 >
-                    <!-- One Clock in (owner, 18 Nov 2026): the press is on Me. -->
-                    <Link href="/my-day" data-test="roster-clock-link"
-                        >Clock in on My day
-                        <ArrowRight class="size-4" aria-hidden="true"
-                    /></Link>
-                </Button>
-                <Button
-                    v-if="roster.my.canAskOpenShifts"
-                    as-child
-                    variant="outline"
-                    class="min-h-11 sm:min-h-9"
+                    <li v-for="r in credentialReminders" :key="r">
+                        <Link
+                            href="/hr/credentials"
+                            class="underline underline-offset-4"
+                            >{{ r }}</Link
+                        >
+                    </li>
+                </ul>
+                <div
+                    v-if="roster.my.canClock || roster.my.canAskOpenShifts"
+                    class="flex flex-wrap gap-2"
                 >
-                    <Link
-                        href="/hr/open-shifts"
-                        data-test="roster-open-shifts-link"
-                        >Open shifts</Link
+                    <Button
+                        v-if="roster.my.canClock"
+                        as-child
+                        variant="outline"
+                        class="min-h-11 sm:min-h-9"
                     >
-                </Button>
+                        <!-- One Clock in (owner, 18 Nov 2026): the press is on Me. -->
+                        <Link href="/my-day" data-test="roster-clock-link"
+                            >Clock in on My day</Link
+                        >
+                    </Button>
+                    <Button
+                        v-if="roster.my.canAskOpenShifts"
+                        as-child
+                        variant="outline"
+                        class="min-h-11 sm:min-h-9"
+                    >
+                        <Link
+                            href="/hr/open-shifts"
+                            data-test="roster-open-shifts-link"
+                            >Open shifts</Link
+                        >
+                    </Button>
+                </div>
             </div>
             <MonthCalendar
                 v-if="isMonth && roster.month"
                 :month="roster.month"
             />
-            <EmptyState
-                v-else-if="roster.my.days.length === 0"
-                title="No approved shifts this week."
-                description="Your roster appears here after the Director approves it."
-            />
-            <ul v-else class="flex flex-col gap-3">
-                <li
-                    v-for="day in roster.my.days"
-                    :key="day.date"
-                    class="grid gap-2 rounded-xl border bg-card p-4 md:grid-cols-[10rem_1fr]"
+            <section
+                v-else
+                :class="HR_CARD"
+                class="flex flex-col gap-2 p-[18px]"
+                aria-labelledby="my-week"
+            >
+                <h2
+                    id="my-week"
+                    class="text-[17px] font-semibold tracking-[-0.01em]"
                 >
-                    <h3 class="text-sm font-semibold">{{ day.label }}</h3>
-                    <ul class="flex flex-col gap-2">
-                        <li
-                            v-for="shift in day.shifts"
-                            :key="shift.id"
-                            class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm"
-                        >
-                            <span class="font-medium tabular-nums">{{
-                                timeText(shift)
-                            }}</span>
-                            <span>{{ shift.branch }}</span>
-                            <Badge variant="outline">{{
-                                shift.sessionLabel
-                            }}</Badge>
-                            <span
-                                v-if="shift.breakMinutes > 0"
-                                class="text-xs text-muted-foreground"
-                                >Break {{ shift.breakMinutes }} min</span
-                            >
-                            <span
-                                v-if="shift.roomName"
-                                class="text-xs text-muted-foreground"
-                                >{{ shift.roomName }}</span
-                            >
-                            <span
-                                v-if="shift.stationLabel"
-                                class="text-xs text-muted-foreground"
-                                data-test="my-shift-station"
-                                >{{ shift.stationLabel }}</span
-                            >
-                        </li>
-                    </ul>
-                </li>
-            </ul>
+                    Week of {{ hrDate(roster.week.start) }}
+                </h2>
+                <EmptyState
+                    v-if="myShifts.length === 0"
+                    title="No approved shifts this week."
+                    description="Your roster appears here once the week is approved."
+                />
+                <OperationalTable
+                    v-else
+                    :label="`My shifts, ${roster.week.label}`"
+                    :columns="6"
+                    fit
+                    min-width="640px"
+                    :class="HR_TABLE"
+                >
+                    <template #head>
+                        <tr>
+                            <th scope="col">Day</th>
+                            <th scope="col">Time</th>
+                            <th scope="col">Branch</th>
+                            <th scope="col">Session</th>
+                            <th scope="col">Break</th>
+                            <th scope="col">Room or station</th>
+                        </tr>
+                    </template>
+                    <template #body>
+                        <tr v-for="{ day, shift } in myShifts" :key="shift.id">
+                            <th scope="row" class="font-semibold">
+                                {{ day.label }}
+                            </th>
+                            <td class="tabular-nums">{{ timeText(shift) }}</td>
+                            <td>{{ shift.branch }}</td>
+                            <td>
+                                <span :class="HR_CHIP.blue">{{
+                                    shift.sessionLabel
+                                }}</span>
+                            </td>
+                            <td>
+                                {{
+                                    shift.breakMinutes > 0
+                                        ? `Break ${shift.breakMinutes} min`
+                                        : 'No break'
+                                }}
+                            </td>
+                            <td data-test="my-shift-station">
+                                {{
+                                    [shift.roomName, shift.stationLabel]
+                                        .filter(Boolean)
+                                        .join(' · ') || '–'
+                                }}
+                            </td>
+                        </tr>
+                    </template>
+                </OperationalTable>
+            </section>
         </section>
 
-        <!-- Planner -->
+        <!-- Planner: one card with the week, what may be done with it and everyone's shifts (owner pick A1, 28 Dec 2026) -->
         <section
-            v-if="roster.tab === 'planner' && planner && !isPlannerMonth"
-            aria-labelledby="planner-title"
-            class="grid items-start gap-4"
-            :class="shown && showInfo && 'xl:grid-cols-[minmax(0,1fr)_340px]'"
+            v-if="roster.tab === 'planner' && planner"
+            class="overflow-hidden rounded-[24px] bg-card shadow-[0_1px_2px_rgb(16_24_40/0.04),0_12px_32px_-12px_rgb(16_24_40/0.14)] dark:shadow-none dark:ring-1 dark:ring-white/5"
+            aria-labelledby="roster-week-title"
+            data-test="roster-week"
         >
-            <h2 id="planner-title" class="sr-only">Week planner</h2>
-            <div class="flex min-w-0 flex-col gap-4">
-                <ErrorState v-if="errors.roster" :message="errors.roster" />
-
-                <div
-                    v-if="skipped.length > 0"
-                    role="status"
-                    class="rounded-xl border border-l-4 border-l-warning bg-card p-4 text-sm"
-                >
-                    <p class="font-medium">Some shifts were not copied</p>
-                    <ul class="mt-1 list-disc pl-5">
-                        <li v-for="note in skipped" :key="note">{{ note }}</li>
-                    </ul>
+            <div class="flex flex-col gap-4 px-5 pt-5 pb-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h2
+                            id="roster-week-title"
+                            class="flex flex-wrap items-center gap-2.5 text-[20px] leading-tight font-semibold tracking-[-0.02em]"
+                        >
+                            {{ planner.branch.name }} roster
+                            <span
+                                v-if="shown && !isPlannerMonth"
+                                :class="STATUS_CHIP[shown.status]"
+                                class="tracking-normal"
+                                data-test="version-status"
+                                >{{ statusLabel[shown.status] }} · v{{
+                                    shown.number
+                                }}</span
+                            >
+                        </h2>
+                        <p
+                            v-if="isPlannerMonth"
+                            class="mt-0.5 text-[12.5px] text-muted-foreground"
+                        >
+                            Shifts for {{ planner.branch.name }}, in branch
+                            time. To change a shift, open its week.
+                        </p>
+                        <p
+                            v-else-if="shown"
+                            class="mt-0.5 text-[12.5px] text-muted-foreground"
+                            data-test="version-line"
+                        >
+                            {{ versionLine }}
+                            <template
+                                v-if="
+                                    shown.returnReason &&
+                                    shown.status === 'draft'
+                                "
+                                >· returned: {{ shown.returnReason }}</template
+                            >
+                        </p>
+                    </div>
+                    <div
+                        v-if="!isPlannerMonth && shown"
+                        class="flex flex-wrap items-center gap-2"
+                        data-test="planner-actions"
+                    >
+                        <Button
+                            v-if="
+                                planner.warnings.length > 0 ||
+                                planner.compliance
+                            "
+                            variant="outline"
+                            :class="SOFT_BUTTON"
+                            data-test="roster-checks"
+                            @click="checksOpen = true"
+                            >Checks
+                            <span
+                                v-if="checkCount > 0"
+                                class="rounded-full bg-warning-wash px-1.5 text-[12px] font-semibold text-warning tabular-nums"
+                                >{{ checkCount }}</span
+                            ></Button
+                        >
+                        <Button
+                            v-if="planner.can.edit"
+                            variant="outline"
+                            :class="SOFT_BUTTON"
+                            @click="openAdd()"
+                            >Add shift</Button
+                        >
+                        <Button
+                            v-if="planner.can.decide"
+                            variant="outline"
+                            :class="SOFT_BUTTON"
+                            @click="openDialog('return')"
+                            >Return to draft</Button
+                        >
+                        <Button
+                            v-if="planner.can.change"
+                            @click="openDialog('change')"
+                            >Change this week</Button
+                        >
+                        <Button
+                            v-if="
+                                planner.can.submit && !planner.can.approveDraft
+                            "
+                            @click="openDialog('submit')"
+                            >Send for approval</Button
+                        >
+                        <Button
+                            v-if="
+                                planner.can.decide || planner.can.approveDraft
+                            "
+                            class="border-0 bg-[linear-gradient(180deg,#23914a,#19713a)] font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_4px_12px_-4px_rgb(25_113_58/0.55)] hover:brightness-105"
+                            @click="openDialog('approve')"
+                            >Approve week</Button
+                        >
+                        <DropdownMenu v-if="planner.openVersion">
+                            <DropdownMenuTrigger as-child>
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    :class="SOFT_BUTTON"
+                                    aria-label="More for this week"
+                                    data-test="roster-more"
+                                    ><Ellipsis
+                                        class="size-4"
+                                        aria-hidden="true"
+                                /></Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" class="w-56">
+                                <DropdownMenuItem
+                                    v-for="v in otherVersions"
+                                    :key="v.id"
+                                    @select="
+                                        visit({
+                                            view:
+                                                v.status === 'approved'
+                                                    ? 'approved'
+                                                    : 'open',
+                                        })
+                                    "
+                                    >Show
+                                    {{
+                                        v.status === 'approved'
+                                            ? 'the approved week'
+                                            : v.status === 'submitted'
+                                              ? 'the week waiting for approval'
+                                              : 'the draft'
+                                    }}
+                                    (v{{ v.number }})</DropdownMenuItem
+                                >
+                                <DropdownMenuItem
+                                    v-if="planner.can.discard"
+                                    variant="destructive"
+                                    @select="openDialog('discard')"
+                                    >Discard draft</DropdownMenuItem
+                                >
+                                <DropdownMenuItem
+                                    v-if="
+                                        otherVersions.length === 0 &&
+                                        !planner.can.discard
+                                    "
+                                    disabled
+                                    >No other version</DropdownMenuItem
+                                >
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
 
-                <EmptyState
-                    v-if="!shown"
-                    :title="`No roster for ${planner.branch.name} this week.`"
-                    :description="
-                        planner.can.start
-                            ? 'Start a draft, or copy the last approved week.'
-                            : 'Nothing has been planned for this week yet.'
+                <p
+                    v-if="
+                        !isPlannerMonth &&
+                        shown?.status === 'submitted' &&
+                        !planner.can.decide
                     "
+                    class="text-[13px] text-muted-foreground"
+                    data-test="waiting-note"
                 >
-                    <template v-if="planner.can.start" #action>
-                        <div class="flex flex-col gap-2 sm:flex-row">
-                            <Button @click="openDialog('start')"
-                                >Start draft</Button
+                    {{
+                        shown.ownShift
+                            ? 'Your own shift is in this week, so someone else must approve it.'
+                            : shown.sentByYou
+                              ? 'You sent this week, so someone else must approve it.'
+                              : 'Waiting for the HR Manager or the Director to approve.'
+                    }}
+                </p>
+
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <!-- More than four branches fall back to the dropdown. -->
+                    <div
+                        v-if="planner.branches.length <= 4"
+                        class="relative inline-flex w-fit max-w-full flex-wrap rounded-full bg-muted p-[3px]"
+                        role="group"
+                        aria-label="Branch"
+                        data-test="planner-branch-pills"
+                    >
+                        <SlidingPill remember="hr-roster-branch" />
+                        <Button
+                            v-for="b in planner.branches"
+                            :key="b.id"
+                            variant="ghost"
+                            size="sm"
+                            class="min-h-11 rounded-full px-4 text-[13.5px] sm:min-h-8"
+                            :class="pill(b.id === planner.branch.id)"
+                            :aria-pressed="b.id === planner.branch.id"
+                            @click="changeBranch(b.id)"
+                            >{{ b.name }}</Button
+                        >
+                    </div>
+                    <div v-else class="grid w-full gap-1 sm:w-56">
+                        <Label for="planner-branch" class="sr-only"
+                            >Branch</Label
+                        >
+                        <OperationalSelect
+                            id="planner-branch"
+                            :model-value="planner.branch.id"
+                            :options="
+                                planner.branches.map((b) => ({
+                                    value: b.id,
+                                    label: b.name,
+                                }))
+                            "
+                            label="Branch"
+                            @update:model-value="changeBranch"
+                        />
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <PeriodSwitch
+                            v-if="isPlannerMonth && roster.plannerMonth"
+                            period="month"
+                            :label="roster.plannerMonth.label"
+                            data-test="planner-month-switcher"
+                            @previous="
+                                showPlannerMonth(roster.plannerMonth.previous)
+                            "
+                            @next="showPlannerMonth(roster.plannerMonth.next)"
+                            @current="
+                                showPlannerMonth(roster.plannerMonth.current)
+                            "
+                        />
+                        <PeriodSwitch
+                            v-else
+                            period="week"
+                            :at-current="
+                                roster.week.start <= roster.week.today &&
+                                roster.week.today <= roster.week.end
+                            "
+                            :label="`${hrDate(roster.week.start)} – ${hrDate(roster.week.end)}`"
+                            data-test="week-switcher"
+                            @previous="visit({ week: roster.week.previous })"
+                            @next="visit({ week: roster.week.next })"
+                            @current="visit({ week: roster.week.today })"
+                        />
+                        <!-- HR-22e: Week or Month, its own address key. -->
+                        <div
+                            class="relative inline-flex rounded-full bg-muted p-[3px]"
+                            role="group"
+                            aria-label="Show the planner by"
+                            data-test="planner-view-switch"
+                        >
+                            <SlidingPill remember="hr-roster-view" />
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                class="min-h-11 rounded-full px-4 text-[13.5px] sm:min-h-8"
+                                :class="pill(!isPlannerMonth)"
+                                :aria-pressed="!isPlannerMonth"
+                                @click="showPlannerWeek()"
+                                >Week</Button
                             >
                             <Button
-                                v-if="planner.can.copy"
-                                variant="outline"
-                                @click="openDialog('copy')"
-                                >Copy last approved week</Button
+                                variant="ghost"
+                                size="sm"
+                                class="min-h-11 rounded-full px-4 text-[13.5px] sm:min-h-8"
+                                :class="pill(isPlannerMonth)"
+                                :aria-pressed="isPlannerMonth"
+                                @click="showPlannerMonth()"
+                                >Month</Button
                             >
                         </div>
-                    </template>
-                </EmptyState>
+                    </div>
+                </div>
+            </div>
 
-                <template v-else>
-                    <!-- Page 76 C: the week at a glance on the blue card (the same gradient as the HR dashboard). -->
-                    <section
-                        aria-labelledby="roster-week-title"
-                        class="relative flex flex-col gap-5 overflow-clip rounded-[26px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] p-5 text-white shadow-card lg:flex-row lg:gap-6 lg:p-6 dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                        data-test="roster-hero"
+            <template v-if="!isPlannerMonth && shown">
+                <!-- Desktop grid (from 1024 px) -->
+                <div class="hidden lg:block">
+                    <table
+                        class="w-full table-fixed border-collapse text-center"
+                        :aria-label="`Roster for ${planner.branch.name}, ${roster.week.label}`"
                     >
-                        <span
-                            class="pointer-events-none absolute -top-20 -right-16 size-72 rounded-full bg-white/[0.08]"
-                            aria-hidden="true"
-                        />
-                        <div
-                            class="relative flex min-w-0 flex-1 flex-col gap-1"
-                        >
-                            <p
-                                id="roster-week-title"
-                                class="text-sm text-white/85"
-                            >
-                                {{ planner.branch.name }} ·
-                                {{ roster.week.label }}
-                            </p>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <p
-                                    class="text-[38px] leading-tight font-bold tracking-tight tabular-nums"
+                        <thead>
+                            <tr class="border-y border-border/60 align-top">
+                                <th
+                                    scope="col"
+                                    class="w-[21%] px-5 pt-3 pb-3 text-left align-bottom text-[12.5px] font-normal text-muted-foreground tabular-nums"
+                                    data-test="week-summary"
                                 >
+                                    <span class="sr-only">Staff: </span
+                                    >{{ planner.rows.length }} staff ·
                                     {{ shiftCount }}
                                     {{ shiftCount === 1 ? 'shift' : 'shifts' }}
-                                </p>
-                                <span
-                                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                                    :class="
-                                        HERO_CHIP[shown.status] ??
-                                        HERO_CHIP.draft
-                                    "
-                                    data-test="version-status"
-                                    >{{ statusLabel[shown.status] }} · v{{
-                                        shown.number
-                                    }}</span
-                                >
-                            </div>
-                            <p class="text-sm text-white/90">{{ heroLine }}</p>
-                            <p
-                                class="text-xs text-white/75"
-                                data-test="version-line"
-                            >
-                                {{ versionLine }}
-                                <template
-                                    v-if="
-                                        shown.returnReason &&
-                                        shown.status === 'draft'
-                                    "
-                                >
-                                    · returned:
-                                    {{ shown.returnReason }}</template
-                                >
-                            </p>
-
-                            <div
-                                v-if="
-                                    planner.approvedVersion &&
-                                    planner.openVersion
-                                "
-                                class="relative mt-2 inline-flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-full bg-white/15 p-1"
-                                role="group"
-                                aria-label="Version shown"
-                            >
-                                <SlidingPill remember="hr-roster-version" />
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8 dark:hover:bg-transparent"
-                                    :class="
-                                        shown.id === planner.approvedVersion.id
-                                            ? 'font-semibold text-foreground'
-                                            : 'text-white/85 hover:text-white'
-                                    "
-                                    :aria-pressed="
-                                        shown.id === planner.approvedVersion.id
-                                    "
-                                    @click="visit({ view: 'approved' })"
-                                >
-                                    Approved (v{{
-                                        planner.approvedVersion.number
-                                    }})
-                                </Button>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8 dark:hover:bg-transparent"
-                                    :class="
-                                        shown.id === planner.openVersion.id
-                                            ? 'font-semibold text-foreground'
-                                            : 'text-white/85 hover:text-white'
-                                    "
-                                    :aria-pressed="
-                                        shown.id === planner.openVersion.id
-                                    "
-                                    @click="visit({ view: 'open' })"
-                                >
-                                    {{
-                                        planner.openVersion.status ===
-                                        'submitted'
-                                            ? 'Waiting'
-                                            : 'Draft'
-                                    }}
-                                    (v{{ planner.openVersion.number }})
-                                </Button>
-                            </div>
-
-                            <div
-                                class="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center"
-                                data-test="planner-actions"
-                            >
-                                <Button
-                                    v-if="planner.can.decide"
-                                    class="bg-white text-[#0062cc] hover:bg-white/90"
-                                    @click="openDialog('approve')"
-                                    >Approve week</Button
-                                >
-                                <Button
-                                    v-if="planner.can.decide"
-                                    class="bg-white/15 text-white hover:bg-white/25"
-                                    @click="openDialog('return')"
-                                    >Return to draft</Button
-                                >
-                                <Button
-                                    v-if="planner.can.submit"
-                                    class="bg-white text-[#0062cc] hover:bg-white/90"
-                                    @click="openDialog('submit')"
-                                    >Send for approval</Button
-                                >
-                                <Button
-                                    v-if="planner.can.edit"
-                                    class="bg-white/15 text-white hover:bg-white/25"
-                                    @click="openAdd()"
-                                    >Add shift</Button
-                                >
-                                <Button
-                                    v-if="planner.can.change"
-                                    class="bg-white text-[#0062cc] hover:bg-white/90"
-                                    @click="openDialog('change')"
-                                    >Change this week</Button
-                                >
-                                <Button
-                                    v-if="planner.can.discard"
-                                    class="bg-white/15 text-white hover:bg-white/25 max-lg:min-h-11"
-                                    @click="openDialog('discard')"
-                                    >Discard draft</Button
-                                >
-                                <span
-                                    v-if="planner.shortDays.length > 0"
-                                    class="inline-flex w-fit items-center rounded-full bg-white/20 px-3 py-1 text-xs font-semibold"
-                                    data-test="short-days-chip"
-                                    >{{ planner.shortDays.length }} of
-                                    {{ planner.days.length }} days short</span
-                                >
-                                <p
-                                    v-if="
-                                        shown.status === 'submitted' &&
-                                        !planner.can.decide
-                                    "
-                                    class="text-sm text-white/85"
-                                    data-test="waiting-note"
-                                >
-                                    {{
-                                        shown.sentByYou
-                                            ? 'You sent this week, so someone else must approve it.'
-                                            : 'Waiting for the Director to approve.'
-                                    }}
-                                </p>
-                            </div>
-                        </div>
-
-                        <div class="relative shrink-0" data-test="day-bars">
-                            <p class="mb-2 text-xs text-white/85">
-                                On shift each day
-                            </p>
-                            <div
-                                class="flex h-24 items-end gap-2"
-                                aria-hidden="true"
-                            >
-                                <span
+                                </th>
+                                <th
                                     v-for="(day, index) in planner.days"
                                     :key="day.date"
-                                    class="w-8 rounded-t-[10px] rounded-b-md sm:w-9"
-                                    :class="
-                                        isShort(day.date)
-                                            ? 'bg-[#ffd27a] dark:bg-[#e8b04a]'
-                                            : 'bg-white/85'
+                                    scope="col"
+                                    class="px-1 pt-3 pb-3 font-normal last:w-[12.4%] last:pr-4"
+                                    :aria-label="day.long"
+                                    :aria-current="
+                                        day.date === roster.week.today
+                                            ? 'date'
+                                            : undefined
                                     "
-                                    :style="{
-                                        height: barHeight(
-                                            planner.totals[index],
-                                        ),
-                                    }"
-                                />
-                            </div>
-                            <p class="sr-only">
-                                The grid below gives each day's total.
-                            </p>
-                            <div
-                                class="mt-1 flex gap-2 text-xs text-white/85"
-                                aria-hidden="true"
+                                >
+                                    <span
+                                        class="block text-[15px] font-semibold tabular-nums"
+                                        :class="
+                                            day.date === roster.week.today &&
+                                            'text-primary'
+                                        "
+                                        >{{ day.label }}</span
+                                    >
+                                    <span
+                                        class="block text-[12px] text-muted-foreground tabular-nums"
+                                    >
+                                        <!-- prettier-ignore -->
+                                        <span class="inline-flex items-center gap-2 whitespace-nowrap" data-test="day-total">{{ planner.totals[index] }} on shift<template v-if="planner.onCallTotals[index] > 0"> · {{ planner.onCallTotals[index] }} on call</template></span>
+                                    </span>
+                                    <button
+                                        v-for="c in coverOn(day.date)"
+                                        :key="c.role"
+                                        type="button"
+                                        class="mt-1"
+                                        :class="SHIFT_NEED"
+                                        :aria-label="`Find cover: ${c.roleLabel}, ${c.day}`"
+                                        data-test="find-cover"
+                                        @click="openCover(c)"
+                                    >
+                                        Needs {{ c.missing }} {{ c.roleLabel }}
+                                        <ChevronRight
+                                            class="size-3 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                    </button>
+                                    <span
+                                        v-if="
+                                            isShort(day.date) &&
+                                            coverOn(day.date).length === 0
+                                        "
+                                        class="mt-1 inline-block rounded-full bg-warning-wash px-2 text-[12px] font-semibold text-warning"
+                                        >Short</span
+                                    >
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody v-if="planner.rows.length === 0">
+                            <tr>
+                                <td
+                                    colspan="8"
+                                    class="px-5 py-10 text-[13.5px] text-muted-foreground"
+                                >
+                                    No shifts yet. Use Add shift to plan the
+                                    week.
+                                </td>
+                            </tr>
+                        </tbody>
+                        <tbody v-for="team in teams" :key="team.name">
+                            <tr>
+                                <th
+                                    scope="rowgroup"
+                                    colspan="8"
+                                    class="px-5 pt-4 pb-1.5 text-left text-[12px] font-semibold text-muted-foreground"
+                                >
+                                    {{ team.name }}
+                                </th>
+                            </tr>
+                            <tr
+                                v-for="row in team.rows"
+                                :key="row.staffUserId"
+                                class="group/row transition-colors hover:bg-muted/35"
                             >
-                                <span
-                                    v-for="(day, index) in planner.days"
-                                    :key="day.date"
-                                    class="w-8 text-center whitespace-nowrap sm:w-9"
-                                    >{{ dayWord(day.label) }}
-                                    {{ planner.totals[index] }}</span
+                                <th
+                                    scope="row"
+                                    class="py-1 pr-2 pl-5 text-left font-normal"
                                 >
-                            </div>
-                        </div>
-                    </section>
-
-                    <!-- Desktop grid (from 1024 px) -->
-                    <div class="hidden lg:block">
-                        <OperationalTable
-                            :label="`Roster for ${planner.branch.name}, ${roster.week.label}`"
-                            :columns="8"
-                            :empty="planner.rows.length === 0"
-                            empty-message="No shifts yet. Use Add shift to plan the week."
-                            min-width="620px"
-                        >
-                            <template #head>
-                                <tr>
-                                    <th scope="col" class="w-44">Staff</th>
-                                    <th
-                                        v-for="day in planner.days"
-                                        :key="day.date"
-                                        scope="col"
-                                        class="!px-2"
-                                    >
-                                        <span class="xl:hidden">{{
-                                            day.label
-                                                .split(' ')
-                                                .slice(0, 2)
-                                                .join(' ')
-                                        }}</span
-                                        ><span class="max-xl:hidden">{{
-                                            day.label
-                                        }}</span>
-                                    </th>
-                                </tr>
-                            </template>
-                            <template #body>
-                                <tr
-                                    v-for="row in planner.rows"
-                                    :key="row.staffUserId"
-                                >
-                                    <th
-                                        scope="row"
-                                        class="align-top font-normal"
-                                    >
-                                        <span class="flex items-start gap-2">
-                                            <span
-                                                class="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary"
-                                                aria-hidden="true"
-                                                >{{ initials(row.name) }}</span
-                                            >
-                                            <span class="min-w-0">
-                                                <span
-                                                    class="block font-medium"
-                                                    >{{ row.name }}</span
-                                                >
-                                                <span
-                                                    class="block text-xs text-muted-foreground"
-                                                    >{{ row.role }}</span
-                                                >
-                                            </span>
-                                        </span>
-                                    </th>
-                                    <td
-                                        v-for="day in planner.days"
-                                        :key="day.date"
-                                        class="!px-2 align-top"
-                                    >
-                                        <div class="flex flex-col gap-1">
-                                            <Badge
-                                                v-if="row.leaveDays[day.date]"
-                                                variant="outline"
-                                                class="w-fit"
-                                                data-test="on-leave-chip"
-                                                >{{
-                                                    row.leaveDays[day.date] ===
-                                                    'half'
-                                                        ? 'On leave (half day)'
-                                                        : 'On leave'
-                                                }}</Badge
-                                            >
-                                            <component
-                                                :is="
-                                                    planner.can.edit
-                                                        ? 'button'
-                                                        : 'div'
-                                                "
-                                                v-for="shift in shiftsOn(
-                                                    row,
-                                                    day.date,
-                                                )"
-                                                :key="shift.id"
-                                                :type="
-                                                    planner.can.edit
-                                                        ? 'button'
-                                                        : undefined
-                                                "
-                                                class="min-h-11 rounded-xl px-2 py-1 text-left text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-xl:min-h-0 max-xl:px-1.5"
-                                                :class="[
-                                                    sessionTint(
-                                                        shift.sessionType,
-                                                    ),
-                                                    planner.can.edit &&
-                                                        'hover:brightness-95 dark:hover:brightness-110',
-                                                ]"
-                                                :aria-label="
-                                                    planner.can.edit
-                                                        ? `Edit shift: ${row.name}, ${day.long}, ${shift.startLabel} to ${shift.endLabel}`
-                                                        : undefined
-                                                "
-                                                @click="
-                                                    planner.can.edit &&
-                                                    openEdit(shift)
-                                                "
-                                            >
-                                                <!-- Each time stays whole, never "2:00 / PM" (Daniel, HR-5b nit); the dash stays with the start time. Under 1280 px the session word and the dots go, so a cell is at most three short lines. -->
-                                                <span
-                                                    class="block font-medium tabular-nums"
-                                                    ><span
-                                                        class="whitespace-nowrap"
-                                                        >{{
-                                                            shift.startLabel
-                                                        }}
-                                                        –</span
-                                                    >{{ ' '
-                                                    }}<span
-                                                        class="whitespace-nowrap"
-                                                        >{{
-                                                            shift.endLabel
-                                                        }}</span
-                                                    ></span
-                                                >
-                                                <span class="block opacity-80">
-                                                    <span
-                                                        class="max-xl:hidden"
-                                                        >{{
-                                                            shift.sessionLabel
-                                                        }}</span
-                                                    ><span
-                                                        v-if="shift.roomName"
-                                                        class="max-xl:block"
-                                                        ><span
-                                                            class="max-xl:hidden"
-                                                        >
-                                                            ·
-                                                        </span>
-                                                        {{
-                                                            shift.roomName
-                                                        }}</span
-                                                    ><span
-                                                        v-if="
-                                                            shift.stationLabel
-                                                        "
-                                                        class="max-xl:block"
-                                                        ><span
-                                                            class="max-xl:hidden"
-                                                        >
-                                                            ·
-                                                        </span>
-                                                        {{
-                                                            shift.stationLabel
-                                                        }}</span
-                                                    >
-                                                </span>
-                                            </component>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th scope="row" class="font-medium">
-                                        Total on shift
-                                    </th>
-                                    <td
-                                        v-for="(day, index) in planner.days"
-                                        :key="day.date"
-                                        class="tabular-nums"
-                                    >
+                                    <span class="flex items-center gap-2.5">
                                         <span
-                                            class="inline-flex items-center gap-2 whitespace-nowrap"
-                                            data-test="day-total"
+                                            class="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-semibold text-muted-foreground"
+                                            aria-hidden="true"
+                                            >{{ initials(row.name) }}</span
                                         >
-                                            <!-- prettier-ignore -->
-                                            <span>{{ planner.totals[index] }}<template v-if="planner.onCallTotals[index] > 0"> · {{ planner.onCallTotals[index] }} on call</template></span>
-                                            <StatusBadge
-                                                v-if="isShort(day.date)"
-                                                status="roster_short"
-                                                label="Short"
-                                                tone="warning"
-                                            />
+                                        <span class="min-w-0">
+                                            <span
+                                                class="line-clamp-2 text-[13.5px] leading-tight font-semibold"
+                                                :title="row.name"
+                                                >{{ row.name }}</span
+                                            >
+                                            <span
+                                                v-if="row.role !== team.usual"
+                                                class="block text-[12px] leading-tight text-muted-foreground"
+                                                >{{ row.role }}</span
+                                            >
                                         </span>
-                                    </td>
-                                </tr>
-                            </template>
-                        </OperationalTable>
+                                    </span>
+                                </th>
+                                <td
+                                    v-for="day in planner.days"
+                                    :key="day.date"
+                                    class="px-1 py-1 last:pr-4"
+                                >
+                                    <div class="flex flex-col gap-1">
+                                        <span
+                                            v-if="row.leaveDays[day.date]"
+                                            :class="SHIFT_LEAVE"
+                                            data-test="on-leave-chip"
+                                            >{{
+                                                row.leaveDays[day.date] ===
+                                                'half'
+                                                    ? 'On leave (half day)'
+                                                    : 'On leave'
+                                            }}</span
+                                        >
+                                        <component
+                                            :is="
+                                                planner.can.edit
+                                                    ? 'button'
+                                                    : 'div'
+                                            "
+                                            v-for="shift in shiftsOn(
+                                                row,
+                                                day.date,
+                                            )"
+                                            :key="shift.id"
+                                            :type="
+                                                planner.can.edit
+                                                    ? 'button'
+                                                    : undefined
+                                            "
+                                            :class="[
+                                                shiftLook(shift.sessionType),
+                                                planner.can.edit &&
+                                                    'cursor-pointer hover:-translate-y-px hover:shadow-[0_6px_14px_-6px_rgb(16_24_40/0.35)] motion-reduce:hover:translate-y-0',
+                                            ]"
+                                            :title="shiftDetail(shift)"
+                                            :aria-label="
+                                                planner.can.edit
+                                                    ? `Edit shift: ${row.name}, ${day.long}, ${shift.startLabel} to ${shift.endLabel}, ${shiftDetail(shift)}`
+                                                    : undefined
+                                            "
+                                            @click="
+                                                planner.can.edit &&
+                                                openEdit(shift)
+                                            "
+                                        >
+                                            <Phone
+                                                v-if="
+                                                    shift.sessionType ===
+                                                    'on_call'
+                                                "
+                                                class="size-3.5 shrink-0 opacity-60 max-xl:hidden"
+                                                aria-hidden="true"
+                                            />
+                                            <span
+                                                class="whitespace-nowrap tabular-nums"
+                                                >{{
+                                                    tightTime(shift.startLabel)
+                                                }}–{{
+                                                    tightTime(shift.endLabel)
+                                                }}</span
+                                            >
+                                            <span
+                                                v-if="!planner.can.edit"
+                                                class="sr-only"
+                                                >{{ shiftDetail(shift) }}</span
+                                            >
+                                        </component>
+                                        <button
+                                            v-if="
+                                                planner.can.edit &&
+                                                !row.leaveDays[day.date] &&
+                                                shiftsOn(row, day.date)
+                                                    .length === 0
+                                            "
+                                            type="button"
+                                            class="grid min-h-9 w-full cursor-pointer place-items-center rounded-[11px] border border-dashed border-transparent text-muted-foreground opacity-0 transition group-hover/row:border-border group-hover/row:opacity-60 hover:!border-primary hover:text-primary hover:!opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            :aria-label="`Add shift: ${row.name}, ${day.long}`"
+                                            @click="
+                                                openAdd(
+                                                    day.date,
+                                                    row.staffUserId,
+                                                )
+                                            "
+                                        >
+                                            <Plus
+                                                class="size-3.5"
+                                                aria-hidden="true"
+                                            />
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div
+                        class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border/60 px-5 py-3 text-[12px] text-muted-foreground"
+                    >
+                        <span class="inline-flex items-center gap-1.5"
+                            ><span
+                                class="size-3.5 rounded-[5px]"
+                                :class="SHIFT_DAY"
+                                aria-hidden="true"
+                            ></span
+                            >Day</span
+                        >
+                        <span class="inline-flex items-center gap-1.5"
+                            ><span
+                                class="size-3.5 rounded-[5px]"
+                                :class="SHIFT_NIGHT"
+                                aria-hidden="true"
+                            ></span
+                            >Evening or night</span
+                        >
+                        <span class="inline-flex items-center gap-1.5"
+                            ><Phone class="size-3.5" aria-hidden="true" />On
+                            call</span
+                        >
+                        <span v-if="planner.can.edit" class="ml-auto"
+                            >Click a shift to change it, or an empty day to add
+                            one.</span
+                        >
                     </div>
-
+                </div>
+                <div class="px-4 pb-4 lg:hidden">
                     <!-- Phone: one card per day -->
                     <ul
                         class="flex flex-col gap-3 lg:hidden"
@@ -1210,16 +1117,32 @@ const HERO_CHIP: Record<string, string> = {
                         <li
                             v-for="day in planner.days"
                             :key="day.date"
-                            class="rounded-xl border bg-card p-4"
+                            class="rounded-[14px] bg-muted/50 p-4"
                         >
                             <div
-                                class="flex items-center justify-between gap-2"
+                                class="flex flex-wrap items-center justify-between gap-2"
                             >
                                 <h3 class="text-sm font-semibold">
                                     {{ day.long }}
                                 </h3>
+                                <Button
+                                    v-for="c in coverOn(day.date)"
+                                    :key="c.role"
+                                    variant="ghost"
+                                    class="min-h-11"
+                                    :class="SHIFT_NEED"
+                                    :aria-label="`Find cover: ${c.roleLabel}, ${c.day}`"
+                                    @click="openCover(c)"
+                                    >Needs {{ c.missing }} {{ c.roleLabel }}
+                                    <ChevronRight
+                                        class="size-3.5"
+                                        aria-hidden="true"
+                                /></Button>
                                 <StatusBadge
-                                    v-if="isShort(day.date)"
+                                    v-if="
+                                        isShort(day.date) &&
+                                        coverOn(day.date).length === 0
+                                    "
                                     status="roster_short"
                                     label="Short"
                                     tone="warning"
@@ -1289,134 +1212,16 @@ const HERO_CHIP: Record<string, string> = {
                             </ul>
                         </li>
                     </ul>
-                </template>
-            </div>
-
-            <aside
-                v-if="shown"
-                v-show="showInfo"
-                id="roster-helpful-info"
-                class="flex flex-col gap-4"
-                aria-label="Helpful info"
-            >
-                <section
-                    v-if="planner.warnings.length > 0"
-                    role="status"
-                    class="rounded-[22px] bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
-                    data-test="roster-warnings"
-                >
-                    <h3 class="font-semibold">
-                        {{
-                            shown?.status === 'approved'
-                                ? 'Short staffed'
-                                : 'Check before approval'
-                        }}
-                    </h3>
-                    <template v-if="planner.shortDays.length > 0">
-                        <p class="text-[12.5px] text-muted-foreground">
-                            Minimum staffing not met on
-                            {{ planner.shortDays.length }}
-                            {{
-                                planner.shortDays.length === 1 ? 'day' : 'days'
-                            }}
-                        </p>
-                        <div class="mt-2 flex flex-wrap gap-1.5">
-                            <span
-                                v-for="day in planner.shortDays"
-                                :key="day.date"
-                                class="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground/80"
-                                >{{ day.label }}</span
-                            >
-                        </div>
-                    </template>
-                    <div
-                        v-for="(group, gi) in shortGroups"
-                        :key="gi"
-                        class="mt-2 flex flex-col gap-1 rounded-[14px] bg-muted/50 px-3 py-2 text-[13px]"
-                        data-test="roster-short-group"
-                    >
-                        <p
-                            v-if="shortGroups.length > 1"
-                            class="text-xs text-muted-foreground"
-                        >
-                            {{ group.days.join(', ') }}
-                        </p>
-                        <p v-for="row in group.sessions" :key="row.session">
-                            <span v-if="row.session" class="font-semibold"
-                                >{{ row.session }} ·
-                            </span>
-                            <span>{{ row.gaps.join(' · ') }}</span>
-                        </p>
-                    </div>
-                    <ul
-                        v-if="otherWarnings.length > 0"
-                        class="mt-2 flex flex-col divide-y divide-border/60"
-                    >
-                        <li
-                            v-for="warning in otherWarnings"
-                            :key="warning"
-                            class="py-2 text-[13px]"
-                        >
-                            {{ warning }}
-                        </li>
-                    </ul>
-                </section>
-
-                <section
-                    class="flex flex-col gap-3 rounded-[22px] bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
-                >
-                    <h3 class="font-semibold">Helpful info</h3>
-                    <div
-                        v-if="sessionsShown.length > 0"
-                        class="flex flex-wrap gap-1.5"
-                        data-test="session-legend"
-                    >
-                        <span
-                            v-for="session in sessionsShown"
-                            :key="session.type"
-                            class="rounded-lg px-2 py-0.5 text-xs font-semibold"
-                            :class="sessionTint(session.type)"
-                            >{{ session.label }}</span
-                        >
-                    </div>
-                    <CompliancePanel
-                        v-if="planner.compliance"
-                        :compliance="planner.compliance"
-                        :branch="planner.branch.name"
-                    />
-                    <p class="text-muted-foreground">
-                        Weekly shifts for each branch. The Director approves
-                        each week before staff see it.
-                    </p>
-                </section>
-            </aside>
+                </div>
+            </template>
         </section>
 
-        <!-- HR-22e: the planner's month view -->
         <section
-            v-else-if="roster.tab === 'planner' && planner && isPlannerMonth"
-            aria-labelledby="planner-month-title"
-            class="flex min-w-0 flex-col gap-3"
+            v-if="roster.tab === 'planner' && planner && !isPlannerMonth"
+            aria-labelledby="planner-title"
+            class="flex min-w-0 flex-col gap-4 empty:hidden"
         >
-            <h2 id="planner-month-title" class="sr-only">Planner by month</h2>
-            <div class="flex flex-wrap items-end gap-3">
-                <div class="grid w-full gap-2 sm:w-56">
-                    <Label for="planner-branch">Branch</Label>
-                    <OperationalSelect
-                        id="planner-branch"
-                        :model-value="planner.branch.id"
-                        :options="
-                            planner.branches.map((b) => ({
-                                value: b.id,
-                                label: b.name,
-                            }))
-                        "
-                        label="Branch"
-                        @update:model-value="changeBranch"
-                    />
-                </div>
-            </div>
-
+            <h2 id="planner-title" class="sr-only">Week planner</h2>
             <ErrorState v-if="errors.roster" :message="errors.roster" />
 
             <div
@@ -1430,7 +1235,154 @@ const HERO_CHIP: Record<string, string> = {
                 </ul>
             </div>
 
-            <template v-if="isPlannerMonth && roster.plannerMonth">
+            <EmptyState
+                v-if="!shown"
+                :title="`No roster for ${planner.branch.name} this week.`"
+                :description="
+                    planner.can.start
+                        ? 'Start a draft, or copy the last approved week.'
+                        : 'Nothing has been planned for this week yet.'
+                "
+            >
+                <template v-if="planner.can.start" #action>
+                    <div class="flex flex-col gap-2 sm:flex-row">
+                        <Button @click="openDialog('start')"
+                            >Start draft</Button
+                        >
+                        <Button
+                            v-if="planner.can.copy"
+                            variant="outline"
+                            @click="openDialog('copy')"
+                            >Copy last approved week</Button
+                        >
+                    </div>
+                </template>
+            </EmptyState>
+
+            <HrFormDialog
+                v-if="shown"
+                v-model:open="checksOpen"
+                :title="
+                    shown.status === 'approved'
+                        ? 'Checks'
+                        : 'Check before approval'
+                "
+                :hero="{
+                    label: `${planner.branch.name} · Week of ${hrDate(roster.week.start)}`,
+                    value:
+                        planner.shortDays.length > 0
+                            ? `${planner.shortDays.length} of ${planner.days.length} days short`
+                            : 'No short days',
+                    detail: 'Warnings only. They don\'t stop you saving or approving.',
+                }"
+                data-test="roster-checks-dialog"
+            >
+                <section
+                    v-if="planner.warnings.length > 0"
+                    aria-labelledby="roster-check"
+                    data-test="roster-warnings"
+                >
+                    <h3 id="roster-check" class="pb-2 font-semibold">
+                        Minimum staffing
+                    </h3>
+                    <p
+                        v-if="planner.shortDays.length > 0"
+                        class="pb-2 text-[12.5px] text-muted-foreground"
+                    >
+                        {{ shortLine }}
+                    </p>
+                    <ul class="flex flex-col text-[13.5px]">
+                        <template v-for="(group, gi) in shortGroups" :key="gi">
+                            <li
+                                v-for="line in group.sessions"
+                                :key="line.session"
+                                class="border-t border-border/70 py-2.5"
+                                data-test="roster-short-group"
+                            >
+                                {{
+                                    [
+                                        group.days.join(', '),
+                                        line.session,
+                                        line.gaps.join(' · '),
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ')
+                                }}
+                            </li>
+                        </template>
+                        <li
+                            v-for="warning in otherWarnings"
+                            :key="warning"
+                            class="border-t border-border/70 py-2.5"
+                        >
+                            {{ warning }}
+                        </li>
+                    </ul>
+                    <Button v-if="canPost && firstShort" as-child class="w-fit">
+                        <Link
+                            :href="postHref(firstShort.date)"
+                            data-test="post-open-shift"
+                            >Post an open shift for {{ firstShort.label }}</Link
+                        >
+                    </Button>
+                </section>
+                <section
+                    v-if="planner.compliance"
+                    class="flex flex-col gap-2"
+                    :class="
+                        planner.warnings.length > 0 &&
+                        'border-t border-border/70 pt-3'
+                    "
+                    aria-labelledby="roster-compliance"
+                >
+                    <h3 id="roster-compliance" class="font-semibold">
+                        Doctor cover and work hours
+                    </h3>
+                    <CompliancePanel
+                        :compliance="planner.compliance"
+                        :branch="planner.branch.name"
+                    />
+                    <Button
+                        v-if="roster.tabs.includes('minimums')"
+                        variant="link"
+                        class="h-auto w-fit p-0"
+                        data-test="open-minimums"
+                        @click="changeTab('minimums')"
+                        >Minimum staffing and rules</Button
+                    >
+                </section>
+                <template #foot>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="checksOpen = false"
+                        >Close</Button
+                    >
+                </template>
+            </HrFormDialog>
+        </section>
+
+        <!-- HR-22e: the planner's month view -->
+        <section
+            v-else-if="roster.tab === 'planner' && planner && isPlannerMonth"
+            aria-labelledby="planner-month-title"
+            class="flex min-w-0 flex-col gap-4"
+        >
+            <h2 id="planner-month-title" class="sr-only">Planner by month</h2>
+            <ErrorState v-if="errors.roster" :message="errors.roster" />
+
+            <div
+                v-if="skipped.length > 0"
+                role="status"
+                class="rounded-xl border border-l-4 border-l-warning bg-card p-4 text-sm"
+            >
+                <p class="font-medium">Some shifts were not copied</p>
+                <ul class="mt-1 list-disc pl-5">
+                    <li v-for="note in skipped" :key="note">{{ note }}</li>
+                </ul>
+            </div>
+
+            <template v-if="roster.plannerMonth">
                 <div
                     v-if="monthCopy.length > 0"
                     role="status"
@@ -1462,10 +1414,6 @@ const HERO_CHIP: Record<string, string> = {
                         </li>
                     </ul>
                 </div>
-                <p class="text-xs text-muted-foreground">
-                    Shifts for {{ planner.branch.name }}, in branch time. To
-                    change a shift, open its week.
-                </p>
                 <PlannerMonth
                     :month="roster.plannerMonth"
                     :copying="copying"
@@ -1476,117 +1424,113 @@ const HERO_CHIP: Record<string, string> = {
             </template>
         </section>
 
-        <!-- Minimum staffing -->
-        <section
-            v-if="roster.tab === 'minimums' && roster.minimums"
-            aria-labelledby="minimums-title"
-            class="flex max-w-5xl flex-col gap-3"
-        >
-            <div>
-                <h2 id="minimums-title" class="text-base font-semibold">
-                    Minimum staffing
-                </h2>
-                <p class="text-xs text-muted-foreground">
-                    Shown as a warning on the planner. It never blocks approval.
-                </p>
-            </div>
-            <div class="grid w-full gap-2 sm:w-56">
-                <Label for="minimum-branch">Branch</Label>
-                <OperationalSelect
-                    id="minimum-branch"
-                    :model-value="roster.minimums.branch.id"
-                    :options="
-                        roster.minimums.branches.map((b) => ({
-                            value: b.id,
-                            label: b.name,
-                        }))
-                    "
-                    label="Branch"
-                    @update:model-value="changeBranch"
+        <!-- Minimum staffing, a page of HR Policies -->
+        <template v-if="roster.tab === 'minimums' && roster.minimums">
+            <PolicyTabs
+                :model-value="String(roster.minimums.branch.id)"
+                :options="
+                    roster.minimums.branches.map((b) => ({
+                        value: String(b.id),
+                        label: b.name,
+                    }))
+                "
+                label="Branch"
+                remember="hr-minimums-branch"
+                @update:model-value="changeBranch"
+            />
+            <section :class="HR_CARD" class="px-4 py-1">
+                <ErrorState
+                    v-if="errors.minimums && !minimumsOpen"
+                    :message="errors.minimums"
                 />
-            </div>
-            <ErrorState v-if="errors.minimums" :message="errors.minimums" />
-            <p v-if="minimumsEmpty" class="text-xs text-muted-foreground">
-                No minimums set for {{ roster.minimums.branch.name }}.
+                <PolicyLine title="Minimum staff a shift" :value="minimumLine">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :class="HR_ROW"
+                        aria-label="Change minimum staff a shift"
+                        data-test="minimums-edit"
+                        @click="editMinimums"
+                        >Change</Button
+                    >
+                </PolicyLine>
+                <ComplianceRules
+                    v-if="roster.minimums.compliance"
+                    :settings="roster.minimums.compliance"
+                    :branch="roster.minimums.branch"
+                    :week="roster.week.start"
+                />
+                <PolicyLine
+                    title="Plan stations"
+                    value="Warn when a CA, CA Supervisor or MA shift has no station"
+                >
+                    <Switch
+                        :model-value="roster.minimums.planStations"
+                        :disabled="minimumForm.processing"
+                        :label="`Plan stations at ${roster.minimums.branch.name}`"
+                        hide-word
+                        data-test="plan-stations"
+                        @update:model-value="togglePlanStations"
+                    />
+                </PolicyLine>
+                <InputError :message="errors.plan_stations" />
+            </section>
+            <p class="px-1 text-[13px] text-muted-foreground">
+                These show as warnings on the roster. They never block approval.
             </p>
 
-            <div class="hidden md:block">
-                <OperationalTable
-                    :label="`Minimum staffing for ${roster.minimums.branch.name}`"
-                    :columns="4"
-                    min-width="560px"
+            <HrFormDialog
+                :open="minimumsOpen"
+                title="Change minimum staff a shift"
+                :hero="{
+                    label: 'Branch',
+                    value: roster.minimums.branch.name,
+                    detail: 'People needed on each shift',
+                }"
+                width="sm:max-w-[640px]"
+                @update:open="(v) => !v && closeMinimums()"
+            >
+                <form
+                    id="minimum-form"
+                    class="flex flex-col gap-3"
+                    :style="{ '--roles': roster.minimums.roles.length }"
+                    @submit.prevent="saveMinimums(closeMinimums)"
                 >
-                    <template #head>
-                        <tr>
-                            <th scope="col">Session</th>
-                            <th
-                                v-for="role in roster.minimums.roles"
-                                :key="role.value"
-                                scope="col"
-                            >
-                                {{ role.plural }}
-                            </th>
-                        </tr>
-                    </template>
-                    <template #body>
-                        <tr
-                            v-for="session in roster.staffingSessions"
-                            :key="session.value"
+                    <div
+                        class="hidden gap-2 text-[12px] text-muted-foreground sm:grid sm:grid-cols-[6rem_repeat(var(--roles),minmax(0,1fr))]"
+                        aria-hidden="true"
+                    >
+                        <span>Shift</span>
+                        <span
+                            v-for="role in roster.minimums.roles"
+                            :key="role.value"
+                            >{{ role.plural }}</span
                         >
-                            <th scope="row" class="font-medium">
-                                {{ session.label }}
-                            </th>
-                            <td
-                                v-for="role in roster.minimums.roles"
-                                :key="role.value"
-                            >
-                                <Input
-                                    :id="`min-${session.value}-${role.value}`"
-                                    v-model="
-                                        minimumForm.values[session.value][
-                                            role.value
-                                        ]
-                                    "
-                                    type="number"
-                                    min="0"
-                                    max="20"
-                                    class="w-24 tabular-nums"
-                                    :aria-label="`Minimum ${role.plural}, ${session.label}, ${roster.minimums.branch.name}`"
-                                    :aria-invalid="
-                                        minimumError(session.value, role.value)
-                                            ? 'true'
-                                            : undefined
-                                    "
-                                />
-                                <InputError
-                                    :message="
-                                        minimumError(session.value, role.value)
-                                    "
-                                />
-                            </td>
-                        </tr>
-                    </template>
-                </OperationalTable>
-            </div>
-            <ul class="flex flex-col gap-3 md:hidden">
-                <li
-                    v-for="session in roster.staffingSessions"
-                    :key="session.value"
-                    class="rounded-xl border bg-card p-4"
-                >
-                    <h3 class="text-sm font-semibold">{{ session.label }}</h3>
-                    <div class="mt-2 grid gap-3">
+                    </div>
+                    <div
+                        v-for="session in roster.staffingSessions"
+                        :key="session.value"
+                        class="grid grid-cols-2 items-center gap-2 sm:grid-cols-[6rem_repeat(var(--roles),minmax(0,1fr))]"
+                    >
+                        <span
+                            class="col-span-2 text-[13.5px] font-semibold sm:col-span-1"
+                            >{{ session.label }}</span
+                        >
                         <div
                             v-for="role in roster.minimums.roles"
                             :key="role.value"
-                            class="grid gap-2"
+                            class="grid content-start gap-1"
                         >
                             <Label
-                                :for="`min-m-${session.value}-${role.value}`"
-                                >{{ role.plural }}</Label
+                                :for="`min-${session.value}-${role.value}`"
+                                class="sm:sr-only"
+                                >{{ role.plural
+                                }}<span class="sr-only"
+                                    >, {{ session.label }}</span
+                                ></Label
                             >
                             <Input
-                                :id="`min-m-${session.value}-${role.value}`"
+                                :id="`min-${session.value}-${role.value}`"
                                 v-model="
                                     minimumForm.values[session.value][
                                         role.value
@@ -1595,7 +1539,7 @@ const HERO_CHIP: Record<string, string> = {
                                 type="number"
                                 min="0"
                                 max="20"
-                                class="tabular-nums"
+                                class="tabular-nums max-lg:h-11"
                                 :aria-invalid="
                                     minimumError(session.value, role.value)
                                         ? 'true'
@@ -1609,46 +1553,26 @@ const HERO_CHIP: Record<string, string> = {
                             />
                         </div>
                     </div>
-                </li>
-            </ul>
-            <label
-                class="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-3 text-sm"
-                data-test="plan-stations"
-            >
-                <input
-                    v-model="minimumForm.plan_stations"
-                    type="checkbox"
-                    class="mt-0.5 size-4 shrink-0 accent-primary"
-                />
-                <span class="flex flex-col">
-                    <span class="font-medium"
-                        >Plan stations at
-                        {{ roster.minimums.branch.name }}</span
+                </form>
+                <ErrorState v-if="errors.minimums" :message="errors.minimums" />
+                <template #foot>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="closeMinimums"
+                        >Cancel</Button
                     >
-                    <span class="text-muted-foreground"
-                        >Show a warning in the planner when a CA, CA Supervisor
-                        or Medical Assistant shift has no station. A warning
-                        only: weeks can still be sent and approved.</span
+                    <Button
+                        type="submit"
+                        form="minimum-form"
+                        :disabled="minimumForm.processing"
+                        >{{
+                            minimumForm.processing ? 'Saving…' : 'Save minimums'
+                        }}</Button
                     >
-                </span>
-            </label>
-            <InputError :message="errors.plan_stations" />
-            <div>
-                <Button
-                    :disabled="minimumForm.processing"
-                    @click="saveMinimums"
-                >
-                    {{ minimumForm.processing ? 'Saving…' : 'Save minimums' }}
-                </Button>
-            </div>
-
-            <ComplianceRules
-                v-if="roster.minimums.compliance"
-                :settings="roster.minimums.compliance"
-                :branch="roster.minimums.branch"
-                :week="roster.week.start"
-            />
-        </section>
+                </template>
+            </HrFormDialog>
+        </template>
 
         <OperationalConfirmDialog
             v-model:open="dialog.open"
@@ -1680,426 +1604,344 @@ const HERO_CHIP: Record<string, string> = {
             </div>
         </OperationalConfirmDialog>
 
-        <Sheet v-model:open="sheetOpen">
-            <SheetContent
-                side="right"
-                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
-                data-test="shift-sheet"
+        <CoverDialog
+            v-if="coverDay && planner"
+            v-model:open="coverOpen"
+            :day="coverDay"
+            :branch="planner.branch.name"
+            :post-href="canPost ? postHref(coverDay.date, coverDay) : null"
+            :processing="coverForm.processing"
+            :errors="coverErrors"
+            @add="
+                (id) =>
+                    coverDay &&
+                    addCover(coverDay, id, () => (coverOpen = false))
+            "
+        />
+
+        <HrFormDialog
+            v-model:open="sheetOpen"
+            :title="editing ? 'Edit shift' : 'Add shift'"
+            :hero="shiftHero"
+            data-test="shift-sheet"
+        >
+            <form
+                id="shift-form"
+                class="flex flex-col gap-3.5"
+                @submit.prevent="saveShift"
             >
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle>{{
-                        editing ? 'Edit shift' : 'Add shift'
-                    }}</SheetTitle>
-                    <SheetDescription class="sr-only"
-                        >{{ planner?.branch.name }} ·
-                        {{ roster.week.label }}</SheetDescription
-                    >
-                </SheetHeader>
-                <form
-                    id="shift-form"
-                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
-                    @submit.prevent="saveShift"
-                >
-                    <ErrorState v-if="errors.roster" :message="errors.roster" />
-                    <!-- The shift as it will sit on the roster; it follows the form. -->
-                    <div
-                        class="flex items-center gap-3 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                        aria-live="polite"
-                        data-test="shift-preview"
-                    >
-                        <div
-                            v-if="shiftPreview.tile"
-                            class="flex min-w-12 flex-col items-center rounded-[14px] bg-white/[0.18] px-2.5 py-1.5 leading-tight"
-                        >
-                            <span class="text-xl font-bold tabular-nums">{{
-                                shiftPreview.tile.day
-                            }}</span>
-                            <span class="text-xs">{{
-                                shiftPreview.tile.weekday
-                            }}</span>
-                        </div>
-                        <div class="flex min-w-0 flex-col gap-0.5">
-                            <p class="text-base font-semibold tabular-nums">
-                                {{ shiftPreview.time }}
-                            </p>
-                            <p class="truncate text-[12.5px] text-white/85">
-                                {{ shiftPreview.line }}
-                            </p>
-                            <p class="mt-1 flex flex-wrap gap-1.5">
-                                <span
-                                    v-for="c in shiftPreview.chips"
-                                    :key="c"
-                                    class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                    >{{ c }}</span
-                                >
-                            </p>
-                        </div>
-                    </div>
-
-                    <section
-                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <div class="grid gap-1.5">
-                            <Label for="shift-staff">Staff member *</Label>
-                            <OperationalSelect
-                                id="shift-staff"
-                                v-model="shiftForm.staff_user_id"
-                                :options="staffOptions"
-                                label="Staff member"
-                                placeholder="Choose a staff member"
-                                :invalid="!!shiftForm.errors.staff_user_id"
-                            />
-                            <InputError
-                                :message="shiftForm.errors.staff_user_id"
-                            />
-                        </div>
-                        <div
-                            v-if="shiftForm.staff_user_id"
-                            class="flex flex-col gap-1.5"
-                            data-test="shift-person-week"
-                        >
-                            <p class="text-[12.5px] text-muted-foreground">
-                                <template v-if="otherShifts.length"
-                                    >Already this week ·
-                                    {{ hoursWord(otherHours) }}</template
-                                >
-                                <template v-else
-                                    >No other shifts this week.</template
-                                >
-                            </p>
-                            <p
-                                v-if="otherShifts.length"
-                                class="flex flex-wrap gap-1.5"
-                            >
-                                <span
-                                    v-for="s in otherShifts"
-                                    :key="s.id"
-                                    class="rounded-full bg-muted px-2.5 py-0.5 text-xs text-foreground/80 tabular-nums"
-                                    >{{
-                                        planner?.days.find(
-                                            (d) => d.date === s.date,
-                                        )?.label
-                                    }}
-                                    ·
-                                    {{
-                                        s.sessionType === 'on_call'
-                                            ? 'On call'
-                                            : `${s.startLabel} to ${s.endLabel}`
-                                    }}</span
-                                >
-                            </p>
-                        </div>
-                        <div v-if="takesStation" class="grid gap-2">
-                            <Label for="shift-station">Station</Label>
-                            <div
-                                id="shift-station"
-                                class="relative grid grid-cols-2 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
-                                role="group"
-                                aria-label="Station"
-                                aria-describedby="shift-station-help"
-                            >
-                                <SlidingPill />
-                                <Button
-                                    v-for="o in stationOptions"
-                                    :key="o.value"
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    class="h-auto min-h-11 rounded-full whitespace-normal sm:min-h-8 sm:whitespace-nowrap"
-                                    :class="pill(shiftForm.station === o.value)"
-                                    :aria-pressed="
-                                        shiftForm.station === o.value
-                                    "
-                                    @click="shiftForm.station = o.value"
-                                    >{{ o.label }}</Button
-                                >
-                            </div>
-                            <p
-                                id="shift-station-help"
-                                class="text-xs text-muted-foreground"
-                            >
-                                Where this CA, CA Supervisor or Medical
-                                Assistant works on this shift.
-                            </p>
-                            <InputError :message="shiftForm.errors.station" />
-                        </div>
-                    </section>
-
-                    <section
-                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <div class="grid gap-1.5">
-                            <Label for="shift-date">Day *</Label>
-                            <div
-                                id="shift-date"
-                                class="grid grid-cols-7 gap-1"
-                                role="group"
-                                aria-label="Day"
-                                :aria-invalid="
-                                    shiftForm.errors.date ? 'true' : undefined
-                                "
-                            >
-                                <button
-                                    v-for="d in planner?.days ?? []"
-                                    :key="d.date"
-                                    type="button"
-                                    class="relative flex min-h-12 flex-col items-center justify-center rounded-[12px] text-xs leading-tight transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                    :class="
-                                        shiftForm.date === d.date
-                                            ? 'bg-primary text-primary-foreground'
-                                            : 'bg-muted text-muted-foreground hover:text-foreground'
-                                    "
-                                    :aria-pressed="shiftForm.date === d.date"
-                                    :aria-label="`${d.long}${dayWorked(d.date) ? ', already working' : ''}`"
-                                    @click="shiftForm.date = d.date"
-                                >
-                                    {{ d.label.split(' ')[0] }}
-                                    <span
-                                        class="text-[15px] font-semibold tabular-nums"
-                                        :class="
-                                            shiftForm.date === d.date
-                                                ? ''
-                                                : 'text-foreground'
-                                        "
-                                        >{{ d.label.split(' ')[1] }}</span
-                                    >
-                                    <span
-                                        v-if="dayWorked(d.date)"
-                                        class="absolute top-1.5 right-1.5 size-1.5 rounded-full"
-                                        :class="
-                                            shiftForm.date === d.date
-                                                ? 'bg-primary-foreground'
-                                                : 'bg-primary'
-                                        "
-                                        aria-hidden="true"
-                                    ></span>
-                                </button>
-                            </div>
-                            <InputError :message="shiftForm.errors.date" />
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div class="grid gap-1.5">
-                                <Label for="shift-start">Start time *</Label>
-                                <Input
-                                    id="shift-start"
-                                    v-model="shiftForm.start_time"
-                                    type="time"
-                                    :aria-invalid="
-                                        shiftForm.errors.start_time
-                                            ? 'true'
-                                            : undefined
-                                    "
-                                />
-                                <InputError
-                                    :message="shiftForm.errors.start_time"
-                                />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="shift-end">End time *</Label>
-                                <Input
-                                    id="shift-end"
-                                    v-model="shiftForm.end_time"
-                                    type="time"
-                                    :aria-invalid="
-                                        shiftForm.errors.end_time
-                                            ? 'true'
-                                            : undefined
-                                    "
-                                    aria-describedby="shift-end-help"
-                                />
-                                <InputError
-                                    :message="shiftForm.errors.end_time"
-                                />
-                            </div>
-                            <p
-                                id="shift-end-help"
-                                class="col-span-2 text-xs text-muted-foreground"
-                            >
-                                If the end is earlier than the start, the shift
-                                ends the next day.
-                            </p>
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label for="shift-session">Session *</Label>
-                            <div
-                                id="shift-session"
-                                class="relative grid grid-cols-3 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap"
-                                role="group"
-                                aria-label="Session"
-                            >
-                                <SlidingPill />
-                                <Button
-                                    v-for="o in sessionOptions"
-                                    :key="o.value"
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    class="min-h-11 rounded-full sm:min-h-8"
-                                    :class="
-                                        pill(shiftForm.session_type === o.value)
-                                    "
-                                    :aria-pressed="
-                                        shiftForm.session_type === o.value
-                                    "
-                                    @click="shiftForm.session_type = o.value"
-                                    >{{ o.label }}</Button
-                                >
-                            </div>
-                            <InputError
-                                :message="shiftForm.errors.session_type"
-                            />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label for="shift-break">Break (minutes)</Label>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <div
-                                    class="relative inline-flex flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
-                                    role="group"
-                                    aria-label="Break presets"
-                                >
-                                    <SlidingPill />
-                                    <Button
-                                        v-for="m in breakPresets"
-                                        :key="m"
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        class="min-h-11 rounded-full sm:min-h-8"
-                                        :class="
-                                            pill(
-                                                Number(
-                                                    shiftForm.break_minutes,
-                                                ) === m,
-                                            )
-                                        "
-                                        :aria-pressed="
-                                            Number(shiftForm.break_minutes) ===
-                                            m
-                                        "
-                                        @click="shiftForm.break_minutes = m"
-                                        >{{
-                                            m === 0 ? 'No break' : `${m} min`
-                                        }}</Button
-                                    >
-                                </div>
-                                <Input
-                                    id="shift-break"
-                                    v-model="shiftForm.break_minutes"
-                                    type="number"
-                                    min="0"
-                                    max="180"
-                                    class="w-24"
-                                    :aria-invalid="
-                                        shiftForm.errors.break_minutes
-                                            ? 'true'
-                                            : undefined
-                                    "
-                                    aria-describedby="shift-break-help"
-                                />
-                            </div>
-                            <p
-                                id="shift-break-help"
-                                class="text-xs text-muted-foreground"
-                            >
-                                Unpaid break inside the shift.
-                            </p>
-                            <InputError
-                                :message="shiftForm.errors.break_minutes"
-                            />
-                        </div>
-                    </section>
-
-                    <section
-                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <div class="grid gap-1.5">
-                            <Label for="shift-room">Proposed room</Label>
-                            <div
-                                v-if="roomOptions.length <= 5"
-                                id="shift-room"
-                                class="relative grid grid-cols-2 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
-                                role="group"
-                                aria-label="Proposed room"
-                                aria-describedby="shift-room-help"
-                            >
-                                <SlidingPill />
-                                <Button
-                                    v-for="o in roomOptions"
-                                    :key="o.value"
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    class="min-h-11 rounded-full sm:min-h-8"
-                                    :class="
-                                        pill(
-                                            String(shiftForm.branch_room_id) ===
-                                                String(o.value),
-                                        )
-                                    "
-                                    :aria-pressed="
-                                        String(shiftForm.branch_room_id) ===
-                                        String(o.value)
-                                    "
-                                    @click="shiftForm.branch_room_id = o.value"
-                                    >{{ o.label }}</Button
-                                >
-                            </div>
-                            <OperationalSelect
-                                v-else
-                                id="shift-room"
-                                v-model="shiftForm.branch_room_id"
-                                :options="roomOptions"
-                                label="Proposed room"
-                                describedby="shift-room-help"
-                                :invalid="!!shiftForm.errors.branch_room_id"
-                            />
-                            <p
-                                id="shift-room-help"
-                                class="text-xs text-muted-foreground"
-                            >
-                                A plan only. The doctor still chooses their room
-                                on the day.
-                            </p>
-                            <InputError
-                                :message="shiftForm.errors.branch_room_id"
-                            />
-                        </div>
-                    </section>
-                </form>
-                <div
-                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
-                    data-test="shift-foot"
-                >
-                    <Button
-                        v-if="editing"
-                        type="button"
-                        variant="ghost"
-                        class="min-h-11 px-3 text-destructive"
-                        @click="
-                            removeError = '';
-                            removeOpen = true;
-                        "
-                        >Remove shift</Button
-                    >
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1"
-                        @click="sheetOpen = false"
-                        >Cancel</Button
-                    >
-                    <Button
-                        type="submit"
-                        form="shift-form"
-                        class="min-h-11 flex-[2]"
-                        :disabled="shiftForm.processing"
-                        >{{
-                            shiftForm.processing ? 'Saving…' : 'Save shift'
-                        }}</Button
-                    >
+                <ErrorState v-if="errors.roster" :message="errors.roster" />
+                <div class="grid gap-1.5">
+                    <Label for="shift-staff">Staff member *</Label>
+                    <OperationalSelect
+                        id="shift-staff"
+                        v-model="shiftForm.staff_user_id"
+                        :options="staffOptions"
+                        label="Staff member"
+                        placeholder="Choose a staff member"
+                        :invalid="!!shiftForm.errors.staff_user_id"
+                    />
+                    <InputError :message="shiftForm.errors.staff_user_id" />
                 </div>
-            </SheetContent>
-        </Sheet>
+                <div
+                    v-if="shiftForm.staff_user_id"
+                    class="flex flex-col gap-1.5"
+                    data-test="shift-person-week"
+                >
+                    <p class="text-[12.5px] text-muted-foreground">
+                        <template v-if="otherShifts.length"
+                            >Already this week ·
+                            {{ hoursWord(otherHours) }}</template
+                        >
+                        <template v-else>No other shifts this week.</template>
+                    </p>
+                    <p v-if="otherShifts.length" class="flex flex-wrap gap-1.5">
+                        <span
+                            v-for="s in otherShifts"
+                            :key="s.id"
+                            class="rounded-full bg-muted px-2.5 py-0.5 text-xs text-foreground/80 tabular-nums"
+                            >{{
+                                planner?.days.find((d) => d.date === s.date)
+                                    ?.label
+                            }}
+                            ·
+                            {{
+                                s.sessionType === 'on_call'
+                                    ? 'On call'
+                                    : `${s.startLabel} to ${s.endLabel}`
+                            }}</span
+                        >
+                    </p>
+                </div>
+                <div v-if="takesStation" class="grid gap-2">
+                    <Label for="shift-station">Station</Label>
+                    <div
+                        id="shift-station"
+                        class="relative grid grid-cols-2 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:flex sm:flex-wrap sm:rounded-full"
+                        role="group"
+                        aria-label="Station"
+                        aria-describedby="shift-station-help"
+                    >
+                        <SlidingPill />
+                        <Button
+                            v-for="o in stationOptions"
+                            :key="o.value"
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            class="h-auto min-h-11 rounded-full whitespace-normal sm:min-h-8 sm:whitespace-nowrap"
+                            :class="pill(shiftForm.station === o.value)"
+                            :aria-pressed="shiftForm.station === o.value"
+                            @click="shiftForm.station = o.value"
+                            >{{ o.label }}</Button
+                        >
+                    </div>
+                    <p
+                        id="shift-station-help"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Where this CA, CA Supervisor or Medical Assistant works
+                        on this shift.
+                    </p>
+                    <InputError :message="shiftForm.errors.station" />
+                </div>
+
+                <div class="grid gap-1.5">
+                    <Label for="shift-date">Day *</Label>
+                    <div
+                        id="shift-date"
+                        class="grid grid-cols-7 gap-1"
+                        role="group"
+                        aria-label="Day"
+                        :aria-invalid="
+                            shiftForm.errors.date ? 'true' : undefined
+                        "
+                    >
+                        <button
+                            v-for="d in planner?.days ?? []"
+                            :key="d.date"
+                            type="button"
+                            class="relative flex min-h-12 flex-col items-center justify-center rounded-[12px] text-xs leading-tight transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                shiftForm.date === d.date
+                                    ? 'bg-primary text-primary-foreground'
+                                    : 'bg-muted text-muted-foreground hover:text-foreground'
+                            "
+                            :aria-pressed="shiftForm.date === d.date"
+                            :aria-label="`${d.long}${dayWorked(d.date) ? ', already working' : ''}`"
+                            @click="shiftForm.date = d.date"
+                        >
+                            {{ d.label.split(' ')[0] }}
+                            <span
+                                class="text-[15px] font-semibold tabular-nums"
+                                :class="
+                                    shiftForm.date === d.date
+                                        ? ''
+                                        : 'text-foreground'
+                                "
+                                >{{ d.label.split(' ')[1] }}</span
+                            >
+                            <span
+                                v-if="dayWorked(d.date)"
+                                class="absolute top-1.5 right-1.5 size-1.5 rounded-full"
+                                :class="
+                                    shiftForm.date === d.date
+                                        ? 'bg-primary-foreground'
+                                        : 'bg-primary'
+                                "
+                                aria-hidden="true"
+                            ></span>
+                        </button>
+                    </div>
+                    <InputError :message="shiftForm.errors.date" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="grid gap-1.5">
+                        <Label for="shift-start">Start time *</Label>
+                        <Input
+                            id="shift-start"
+                            v-model="shiftForm.start_time"
+                            type="time"
+                            :aria-invalid="
+                                shiftForm.errors.start_time ? 'true' : undefined
+                            "
+                        />
+                        <InputError :message="shiftForm.errors.start_time" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="shift-end">End time *</Label>
+                        <Input
+                            id="shift-end"
+                            v-model="shiftForm.end_time"
+                            type="time"
+                            :aria-invalid="
+                                shiftForm.errors.end_time ? 'true' : undefined
+                            "
+                            aria-describedby="shift-end-help"
+                        />
+                        <InputError :message="shiftForm.errors.end_time" />
+                    </div>
+                    <p
+                        id="shift-end-help"
+                        class="col-span-2 text-xs text-muted-foreground"
+                    >
+                        If the end is earlier than the start, the shift ends the
+                        next day.
+                    </p>
+                </div>
+                <div class="grid gap-1.5">
+                    <Label for="shift-session">Session *</Label>
+                    <div
+                        id="shift-session"
+                        class="relative grid grid-cols-3 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:flex sm:flex-wrap"
+                        role="group"
+                        aria-label="Session"
+                    >
+                        <SlidingPill />
+                        <Button
+                            v-for="o in sessionOptions"
+                            :key="o.value"
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            class="min-h-11 rounded-full sm:min-h-8"
+                            :class="pill(shiftForm.session_type === o.value)"
+                            :aria-pressed="shiftForm.session_type === o.value"
+                            @click="shiftForm.session_type = o.value"
+                            >{{ o.label }}</Button
+                        >
+                    </div>
+                    <InputError :message="shiftForm.errors.session_type" />
+                </div>
+                <div class="grid gap-1.5">
+                    <Label for="shift-break">Break (minutes)</Label>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div
+                            class="relative inline-flex flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
+                            role="group"
+                            aria-label="Break presets"
+                        >
+                            <SlidingPill />
+                            <Button
+                                v-for="m in breakPresets"
+                                :key="m"
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="min-h-11 rounded-full sm:min-h-8"
+                                :class="
+                                    pill(Number(shiftForm.break_minutes) === m)
+                                "
+                                :aria-pressed="
+                                    Number(shiftForm.break_minutes) === m
+                                "
+                                @click="shiftForm.break_minutes = m"
+                                >{{ m === 0 ? 'No break' : `${m} min` }}</Button
+                            >
+                        </div>
+                        <Input
+                            id="shift-break"
+                            v-model="shiftForm.break_minutes"
+                            type="number"
+                            min="0"
+                            max="180"
+                            class="w-24"
+                            :aria-invalid="
+                                shiftForm.errors.break_minutes
+                                    ? 'true'
+                                    : undefined
+                            "
+                            aria-describedby="shift-break-help"
+                        />
+                    </div>
+                    <p
+                        id="shift-break-help"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Unpaid break inside the shift.
+                    </p>
+                    <InputError :message="shiftForm.errors.break_minutes" />
+                </div>
+
+                <div class="grid gap-1.5">
+                    <Label for="shift-room">Proposed room</Label>
+                    <div
+                        v-if="roomOptions.length <= 5"
+                        id="shift-room"
+                        class="relative grid grid-cols-2 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:flex sm:flex-wrap sm:rounded-full"
+                        role="group"
+                        aria-label="Proposed room"
+                        aria-describedby="shift-room-help"
+                    >
+                        <SlidingPill />
+                        <Button
+                            v-for="o in roomOptions"
+                            :key="o.value"
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            class="min-h-11 rounded-full sm:min-h-8"
+                            :class="
+                                pill(
+                                    String(shiftForm.branch_room_id) ===
+                                        String(o.value),
+                                )
+                            "
+                            :aria-pressed="
+                                String(shiftForm.branch_room_id) ===
+                                String(o.value)
+                            "
+                            @click="shiftForm.branch_room_id = o.value"
+                            >{{ o.label }}</Button
+                        >
+                    </div>
+                    <OperationalSelect
+                        v-else
+                        id="shift-room"
+                        v-model="shiftForm.branch_room_id"
+                        :options="roomOptions"
+                        label="Proposed room"
+                        describedby="shift-room-help"
+                        :invalid="!!shiftForm.errors.branch_room_id"
+                    />
+                    <p
+                        id="shift-room-help"
+                        class="text-xs text-muted-foreground"
+                    >
+                        A plan only. The doctor still chooses their room on the
+                        day.
+                    </p>
+                    <InputError :message="shiftForm.errors.branch_room_id" />
+                </div>
+            </form>
+            <template #foot>
+                <Button
+                    v-if="editing"
+                    type="button"
+                    variant="outline"
+                    class="text-destructive hover:text-destructive"
+                    @click="
+                        removeError = '';
+                        removeOpen = true;
+                    "
+                    >Remove shift</Button
+                >
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="sheetOpen = false"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="shift-form"
+                    :disabled="shiftForm.processing"
+                    >{{
+                        shiftForm.processing ? 'Saving…' : 'Save shift'
+                    }}</Button
+                >
+            </template>
+        </HrFormDialog>
 
         <OperationalConfirmDialog
             v-model:open="removeOpen"
@@ -2107,8 +1949,8 @@ const HERO_CHIP: Record<string, string> = {
             description="The shift is taken out of this draft."
             :hero="{
                 label: 'Shift',
-                value: formatDisplayDate(shiftForm.date),
-                detail: `${removePerson} · ${shiftPreview.time}`,
+                value: hrDate(shiftForm.date),
+                detail: `${removePerson} · ${shiftTime}`,
             }"
             confirm-label="Remove shift"
             processing-label="Removing…"

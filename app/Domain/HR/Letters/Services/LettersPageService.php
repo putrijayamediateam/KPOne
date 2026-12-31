@@ -37,9 +37,13 @@ final class LettersPageService
             'issued' => $canIssue ? $this->issued($actor, $zone) : [],
             'templates' => $canIssue ? $this->templates($actor) : [],
             'workers' => $canIssue ? $this->workers($actor) : [],
-            'types' => LetterService::TYPES,
+            'branches' => $canIssue ? DB::table('branches')->where('organisation_id', $actor->organisation_id)->where('is_active', true)->orderBy('name')->get(['id', 'name'])
+                ->map(fn (\stdClass $b): array => ['value' => (string) $b->id, 'label' => (string) $b->name])->all() : [],
+            'appointment' => $canIssue ? $this->letters->appointmentWording($actor) : null,
+            'types' => LetterService::TEMPLATE_TYPES,
             'voidReasons' => LetterService::VOID_REASONS,
             'placeholders' => LetterService::PLACEHOLDERS,
+            'offerPlaceholders' => LetterService::OFFER_PLACEHOLDERS,
             'detailsTypes' => LetterService::DETAILS_TYPES,
             'today' => CarbonImmutable::now($zone)->toDateString(),
         ];
@@ -85,6 +89,17 @@ final class LettersPageService
         })->all());
     }
 
+    /** @return list<array<string, mixed>> letters issued to one person, for their staff file; empty when the viewer may not manage them */
+    public function forWorker(User $actor, Worker $worker): array
+    {
+        if ($worker->user !== null && $this->letters->refusalFor($actor, $worker->user) !== null) {
+            return [];
+        }
+        $zone = $this->letters->zone((int) $actor->organisation_id);
+
+        return array_values($this->base($actor)->where('l.worker_id', $worker->id)->limit(50)->get()->map(fn (\stdClass $r): array => $this->row($r, $zone))->all());
+    }
+
     /** @return list<array<string, mixed>> */
     private function templates(User $actor): array
     {
@@ -92,26 +107,39 @@ final class LettersPageService
             ->where('t.organisation_id', $actor->organisation_id)->orderByRaw('t.retired_at IS NOT NULL')->orderBy('v.title')->limit(100)
             ->get(['t.public_id', 't.type', 't.current_version', 't.retired_at', 't.lock_version', 'v.title', 'v.title_bm', 'v.body_en', 'v.body_bm']);
 
-        return array_values($rows->map(fn (\stdClass $t): array => ['id' => (string) $t->public_id, 'type' => (string) $t->type, 'typeLabel' => LetterService::TYPES[$t->type] ?? (string) $t->type,
+        return array_values($rows->map(fn (\stdClass $t): array => ['id' => (string) $t->public_id, 'type' => (string) $t->type, 'typeLabel' => LetterService::TEMPLATE_TYPES[$t->type] ?? (string) $t->type,
             'title' => (string) $t->title, 'titleBm' => (string) $t->title_bm, 'version' => (int) $t->current_version, 'retired' => $t->retired_at !== null, 'lockVersion' => (int) $t->lock_version,
             'bodyEn' => (string) $t->body_en, 'bodyBm' => (string) $t->body_bm, 'hasDetails' => str_contains((string) $t->body_en.$t->body_bm, '{details}')])->all());
     }
 
-    /** @return list<array{id:string, name:string, kind:string, refusal:?string}> */
+    /** @return list<array{id:string, name:string, kind:string, refusal:?string, position:?string, branchId:?string, startsOn:?string, nextStartsOn:?string}> the position, branch and start date fill the letter's live preview */
     private function workers(User $actor): array
     {
-        $workers = Worker::query()->with(['user.roles'])->where('organisation_id', $actor->organisation_id)->limit(500)->get();
+        $workers = Worker::query()->with(['user.roles'])->where('organisation_id', $actor->organisation_id)->limit(500)->get()
+            ->filter(fn (Worker $w): bool => $w->user_id === null || ($w->user !== null && $w->user->is_active));
+        $today = CarbonImmutable::now($this->letters->zone((int) $actor->organisation_id))->toDateString();
+        // Oldest first, so the newest one that has started is kept.
+        $positions = DB::table('hr_positions')->whereIn('worker_id', $workers->modelKeys())->where('from_date', '<=', $today)->orderBy('from_date')->pluck('title', 'worker_id');
+        $starts = DB::table('hr_employment_periods')->whereIn('worker_id', $workers->modelKeys())->where('starts_on', '<=', $today)->orderBy('starts_on')->pluck('starts_on', 'worker_id');
+        // A renewed contract or a new hire: the appointment letter is for the period that is about to start.
+        $next = DB::table('hr_employment_periods')->whereIn('worker_id', $workers->modelKeys())->where('starts_on', '>', $today)->orderByDesc('starts_on')->pluck('starts_on', 'worker_id');
+        $branches = DB::table('staff_branch_assignments as a')->join('staff_profiles as p', 'p.id', '=', 'a.staff_profile_id')->whereIn('p.user_id', $workers->pluck('user_id')->filter()->all())
+            ->where('a.is_primary', true)->whereDate('a.valid_from', '<=', $today)->where(fn ($q) => $q->whereNull('a.valid_until')->orWhereDate('a.valid_until', '>=', $today))
+            ->orderBy('a.valid_from')->pluck('a.branch_id', 'p.user_id');
 
-        return array_values($workers->filter(fn (Worker $w): bool => $w->user_id === null || ($w->user !== null && $w->user->is_active))
+        return array_values($workers
             ->map(fn (Worker $w): array => ['id' => (string) $w->public_id, 'name' => $this->name($w), 'kind' => (string) $w->kind,
-                'refusal' => $w->user === null ? null : $this->letters->refusalFor($actor, $w->user)])
+                'refusal' => $w->user === null ? null : $this->letters->refusalFor($actor, $w->user),
+                'position' => $positions[$w->id] ?? null, 'branchId' => isset($branches[$w->user_id]) ? (string) $branches[$w->user_id] : null,
+                'startsOn' => isset($starts[$w->id]) ? substr((string) $starts[$w->id], 0, 10) : null,
+                'nextStartsOn' => isset($next[$w->id]) ? substr((string) $next[$w->id], 0, 10) : null])
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all());
     }
 
     private function base(User $actor): Builder
     {
         return DB::table('hr_letters as l')->join('hr_workers as w', 'w.id', '=', 'l.worker_id')
-            ->join('hr_letter_template_versions as v', 'v.id', '=', 'l.template_version_id')
+            ->leftJoin('hr_letter_template_versions as v', 'v.id', '=', 'l.template_version_id')
             ->where('l.organisation_id', $actor->organisation_id)->orderByDesc('l.issued_at')->orderByDesc('l.id')
             ->leftJoin('hr_letters as r', 'r.replaces_letter_id', '=', 'l.id')
             ->select(['l.id', 'l.public_id', 'l.worker_id', 'l.type', 'l.language', 'l.reference', 'l.issued_at', 'l.issued_by_user_id', 'l.given_on',
@@ -123,7 +151,7 @@ final class LettersPageService
     {
         $status = $r->voided_at === null ? 'current' : ($r->void_reason === 'replaced' ? 'replaced' : 'void');
 
-        return ['id' => (string) $r->public_id, 'reference' => (string) $r->reference, 'title' => LetterService::title($r, (string) $r->language), 'type' => (string) $r->type,
+        return ['id' => (string) $r->public_id, 'reference' => (string) $r->reference, 'title' => $r->title === null ? LetterService::sampleTitle((string) $r->language) : LetterService::title($r, (string) $r->language), 'type' => (string) $r->type,
             'typeLabel' => LetterService::TYPES[$r->type] ?? (string) $r->type, 'language' => $r->language === 'en' ? 'English' : 'Malay',
             'issuedOn' => CarbonImmutable::parse((string) $r->issued_at, 'UTC')->setTimezone($zone)->format('j M Y'),
             'givenOn' => $r->given_on === null ? null : CarbonImmutable::parse((string) $r->given_on)->format('j M Y'),

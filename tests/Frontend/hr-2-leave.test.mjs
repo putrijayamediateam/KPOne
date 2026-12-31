@@ -8,10 +8,13 @@ const read = (path) =>
 const source =
     read('resources/js/pages/HR/Leave.vue') +
     read('resources/js/composables/hr/useLeavePage.ts');
+// Owner, 28 Dec 2026: the team's requests are one table and one pop-up beside the page.
+const list = read('resources/js/components/hr/leave/RequestList.vue');
+const dialog = read('resources/js/components/hr/leave/RequestDialog.vue');
 const template = parse(source).descriptor.template.content;
 const roster = read('resources/js/pages/HR/Roster.vue');
 
-test('HR-2a leave page compiles with one page header and the four tabs', () => {
+test('HR-2a leave page compiles with one page header, the requests and the calendar on one page', () => {
     assert.deepEqual(
         compileTemplate({
             id: 'hr-leave',
@@ -20,7 +23,6 @@ test('HR-2a leave page compiles with one page header and the four tabs', () => {
         }).errors,
         [],
     );
-    // Demo port: the page header is the breadcrumb bar (HR / Leave) with the tab pills, not PageHeader.
     assert.equal((template.match(/<PageHeader/g) ?? []).length, 0);
     assert.match(template, /data-test="hr-leave"/);
     assert.match(template, /<h1[^>]*>\s*Leave\s*<\/h1>/);
@@ -29,14 +31,10 @@ test('HR-2a leave page compiles with one page header and the four tabs', () => {
         /Apply\s+for\s+leave\s+and\s+see\s+your\s+balance\.\s+Someone\s+else\s+approves\s+each\s+request\./,
     );
 
-    for (const label of [
-        "my: 'My leave'",
-        "approvals: 'Approvals'",
-        "calendar: 'Team calendar'",
-        "settings: 'Settings'",
-    ]) {
-        assert.ok(source.includes(label), label);
-    }
+    // The team's requests and the calendar have no tabs of their own; a person's own leave opens from My Employment.
+    assert.match(template, /<RequestList\s+v-if="leave\.approvals"/);
+    assert.match(template, /<section\s+v-if="calendar"/);
+    assert.match(template, /:own="leave\.tab === 'my'"/);
 
     assert.match(
         template,
@@ -52,7 +50,7 @@ test('empty states and toasts use the agreed wording', () => {
         /description="Ask HR to add the leave types for the clinic\."/,
     );
     assert.match(template, /title="No leave requests yet\."/);
-    assert.match(template, /title="Nothing waiting for you\."/);
+    assert.match(list, /'Nothing waiting for you\.'/);
     assert.match(template, /Do not write medical details here\./);
     assert.match(
         template,
@@ -63,9 +61,12 @@ test('empty states and toasts use the agreed wording', () => {
 test('shared components only: tables on wide screens, cards on phones, confirm dialogs, no browser confirm', () => {
     assert.match(template, /<OperationalTable/);
     assert.match(template, /<OperationalConfirmDialog/);
-    assert.match(template, /<Sheet /);
-    assert.match(template, /<StatusBadge/);
-    assert.match(template, /class="hidden rounded-\[26px\][^"]*lg:block"/);
+    // Owner, 28 Dec 2026: pop-ups, not side panels; the tables turn into cards on a phone (`fit`).
+    assert.doesNotMatch(source, /<Sheet|ui\/sheet/);
+    assert.match(template, /:class="statusChip\[r\.status\]"/);
+    assert.match(template, /label="My leave requests"[\s\S]{0,80}\sfit\s/);
+    assert.match(list, /\sfit\s/);
+    assert.match(template, /class="hidden lg:block"/);
     assert.match(template, /lg:hidden/);
     assert.doesNotMatch(source, /window\.confirm|\balert\(/);
     assert.match(template, /min-h-11/);
@@ -119,36 +120,23 @@ test('the team calendar and the roster show "On leave" only, never the leave typ
     );
 });
 
-test('Daniel: no primary button in a list; the primary lives in the dialog', () => {
-    const approvals = template.slice(
-        template.indexOf('<!-- Approvals -->'),
-        template.indexOf('<!-- Team calendar -->'),
-    );
-
-    // Page 78 layout C (owner, 8 Dec 2026): Approve is the blue main button of the detail card (the one filled button there).
-    assert.match(
-        approvals,
-        /class="min-h-11 flex-\[2\][^"]*bg-primary[^"]*"\s+@click="openAction\('approve', selectedPending\)"/,
-    );
+test('Daniel: one button in a row; the decision itself is in the dialog', () => {
+    // Owner, 28 Dec 2026 (prototype): Approve on the row and in the pop-up both open the same question first.
+    assert.match(template, /@approve="openAction\('approve', \$event\)"/);
+    assert.match(template, /@approve="openAction\('approve', requestRow\)"/);
+    assert.match(template, /@reject="openAction\('reject', requestRow\)"/);
+    assert.equal((list.match(/<Button\s/g) ?? []).length, 2);
+    assert.match(dialog, /@click="emit\('reject'\)"/);
     assert.match(
         template,
-        /variant="outline"\s+class="min-h-11 sm:min-h-8"\s+@click="decideEntry\(e, 'confirm'\)"/,
+        // One outline button a row; Confirm and Reject are in its pop-up (owner, 28 Dec 2026).
+        /:class="HR_ROW"[\s\S]{0,200}@click="checking = e"/,
     );
     assert.match(source, /confirm: 'Approve leave'/);
     assert.equal((template.match(/<CalendarCheck/g) ?? []).length, 2);
 });
 
-test('Daniel: tabs scroll with a fade on phones, the calendar keeps names sticky, cells have names', () => {
-    assert.match(template, /ref="tabStrip"/);
-    // Demo port: the tab pills wrap (no scrolling strip) and are 44 px below 1024 px.
-    assert.match(template, /role="tablist"/);
-    // Owner, 7 Dec 2026: every pill choice slides (SlidingPill).
-    assert.match(template, /<SlidingPill remember="hr-leave-tabs" \/>/);
-    assert.match(
-        template,
-        /inline-flex min-h-11 cursor-pointer items-center[^']*rounded-full px-3\.5 text-\[13px\][^']*lg:min-h-8/,
-    );
-    assert.match(source, /nav\.scrollLeft \+= tabBox\.right - navBox\.right/);
+test('Daniel: the calendar fits the page and its cells have names', () => {
     assert.match(
         template,
         /Leave for \$\{branchName\}, \$\{calendar\.monthLabel\}/,
@@ -159,5 +147,5 @@ test('Daniel: tabs scroll with a fade on phones, the calendar keeps names sticky
     assert.match(template, /aria-live="polite"/);
     assert.match(template, /data-test="entitlement-cards"/);
     assert.match(template, /:for="`ent-\$\{t\.id\}-\$\{role\.value\}`"/);
-    assert.match(source, /rejected: 'neutral'/);
+    assert.match(source, /rejected: HR_CHIP\.grey/);
 });

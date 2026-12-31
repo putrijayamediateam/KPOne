@@ -149,7 +149,7 @@ class OvertimeTest extends VisitTestCase
         $directorDay = $this->closedSession($director, self::WEEK, '08:00', '17:00');
         $this->at('2027-03-08 18:00');
 
-        // On behalf from Review: a staff member must be named, and the requester cannot decide it.
+        // On behalf from Review: a staff member must be named. Owner, 29 Dec 2026: the HR Manager may decide it; see below.
         $this->ask($hr, $caDay, 60, ['tab' => 'review'])->assertSessionHasErrors(['user_id' => 'Choose a staff member.']);
         $this->selectBranch($hr);
         $this->get(route('hr.attendance.index', ['tab' => 'review', 'date' => self::WEEK]))->assertInertia(fn (Assert $page) => $page
@@ -158,10 +158,17 @@ class OvertimeTest extends VisitTestCase
         $this->ask($hr, $caDay, 60, ['tab' => 'review', 'user_id' => $ca->id])->assertSessionHasNoErrors();
         $onBehalf = OvertimeRequest::query()->where('user_id', $ca->id)->firstOrFail();
         $this->assertSame($hr->id, $onBehalf->requested_by_user_id);
-        $this->decide($hr, $onBehalf, 'approve')->assertForbidden();
         $this->withdraw($ca, $onBehalf)->assertForbidden(); // Only the requester withdraws.
         $this->withdraw($hr, $onBehalf, ['tab' => 'overtime'])->assertSessionHasNoErrors();
         $this->assertSame('withdrawn', $onBehalf->refresh()->status);
+        $this->ask($director, $caDay, 60, ['tab' => 'review', 'user_id' => $ca->id])->assertSessionHasNoErrors();
+        $entered = OvertimeRequest::query()->where('user_id', $ca->id)->latest('id')->firstOrFail();
+        $this->decide($director, $entered, 'approve')->assertForbidden(); // The Director still needs another person.
+        $this->withdraw($director, $entered)->assertSessionHasNoErrors();
+        $this->ask($hr, $caDay, 60, ['tab' => 'review', 'user_id' => $ca->id])->assertSessionHasNoErrors();
+        $entered = OvertimeRequest::query()->where('user_id', $ca->id)->latest('id')->firstOrFail();
+        $this->decide($hr, $entered, 'approve')->assertSessionHasNoErrors();
+        $this->assertSame(['approved', $hr->id], [$entered->refresh()->status, $entered->decided_by_user_id]);
 
         // An HR Manager's own overtime goes to the Director; a Director's to the HR Manager or another Director.
         $this->ask($hr, $hrDay, 60)->assertSessionHasNoErrors();

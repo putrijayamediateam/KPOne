@@ -23,7 +23,7 @@ class LocumPayController extends Controller
 
     public function enterRate(Request $request, LocumPayService $pay, string $worker): RedirectResponse
     {
-        return $this->run($request, 'rates', 'Rate entered. It counts once Finance confirms it.', fn () => $pay->enterRate($request->user(), $worker,
+        return $this->run($request, 'rates', 'Rate entered. It counts once it is confirmed.', fn () => $pay->enterRate($request->user(), $worker,
             $request->only(['kind', 'amount', 'effective_from', 'idempotency_key'])));
     }
 

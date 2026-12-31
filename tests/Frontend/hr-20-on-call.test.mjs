@@ -46,7 +46,7 @@ for (const path of ['resources/js/pages/HR/Dashboard.vue']) {
             /v-if="\s*branch\.today\.rostered\.onCall\.length\s*"/,
         );
         assert.match(template, /data-test="on-call-now"/);
-        assert.match(template, />\s*On call:\s*</);
+        assert.match(template, />\s*On call\s*<\/th>/);
     });
 }
 

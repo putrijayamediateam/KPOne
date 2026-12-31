@@ -11,12 +11,12 @@ const read = (p) =>
     ).replace(/\s+/g, ' ');
 
 for (const page of [
-    'HR/Memos.vue',
-    'HR/Records.vue',
-    'HR/Letters.vue',
-    'ClinicianCredentials/Index.vue',
+    // HR/Memos.vue left (owner, 31 Dec 2026): one table with a pop-up; the chosen row is checked in hr-memos-layout-b.
+    // HR/Records.vue left (owner, 29 Dec 2026): its list is StaffFilesFrame.vue, checked in hr-records-layout-b.
+    // HR/Letters.vue left (owner, 31 Dec 2026): one table with a pop-up; the chosen row is checked in hr-letters-layout-b.
+    // ClinicianCredentials/Index.vue left (owner, 29 Dec 2026, HR page 10): one table with a pop-up, no chosen row.
     // Patient/MergeRequests.vue left (owner, 22 Dec 2026, rebuild page 7): two tables with Compare, no chosen row.
-    'PublicCheckInLinks/Index.vue',
+    // PublicCheckInLinks/Index.vue left (Settings rebuild (owner, 31 Dec 2026)): one card per branch, no chosen row.
     'Triage/View.vue',
     // Billing/CashClosings.vue left this list on 24 Dec 2026: End of day's day table tints the chosen day like the
     // prototype (Billing and Panel build, page 4).
@@ -27,15 +27,6 @@ for (const page of [
         assert.match(src, /'font-semibold'/);
     });
 }
-
-test('HR Credentials: the pinned name cell keeps a solid card under the row-chosen tint and bar', () => {
-    const src = read('HR/Credentials.vue');
-    assert.match(
-        src,
-        /'bg-card shadow-\[inset_0_0_0_999px_color-mix\(in_srgb,var\(--accent-blue\)_8%,transparent\)\]/,
-    );
-    assert.match(src, /before:bg-accent-blue/);
-});
 
 // Merge requests: every tab count is a solid blue badge. Left (owner, 22 Dec 2026, rebuild page 7): the page has no
 // count tabs; the Patients header's pill counts are solid blue (#006ae0).

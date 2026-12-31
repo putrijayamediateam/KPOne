@@ -23,6 +23,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property array<string, string>|null $address_encrypted
  * @property string|null $personal_phone_encrypted
  * @property array<string, string>|null $emergency_contact_encrypted
+ * @property string|null $tax_number_encrypted
+ * @property string|null $epf_number_encrypted
+ * @property string|null $socso_number_encrypted
  * @property int $lock_version
  * @property int $updated_by_user_id
  */
@@ -35,6 +38,7 @@ class PersonalDetails extends Model
     {
         return ['legal_name_encrypted' => 'encrypted', 'identity_encrypted' => 'encrypted', 'date_of_birth_encrypted' => 'encrypted',
             'address_encrypted' => 'encrypted:array', 'personal_phone_encrypted' => 'encrypted', 'emergency_contact_encrypted' => 'encrypted:array',
+            'tax_number_encrypted' => 'encrypted', 'epf_number_encrypted' => 'encrypted', 'socso_number_encrypted' => 'encrypted',
             'worker_id' => 'integer', 'lock_version' => 'integer'];
     }
 }

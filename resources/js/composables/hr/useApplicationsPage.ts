@@ -2,6 +2,8 @@ import { router, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import type FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
+import type { Offer } from '@/components/hr/applications/offer';
+import type { HrTone } from '@/lib/hr-ui';
 
 /**
  * The Applications page's state and actions (HR-13 to HR-17e) for `pages/HR/Applications.vue`: every request, lock
@@ -82,6 +84,8 @@ export type Application = {
         at: string;
         lockVersion: number;
     } | null;
+    /** The newest offer letter of a candidate who passed (owner, 28 Dec 2026). */
+    offer?: Offer | null;
     // HR-15d: the locum file made from a passed Locum candidate, with its sign-in state.
     locumHire?: { workerId: string; name: string; signIn: string } | null;
 };
@@ -157,6 +161,7 @@ export type ApplicationsPageProps = {
             page: number;
             perPage: number;
             total: number;
+            counts: Record<string, number>;
             rows: Application[];
         } | null;
         settings: {
@@ -179,6 +184,7 @@ export type ApplicationsPageProps = {
             new: { count: number; rows: NeedsYouRow[] };
             noWorkingDays: boolean;
         };
+        today: string;
         email: { enabled: boolean; mailbox: boolean };
     };
 };
@@ -194,30 +200,13 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             errors.value.records ??
             errors.value.position,
     );
-    const tabLabels: Record<Tab, string> = {
-        applications: 'Applications',
-        pool: 'Talent pool',
-        positions: 'Positions',
-        settings: 'Settings',
-    };
-    const tabs = computed(() =>
-        props.applications.tabs.map((value) => ({
-            value,
-            label: tabLabels[value],
-        })),
-    );
-    const selectTab = (value: string | number) =>
-        router.get(
-            '/hr/applications',
-            { tab: value },
-            { preserveScroll: true },
-        );
-
     // ---- Applications ----
     const list = computed(() => props.applications.applications);
     const statusFilter = computed(() => [
         { value: 'open', label: 'Open (New to Interview)' },
+        { value: 'action', label: 'Action required' },
         ...props.applications.options.statuses,
+        { value: 'closed', label: 'Closed (all except Passed)' },
     ]);
     const positionFilter = computed(() => [
         { value: 'all', label: 'All positions' },
@@ -245,32 +234,19 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             ? Math.max(1, Math.ceil(list.value.total / list.value.perPage))
             : 1,
     );
-    const tone = (status: string) =>
+    const tone = (status: string): HrTone =>
         (
             ({
-                // Each open step its own tone (Daniel, HR-13).
-                new: 'accent',
-                phone_screening: 'neutral',
-                scheduling: 'neutral',
-                interview: 'warning',
-                passed: 'success',
-                failed: 'danger',
-                not_taken_forward: 'danger',
-                auto_rejected: 'danger',
-                withdrawn: 'neutral',
-                shortlisted: 'neutral',
-                offered: 'success',
+                new: 'blue',
+                interview: 'amber',
+                passed: 'green',
+                offered: 'green',
+                failed: 'red',
+                not_taken_forward: 'red',
+                auto_rejected: 'red',
             }) as const
-        )[status] ?? 'neutral';
+        )[status] ?? 'grey';
 
-    // HR-17b "Needs you": a row opens just that application.
-    const needsYouCount = computed(
-        () =>
-            props.applications.needsYou.picks.count +
-            props.applications.needsYou.today.count +
-            props.applications.needsYou.closing.count +
-            props.applications.needsYou.new.count,
-    );
     // HR-17c: interview actions. Each is one POST with the row's lock version and a fresh key.
     const interviewAction = reactive({
         processing: false,
@@ -328,15 +304,41 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             },
         );
     };
-    const focusOn = (row: NeedsYouRow) =>
-        router.get(
-            '/hr/applications',
-            { tab: 'applications', status: row.status, focus: row.id },
-            { preserveScroll: true },
-        );
     const showAll = () => filter({ status: 'open' });
 
     const viewing = ref<Application | null>(null);
+    /** The offer form is open instead of the application. */
+    const offering = ref(false);
+    const refreshViewing = () => {
+        const id = viewing.value?.id;
+        viewing.value = list.value?.rows.find((row) => row.id === id) ?? null;
+    };
+    // The candidate's reply to the offer letter; an empty reply clears a wrong one.
+    const offerBusy = ref(false);
+    const recordOffer = (reply: 'accepted' | 'declined' | '') => {
+        const application = viewing.value;
+
+        if (!application?.offer) {
+            return;
+        }
+
+        offerBusy.value = true;
+        router.post(
+            `/hr/applications/${application.id}/offers/${application.offer.id}/reply`,
+            {
+                reply,
+                expected_lock_version: application.offer.lockVersion,
+                idempotency_key: crypto.randomUUID(),
+                ...(list.value?.filters ?? {}),
+            },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: refreshViewing,
+                onFinish: () => (offerBusy.value = false),
+            },
+        );
+    };
     const moving = reactive({
         to: '',
         key: '',
@@ -586,6 +588,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
 
     // ---- Settings: the phone-screening call checklist (HR-17a) ----
     const checklist = reactive({
+        open: false,
         text: props.applications.checklist.items.join('\n'),
         key: crypto.randomUUID(),
         processing: false,
@@ -604,7 +607,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (checklist.key = crypto.randomUUID()),
+                onSuccess: () => (checklist.open = false),
                 onFinish: () => (checklist.processing = false),
             },
         );
@@ -628,6 +631,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
 
     // ---- Settings ----
     const retention = reactive({
+        open: false,
         days: props.applications.settings.retentionDays?.toString() ?? '',
         key: crypto.randomUUID(),
         processing: false,
@@ -644,7 +648,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (retention.key = crypto.randomUUID()),
+                onSuccess: () => (retention.open = false),
                 onFinish: () => (retention.processing = false),
             },
         );
@@ -652,6 +656,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
 
     // HR-17e: the talent pool period, invitations and the staff-account request (HR-PLAN 19.8).
     const poolDays = reactive({
+        open: false,
         days: props.applications.pool.days?.toString() ?? '',
         key: crypto.randomUUID(),
         processing: false,
@@ -673,37 +678,52 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (poolDays.key = crypto.randomUUID()),
+                onSuccess: () => (poolDays.open = false),
                 onFinish: () => (poolDays.processing = false),
             },
         );
     };
-    const invitePick = reactive<Record<string, string>>({});
-    const inviting = ref<{ member: PoolMember; position: Option } | null>(null);
+    // Each pop-up starts from the saved value with a fresh key.
+    const editRetention = () =>
+        Object.assign(retention, {
+            open: true,
+            days: props.applications.settings.retentionDays?.toString() ?? '',
+            key: crypto.randomUUID(),
+        });
+    const editPoolDays = () =>
+        Object.assign(poolDays, {
+            open: true,
+            days: props.applications.pool.days?.toString() ?? '',
+            key: crypto.randomUUID(),
+        });
+    const editChecklist = () =>
+        Object.assign(checklist, {
+            open: true,
+            text: props.applications.checklist.items.join('\n'),
+            key: crypto.randomUUID(),
+        });
+    const invitePick = ref('');
+    const inviting = ref<PoolMember | null>(null);
     const inviteKey = ref(crypto.randomUUID());
     const inviteProcessing = ref(false);
     const askInvite = (member: PoolMember) => {
-        const position = member.positions.find(
-            (p) => p.value === invitePick[member.id],
-        );
-
-        if (position) {
-            inviting.value = { member, position };
-        }
+        inviting.value = member;
+        invitePick.value =
+            member.positions.length === 1 ? member.positions[0].value : '';
     };
     const sendInvite = () => {
-        const target = inviting.value;
+        const member = inviting.value;
 
-        if (!target) {
+        if (!member || !invitePick.value) {
             return;
         }
 
         inviteProcessing.value = true;
         router.post(
-            `/hr/applications/${target.member.id}/invite`,
+            `/hr/applications/${member.id}/invite`,
             {
-                position: target.position.value,
-                expected_lock_version: target.member.lockVersion,
+                position: invitePick.value,
+                expected_lock_version: member.lockVersion,
                 idempotency_key: inviteKey.value,
             },
             {
@@ -828,6 +848,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
     // HR-17d: interview documents per position type (HR-PLAN 19.7).
     const DOCS_MAX = 10;
     const documentForm = reactive({
+        open: false,
         type: props.applications.options.types[0]?.value ?? 'ca',
         title: '',
         file: null as File | null,
@@ -864,6 +885,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
                 preserveScroll: true,
                 onSuccess: () => {
                     Object.assign(documentForm, {
+                        open: false,
                         title: '',
                         file: null,
                         key: crypto.randomUUID(),
@@ -910,23 +932,23 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
         page,
         errors,
         failure,
-        tabs,
-        selectTab,
         list,
         statusFilter,
         positionFilter,
         filter,
         pages,
         tone,
-        needsYouCount,
         interviewAction,
         interviewPost,
         extending,
         extendError,
         extendDeadline,
-        focusOn,
         showAll,
         viewing,
+        offering,
+        refreshViewing,
+        offerBusy,
+        recordOffer,
         moving,
         openApplication,
         screening,
@@ -949,6 +971,9 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
         startEdit,
         savePosition,
         checklist,
+        editRetention,
+        editPoolDays,
+        editChecklist,
         saveChecklist,
         checklistDirty,
         retentionDirty,

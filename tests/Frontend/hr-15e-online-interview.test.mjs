@@ -32,10 +32,10 @@ test('the confirm sends the mode, and the link only for Online', () => {
 
 for (const [name, page] of Object.entries(pages)) {
     test(`${name}: the confirm dialog asks how it happens and shows the link field only for Online`, () => {
-        assert.match(page, /@click="askConfirm\(pick\)"/);
+        assert.match(page, /@click="chosenPick && askConfirm\(chosenPick\)"/);
         assert.match(page, /@confirm="confirmInterview"/);
         assert.match(page, /data-test="interview-meeting-modes"/);
-        assert.match(page, /How does it happen\?/);
+        assert.match(page, /Interview type/);
         assert.match(page, /applications\.options\.meetingModes/);
         assert.match(
             page,

@@ -8,37 +8,36 @@ const read = (p) =>
 const classic = read('resources/js/pages/AccessControl/Index.vue');
 const tight = (s) => s.replace(/\s+/g, '');
 
-test('Classic Access Control takes roles and permissions as props and shows the counts and role labels', () => {
+test('User access takes roles and permissions as props and shows the counts and role labels', () => {
     for (const piece of [
-        'roles: Array<{ id: number; name: string; permissions: string[] }>;',
+        'type Role = { id: number; name: string; permissions: string[] };',
+        'roles: Role[];',
         'permissions: string[];',
         "import { formatRoleLabel } from '@/lib/displayLabels';",
-        'formatRoleLabel(role.name)',
-        'roles.length',
-        'permissions.length',
+        'formatRoleLabel(r.name)',
+        'new Set(r.permissions).size',
     ]) {
         assert.ok(
             tight(classic).includes(tight(piece)),
-            `Classic lacks ${piece}`,
+            `User access lacks ${piece}`,
         );
     }
 });
 
-test('Classic Access Control keeps its wording', () => {
-    // Page review 144 (owner OK, 9 Dec 2026): the page is now the Staff & access hub's User access tab.
+// Settings rebuild (owner, 31 Dec 2026), pick A: roles left, the chosen role right, and the full comparison on its own tab. Read only.
+test('User access keeps the role list, the comparison and the scopes, and changes nothing', () => {
     for (const text of [
-        'Staff & access',
-        '<StaffAccessTabs current="access" />',
-        'Roles group permissions; permission scope remains explicit.',
-        'Configured roles',
-        'Explicit permissions',
-        'Role permission matrix',
-        'Technical administration is intentionally separate from future clinical-content access.',
-        'permissions',
+        "label: 'Roles'",
+        "label: 'Compare roles'",
+        'permissions`',
+        'scopeOf(p)',
+        'Authority over staff',
     ]) {
         assert.ok(
             tight(classic).includes(tight(text)),
-            `Classic lacks: ${text}`,
+            `User access lacks: ${text}`,
         );
     }
+
+    assert.doesNotMatch(classic, /router\.|useForm|<form/);
 });

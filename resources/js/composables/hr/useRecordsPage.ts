@@ -6,21 +6,18 @@ import type {
     EmergencyContact,
     RecordOptions,
     StaffDocument,
+    StaffFilesList,
     WorkerHeader,
 } from '@/components/hr/records/types';
 import { dateLabel } from '@/components/hr/records/types';
+import type { StaffFilePageProps } from '@/composables/hr/useStaffFilePage';
 
 /**
  * HR-4a /hr/records page state: My HR details, Staff files and Settings. Every request, lock version and idempotency
  * key of `pages/HR/Records.vue` lives here. Sensitive values: your own are hidden on screen until you press Show
  * (nothing is fetched); everyone else's stay masked until the audited Show on their staff file.
  */
-export type Tab = 'my' | 'files';
-export type FileRow = WorkerHeader & {
-    branchId: number | null;
-    branch: string | null;
-    attention: string[];
-};
+export type Tab = 'my' | 'files' | 'payslips';
 export type MyCorrection = {
     id: string;
     kind: string;
@@ -55,6 +52,9 @@ export type My = {
         address: Address | null;
         personalPhone: string | null;
         emergencyContact: EmergencyContact | null;
+        taxNumber: string | null;
+        epfNumber: string | null;
+        socsoNumber: string | null;
         lockVersion: number;
     };
     bank?: { bankName: string; holder: string; account: string } | null;
@@ -80,19 +80,10 @@ export type RecordsPageProps = {
         canManage: boolean;
         my: My | null;
         payslips: PayslipRow[];
-        files: {
-            filters: {
-                q: string;
-                branch: number | null;
-                type: string | null;
-                status: string | null;
-            };
-            rows: FileRow[];
-            total: number;
-            attentionCount: number;
-            branches: { id: number; name: string }[];
-            withoutFile: { id: number; name: string }[];
-        } | null;
+        eaForms: { id: string; year: number; issuedOn: string }[];
+        files: StaffFilesList | null;
+        /** The person shown beside the list; null when there is no staff file. */
+        file: StaffFilePageProps['file'] | null;
         settings: {
             graceDays: number;
             retentions: {
@@ -125,21 +116,6 @@ export function useRecordsPage(props: RecordsPageProps) {
     const errors = computed(
         () => (page.props.errors ?? {}) as Record<string, string | undefined>,
     );
-
-    const tabs = computed(() =>
-        props.records.tabs.map((value) => ({
-            value,
-            label: value === 'my' ? 'My HR details' : 'Staff files',
-            // Owner rule: a pill's count is a solid blue badge (shown on 0 too); the page draws it. The files list
-            // (and its count) is only sent with the Staff files tab, so no badge shows on My HR details.
-            count:
-                value === 'files' && props.records.files
-                    ? props.records.files.attentionCount
-                    : null,
-        })),
-    );
-    const selectTab = (value: string | number) =>
-        router.get('/hr/records', { tab: value }, { preserveScroll: true });
 
     // ---- My HR details ----
     const my = computed(() => props.records.my);
@@ -376,12 +352,32 @@ export function useRecordsPage(props: RecordsPageProps) {
         },
         { immediate: true },
     );
+    // The days are typed in a pop-up; Save then asks in words, as before.
+    const retentionEdit = ref<Retention | null>(null);
+    const editRetention = (r: Retention) => {
+        retentionDays[r.category] = r.days === null ? '' : String(r.days);
+        retentionEdit.value = r;
+    };
+    const reviewRetention = () => {
+        if (retentionEdit.value) {
+            askRetention(retentionEdit.value);
+            retentionEdit.value = null;
+        }
+    };
     const newItem = reactive({
+        open: false,
         list: 'onboarding',
         label: '',
         aboutAccount: false,
         processing: false,
     });
+    const startItem = (list: string) =>
+        Object.assign(newItem, {
+            open: true,
+            list,
+            label: '',
+            aboutAccount: false,
+        });
     const addItem = () => {
         newItem.processing = true;
         router.post(
@@ -394,8 +390,7 @@ export function useRecordsPage(props: RecordsPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () =>
-                    Object.assign(newItem, { label: '', aboutAccount: false }),
+                onSuccess: () => (newItem.open = false),
                 onFinish: () => (newItem.processing = false),
             },
         );
@@ -410,121 +405,9 @@ export function useRecordsPage(props: RecordsPageProps) {
             { preserveScroll: true },
         );
 
-    // ---- Staff files ----
-    const files = computed(() => props.records.files);
-    const filters = reactive({ q: '', branch: '', type: '', status: '' });
-    watch(
-        () => props.records.files?.filters,
-        (f) => {
-            filters.q = f?.q ?? '';
-            filters.branch = f?.branch ? String(f.branch) : '';
-            filters.type = f?.type ?? '';
-            filters.status = f?.status ?? '';
-        },
-        { immediate: true },
-    );
-    const applyFilters = () =>
-        router.get(
-            '/hr/records',
-            {
-                tab: 'files',
-                q: filters.q || undefined,
-                branch: filters.branch || undefined,
-                type: filters.type || undefined,
-                status: filters.status || undefined,
-            },
-            { preserveScroll: true, preserveState: true },
-        );
-    const clearFilters = () => {
-        Object.assign(filters, { q: '', branch: '', type: '', status: '' });
-        applyFilters();
-    };
-    const filtered = computed(
-        () =>
-            !!(
-                files.value &&
-                (files.value.filters.q ||
-                    files.value.filters.branch ||
-                    files.value.filters.type ||
-                    files.value.filters.status)
-            ),
-    );
-    const branchOptions = computed(() => [
-        { value: '', label: 'All branches' },
-        ...(files.value?.branches ?? []).map((b) => ({
-            value: String(b.id),
-            label: b.name,
-        })),
-    ]);
-    const typeOptions = computed(() => [
-        { value: '', label: 'All types' },
-        ...props.records.options.types,
-    ]);
-    const statusOptions = [
-        { value: '', label: 'Any status' },
-        { value: 'active', label: 'Active' },
-        { value: 'probation', label: 'On probation' },
-        { value: 'ended', label: 'Left' },
-        { value: 'none', label: 'No employment period' },
-    ];
-    const attentionLabel = (reasons: string[]) =>
-        reasons.length === 1
-            ? reasons[0]
-            : `${reasons.length} things need attention`;
-
-    const openFile = reactive({
-        open: false,
-        userId: '',
-        key: '',
-        processing: false,
-    });
-    const startOpenFile = () => {
-        Object.assign(openFile, {
-            open: true,
-            userId: '',
-            key: crypto.randomUUID(),
-        });
-    };
-    const sendOpenFile = () => {
-        openFile.processing = true;
-        router.post(
-            '/hr/records/files',
-            { user_id: openFile.userId, idempotency_key: openFile.key },
-            { onFinish: () => (openFile.processing = false) },
-        );
-    };
-    const locum = reactive({
-        open: false,
-        name: '',
-        phone: '',
-        key: '',
-        processing: false,
-    });
-    const startLocum = () =>
-        Object.assign(locum, {
-            open: true,
-            name: '',
-            phone: '',
-            key: crypto.randomUUID(),
-        });
-    const sendLocum = () => {
-        locum.processing = true;
-        router.post(
-            '/hr/records/locums',
-            {
-                display_name: locum.name,
-                phone: locum.phone,
-                idempotency_key: locum.key,
-            },
-            { onFinish: () => (locum.processing = false) },
-        );
-    };
-
     return {
         page,
         errors,
-        tabs,
-        selectTab,
         my,
         notGiven,
         ownIdentity,
@@ -545,28 +428,17 @@ export function useRecordsPage(props: RecordsPageProps) {
         correctionStatus,
         retentionConfirm,
         retentionLine,
-        askRetention,
+        editRetention,
+        retentionEdit,
+        reviewRetention,
+        dayCount,
         retentionAsked,
         retentionMessage,
         sendRetention,
         retentionDays,
         newItem,
+        startItem,
         addItem,
         archiveItem,
-        files,
-        filters,
-        applyFilters,
-        clearFilters,
-        filtered,
-        branchOptions,
-        typeOptions,
-        statusOptions,
-        attentionLabel,
-        openFile,
-        startOpenFile,
-        sendOpenFile,
-        locum,
-        startLocum,
-        sendLocum,
     };
 }

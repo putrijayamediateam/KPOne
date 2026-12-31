@@ -1,5 +1,6 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
+import type { IncidentPageProps } from '@/composables/hr/useIncidentPage';
 
 /**
  * HR-10d /hr/incidents page state: report an incident, and the lists of reports. Every request and idempotency key of
@@ -21,43 +22,20 @@ export type Row = {
     own: boolean;
 };
 
-/** The open report beside the list: the report page's own read (a reporter's has no manager fields). */
-export type OpenReport = {
-    id: string;
-    manager: boolean;
-    category: string;
-    categoryLabel: string;
-    needsClinicalReview: boolean;
-    directorOnly: boolean;
-    branch: string;
-    occurredAt: string | null;
-    reportedOn: string | null;
-    description: string | null;
-    photos: { id: string; kind: string; bytes: number }[];
-    status: Row['status'];
-    statusLabel: string;
-    acknowledgedOn: string | null;
-    closedOn: string | null;
-    reporter?: string;
-    outcome?: string | null;
-    notes?: { body: string | null; by: string; on: string | null }[];
-    actions?: {
-        id: string;
-        description: string | null;
-        owner: string;
-        dueOn: string;
-        overdue: boolean;
-        done: boolean;
-        doneOn: string | null;
-        doneBy: string | null;
-    }[];
-    ownRefusal?: string | null;
+export type IncidentType = {
+    code: string;
+    name: string;
+    active: boolean;
+    standard: boolean;
+    alwaysOn: boolean;
+    lockVersion: number;
 };
 
 export type IncidentsPageProps = {
     incidents: {
-        open: OpenReport | null;
-        tab: Tab;
+        /** The report in the pop-up: the report page's own read (a reporter's has no manager fields). */
+        open: IncidentPageProps['incident'] | null;
+        tab: Tab | 'types';
         tabs: Tab[];
         canManage: boolean;
         canReport: boolean;
@@ -66,6 +44,8 @@ export type IncidentsPageProps = {
         reports: Row[];
         branches: { id: string; name: string }[];
         categories: { value: string; label: string }[];
+        /** Every incident type, on HR Policies only. */
+        types: IncidentType[] | null;
         maxText: number;
         maxPhotos: number;
         today: string;
@@ -91,11 +71,15 @@ export function useIncidentsPage(props: IncidentsPageProps) {
             value,
             label: tabLabels[value],
             count: props.incidents.counts[value],
+            due:
+                value !== 'closed' &&
+                value !== 'mine' &&
+                props.incidents.counts[value] > 0,
         })),
     );
     const selectTab = (value: string | number) =>
         router.get('/hr/incidents', { tab: value }, { preserveScroll: true });
-    // Choosing a row opens that report beside the list. The server records a manager's open, so nothing opens by itself.
+    // Choosing a row opens that report in the pop-up. The server records a manager's open, so nothing opens by itself.
     const openReport = (id: string) =>
         router.get(
             '/hr/incidents',
@@ -112,11 +96,11 @@ export function useIncidentsPage(props: IncidentsPageProps) {
             : props.incidents.reports,
     );
     const tone = (status: Row['status']) =>
-        status === 'reported'
-            ? 'warning'
-            : status === 'acknowledged'
-              ? 'accent'
-              : 'neutral';
+        ({
+            reported: 'warning',
+            acknowledged: 'accent',
+            closed: 'neutral',
+        })[status] as 'warning' | 'accent' | 'neutral';
 
     // ---- Report ----
     const chooser = ref<{ clear: () => void } | null>(null);
@@ -154,11 +138,11 @@ export function useIncidentsPage(props: IncidentsPageProps) {
     };
     const missing = computed(() =>
         !form.category
-            ? 'Choose what kind of incident it was.'
+            ? 'Select the incident type.'
             : !form.occurredAt
-              ? 'Choose the date and time it happened.'
+              ? 'Select the date and time.'
               : form.description.trim().length < 10
-                ? 'Describe what happened first.'
+                ? 'Write the description.'
                 : null,
     );
     const submit = () => {
@@ -186,6 +170,47 @@ export function useIncidentsPage(props: IncidentsPageProps) {
             },
         );
     };
+    // ---- Incident types (HR Policies) ----
+    const typeForm = reactive({
+        open: false,
+        name: '',
+        key: '',
+        processing: false,
+    });
+    const startType = () =>
+        Object.assign(typeForm, {
+            open: true,
+            name: '',
+            key: crypto.randomUUID(),
+        });
+    const saveType = () => {
+        typeForm.processing = true;
+        router.post(
+            '/hr/incidents/types',
+            { name: typeForm.name, idempotency_key: typeForm.key },
+            {
+                preserveScroll: true,
+                onSuccess: () => (typeForm.open = false),
+                onFinish: () => (typeForm.processing = false),
+            },
+        );
+    };
+    const switching = ref(false);
+    const switchType = (type: IncidentType, active: boolean) => {
+        switching.value = true;
+        router.post(
+            `/hr/incidents/types/${type.code}`,
+            {
+                active: active ? 1 : 0,
+                expected_lock_version: type.lockVersion,
+                idempotency_key: crypto.randomUUID(),
+            },
+            {
+                preserveScroll: true,
+                onFinish: () => (switching.value = false),
+            },
+        );
+    };
     const textareaClass =
         'w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-[invalid=true]:border-destructive';
 
@@ -204,6 +229,11 @@ export function useIncidentsPage(props: IncidentsPageProps) {
         addPhoto,
         missing,
         submit,
+        typeForm,
+        startType,
+        saveType,
+        switching,
+        switchType,
         textareaClass,
     };
 }

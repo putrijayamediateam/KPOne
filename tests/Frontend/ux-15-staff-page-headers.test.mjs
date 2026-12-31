@@ -13,9 +13,6 @@ const template = (path) => {
 };
 const pages = [
     'resources/js/pages/Staff/Index.vue',
-    'resources/js/pages/Staff/Show.vue',
-    'resources/js/pages/Staff/Create.vue',
-    'resources/js/pages/Staff/Edit.vue',
     'resources/js/pages/ClinicManagement/Index.vue',
 ];
 
@@ -34,52 +31,41 @@ test('UX-15: each Staff Experience page has exactly one title, from PageHeader',
     }
 });
 
-test('UX-15: the staff page keeps its status badge, wrapping email line and actions in the header', () => {
-    const body = template('resources/js/pages/Staff/Show.vue');
-    const header = body.slice(
-        body.indexOf('<PageHeader'),
-        body.indexOf('</PageHeader>'),
-    );
-
-    assert.match(header, /<template #title-extra>[\s\S]*staff\.isActive/);
+test('UX-15: the chosen person keeps the status, the wrapping email and each action with its permission check', () => {
+    // Settings rebuild (owner, 31 Dec 2026): the list and the chosen person are one page.
+    const page = read('resources/js/pages/Staff/Index.vue');
+    const body = template('resources/js/pages/Staff/Index.vue');
+    assert.match(page, /person\.value\?\.isActive \? 'Active' : 'Inactive'/);
     assert.match(
-        header,
-        /<template #description>\s*<span class="\[overflow-wrap:anywhere\]"/,
+        read('resources/js/components/staff/StaffBody.vue'),
+        /\['Work email', p\.email\]/,
     );
-
-    // Page review (owner, 7 Dec 2026), back button design C: Directory is the round back button on the title line, not a header action.
-    assert.match(
-        header,
-        /<template #back>\s*<BackLink href="\/staff" label="Directory" \/>/,
-    );
-
-    for (const action of [
-        'Edit profile',
-        '<RoleManagementDialog',
-        '<StatusConfirmationDialog',
-    ]) {
-        assert.ok(header.includes(action), action);
-    }
 
     // Aiman: the move must keep each action's permission check, not only its label.
-    for (const condition of [
-        'v-if="staff.can.update"',
-        'v-if="staff.can.manageRoles && options"',
-        'v-if="staff.can.manageStatus"',
+    for (const [can, action] of [
+        ['update', 'Edit profile'],
+        ['manageRoles', 'Manage roles'],
+        ['manageStatus', "'Deactivate' : 'Activate'"],
     ]) {
-        assert.ok(header.includes(condition), condition);
+        // Beside the list, and in the phone's pop-up.
+        const checks = body.match(
+            new RegExp(
+                `<(?:button|Button)\\s[^>]*v-if="person\\.can\\.${can}"`,
+                'g',
+            ),
+        );
+        assert.equal(checks?.length, 2, can);
+        assert.ok(body.includes(action), action);
     }
 });
 
 test('UX-15: Create staff stays an action of the directory header, shown only when allowed', () => {
     const body = template('resources/js/pages/Staff/Index.vue');
-    const header = body.slice(
-        body.indexOf('<PageHeader'),
-        body.indexOf('</PageHeader>'),
+    assert.match(
+        body,
+        /<Teleport v-if="canCreate" defer to="#settings-actions"\s*><Button @click="mode = 'create'"/,
     );
-
-    assert.match(header, /<template v-if="canCreate" #actions>/);
-    assert.ok(header.includes('/staff/create'));
+    assert.match(body, /v-if="canCreate && options && mode === 'create'"/);
 });
 
 test('UX-15: PageHeader slots are optional and keep one h1 either way', () => {

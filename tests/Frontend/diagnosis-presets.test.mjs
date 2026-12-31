@@ -15,29 +15,26 @@ const controller = readFileSync(
     'utf8',
 );
 
-test('Consultation settings replicates diagnosis list, batch add and disabled later modules', () => {
+test('Consultation settings replicates diagnosis list, batch add and status filter', () => {
     for (const label of [
         'Consultation settings',
-        'Panel Setup',
-        'Clinical modules',
-        'Antenatal record (Buku Pink)',
-        'Dental chart',
-        'NCD follow-up',
-        'Not available yet',
         'Diagnosis list',
         'Add diagnosis',
         'Add more diagnosis',
-        'Rename',
+        'Edit diagnosis',
         'Archive',
     ]) {
         assert.ok(page.includes(label));
     }
 
-    assert.match(page, /\['all', 'active', 'archived'\]/);
+    assert.match(
+        page,
+        /value: 'all'[\s\S]*value: 'active'[\s\S]*value: 'archived'/,
+    );
     // Settings rebuild (owner OK pending, 22 Dec 2026): the shared Settings header carries the clinic settings tabs.
     assert.match(page, /<SettingsFrame current="consultation" \/>/);
-    // The later modules are listed as not available yet (no switch), like the prototype's Clinical modules card.
-    assert.match(page, /Not available yet:/);
+    // Settings rebuild (owner, 31 Dec 2026): modules that do not exist yet are no longer listed.
+    assert.doesNotMatch(page, /Antenatal record|Dental chart|NCD follow-up/);
     assert.match(page, /maxlength="500"/);
     assert.match(
         page.replace(/\s+/g, ' '),

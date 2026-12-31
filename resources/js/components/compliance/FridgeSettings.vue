@@ -15,7 +15,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { OperationalSelect } from '@/components/ui/select';
-import { EmptyState, ErrorState } from '@/components/ui/state';
+import { ErrorState } from '@/components/ui/state';
+import { StatusBadge } from '@/components/ui/status';
 import type { FridgeSetting } from './fridgeTypes';
 import { panelGroup, panelContent, panelLabel } from './panel';
 import PanelPills from './PanelPills.vue';
@@ -124,71 +125,79 @@ const archive = (f: FridgeSetting) =>
         class="flex scroll-mt-20 flex-col gap-3"
         aria-label="Fridges"
     >
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-                <h2 class="text-sm font-semibold">Vaccine fridges</h2>
-                <p class="text-sm text-muted-foreground">
-                    KPJaya ships no fridge and no temperature range. Type the
-                    range your pharmacist or vaccine supplier gives you.
-                </p>
-            </div>
-            <Button
-                type="button"
-                class="min-h-11 lg:min-h-9"
-                data-test="add-fridge"
-                @click="openSheet(null)"
-                >Add a fridge</Button
+        <Teleport defer to="#settings-actions"
+            ><Button data-test="add-fridge" @click="openSheet(null)"
+                >Add fridge</Button
+            ></Teleport
+        >
+        <section
+            class="rounded-2xl bg-card p-3 shadow-card sm:p-4 dark:ring-1 dark:ring-white/5"
+        >
+            <p
+                v-if="!fridges.length"
+                class="py-8 text-center text-[14px] text-muted-foreground"
             >
-        </div>
-        <EmptyState
-            v-if="!fridges.length"
-            title="No fridges yet."
-            description="Add each vaccine fridge with its branch and allowed range."
-        />
-        <ul v-else class="flex flex-col gap-3">
-            <li
-                v-for="f in fridges"
-                :key="f.id"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-card p-4 shadow-card"
-            >
-                <div class="min-w-0">
-                    <p class="text-sm font-semibold break-words">
-                        {{ f.name }}
-                        <span
-                            v-if="!f.isActive"
-                            class="text-xs font-normal text-muted-foreground"
-                            >· archived</span
-                        >
-                    </p>
-                    <p class="text-xs text-muted-foreground">
-                        {{ f.branchName }} · Allowed {{ f.min }} to
-                        {{ f.max }} °C · {{ f.readingsPerDay }}
-                        {{ f.readingsPerDay === 1 ? 'reading' : 'readings' }} a
-                        day<template v-if="f.expectBy">
-                            · expect by {{ f.expectBy }}</template
-                        >
-                    </p>
-                </div>
-                <div v-if="f.isActive" class="flex gap-2">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 lg:min-h-9"
-                        @click="openSheet(f)"
-                        >Edit<span class="sr-only"> {{ f.name }}</span></Button
+                No fridges yet.
+            </p>
+            <table v-else class="w-full text-left text-[14px]">
+                <thead>
+                    <tr
+                        class="border-b text-[13px] text-muted-foreground [&_th]:px-2 [&_th]:py-2.5 [&_th]:font-medium"
                     >
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 lg:min-h-9"
-                        @click="archive(f)"
-                        >Archive<span class="sr-only">
-                            {{ f.name }}</span
-                        ></Button
+                        <th>Fridge</th>
+                        <th class="max-sm:hidden">Location</th>
+                        <th>Allowed range</th>
+                        <th class="max-md:hidden">Readings per day</th>
+                        <th class="max-sm:hidden">Status</th>
+                        <th><span class="sr-only">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="f in fridges"
+                        :key="f.id"
+                        class="border-b last:border-b-0 [&_td]:px-2 [&_td]:py-3"
                     >
-                </div>
-            </li>
-        </ul>
+                        <td class="font-semibold">
+                            {{ f.name
+                            }}<span
+                                class="block text-[13px] font-normal text-muted-foreground sm:hidden"
+                                >{{ f.branchName }}</span
+                            >
+                        </td>
+                        <td class="max-sm:hidden">{{ f.branchName }}</td>
+                        <td class="tabular-nums">
+                            {{ f.min }} – {{ f.max }} °C
+                        </td>
+                        <td class="tabular-nums max-md:hidden">
+                            {{ f.readingsPerDay
+                            }}<template v-if="f.expectBy">
+                                (by {{ f.expectBy }})</template
+                            >
+                        </td>
+                        <td class="max-sm:hidden">
+                            <StatusBadge
+                                :status="f.isActive ? 'active' : 'archived'"
+                                :label="f.isActive ? 'Active' : 'Archived'"
+                                :tone="f.isActive ? 'success' : 'neutral'"
+                            />
+                        </td>
+                        <td class="text-right">
+                            <Button
+                                v-if="f.isActive"
+                                variant="outline"
+                                size="sm"
+                                class="rounded-full"
+                                @click="openSheet(f)"
+                                >Edit<span class="sr-only">
+                                    {{ f.name }}, {{ f.branchName }}</span
+                                ></Button
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
 
         <Dialog
             :open="sheet.open"
@@ -297,7 +306,7 @@ const archive = (f: FridgeSetting) =>
                             <div class="grid gap-3 sm:grid-cols-2">
                                 <div class="grid gap-1.5">
                                     <Label for="fridge-per-day"
-                                        >Readings expected a day *</Label
+                                        >Readings per day *</Label
                                     >
                                     <Input
                                         id="fridge-per-day"
@@ -314,8 +323,7 @@ const archive = (f: FridgeSetting) =>
                                 </div>
                                 <div class="grid gap-1.5">
                                     <Label for="fridge-expect-by"
-                                        >Expect the readings by (optional,
-                                        hh:mm)</Label
+                                        >Due time (hh:mm)</Label
                                     >
                                     <Input
                                         id="fridge-expect-by"
@@ -329,6 +337,18 @@ const archive = (f: FridgeSetting) =>
                             </div>
                         </section>
                     </form>
+                    <div v-if="sheet.fridge" class="form-more !justify-start">
+                        <button
+                            type="button"
+                            class="text-destructive"
+                            @click="
+                                archive(sheet.fridge);
+                                sheet.open = false;
+                            "
+                        >
+                            Archive fridge
+                        </button>
+                    </div>
                 </div>
                 <div class="confirm-actions">
                     <Button

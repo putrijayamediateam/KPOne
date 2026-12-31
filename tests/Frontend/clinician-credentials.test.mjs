@@ -46,7 +46,7 @@ test('credentials have bounded linked inputs, manual verification and read-only 
     assert.match(credentials, /v-model="form.verified"/);
     assert.match(
         credentials.replace(/\s+/g, ' '),
-        /not an automated MMC or current APC validation/,
+        /Not an automated MMC or APC check/,
     );
 });
 
@@ -66,12 +66,10 @@ test('fixed EN and BM previews are escaped, patient-free and explicitly non-issu
     assert.match(templates, /value: 'en'/);
     assert.match(templates, /value: 'bm'/);
     assert.match(templates, /selected.wording/);
-    assert.match(templates, /Not production-approved/);
-    assert.match(
-        templates.replace(/\s+/g, ' '),
-        /No patient data, numbering, issuance or printing/,
-    );
-    assert.match(templates, /Diagnosis is not a merge field/);
+    // Settings rebuild (owner, 31 Dec 2026): a Draft or Approved badge replaces the sentences; still nothing to issue, number or print here.
+    assert.match(templates, /row\.approved \? 'Approved' : 'Draft'/);
+    assert.match(templates, /Not an issued Medical\s+Certificate/);
+    assert.doesNotMatch(templates, /window\.print|\/print/);
     assert.match(templates, /bg-white.*text-black/);
     assert.doesNotMatch(
         templates,
@@ -91,17 +89,15 @@ test('actual branch watcher preserves a validation dialog on same-branch respons
     const props = reactive({ branchId: 1 });
     const page = reactive({ props: { branchContext: { active: { id: 1 } } } });
     const open = ref(true);
-    const saved = ref(true);
     let cleared = 0;
     const stop = new Function(
         'watch',
         'props',
         'page',
         'open',
-        'saved',
         'clear',
         `return ${watcher}`,
-    )(watch, props, page, open, saved, () => {
+    )(watch, props, page, open, () => {
         cleared++;
     });
     page.props = { branchContext: { active: { id: 1 } } };
@@ -111,7 +107,6 @@ test('actual branch watcher preserves a validation dialog on same-branch respons
     page.props = { branchContext: { active: { id: 2 } } };
     await nextTick();
     assert.equal(open.value, false);
-    assert.equal(saved.value, false);
     assert.equal(cleared, 1);
     stop();
 });

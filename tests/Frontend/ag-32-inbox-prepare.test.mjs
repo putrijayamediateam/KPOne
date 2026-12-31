@@ -42,15 +42,15 @@ for (const [name, page] of [['Classic', classic]]) {
         assert.match(page, /proposal\.prepared\.text/);
     });
 
-    test(`${name} inbox: the decision-only notice stays as it was while nothing can prepare`, () => {
-        assert.match(page, /v-if="!anyPrepare"/);
+    test(`${name} inbox: the pop-up says what approving does, with and without a prepared record`, () => {
         assert.match(page, /Approving (only )?records your/);
-        assert.match(page, /Nothing is created\s+unless you choose that\./);
+        assert.match(page, /Nothing in stock changes\./);
+        assert.match(page, /still needs its own approval\./);
     });
 }
 
 test('inbox: the Approved tab does not say nothing was created when requests were created', () => {
     for (const page of [classic]) {
-        assert.match(page, /row\.prepared (\?\? null\) )?!==? null/);
+        assert.match(page, /v-if="proposal\.prepared"/);
     }
 });

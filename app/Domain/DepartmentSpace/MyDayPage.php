@@ -184,7 +184,8 @@ final class MyDayPage
             $links[] = ['title' => 'My queue', 'href' => route('queue.index', absolute: false), 'space' => 'consultation'];
         }
         if ($actor->can('hr.attendance.clock.own')) {
-            $links[] = ['title' => 'My attendance', 'href' => route('hr.attendance.index', absolute: false), 'space' => null];
+            // A manager's plain address opens the clinic's attendance.
+            $links[] = ['title' => 'My attendance', 'href' => route('hr.attendance.index', $actor->can('hr.attendance.review.organisation') ? ['tab' => 'my'] : [], false), 'space' => null];
         }
         // Owner, 29 Dec 2026: the fridge is read every day, but its page sits under Settings, where the floor does not look.
         if ($actor->can(CompliancePermissions::FRIDGE_RECORD)) {

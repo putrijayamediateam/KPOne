@@ -34,7 +34,7 @@ test('every default carries the owner-instruction label, and the dialog lists wh
         /data-test="defaults-label"[\s\S]{0,40}\{\{ leave\.settings\.defaults\.label \}\}/,
     );
     assert.match(leave, /data-test="defaults-entitlement-label"/);
-    assert.match(leave, />KPJaya default<\/Badge/);
+    assert.match(leave, /t\.setByDefaults && 'KPJaya default'/);
     assert.match(leave, /· KPJaya default<\/span/);
     assert.match(leave, /Check by hand:/);
     assert.match(
@@ -50,7 +50,7 @@ test('overtime rates and statutory tables say where their numbers come from', ()
     // Only before the first save: once HR saves rates, they are the clinic's own (Suresh m2).
     assert.match(
         overtime,
-        /v-if="!card\.current"\s+class="text-xs text-muted-foreground"\s+data-test="overtime-defaults-label"/,
+        /v-if="!card\.current"\s+:class="HR_NOTE"\s+data-test="overtime-defaults-label"/,
     );
     assert.match(
         overtime,
@@ -62,8 +62,5 @@ test('overtime rates and statutory tables say where their numbers come from', ()
         table,
         /official KWSP, PERKESO or HRD\s+Corp schedule, never from memory/,
     );
-    assert.match(
-        table,
-        /A second person checks the table before it\s+counts\./,
-    );
+    assert.match(table, /The\s+table\s+is\s+checked\s+before\s+it\s+counts\./);
 });

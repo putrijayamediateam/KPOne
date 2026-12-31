@@ -36,9 +36,9 @@ const loadLibrary = (path) => {
 
     return module.exports;
 };
-const render = (path, props, password = false) => {
+const render = (path, props, password = false, edit = (source) => source) => {
     const module = { exports: {} };
-    const code = compileScript(parse(read(path)).descriptor, {
+    const code = compileScript(parse(edit(read(path))).descriptor, {
         id: path,
         inlineTemplate: true,
     }).content;
@@ -101,49 +101,72 @@ const render = (path, props, password = false) => {
     );
 };
 
-test('D001 every Staff Create label owns a control, including passwords and repeated assignments', async () => {
-    for (const password of [false, true]) {
-        const html = await render(
-            'resources/js/pages/Staff/Create.vue',
-            {
-                today: '2026-10-30',
-                options: {
-                    roles: ['ca'],
-                    departments: [{ id: 1, name: 'Synthetic department' }],
-                    branches: [{ id: 7, name: 'Synthetic branch' }],
+// Settings rebuild (owner, 31 Dec 2026): New staff is a pop-up with Details, Branch access and Roles tabs.
+test('D001 every New staff label owns a control, including passwords and repeated assignments', async () => {
+    const path = 'resources/js/components/staff/StaffForm.vue';
+
+    for (const tab of ['details', 'branches', 'roles']) {
+        for (const password of [false, true]) {
+            const html = await render(
+                path,
+                {
+                    mode: 'create',
+                    today: '2026-10-30',
+                    options: {
+                        roles: ['ca'],
+                        departments: [{ id: 1, name: 'Synthetic department' }],
+                        branches: [{ id: 7, name: 'Synthetic branch' }],
+                    },
                 },
-            },
-            password,
-        );
-        const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
-        assert.equal(
-            new Set(ids).size,
-            ids.length,
-            'control IDs must be unique across assignments',
-        );
+                password,
+                (source) => {
+                    assert.match(source, /const tab = ref\('details'\)/);
 
-        for (const [, attributes, contents] of html.matchAll(
-            /<label\b([^>]*)>([\s\S]*?)<\/label>/g,
-        )) {
-            const target = attributes.match(/\bfor="([^"]+)"/)?.[1];
-            assert.ok(
-                target
-                    ? ids.includes(target)
-                    : /<(?:input|select|textarea)\b/.test(contents),
-                `Unassociated label: ${contents.replace(/<[^>]*>/g, '')}`,
+                    return source.replace(
+                        "const tab = ref('details')",
+                        `const tab = ref('${tab}')`,
+                    );
+                },
             );
-        }
+            const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+            assert.equal(
+                new Set(ids).size,
+                ids.length,
+                'control IDs must be unique across assignments',
+            );
 
-        assert.match(
-            html,
-            /role="radiogroup"[^>]*aria-labelledby="staff-sign-in-method"/,
-        );
-        assert.match(html, /id="staff-assignment-1-branch"/);
-        assert.match(html, /for="staff-name"/);
+            for (const [, attributes, contents] of html.matchAll(
+                /<label\b([^>]*)>([\s\S]*?)<\/label>/g,
+            )) {
+                const target = attributes.match(/\bfor="([^"]+)"/)?.[1];
+                assert.ok(
+                    target
+                        ? ids.includes(target)
+                        : /<(?:input|select|textarea)\b/.test(contents),
+                    `Unassociated label: ${contents.replace(/<[^>]*>/g, '')}`,
+                );
+            }
 
-        if (password) {
-            assert.match(html, /for="staff-password-confirmation"/);
+            if (tab === 'details') {
+                assert.match(html, /for="sf-name"/);
+                assert.match(html, /aria-pressed="true"/);
+            }
+
+            if (tab === 'details' && password) {
+                assert.match(html, /for="sf-pass2"/);
+            }
+
+            if (tab === 'branches') {
+                assert.match(html, /for="sf-from-1"/);
+            }
         }
+    }
+
+    // The branch, type and department lists name themselves.
+    const source = read(path);
+
+    for (const [select] of source.matchAll(/<OperationalSelect\b[^>]*>/g)) {
+        assert.match(select, /\blabel="[^"]+"/);
     }
 });
 

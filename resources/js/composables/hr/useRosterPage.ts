@@ -46,7 +46,12 @@ export type Planner = {
     approvedVersion: Version | null;
     openVersion: Version | null;
     shown:
-        (Version & { sentByYou: boolean; returnReason: string | null }) | null;
+        | (Version & {
+              sentByYou: boolean;
+              ownShift?: boolean;
+              returnReason: string | null;
+          })
+        | null;
     rows: {
         staffUserId: number;
         name: string;
@@ -60,6 +65,8 @@ export type Planner = {
     warnings: string[];
     /** HR-5b: compliance warnings and fair rotation; null when no week is shown. */
     compliance: Compliance | null;
+    /** Who can cover each short day, while the draft may still change. */
+    cover?: CoverDay[];
     staffOptions: { id: number; label: string; takesStation: boolean }[];
     rooms: { id: number; name: string }[];
     /** HR-22c: the stations, and whether this branch plans them (warning only). */
@@ -75,7 +82,35 @@ export type Planner = {
         submit: boolean;
         discard: boolean;
         decide: boolean;
+        /** The HR Manager approves their own draft in one press. */
+        approveDraft?: boolean;
     };
+};
+export type CoverChoice = {
+    id: number;
+    name: string;
+    role: string;
+    branch: string;
+    otherBranch: boolean;
+    hours: number;
+    credentials: string | null;
+    warning: string | null;
+};
+export type CoverDay = {
+    date: string;
+    day: string;
+    role: string;
+    roleLabel: string;
+    openShiftRole: string;
+    missing: number;
+    onShift: string[];
+    session: string;
+    sessionLabel: string;
+    startTime: string;
+    endTime: string;
+    breakMinutes: number;
+    timeLabel: string;
+    choices: CoverChoice[];
 };
 export type Minimums = {
     branches: { id: number; name: string }[];
@@ -118,6 +153,8 @@ type RosterProps = {
         // HR-22e: the planner's month view.
         plannerView?: 'week' | 'month';
         plannerMonth?: PlannerMonth | null;
+        /** The blue numbers on the Open shifts and Free times tabs; null for a person who does not post them. */
+        counts?: { open: number; free: number } | null;
     };
 };
 
@@ -360,7 +397,7 @@ export function useRosterPage(props: RosterProps) {
             submit: {
                 title: 'Send this week for approval?',
                 description:
-                    'The Director checks it before staff see it. You cannot change it while it waits.',
+                    'The HR Manager or the Director checks it before staff see it. You cannot change it while it waits.',
                 confirm: 'Send for approval',
                 busy: 'Sending…',
             },
@@ -537,6 +574,41 @@ export function useRosterPage(props: RosterProps) {
         }
     };
 
+    // Find cover: a suggested person is added to the draft with the normal shift form's checks.
+    const coverForm = useForm({});
+    const coverErrors = computed(() =>
+        Object.values(coverForm.errors as Record<string, string>),
+    );
+    const coverKey = ref('');
+    const addCover = (day: CoverDay, staffUserId: number, done: () => void) => {
+        const p = planner.value;
+        const version = p?.shown;
+
+        if (!p || !version) {
+            return;
+        }
+
+        coverForm
+            .transform(() => ({
+                staff_user_id: staffUserId,
+                date: day.date,
+                start_time: day.startTime,
+                end_time: day.endTime,
+                break_minutes: day.breakMinutes,
+                session_type: day.session,
+                branch_room_id: null,
+                station: null,
+                branch_id: p.branch.id,
+                week: props.roster.week.start,
+                expected_version_lock: version.lockVersion,
+                idempotency_key: coverKey.value,
+            }))
+            .post(`/hr/roster/versions/${version.id}/shifts`, {
+                preserveScroll: true,
+                onSuccess: done,
+            });
+    };
+
     const removing = ref(false);
     const removeError = ref('');
     const removeShift = () => {
@@ -634,7 +706,7 @@ export function useRosterPage(props: RosterProps) {
         ) as Record<string, Record<string, number | string>>,
         plan_stations: props.roster.minimums?.planStations ?? false,
     });
-    const saveMinimums = () => {
+    const saveMinimums = (done?: () => void) => {
         const m = props.roster.minimums;
 
         if (!m) {
@@ -649,13 +721,31 @@ export function useRosterPage(props: RosterProps) {
                 plan_stations: data.plan_stations,
                 expected_lock_version: m.lockVersion,
             }))
-            .put('/hr/roster/minimum-staffing', { preserveScroll: true });
+            .put('/hr/roster/minimum-staffing', {
+                preserveScroll: true,
+                onSuccess: () => done?.(),
+            });
     };
-    const minimumsEmpty = computed(() =>
-        Object.values(props.roster.minimums?.values ?? {}).every((roles) =>
-            Object.values(roles).every((n) => n === 0),
-        ),
-    );
+    // One session at a time in a pop-up; every opening starts from what is saved.
+    // Every session is changed in one pop-up (owner pick 1A, 28 Dec 2026).
+    const minimumsOpen = ref(false);
+    const resetMinimums = () => {
+        minimumForm.values = JSON.parse(
+            JSON.stringify(props.roster.minimums?.values ?? {}),
+        );
+        minimumForm.plan_stations =
+            props.roster.minimums?.planStations ?? false;
+    };
+    const editMinimums = () => {
+        resetMinimums();
+        minimumsOpen.value = true;
+    };
+    const closeMinimums = () => (minimumsOpen.value = false);
+    const togglePlanStations = () => {
+        resetMinimums();
+        minimumForm.plan_stations = !minimumForm.plan_stations;
+        saveMinimums();
+    };
     // HR-2a: "On leave" only, never the leave type or reason.
     const onLeave = (date: string) =>
         (planner.value?.rows ?? [])
@@ -703,6 +793,10 @@ export function useRosterPage(props: RosterProps) {
         openAdd,
         openEdit,
         saveShift,
+        coverForm,
+        coverErrors,
+        coverKey,
+        addCover,
         removing,
         removeError,
         removeShift,
@@ -717,7 +811,10 @@ export function useRosterPage(props: RosterProps) {
         timeText,
         minimumForm,
         saveMinimums,
-        minimumsEmpty,
+        minimumsOpen,
+        editMinimums,
+        closeMinimums,
+        togglePlanStations,
         onLeave,
         minimumError,
     };

@@ -1,6 +1,7 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import type {
+    CloseMonth,
     ExportRun,
     Option,
     Person,
@@ -51,6 +52,7 @@ export type PayrollPageProps = {
             rounding: Option[];
             kinds: Option[];
             tableRejectReasons: Option[];
+            changeReasons: Option[];
             profileRejectReasons: Option[];
             groups: Option[];
             allowanceTypes: Option[];
@@ -71,6 +73,7 @@ export type PayrollPageProps = {
             months: Option[];
             prepareRefusal: string | null;
         } | null;
+        close: CloseMonth | null;
         exports: { runs: ExportRun[] } | null;
         profiles: {
             people: Person[];
@@ -115,18 +118,6 @@ export function usePayrollPage(props: PayrollPageProps) {
     const failure = computed(
         () => errors.value.payroll ?? errors.value.records,
     );
-    const tabLabels: Record<Tab, string> = {
-        runs: 'Runs',
-        profiles: 'Pay profiles',
-        tables: 'Tables',
-        settings: 'Settings',
-        exports: 'Exports',
-    };
-    const tabs = computed(() =>
-        props.payroll.tabs.map((value) => ({ value, label: tabLabels[value] })),
-    );
-    const selectTab = (value: string | number) =>
-        router.get('/hr/payroll', { tab: value }, { preserveScroll: true });
     const money = (sen: number | null) =>
         sen === null ? 'Amount unavailable' : myr(sen);
     const rateLine = (p: Profile) =>
@@ -138,6 +129,7 @@ export function usePayrollPage(props: PayrollPageProps) {
         () =>
             decision.target !== null ||
             withdrawing.target !== null ||
+            profileOpen.value ||
             profileSheet.open ||
             tableSheet.value ||
             groupForm.open ||
@@ -149,8 +141,25 @@ export function usePayrollPage(props: PayrollPageProps) {
         open: false,
         person: null as Person | null,
     });
-    const enterFor = (person: Person) =>
+    const enterFor = (person: Person) => {
+        profileOpen.value = false;
         Object.assign(profileSheet, { open: true, person });
+    };
+    // One person's profiles, waiting, coming and earlier, in a pop-up. Found again by id, so it shows what was saved.
+    // ?person= opens that person's pop-up, from Check pay on a payroll run.
+    const asked = new URLSearchParams(page.url.split('?')[1]).get('person');
+    const profileOpen = ref(!!asked);
+    const profileOf = ref(asked ?? '');
+    const person = computed(
+        () =>
+            props.payroll.profiles?.people.find(
+                (p) => p.id === profileOf.value,
+            ) ?? null,
+    );
+    const seeProfiles = (p: Person) => {
+        profileOf.value = p.id;
+        profileOpen.value = true;
+    };
 
     // ---- Tables ----
     const tableSheet = ref(false);
@@ -211,7 +220,10 @@ export function usePayrollPage(props: PayrollPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (decision.target = null),
+                onSuccess: () => {
+                    decision.target = null;
+                    profileOpen.value = false;
+                },
                 onFinish: () => (busy.value = false),
             },
         );
@@ -235,7 +247,10 @@ export function usePayrollPage(props: PayrollPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (withdrawing.target = null),
+                onSuccess: () => {
+                    withdrawing.target = null;
+                    profileOpen.value = false;
+                },
                 onFinish: () => (busy.value = false),
             },
         );
@@ -383,7 +398,7 @@ export function usePayrollPage(props: PayrollPageProps) {
         key: crypto.randomUUID(),
         processing: false,
     });
-    const saveLineTypes = () => {
+    const saveLineTypes = (done?: () => void) => {
         lineTypes.processing = true;
         router.post(
             '/hr/payroll/line-types',
@@ -397,7 +412,10 @@ export function usePayrollPage(props: PayrollPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (lineTypes.key = crypto.randomUUID()),
+                onSuccess: () => {
+                    lineTypes.key = crypto.randomUUID();
+                    done?.();
+                },
                 onFinish: () => (lineTypes.processing = false),
             },
         );
@@ -408,7 +426,7 @@ export function usePayrollPage(props: PayrollPageProps) {
         key: crypto.randomUUID(),
         processing: false,
     });
-    const saveRates = () => {
+    const saveRates = (done?: () => void) => {
         rates.processing = true;
         router.post(
             '/hr/payroll/rates',
@@ -420,7 +438,10 @@ export function usePayrollPage(props: PayrollPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (rates.key = crypto.randomUUID()),
+                onSuccess: () => {
+                    rates.key = crypto.randomUUID();
+                    done?.();
+                },
                 onFinish: () => (rates.processing = false),
             },
         );
@@ -429,15 +450,15 @@ export function usePayrollPage(props: PayrollPageProps) {
     return {
         errors,
         failure,
-        tabLabels,
-        tabs,
-        selectTab,
         money,
         rateLine,
         busy,
         anyDialog,
         profileSheet,
         enterFor,
+        profileOpen,
+        person,
+        seeProfiles,
         tableSheet,
         mtdSheet,
         decision,

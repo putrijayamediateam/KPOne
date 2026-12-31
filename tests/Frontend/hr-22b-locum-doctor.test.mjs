@@ -12,20 +12,18 @@ const staff = read('resources/js/pages/Staff/Index.vue');
 
 test('HR chooses Locum or Locum doctor when asking for a sign-in', () => {
     assert.match(file, /<legend[^>]*>\s*Sign-in for\s*<\/legend>/);
-    assert.match(file, /type="radio"[\s\S]{0,200}value="locum"/);
-    assert.match(file, /type="radio"[\s\S]{0,200}value="locum_doctor"/);
+    assert.match(file, /value: 'locum',\s+label: 'Locum',/);
+    assert.match(file, /value: 'locum_doctor',\s+label: 'Locum doctor',/);
     assert.match(file, /Only\s+the\s+Director\s+gives\s+that\s+role\./);
     assert.match(file, /role: signIn\.role,/);
     assert.match(file, /:message="errors\.role"/);
-    assert.match(file, /'Locum doctor with a KPJaya sign-in'/);
+    assert.match(file, /s\.roleLabel \?\? 'Locum'/);
 });
 
 test('the Staff page says which roles to create for each request', () => {
-    assert.match(staff, /data-test="staff-locum-role"/);
-    assert.match(staff, /\{\{ request\.roleLabel \}\} · asked on/);
-    assert.match(staff, /both the Locum and Resident Doctor roles\./);
     assert.match(
         staff,
-        /A locum doctor also gets the Resident Doctor\s+role\./,
+        /r\.role === 'locum_doctor'\s*\? 'Roles: Locum, Resident Doctor'\s*: 'Role: Locum'/,
     );
+    assert.match(staff, /\{\{ r\.line \}\}/);
 });

@@ -261,6 +261,18 @@ class AppraisalsTest extends VisitTestCase
         $this->assertRefused('P0001', fn () => DB::table('hr_appraisals')->where('id', $draft->id)->update(['status' => 'signed_off', 'lock_version' => 2]));
     }
 
+    public function test_the_staff_to_choose_carry_their_current_main_branch_and_position(): void
+    {
+        $worker = $this->file($this->actor('ca'));
+        $this->selectBranch($this->hr);
+        foreach (['Clinic Assistant' => '2026-01-01', 'CA Supervisor' => '2026-06-01', 'Later post' => '2027-01-01'] as $title => $from) {
+            DB::table('hr_positions')->insert(['worker_id' => $worker->id, 'title' => $title, 'from_date' => $from,
+                'organisation_id' => $worker->organisation_id, 'created_by_user_id' => $this->hr->id, 'created_at' => now()->utc()]);
+        }
+        $this->get(route('hr.appraisals.index'))->assertInertia(fn (Assert $page) => $page->where('appraisals.workers', fn ($rows) => collect($rows)
+            ->firstWhere('id', $worker->public_id) === ['id' => $worker->public_id, 'name' => $worker->name(), 'branch' => $this->branch->name, 'position' => 'CA Supervisor']));
+    }
+
     // ---- fixture ----
 
     /** @param list<array<string, string>> $criteria */

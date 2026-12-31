@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Access\StaffAccessService;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\HR\Applications\Services\StaffAccountRequests;
 use App\Domain\HR\Records\Services\LocumSignIns;
@@ -20,27 +21,39 @@ use Inertia\Response;
 
 class StaffController extends Controller
 {
-    public function index(Request $request, StaffDirectoryService $directory): Response
+    public function index(Request $request, StaffDirectoryService $directory, StaffAccessService $access): Response
     {
-        $filters = $request->only(['search', 'branch', 'department', 'role', 'status']);
+        abort_unless($access->opensDirectory($request->user()), 403);
 
-        $staff = $directory->search($request->user(), $filters);
-        // Stage 3: the person selected in the master-detail panel. Only someone already visible to the viewer is
-        // returned; a missing or hidden id falls back to the first row on the page.
+        return $this->page($request, $directory);
+    }
+
+    /** Owner, 31 Dec 2026: the list, the person and every staff form are one page; the older addresses open it at that person or form. */
+    private function page(Request $request, StaffDirectoryService $directory, ?User $person = null, ?string $open = null): Response
+    {
+        $viewer = $request->user();
+        $filters = $request->only(['search', 'branch', 'department', 'role', 'status']);
+        $staff = $directory->search($viewer, $filters, $person === null ? null : $directory->pageOf($viewer, $person));
+        // Only someone already visible to the viewer is returned; a missing or hidden id falls back to the first row on the page.
         $rowIds = collect($staff->items())->pluck('id');
         $wanted = $request->integer('selected');
-        $selectedId = $rowIds->contains($wanted) ? $wanted : $rowIds->first();
+        $selectedId = $person !== null ? $person->id : ($rowIds->contains($wanted) ? $wanted : $rowIds->first());
+        $selected = $selectedId === null ? null : $directory->selectedDetail($viewer, (int) $selectedId);
+        $canCreate = $viewer->can('create', User::class);
 
         return Inertia::render('Staff/Index', [
             'staff' => $staff,
-            'selectedDetail' => $selectedId === null ? null : $directory->selectedDetail($request->user(), (int) $selectedId),
+            'selectedDetail' => $selected,
             'filters' => $filters,
-            'filterOptions' => $directory->filterOptions($request->user()),
-            'canCreate' => $request->user()->can('create', User::class),
+            'filterOptions' => $directory->filterOptions($viewer),
+            'canCreate' => $canCreate,
+            'options' => $canCreate || in_array(true, (array) ($selected['can'] ?? []), true) ? $directory->options($viewer) : null,
+            'today' => now()->toDateString(),
+            'open' => $open,
             // HR-17e: HR's staff-account requests, only for whoever may create staff accounts.
-            'accountRequests' => StaffAccountRequests::openFor($request->user()),
+            'accountRequests' => StaffAccountRequests::openFor($viewer),
             // HR-15a: locum sign-ins HR asked for, and the locum accounts that can be linked; same audience.
-            'locumSignIns' => LocumSignIns::openFor($request->user()),
+            'locumSignIns' => LocumSignIns::openFor($viewer),
         ]);
     }
 
@@ -80,10 +93,7 @@ class StaffController extends Controller
     {
         $this->authorize('create', User::class);
 
-        return Inertia::render('Staff/Create', [
-            'options' => $directory->options($request->user()),
-            'today' => now()->toDateString(),
-        ]);
+        return $this->page($request, $directory, open: 'create');
     }
 
     public function store(
@@ -97,27 +107,19 @@ class StaffController extends Controller
         return to_route('staff.show', $staff);
     }
 
-    public function show(Request $request, User $staff, StaffDirectoryService $directory): Response
+    public function show(Request $request, User $staff, StaffDirectoryService $directory, StaffAccessService $access): Response
     {
         $this->authorize('view', $staff);
-        $detail = $directory->detail($request->user(), $staff);
-        $canManage = in_array(true, (array) $detail['can'], true);
+        abort_unless($access->opensDirectory($request->user()), 403);
 
-        return Inertia::render('Staff/Show', [
-            'staff' => $detail,
-            'options' => $canManage ? $directory->options($request->user()) : null,
-            'today' => now()->toDateString(),
-        ]);
+        return $this->page($request, $directory, $staff, 'view');
     }
 
     public function edit(Request $request, User $staff, StaffDirectoryService $directory): Response
     {
         $this->authorize('update', $staff);
 
-        return Inertia::render('Staff/Edit', [
-            'staff' => $directory->detail($request->user(), $staff),
-            'options' => $directory->options($request->user()),
-        ]);
+        return $this->page($request, $directory, $staff, 'edit');
     }
 
     public function update(

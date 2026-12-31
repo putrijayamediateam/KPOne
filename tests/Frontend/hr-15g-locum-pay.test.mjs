@@ -72,7 +72,9 @@ test('a missing rate reads "Rate missing", never a zero; a paid month says when'
 test('confirming a rate and removing a correction ask first; a reason is needed before the action', () => {
     for (const page of Object.values(pages)) {
         assert.match(page, /startConfirm\(\s*row\.waiting,\s*row\.name,?\s*\)/);
-        assert.match(page, /the person who enters a rate can never confirm it/);
+        // Who may confirm is the server's answer: the HR Manager also confirms a rate they entered (owner, 28 Dec 2026).
+        assert.match(page, /v-if="row\.waiting\?\.canDecide"/);
+        assert.match(page, /secondary-label="Do not confirm"/);
         assert.match(page, /@remove-correction="startRemoveCorrection"/);
         assert.match(page, /:confirm-disabled="!notWorked\.reason"/);
         assert.equal(
@@ -98,12 +100,10 @@ test('Record payment is said plainly: KPJaya records, never pays, and the month 
     }
 });
 
-test('the statement is a table from 768 px and cards below it; amounts use tabular figures', () => {
-    assert.match(view, /class="flex flex-col gap-3 md:hidden"/);
+test('the statement is one table that turns into cards on a phone; amounts use tabular figures', () => {
     assert.match(
         view,
-        /hidden overflow-x-auto rounded-\[18px\] bg-muted\/50 md:block/,
+        /<OperationalTable[^>]*label="Shifts this month"[^>]*\sfit\s/,
     );
-    assert.match(view, /<caption class="sr-only">/);
     assert.match(view, /tabular-nums/);
 });

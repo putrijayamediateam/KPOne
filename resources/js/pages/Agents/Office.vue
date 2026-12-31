@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import AgentHub from '@/components/agents/AgentHub.vue';
-import AiAurora from '@/components/agents/AiAurora.vue';
 import AgentOfficeDetail from '@/components/agents/office/AgentOfficeDetail.vue';
 import type {
     Light,
@@ -14,14 +13,8 @@ import {
 } from '@/components/agents/office/office-layout';
 import OfficeScene from '@/components/agents/office/OfficeScene.vue';
 import { useAgentOffice } from '@/components/agents/office/useAgentOffice';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import { StatusBadge } from '@/components/ui/status';
 
 /**
@@ -53,33 +46,13 @@ const {
     counts,
 } = useAgentOffice(props);
 
-// From 1280 px the selected agent's detail is a column beside the floor (like the demo); below that it opens in the sheet.
-const isDesktop = ref(true);
 const panelOpen = computed({
-    get: () => !isDesktop.value && selected.value !== null,
+    get: () => selected.value !== null,
     set: (value: boolean) => {
         if (!value) {
             closePanel();
         }
     },
-});
-let desktopQuery: MediaQueryList | undefined;
-const desktopChanged = () => {
-    isDesktop.value = desktopQuery?.matches ?? true;
-
-    if (isDesktop.value && selected.value === null && feed.value.agents[0]) {
-        select(feed.value.agents[0].code);
-    } else if (!isDesktop.value && selected.value !== null) {
-        closePanel();
-    }
-};
-onMounted(() => {
-    desktopQuery = window.matchMedia('(min-width: 1280px)');
-    desktopChanged();
-    desktopQuery.addEventListener('change', desktopChanged);
-});
-onBeforeUnmount(() => {
-    desktopQuery?.removeEventListener('change', desktopChanged);
 });
 
 const initials = (name: string) =>
@@ -101,20 +74,8 @@ const counterClass =
         <AgentHub current="office" />
 
         <!-- Layout C (owner, 9 Dec 2026): an aurora band with the notice, the live counters and Pause motion. -->
-        <section
-            class="relative overflow-hidden rounded-[22px] bg-card px-5 py-4 shadow-card"
-            aria-label="Office status"
-        >
-            <AiAurora />
+        <section class="relative overflow-hidden" aria-label="Office status">
             <div class="relative flex flex-col gap-3">
-                <p
-                    class="max-w-3xl text-sm text-foreground/80"
-                    data-test="office-notice"
-                >
-                    Everyone in this office is an AI agent, not a member of
-                    staff. Agents only suggest; people decide in the approval
-                    inbox.
-                </p>
                 <div class="flex flex-wrap items-center gap-2 text-sm">
                     <span :class="counterClass">
                         <span class="text-lg font-semibold tabular-nums">{{
@@ -198,7 +159,7 @@ const counterClass =
             </div>
         </section>
 
-        <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div class="min-w-0">
             <div class="flex min-w-0 flex-col gap-4">
                 <div
                     class="relative overflow-hidden rounded-[22px] bg-card p-1 shadow-card sm:p-3"
@@ -317,144 +278,40 @@ const counterClass =
                     </ul>
                 </section>
             </div>
-
-            <aside
-                v-if="isDesktop"
-                class="flex min-w-0 flex-col gap-4"
-                data-test="office-aside"
-            >
-                <section
-                    v-if="selectedAgent"
-                    class="relative flex flex-col gap-4 overflow-hidden rounded-[22px] bg-card p-5 shadow-card"
-                    data-test="office-detail"
-                >
-                    <AiAurora />
-                    <div class="relative flex items-center gap-3">
-                        <span
-                            class="agent-ring flex size-12 flex-none items-center justify-center rounded-full bg-gradient-to-br from-[#006ae0] to-[#0891b2] text-[17px] font-bold text-white"
-                            :class="{
-                                'agent-ring-live':
-                                    lightFor(selectedAgent) === 'green',
-                            }"
-                            :style="ringStyle(lightFor(selectedAgent))"
-                            aria-hidden="true"
-                            >{{ initials(selectedAgent.displayName) }}</span
-                        >
-                        <div class="min-w-0">
-                            <h2
-                                class="flex flex-wrap items-center gap-2 text-[19px] font-semibold"
-                            >
-                                {{ selectedAgent.displayName }}
-                                <StatusBadge
-                                    status="ai_agent"
-                                    label="AI agent"
-                                    tone="accent"
-                                />
-                            </h2>
-                            <p class="text-[12.5px] text-foreground/75">
-                                {{ selectedAgent.jobTitle }}
-                                <template v-if="selectedAgent.department">
-                                    · {{ selectedAgent.department }}
-                                </template>
-                            </p>
-                        </div>
-                    </div>
-                    <AgentOfficeDetail
-                        class="relative"
-                        :agent="selectedAgent"
-                        :light="lightFor(selectedAgent)"
-                        :status="statusFor(selectedAgent)"
-                        :detail="detail"
-                        :detail-error="detailError"
-                    />
-                    <Button
-                        v-if="canOpenInbox"
-                        as-child
-                        class="relative min-h-11 rounded-[14px] bg-gradient-to-br from-[#006ae0] to-[#4f46e5] text-white hover:opacity-90"
-                    >
-                        <Link href="/agents/inbox"
-                            >Open the approval inbox</Link
-                        >
-                    </Button>
-                </section>
-            </aside>
         </div>
 
-        <Sheet v-model:open="panelOpen">
-            <SheetContent
-                :side="isDesktop ? 'right' : 'bottom'"
-                class="max-h-[85vh] gap-0 overflow-hidden rounded-t-[22px]"
-                data-test="office-panel"
+        <HrFormDialog
+            v-if="selectedAgent"
+            v-model:open="panelOpen"
+            title="Agent details"
+            :hero="{
+                label: 'AI agent',
+                value: selectedAgent.displayName,
+                detail: [
+                    selectedAgent.jobTitle.replace(/\s*\(AI agent\)$/, ''),
+                    selectedAgent.department,
+                ]
+                    .filter(Boolean)
+                    .join(' · '),
+            }"
+        >
+            <AgentOfficeDetail
+                :agent="selectedAgent"
+                :light="lightFor(selectedAgent)"
+                :status="statusFor(selectedAgent)"
+                :detail="detail"
+                :detail-error="detailError"
+            />
+            <template #foot
+                ><Button
+                    type="button"
+                    variant="outline"
+                    class="rounded-full"
+                    @click="closePanel()"
+                    >Close</Button
+                ></template
             >
-                <AiAurora />
-                <div class="relative min-h-0 flex-1 overflow-y-auto">
-                    <SheetHeader
-                        v-if="selectedAgent"
-                        class="flex-row items-center gap-3 pr-14"
-                    >
-                        <span
-                            class="agent-ring flex size-12 flex-none items-center justify-center rounded-full bg-gradient-to-br from-[#006ae0] to-[#0891b2] text-[17px] font-bold text-white"
-                            :class="{
-                                'agent-ring-live':
-                                    lightFor(selectedAgent) === 'green',
-                            }"
-                            :style="ringStyle(lightFor(selectedAgent))"
-                            aria-hidden="true"
-                            >{{ initials(selectedAgent.displayName) }}</span
-                        >
-                        <div class="grid min-w-0 gap-0.5">
-                            <SheetTitle
-                                class="flex flex-wrap items-center gap-2"
-                            >
-                                {{ selectedAgent.displayName }}
-                                <StatusBadge
-                                    status="ai_agent"
-                                    label="AI agent"
-                                    tone="accent"
-                                />
-                            </SheetTitle>
-                            <SheetDescription class="text-foreground/75">
-                                {{ selectedAgent.jobTitle }}
-                                <template v-if="selectedAgent.department">
-                                    · {{ selectedAgent.department }}
-                                </template>
-                            </SheetDescription>
-                        </div>
-                    </SheetHeader>
-
-                    <div v-if="selectedAgent" class="px-4 pb-4">
-                        <AgentOfficeDetail
-                            :agent="selectedAgent"
-                            :light="lightFor(selectedAgent)"
-                            :status="statusFor(selectedAgent)"
-                            :detail="detail"
-                            :detail-error="detailError"
-                        />
-                    </div>
-                </div>
-                <div
-                    class="relative z-10 flex gap-2 border-t border-border bg-background px-4 py-3"
-                    data-test="office-panel-foot"
-                >
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1 rounded-[14px]"
-                        @click="closePanel()"
-                        >Close</Button
-                    >
-                    <Button
-                        v-if="canOpenInbox"
-                        as-child
-                        class="min-h-11 flex-[2] rounded-[14px] bg-gradient-to-br from-[#006ae0] to-[#4f46e5] text-white hover:opacity-90"
-                    >
-                        <Link href="/agents/inbox"
-                            >Open the approval inbox</Link
-                        >
-                    </Button>
-                </div>
-            </SheetContent>
-        </Sheet>
+        </HrFormDialog>
     </main>
 </template>
 

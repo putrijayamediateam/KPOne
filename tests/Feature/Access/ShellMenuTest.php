@@ -91,7 +91,7 @@ class ShellMenuTest extends VisitTestCase
     public function test_every_menu_page_sits_in_a_named_hub_and_a_hub_opens_its_first_page(): void
     {
         $roles = ['director', 'resident_doctor', 'ca', 'ca_supervisor', 'medical_assistant', 'panel_officer', 'finance_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin', 'administrator', 'branch_manager', 'account_assistant', 'store_admin', 'locum', 'queue_display'];
-        $named = ['My day', 'Approvals', 'Registration board', 'Check-in requests', 'Patients', 'Consultation queue', 'Dispensary board', 'Dispensary settings', 'Waiting-room display', 'Display settings', 'Billing', 'Panel', 'Product & service', 'Inventory', 'Reports', 'Dashboard', 'Time', 'Pay', 'People', 'Notices', 'Conduct', 'Insights', 'Management overview', 'Sales targets', 'Branch reports', 'AI agents', 'Clinic settings', 'Staff and access', 'Money setup', 'Compliance', 'Check-in QR links', 'Website drafts'];
+        $named = ['My day', 'Approvals', 'Registration board', 'Check-in requests', 'Patients', 'Consultation queue', 'Dispensary board', 'Dispensary settings', 'Waiting-room display', 'Display settings', 'Billing', 'Panel', 'Product & service', 'Inventory', 'Reports', 'My Employment', 'Time and Attendance', 'Payroll and Claims', 'Employee Management', 'Insights', 'Management overview', 'Sales targets', 'Branch reports', 'AI agents', 'Clinic settings', 'Branches', 'Staff and access', 'Staff', 'Website and AI', 'Website'];
         foreach ($roles as $role) {
             $actor = $this->actor($role);
             $this->selectBranch($actor);
@@ -131,5 +131,90 @@ class ShellMenuTest extends VisitTestCase
         $director = $this->actor('director');
         $this->selectBranch($director);
         $this->assertSame(['today', 'front_desk', 'consultation', 'billing', 'inventory', 'hr', 'reports', 'settings'], array_column(app(ShellMenu::class)->for($director), 'key'));
+    }
+
+    public function test_hr_has_three_menus_for_whoever_manages_a_page_and_my_hr_under_home_for_a_persons_own_pages(): void
+    {
+        $hrefs = function (object $actor): array {
+            $this->selectBranch($actor);
+            $out = [];
+            foreach (app(ShellMenu::class)->for($actor) as $area) {
+                foreach ($area['sections'] as $hub) {
+                    $out[$area['key']][$hub['title']] = array_column($hub['links'], 'href');
+                }
+            }
+
+            return $out;
+        };
+
+        $hr = $hrefs($this->actor('hr_manager'));
+        $this->assertSame(['Time and Attendance', 'Payroll and Claims', 'Employee Management'], array_keys($hr['hr']));
+        $this->assertEqualsCanonicalizing(['/hr/dashboard', '/hr/roster', '/hr/open-shifts', '/hr/leave', '/hr/attendance'], $hr['hr']['Time and Attendance']);
+        $this->assertContains('/hr/payroll', $hr['hr']['Payroll and Claims']);
+        $this->assertContains('/hr/discipline', $hr['hr']['Employee Management']);
+        $this->assertContains('/hr/records?tab=payslips', $hr['today']['My Employment']);
+
+        // HR Policies opens from Settings, only for whoever may change a part of it (owner, 28 Dec 2026).
+        $policies = static fn (array $menus): array => array_values(array_filter($menus['settings']['Staff and access'] ?? $menus['settings']['Staff'] ?? [], static fn (string $href): bool => str_starts_with($href, '/hr/')));
+        $this->assertCount(13, $policies($hr));
+        $this->assertContains('/hr/leave?tab=settings', $policies($hr));
+        foreach (['ca', 'finance_officer', 'resident_doctor', 'technical_admin'] as $role) {
+            $this->assertSame([], $policies($hrefs($this->actor($role))), $role);
+        }
+
+        // A CA manages no HR page: every HR link they may open is their own, in one row under Home, and nothing is lost.
+        $actor = $this->actor('ca');
+        $ca = $hrefs($actor);
+        $this->assertArrayNotHasKey('hr', $ca);
+        foreach (['/hr/roster', '/hr/leave', '/hr/attendance', '/hr/claims', '/hr/records', '/hr/records?tab=payslips'] as $href) {
+            $this->assertContains($href, $ca['today']['My Employment']);
+        }
+
+        // The Finance Officer pays claims for the clinic, but their roster and leave are their own.
+        $finance = $hrefs($this->actor('finance_officer'));
+        $this->assertSame(['Payroll and Claims'], array_keys($finance['hr']));
+        $this->assertContains('/hr/claims', $finance['hr']['Payroll and Claims']);
+        $this->assertContains('/hr/roster', $finance['today']['My Employment']);
+        $this->assertNotContains('/hr/claims', $finance['today']['My Employment']);
+    }
+
+    /** Owner, 29 to 31 Dec 2026 (Settings prototype): three menus, related pages as pills, a one-page menu named after its page. */
+    public function test_settings_has_three_menus_whose_pills_follow_what_the_person_may_open(): void
+    {
+        $menus = function (string $role): array {
+            $actor = $this->actor($role);
+            $this->selectBranch($actor);
+            $settings = collect(app(ShellMenu::class)->for($actor))->firstWhere('key', 'settings');
+
+            return array_column($settings['sections'] ?? [], null, 'title');
+        };
+
+        $director = $menus('director');
+        $this->assertSame(['Clinic settings', 'Staff and access', 'Website and AI'], array_keys($director));
+        $this->assertSame(['Business and branches', 'Registration', 'Consultation', 'Documents', 'TV display', 'Payments', 'Compliance'], array_column($director['Clinic settings']['pills'], 'title'));
+        $this->assertSame(['Staff', 'User access', 'HR Policies', 'Audit logs'], array_column($director['Staff and access']['pills'], 'title'));
+        $this->assertSame(['Business and branches', 'Registration', 'Payments'], array_column(array_filter($director['Clinic settings']['pills'], fn (array $pill): bool => $pill['stacked']), 'title'));
+        $this->assertContains('/consultation-settings/phrases', array_column($director['Clinic settings']['pills'][2]['tabs'], 'href'));
+        // The TV itself opens from the button on Display settings, so it is not a second tab.
+        $this->assertSame(['/queue-display-settings'], array_column($director['Clinic settings']['pills'][4]['tabs'], 'href'));
+        $this->assertContains('/queue-display', array_column($director['Clinic settings']['links'], 'href'));
+
+        // Every pill opens a page the person may open.
+        foreach (['director', 'ca', 'ca_supervisor', 'hr_manager'] as $role) {
+            foreach ($menus($role) as $menu) {
+                foreach ($menu['pills'] as $pill) {
+                    foreach ($pill['tabs'] as $tab) {
+                        $this->get($tab['href'])->assertOk();
+                    }
+                }
+            }
+        }
+
+        $this->assertSame(['Branches', 'Compliance'], array_column($menus('ca')['Clinic settings']['pills'], 'title'));
+        $this->assertSame(['Branches'], array_keys($menus('business_development')));
+        foreach (['ca', 'medical_assistant', 'resident_doctor', 'marketing', 'business_development'] as $role) {
+            $this->assertNotContains('/staff', array_merge(...array_map(static fn (array $menu): array => array_column($menu['links'], 'href'), array_values($menus($role)))), $role);
+        }
+        $this->assertContains('/staff', array_column($menus('branch_manager')['Staff']['links'], 'href'));
     }
 }

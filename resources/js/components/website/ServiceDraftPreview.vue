@@ -28,17 +28,9 @@ const label = (key: string) =>
 </script>
 <template>
     <section
-        class="min-w-0 space-y-4 rounded-2xl bg-card p-4 [overflow-wrap:anywhere] shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
+        class="min-w-0 space-y-4 [overflow-wrap:anywhere]"
         aria-label="Saved draft preview"
     >
-        <h2 class="font-semibold">
-            Saved draft preview · {{ revision.language.toUpperCase() }} ·
-            revision {{ revision.number }}
-        </h2>
-        <p class="text-sm text-muted-foreground">
-            Nothing is public yet. Exact saved draft; unsaved edits are not
-            shown.
-        </p>
         <img
             v-if="revision.content.cover_public_id"
             :src="`/website/media/${revision.content.cover_public_id}/image`"

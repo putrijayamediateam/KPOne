@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Lock } from '@lucide/vue';
+import { ArrowLeft } from '@lucide/vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
+import OperationalTabs from '@/components/ui/tabs/OperationalTabs.vue';
 import ReleaseStructuredValue from '@/components/website/ReleaseStructuredValue.vue';
 import WebsiteBuilds from '@/components/website/WebsiteBuilds.vue';
 import WebsiteReleaseTabs from '@/components/website/WebsiteReleaseTabs.vue';
@@ -103,6 +105,24 @@ const plansForRelease = computed(() =>
         (plan) => plan.release_number === page.value?.detail?.number,
     ),
 );
+const tab = ref('changes');
+const deciding = ref(false);
+const tabs = computed(() => {
+    const d = page.value!.detail!;
+
+    return [
+        { value: 'changes', label: 'Changes' },
+        { value: 'content', label: 'Content', count: groups.value.length },
+        { value: 'pictures', label: 'Pictures', count: d.media.length },
+        { value: 'left', label: 'Not included', count: d.omissions.length },
+        {
+            value: 'plans',
+            label: 'Output plans',
+            count: plansForRelease.value.length,
+        },
+        { value: 'history', label: 'History' },
+    ];
+});
 const actionName = (action: string) =>
     action.charAt(0).toUpperCase() + action.slice(1);
 const data = () => ({
@@ -118,6 +138,7 @@ watch(
     () => props.releases,
     (value) => {
         page.value = value;
+        deciding.value = false;
         blocked.value = false;
         form.defaults(data());
         form.reset();
@@ -174,7 +195,7 @@ onUnmounted(remove);
             </template>
             <template #actions>
                 <Button
-                    v-if="page"
+                    v-if="page && !page.detail"
                     class="rounded-full"
                     :disabled="blocked || form.processing"
                     @click="prepare"
@@ -207,354 +228,303 @@ onUnmounted(remove);
                 </li>
             </ul>
         </section>
-        <div
-            v-if="page"
-            class="grid min-w-0 items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_320px]"
-            data-test="releases-columns"
-        >
-            <!-- The list of saved releases, as a rail. -->
+        <template v-if="page && !page.detail">
             <section
+                class="min-w-0 rounded-2xl bg-card p-3 shadow-card sm:p-4 dark:ring-1 dark:ring-white/5"
                 aria-label="Saved releases"
-                :class="[cardClass, 'space-y-2 p-3 max-lg:order-3 sm:p-3']"
             >
-                <h2 class="px-3 pt-1 text-[15px] font-semibold">
-                    Saved releases
-                </h2>
                 <p
                     v-if="!page.releases.length"
-                    class="rounded-xl bg-muted/60 p-4 text-sm text-muted-foreground"
+                    class="py-8 text-center text-sm text-muted-foreground"
                 >
-                    No release has been prepared. Only saved, complete EN and BM
-                    content can be frozen.
+                    No releases found
                 </p>
-                <ul v-else class="-mx-1 divide-y divide-border/70">
-                    <li v-for="release in page.releases" :key="release.id">
-                        <Link
-                            :href="`/website/releases/${release.id}`"
-                            :aria-current="
-                                release.id === page.detail?.id
-                                    ? 'page'
-                                    : undefined
-                            "
-                            class="block min-w-0 rounded-xl px-3 py-2.5 hover:bg-muted"
-                            :class="
-                                release.id === page.detail?.id
-                                    ? 'bg-primary/10 text-link hover:bg-primary/10'
-                                    : ''
-                            "
+                <table v-else class="w-full text-left text-[13.5px]">
+                    <thead>
+                        <tr
+                            class="border-b text-[13px] text-muted-foreground [&_th]:px-2 [&_th]:py-2.5 [&_th]:font-medium"
                         >
-                            <span
-                                class="flex flex-wrap items-center justify-between gap-2"
-                            >
-                                <strong>{{ release.number }}</strong>
+                            <th>Release</th>
+                            <th class="hidden sm:table-cell">Prepared by</th>
+                            <th class="hidden md:table-cell">Prepared on</th>
+                            <th class="hidden md:table-cell">Approved by</th>
+                            <th>Status</th>
+                            <th><span class="sr-only">Action</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="r in page.releases"
+                            :key="r.id"
+                            class="border-b last:border-b-0 [&_td]:px-2 [&_td]:py-3"
+                        >
+                            <td class="font-semibold">{{ r.number }}</td>
+                            <td class="hidden sm:table-cell">
+                                {{ r.creator }}
+                            </td>
+                            <td class="hidden md:table-cell">
+                                {{ shortTime(r.createdAt) }}
+                            </td>
+                            <td class="hidden md:table-cell">
+                                {{ r.approver ?? '—' }}
+                            </td>
+                            <td>
                                 <StatusBadge
-                                    :status="release.state"
-                                    :tone="stateTone(release.state)"
+                                    :status="r.state"
+                                    :tone="stateTone(r.state)"
                                 />
-                            </span>
-                            <span
-                                class="mt-1 block text-[12.5px] text-muted-foreground"
-                                >{{ release.creator }} ·
-                                {{ shortTime(release.createdAt) }}</span
+                            </td>
+                            <td class="text-right">
+                                <Button
+                                    as-child
+                                    variant="outline"
+                                    size="sm"
+                                    class="rounded-full"
+                                    ><Link
+                                        :href="`/website/releases/${r.id}`"
+                                        :aria-label="`View ${r.number}`"
+                                        >View</Link
+                                    ></Button
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+        </template>
+        <template v-else-if="page?.detail">
+            <div class="flex min-w-0 flex-wrap items-end justify-between gap-3">
+                <div class="min-w-0">
+                    <Link
+                        href="/website/releases"
+                        class="mb-1.5 inline-flex min-h-9 items-center gap-1.5 text-[13.5px] font-medium text-link hover:underline"
+                        ><ArrowLeft
+                            class="size-4"
+                            aria-hidden="true"
+                        />Releases</Link
+                    >
+                    <h2
+                        class="flex flex-wrap items-center gap-2 text-[20px] font-semibold tracking-[-0.01em]"
+                    >
+                        {{ page.detail.number }}
+                        <StatusBadge
+                            :status="page.detail.state"
+                            :tone="stateTone(page.detail.state)"
+                        />
+                    </h2>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <Button
+                        v-if="
+                            page.canApprove &&
+                            ['prepared', 'approved'].includes(page.detail.state)
+                        "
+                        type="button"
+                        :variant="
+                            page.detail.state === 'prepared'
+                                ? 'default'
+                                : 'outline'
+                        "
+                        class="rounded-full"
+                        @click="deciding = true"
+                        >{{
+                            page.detail.state === 'prepared'
+                                ? 'Review release'
+                                : 'Withdraw approval'
+                        }}</Button
+                    ><Button
+                        v-if="page.detail.state === 'approved'"
+                        as-child
+                        class="rounded-full"
+                        ><Link
+                            :href="`/website/releases/${page.detail.id}/output-plans`"
+                            >Prepare output plan</Link
+                        ></Button
+                    >
+                </div>
+            </div>
+            <OperationalTabs
+                v-model="tab"
+                class="w-fit max-w-full"
+                :tabs="tabs"
+                label="Release"
+                variant="pill"
+            />
+            <section
+                v-show="tab === 'changes'"
+                :class="[cardClass, 'space-y-3']"
+            >
+                <dl class="grid gap-2 sm:grid-cols-2">
+                    <div
+                        v-for="change in changes"
+                        :key="change.category"
+                        class="min-w-0 rounded-xl bg-muted/50 p-3 text-sm"
+                    >
+                        <dt class="font-medium">
+                            {{ change.label }}
+                            <span class="text-muted-foreground tabular-nums"
+                                >· {{ change.names.length }}</span
                             >
-                            <span
-                                v-if="release.approver"
-                                class="block text-[12.5px] text-muted-foreground"
-                                >Approved by {{ release.approver }}</span
+                        </dt>
+                        <dd class="mt-0.5 break-words text-muted-foreground">
+                            {{
+                                change.names.length
+                                    ? change.names.join(', ')
+                                    : 'None'
+                            }}
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+            <section
+                v-show="tab === 'content'"
+                :class="[cardClass, 'space-y-3']"
+            >
+                <details
+                    v-for="group in groups"
+                    :key="group.key"
+                    class="rounded-xl border border-border/70"
+                >
+                    <summary
+                        class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 py-2"
+                    >
+                        <span class="min-w-0 font-medium">{{
+                            group.name
+                        }}</span>
+                        <span
+                            class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+                            >{{ typeName(group.type) }}</span
+                        >
+                    </summary>
+                    <div class="min-w-0 gap-4 p-3 pt-0 sm:grid lg:grid-cols-2">
+                        <article
+                            v-for="item in group.items"
+                            :key="`${item.key}-${item.language}`"
+                            class="min-w-0 space-y-2 rounded-xl bg-muted/40 p-3 wrap-anywhere max-sm:mt-3"
+                        >
+                            <h3
+                                class="text-[12.5px] font-semibold text-muted-foreground"
                             >
-                        </Link>
+                                {{
+                                    item.language === 'en'
+                                        ? 'English'
+                                        : 'Bahasa Melayu'
+                                }}
+                            </h3>
+                            <ReleaseStructuredValue :value="item.projection" />
+                        </article>
+                    </div>
+                </details>
+            </section>
+            <section
+                v-show="tab === 'pictures'"
+                :class="[cardClass, 'space-y-3']"
+            >
+                <p
+                    v-if="!page.detail.media.length"
+                    class="text-sm text-muted-foreground"
+                >
+                    No pictures in this release.
+                </p>
+                <div
+                    v-else
+                    class="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                >
+                    <figure
+                        v-for="asset in page.detail.media"
+                        :key="asset.filename"
+                        class="min-w-0 rounded-xl bg-muted/40 p-3"
+                    >
+                        <img
+                            :src="`/website/releases/${page.detail.id}/media/${asset.filename}`"
+                            :alt="asset.alt_en"
+                            class="max-h-48 w-full rounded-lg object-contain"
+                        />
+                        <figcaption class="mt-2 text-sm break-words">
+                            {{ asset.alt_en }}
+                            <span class="block text-muted-foreground"
+                                >{{ asset.alt_bm }} · {{ asset.width }} ×
+                                {{ asset.height }}</span
+                            >
+                        </figcaption>
+                    </figure>
+                </div>
+            </section>
+            <section v-show="tab === 'left'" :class="[cardClass, 'space-y-2']">
+                <ul class="space-y-1 text-sm">
+                    <li
+                        v-for="item in page.detail.omissions"
+                        :key="item.key"
+                        class="break-words"
+                    >
+                        {{ typeName(item.type) }}
+                        <span class="text-muted-foreground"
+                            >· {{ item.reason }}</span
+                        >
+                    </li>
+                </ul>
+            </section>
+            <section v-show="tab === 'plans'" :class="[cardClass, 'space-y-2']">
+                <ul class="space-y-1 text-sm">
+                    <li v-for="plan in plansForRelease" :key="plan.id">
+                        <Link
+                            :href="`/website/releases/output-plans/${plan.id}`"
+                            class="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-muted"
+                            ><span class="text-link">{{ plan.number }}</span
+                            ><StatusBadge
+                                :status="plan.state"
+                                :tone="stateTone(plan.state)"
+                        /></Link>
                     </li>
                 </ul>
             </section>
 
-            <!-- The chosen release. -->
-            <div class="min-w-0 space-y-4">
-                <section
-                    v-if="!page.detail"
-                    class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
-                >
-                    <h2 class="text-[19px] font-semibold tracking-[-0.01em]">
-                        Choose a release
-                    </h2>
-                    <p class="mt-1 text-sm text-muted-foreground">
-                        Pick one from the list, or prepare a new release to
-                        freeze the saved, complete drafts. Nothing is public;
-                        approval covers the frozen contents, not future edits.
-                    </p>
-                </section>
-                <template v-else>
-                    <section
-                        class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
-                        data-test="releases-top-card"
-                    >
-                        <div
-                            class="flex min-w-0 flex-wrap items-start justify-between gap-3"
-                        >
-                            <div class="min-w-0">
-                                <p
-                                    class="text-[12.5px] font-medium text-muted-foreground"
-                                >
-                                    Release
-                                </p>
-                                <h2
-                                    class="flex flex-wrap items-center gap-2 text-[21px] font-semibold tracking-[-0.01em]"
-                                >
-                                    {{ page.detail.number }}
-                                    <StatusBadge
-                                        :status="page.detail.state"
-                                        :tone="stateTone(page.detail.state)"
-                                    />
-                                </h2>
-                                <details
-                                    class="mt-1 text-sm text-muted-foreground"
-                                >
-                                    <summary
-                                        class="flex cursor-pointer list-none items-center gap-1.5"
-                                    >
-                                        <Lock
-                                            class="size-3.5"
-                                            aria-hidden="true"
-                                        />Private evidence. Nothing is public.
-                                        <span
-                                            class="text-link underline-offset-4 hover:underline"
-                                            >Rules</span
-                                        >
-                                    </summary>
-                                    <p class="mt-2 max-w-prose">
-                                        A structured preview only. Approval
-                                        covers these exact frozen contents, not
-                                        future edits. KPJaya does not verify
-                                        medical wording, consent, rights or
-                                        display-approval references.
-                                    </p>
-                                </details>
-                            </div>
-                            <Link
-                                v-if="page.detail.state === 'approved'"
-                                :href="`/website/releases/${page.detail.id}/output-plans`"
-                                class="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 max-sm:w-full max-sm:justify-center"
-                                >Prepare output plan</Link
-                            >
-                        </div>
-                        <div
-                            class="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4"
-                        >
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{ groups.length }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Items in EN and BM
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{ page.detail.media.length }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Pictures
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p
-                                    class="text-[17px] font-semibold"
-                                    :class="
-                                        page.detail.omissions.length
-                                            ? 'text-amber-700 dark:text-amber-300'
-                                            : ''
-                                    "
-                                >
-                                    {{ page.detail.omissions.length }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Left out
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{ page.detail.comparedTo }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Compared to
-                                </p>
-                            </div>
-                        </div>
-                        <details class="mt-3 text-sm text-muted-foreground">
-                            <summary
-                                class="cursor-pointer text-link underline-offset-4 hover:underline"
-                            >
-                                Show details
-                            </summary>
-                            <p class="mt-2 font-mono text-xs break-all">
-                                Manifest SHA-256: {{ page.detail.hash }}
-                            </p>
-                            <p class="mt-1">
-                                Times use the effective branch timezone. Stored
-                                evidence uses UTC.
-                            </p>
-                        </details>
-                    </section>
-
-                    <section :class="[cardClass, 'space-y-3']">
-                        <h2
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            What changed
-                            <span
-                                class="text-sm font-normal text-muted-foreground"
-                                >{{
-                                    page.detail.comparedTo === 'First release'
-                                        ? 'first release, so everything is new'
-                                        : `since ${page.detail.comparedTo}`
-                                }}</span
-                            >
-                        </h2>
-                        <dl class="grid gap-2 sm:grid-cols-2">
-                            <div
-                                v-for="change in changes"
-                                :key="change.category"
-                                class="min-w-0 rounded-xl bg-muted/50 p-3 text-sm"
-                            >
-                                <dt class="font-medium">
-                                    {{ change.label }}
-                                    <span
-                                        class="text-muted-foreground tabular-nums"
-                                        >· {{ change.names.length }}</span
-                                    >
-                                </dt>
-                                <dd
-                                    class="mt-0.5 break-words text-muted-foreground"
-                                >
-                                    {{
-                                        change.names.length
-                                            ? change.names.join(', ')
-                                            : 'None'
-                                    }}
-                                </dd>
-                            </div>
-                        </dl>
-                    </section>
-
-                    <section :class="[cardClass, 'space-y-3']">
-                        <h2
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            Frozen content · EN and BM
-                        </h2>
-                        <details
-                            v-for="group in groups"
-                            :key="group.key"
-                            class="rounded-xl border border-border/70"
-                        >
-                            <summary
-                                class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 py-2"
-                            >
-                                <span class="min-w-0 font-medium">{{
-                                    group.name
-                                }}</span>
-                                <span
-                                    class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
-                                    >{{ typeName(group.type) }}</span
-                                >
-                            </summary>
-                            <div
-                                class="min-w-0 gap-4 p-3 pt-0 sm:grid lg:grid-cols-2"
-                            >
-                                <article
-                                    v-for="item in group.items"
-                                    :key="`${item.key}-${item.language}`"
-                                    class="min-w-0 space-y-2 rounded-xl bg-muted/40 p-3 wrap-anywhere max-sm:mt-3"
-                                >
-                                    <h3
-                                        class="text-[12.5px] font-semibold text-muted-foreground"
-                                    >
-                                        {{
-                                            item.language === 'en'
-                                                ? 'English'
-                                                : 'Bahasa Melayu'
-                                        }}
-                                    </h3>
-                                    <ReleaseStructuredValue
-                                        :value="item.projection"
-                                    />
-                                </article>
-                            </div>
-                        </details>
-                    </section>
-
-                    <section :class="[cardClass, 'space-y-3']">
-                        <h2
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            Pictures kept in this release
-                        </h2>
-                        <p
-                            v-if="!page.detail.media.length"
-                            class="text-sm text-muted-foreground"
-                        >
-                            No pictures in this release.
-                        </p>
-                        <div
-                            v-else
-                            class="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3"
-                        >
-                            <figure
-                                v-for="asset in page.detail.media"
-                                :key="asset.filename"
-                                class="min-w-0 rounded-xl bg-muted/40 p-3"
-                            >
-                                <img
-                                    :src="`/website/releases/${page.detail.id}/media/${asset.filename}`"
-                                    :alt="asset.alt_en"
-                                    class="max-h-48 w-full rounded-lg object-contain"
-                                />
-                                <figcaption class="mt-2 text-sm break-words">
-                                    {{ asset.alt_en }}
-                                    <span class="block text-muted-foreground"
-                                        >{{ asset.alt_bm }} ·
-                                        {{ asset.width }} ×
-                                        {{ asset.height }}</span
-                                    >
-                                </figcaption>
-                            </figure>
-                        </div>
-                    </section>
-
-                    <section
-                        v-if="page.detail.omissions.length"
-                        :class="[cardClass, 'space-y-2']"
-                    >
-                        <h2
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            Left out of this release
-                        </h2>
-                        <ul class="space-y-1 text-sm">
-                            <li
-                                v-for="item in page.detail.omissions"
-                                :key="item.key"
-                                class="break-words"
-                            >
-                                {{ typeName(item.type) }}
-                                <span class="text-muted-foreground"
-                                    >· {{ item.reason }}</span
-                                >
-                            </li>
-                        </ul>
-                    </section>
-                </template>
-            </div>
-
-            <!-- The decision, output plans and history for the chosen release. -->
-            <aside
-                v-if="page.detail"
-                class="min-w-0 space-y-4 lg:col-start-2 xl:col-start-3 xl:row-start-1"
+            <section
+                v-show="tab === 'history'"
+                :class="[cardClass, 'space-y-3']"
             >
-                <section
-                    v-if="page.canApprove"
-                    :class="[cardClass, 'space-y-3']"
-                >
-                    <h2 class="text-[15px] font-semibold">Director decision</h2>
+                <ol class="space-y-2 border-l-2 border-primary/60 pl-3">
+                    <li
+                        v-for="(action, index) in page.detail.actions"
+                        :key="index"
+                        class="text-sm break-words"
+                    >
+                        <span class="font-medium">{{
+                            actionName(action.action)
+                        }}</span>
+                        · {{ action.actor }}
+                        <span
+                            class="block text-[12.5px] text-muted-foreground"
+                            >{{ shortTime(action.at) }}</span
+                        >
+                        <span
+                            v-if="action.reason"
+                            class="mt-1 block rounded-lg bg-muted/60 px-2 py-1"
+                            >{{ action.reason }}</span
+                        >
+                    </li>
+                </ol>
+                <p class="font-mono text-xs break-all text-muted-foreground">
+                    Manifest SHA-256: {{ page.detail.hash }}
+                </p>
+            </section>
+            <WebsiteBuilds
+                v-if="props.builds && tab === 'plans'"
+                :builds="props.builds"
+            />
+            <HrFormDialog
+                v-model:open="deciding"
+                :title="
+                    page.detail.state === 'prepared'
+                        ? 'Review release'
+                        : 'Withdraw approval'
+                "
+                :hero="{
+                    label: 'Release',
+                    value: page.detail.number,
+                    detail: `Prepared by ${page.detail.actions[0]?.actor ?? ''}`,
+                }"
+                ><section v-if="page.canApprove" class="space-y-3">
                     <p
                         v-if="
                             page.detail.samePreparerApprover &&
@@ -572,13 +542,17 @@ onUnmounted(remove);
                         }}
                     </p>
                     <template v-if="page.detail.state === 'prepared'"
-                        ><label class="block text-sm"
+                        ><p class="text-sm">
+                            Approval covers these exact contents, not future
+                            edits. Nothing is public.
+                        </p>
+                        <label class="block text-sm"
                             ><span
                                 >Type {{ page.detail.number }} to approve</span
                             ><input
                                 v-model="form.confirmation"
                                 maxlength="30"
-                                :class="[fieldClass, 'rounded-full']" /></label
+                                :class="[fieldClass]" /></label
                         ><Button
                             class="w-full rounded-full"
                             :disabled="
@@ -599,9 +573,7 @@ onUnmounted(remove);
                             ['prepared', 'approved'].includes(page.detail.state)
                         "
                         ><label class="block text-sm"
-                            ><span
-                                >Reason for refusal or withdrawal
-                                (required)</span
+                            ><span>Reason (required)</span
                             ><textarea
                                 v-model="form.reason"
                                 maxlength="300"
@@ -634,52 +606,16 @@ onUnmounted(remove);
                         continue.
                     </p>
                 </section>
-                <section
-                    v-if="plansForRelease.length"
-                    :class="[cardClass, 'space-y-2']"
-                >
-                    <h2 class="text-[15px] font-semibold">
-                        Output plans for this release
-                    </h2>
-                    <ul class="space-y-1 text-sm">
-                        <li v-for="plan in plansForRelease" :key="plan.id">
-                            <Link
-                                :href="`/website/releases/output-plans/${plan.id}`"
-                                class="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-muted"
-                                ><span class="text-link">{{ plan.number }}</span
-                                ><StatusBadge
-                                    :status="plan.state"
-                                    :tone="stateTone(plan.state)"
-                            /></Link>
-                        </li>
-                    </ul>
-                </section>
-                <section :class="[cardClass, 'space-y-3']">
-                    <h2 class="text-[15px] font-semibold">Decision history</h2>
-                    <ol class="space-y-2 border-l-2 border-primary/60 pl-3">
-                        <li
-                            v-for="(action, index) in page.detail.actions"
-                            :key="index"
-                            class="text-sm break-words"
-                        >
-                            <span class="font-medium">{{
-                                actionName(action.action)
-                            }}</span>
-                            · {{ action.actor }}
-                            <span
-                                class="block text-[12.5px] text-muted-foreground"
-                                >{{ shortTime(action.at) }}</span
-                            >
-                            <span
-                                v-if="action.reason"
-                                class="mt-1 block rounded-lg bg-muted/60 px-2 py-1"
-                                >{{ action.reason }}</span
-                            >
-                        </li>
-                    </ol>
-                </section>
-                <WebsiteBuilds v-if="props.builds" :builds="props.builds" />
-            </aside>
-        </div>
+                <template #foot
+                    ><Button
+                        type="button"
+                        variant="outline"
+                        class="rounded-full"
+                        @click="deciding = false"
+                        >Close</Button
+                    ></template
+                ></HrFormDialog
+            >
+        </template>
     </main>
 </template>

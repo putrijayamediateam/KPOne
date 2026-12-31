@@ -46,6 +46,6 @@ test('the TV screen and settings use the label and the mode choice', () => {
     const settings = read('resources/js/pages/QueueDisplay/Settings.vue');
     assert.match(screen, /callLabel\(current\)/);
     assert.match(screen, /callLabel\(call\)/);
-    assert.match(settings, /v-model="settingsForm\.call_display_mode"/);
-    assert.match(settings, /value="name"/);
+    assert.match(settings, /:model-value="settingsForm\.call_display_mode"/);
+    assert.match(settings, /value: 'name'/);
 });

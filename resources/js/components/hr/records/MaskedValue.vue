@@ -1,3 +1,9 @@
+<script lang="ts">
+/** A small button on the blue card of a pop-up. */
+export const ON_BLUE =
+    'inline-flex min-h-8 items-center rounded-full border-0 bg-white/20 px-3.5 text-[13px] font-semibold text-white shadow-none hover:bg-white/30 hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none max-lg:min-h-11 dark:bg-white/20 dark:hover:bg-white/30';
+</script>
+
 <script setup lang="ts">
 // A masked value with an audited Show (HR-PLAN 11.3 rule 7). The value is fetched only when Show is pressed, after the
 // server records the view, and is dropped again on Hide, on leaving the tab or the page. Nothing is copied.
@@ -20,6 +26,8 @@ const props = defineProps<{
     resetKey?: string;
     /** HR-5a: another audited Show endpoint (a credential reference); defaults to the staff file's. */
     url?: string;
+    /** On the blue card of a pop-up: only the button until the value is shown. */
+    compact?: boolean;
 }>();
 
 const emit = defineEmits<{ shown: [] }>();
@@ -101,9 +109,12 @@ onBeforeUnmount(() => {
     <div class="flex min-w-0 flex-col gap-1" data-test="masked-value">
         <div class="flex min-w-0 flex-wrap items-center gap-2">
             <template v-if="value === null">
-                <span class="font-medium tabular-nums" aria-hidden="true">{{
-                    mask
-                }}</span>
+                <span
+                    v-if="!compact"
+                    class="font-medium tabular-nums"
+                    aria-hidden="true"
+                    >{{ mask }}</span
+                >
                 <span class="sr-only">{{ spoken }}</span>
             </template>
             <span
@@ -118,7 +129,7 @@ onBeforeUnmount(() => {
                 type="button"
                 variant="outline"
                 size="sm"
-                class="max-lg:min-h-11"
+                :class="compact ? ON_BLUE : 'max-lg:min-h-11'"
                 :disabled="busy"
                 :data-test="`show-${showField}`"
                 @click="show"
@@ -130,7 +141,7 @@ onBeforeUnmount(() => {
                 type="button"
                 variant="outline"
                 size="sm"
-                class="max-lg:min-h-11"
+                :class="compact ? ON_BLUE : 'max-lg:min-h-11'"
                 :data-test="`hide-${showField}`"
                 @click="hide"
             >
@@ -139,12 +150,18 @@ onBeforeUnmount(() => {
         </div>
         <p
             v-if="value !== null"
-            class="text-xs text-muted-foreground"
+            class="text-xs"
+            :class="!compact && 'text-muted-foreground'"
             data-test="shown-note"
         >
             Shown at {{ shownAt }}. This view is recorded.
         </p>
-        <p v-if="error" class="text-sm text-destructive" role="alert">
+        <p
+            v-if="error"
+            class="text-sm"
+            :class="!compact && 'text-destructive'"
+            role="alert"
+        >
             {{ error }}
         </p>
     </div>

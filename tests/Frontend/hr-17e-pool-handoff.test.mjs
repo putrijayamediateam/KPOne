@@ -74,7 +74,10 @@ test('HR has a Talent pool tab, a pool period setting, invitations and the staff
         assert.ok(t.includes(`data-test="${id}"`), id);
     }
 
-    assert.match(source.hr, /pool: 'Talent pool'/);
+    assert.match(
+        read('resources/js/components/hr/HrHubTabs.vue'),
+        /part\('pool', 'Talent pool'/,
+    );
     assert.match(t, /confirm-label="Invite"/);
     assert.match(t, /Choose a position first\./);
     assert.match(source.hr, /\/account-request`/);
@@ -82,9 +85,9 @@ test('HR has a Talent pool tab, a pool period setting, invitations and the staff
 
 test('the Staff page lists HR requests only when the server sends them, and marks done through a dialog', () => {
     const t = template('staff');
-    assert.match(t, /v-if="accountRequests && accountRequests\.length"/);
-    assert.match(t, /data-test="staff-account-request-done"/);
-    assert.match(t, /cancel-label="Not yet"/);
+    assert.match(source.staff, /props\.accountRequests \?\? \[\]/);
+    assert.match(t, /'Mark this as done\?'/);
+    assert.match(t, /Only after the staff account has been created\./);
     assert.match(
         source.staff,
         /\/staff\/account-requests\/\$\{request\.id\}\/done/,

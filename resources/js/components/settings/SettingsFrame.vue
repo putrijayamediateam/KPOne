@@ -3,7 +3,7 @@
 // (Clinic settings, Money setup, Check-in QR links) and the Clinic settings underline tabs. A pill shows only when the
 // side menu gives this person that Settings menu, so it follows the same server permissions.
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 import ClinicSettingsTabs from '@/components/settings/ClinicSettingsTabs.vue';
 import { OperationalSelect } from '@/components/ui/select';
 import type { ShellArea } from '@/lib/shellMenu';
@@ -46,10 +46,30 @@ const pills = computed(() => {
         ),
     );
 });
+// The Settings top already shows the title and the tabs.
+const top = inject('settings-top', null);
 </script>
 
 <template>
-    <header class="flex flex-wrap items-center justify-between gap-3">
+    <Teleport v-if="top && props.branches?.length" defer to="#settings-actions">
+        <div class="w-44">
+            <OperationalSelect
+                label="Branch"
+                :model-value="String(props.branchId)"
+                :options="
+                    props.branches.map((item) => ({
+                        value: String(item.id),
+                        label: item.name,
+                    }))
+                "
+                @update:model-value="emit('branch', String($event))"
+            />
+        </div>
+    </Teleport>
+    <header
+        v-if="!top"
+        class="flex flex-wrap items-center justify-between gap-3"
+    >
         <div>
             <h1
                 class="m-0 text-[26px] leading-[1.15] font-bold text-foreground"
@@ -85,7 +105,7 @@ const pills = computed(() => {
         </div>
     </header>
     <nav
-        v-if="pills.length > 1"
+        v-if="!top && pills.length > 1"
         aria-label="Settings"
         class="flex flex-wrap gap-0.5 self-start rounded-full bg-black/[0.06] p-1 dark:bg-white/10"
         data-testid="settings-pills"

@@ -78,12 +78,18 @@ final class PayslipService
             return [];
         }
 
+        return $this->issuedTo($actor->organisation_id, $actor->id);
+    }
+
+    /** @return list<array<string, mixed>> one person's payslips, no amounts; the caller checks who may see the list */
+    public function issuedTo(int $organisationId, int $userId): array
+    {
         return array_values(DB::table('hr_payslips as s')->join('hr_payroll_runs as r', 'r.id', '=', 's.run_id')
-            ->where('s.organisation_id', $actor->organisation_id)->where('s.user_id', $actor->id)
+            ->where('s.organisation_id', $organisationId)->where('s.user_id', $userId)
             ->orderByDesc('r.month')->orderByDesc('s.id')->limit(60)->get(['s.public_id', 'r.month', 'r.kind', 'r.group_name', 's.created_at'])
             ->map(fn (\stdClass $s): array => ['id' => (string) $s->public_id, 'period' => CarbonImmutable::parse((string) $s->month)->format('F Y'),
                 'kind' => (string) $s->kind, 'group' => (string) $s->group_name,
-                'issuedOn' => CarbonImmutable::parse((string) $s->created_at, 'UTC')->setTimezone($this->zone($actor->organisation_id))->format('j M Y')])->all());
+                'issuedOn' => CarbonImmutable::parse((string) $s->created_at, 'UTC')->setTimezone($this->zone($organisationId))->format('j M Y')])->all());
     }
 
     /**
@@ -124,7 +130,7 @@ final class PayslipService
      *
      * @return array<string, mixed>
      */
-    private function letterhead(Worker $worker, CarbonImmutable $period): array
+    public function letterhead(Worker $worker, CarbonImmutable $period): array
     {
         $day = $period->endOfMonth()->toDateString();
         $branchId = DB::table('staff_branch_assignments as a')->join('staff_profiles as p', 'p.id', '=', 'a.staff_profile_id')
@@ -154,7 +160,7 @@ final class PayslipService
             'registration' => $registration, 'address' => $address === '' ? [] : [$address], 'contact' => $contact === '' ? [] : [$contact]];
     }
 
-    private function zone(int $organisationId): string
+    public function zone(int $organisationId): string
     {
         $zone = DB::table('branches')->where('organisation_id', $organisationId)->where('is_active', true)->orderBy('id')->value('timezone');
 

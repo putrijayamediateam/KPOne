@@ -21,24 +21,9 @@ export function useSummaryTab(props: { data: SummaryTabData }) {
     const branchOptions = computed(() =>
         props.data.branches.map((b) => ({ value: b.id, label: b.name })),
     );
-    const figureKeys = [
-        'rostered',
-        'worked',
-        'late',
-        'leftEarly',
-        'noClockIn',
-        'noClockOut',
-        'overtime',
-    ] as const;
-    const periods = [
-        { value: 'week', label: 'Week' },
-        { value: 'month', label: 'Month' },
-    ];
 
     return {
         visit,
         branchOptions,
-        figureKeys,
-        periods,
     };
 }

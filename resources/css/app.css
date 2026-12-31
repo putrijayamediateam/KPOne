@@ -590,6 +590,11 @@ main:focus,
     }
 }
 
+/* Settings (SettingsTop.vue): the shared top already carries the page's top space. */
+[data-test='settings-top'] + :is(div, main) {
+    padding-top: 0;
+}
+
 /* Owner, 9 Dec 2026 ("option 2"): one look for the chosen row in every list: a faint blue tint and a short rounded blue
    pill just inside the left edge. Put `row-chosen` on the chosen row and font-semibold on its name. */
 @utility row-chosen {
@@ -672,6 +677,16 @@ main:focus,
         0 24px 64px rgb(0 0 0 / 0.18),
         0 2px 8px rgb(0 0 0 / 0.06);
 }
+/* A small confirmation always sits above the pop-up that asked it, whichever of the two was put on the page first. */
+.confirm-card:not(.form-card),
+[data-slot='dialog-overlay']:has(+ .confirm-card:not(.form-card)) {
+    z-index: 55;
+}
+
+body:has(.confirm-card:not(.form-card)) [data-reka-popper-content-wrapper] {
+    z-index: 56 !important;
+}
+
 /* A pop-up, menu or list opened from inside a board pop-up sits above it (the board pop-up is z-index 60). */
 body:has(#main-content[data-board-dialog])
     :is(
@@ -1102,7 +1117,11 @@ body:has(#main-content[data-board-dialog])
         background-color: var(--kp-choice-bg) !important;
         padding: 3px !important;
     }
-    .grid:has(> .kp-pill):not([class*='hidden'], [style*='display: none']) {
+    .grid:has(> .kp-pill):not(
+            [class*='hidden'],
+            [style*='display: none'],
+            [data-rows]
+        ) {
         display: flex !important;
         width: fit-content !important;
         max-width: 100% !important;
@@ -1384,6 +1403,8 @@ body:has(#main-content[data-board-dialog])
 .form-panel {
     /* A long label wraps here instead of ending in "…". */
     --kp-label-wrap: normal;
+    /* Holds the hidden file inputs, so they scroll with the form instead of stretching the pop-up. */
+    position: relative;
     display: flex;
     min-width: 0;
     min-height: 0;
@@ -1425,6 +1446,9 @@ body:has(#main-content[data-board-dialog])
     padding-top: 0.625rem;
 }
 .form-more > :is(button, a) {
+    /* A link's words sit on the same line as the buttons beside it. */
+    display: inline-flex;
+    align-items: center;
     height: auto;
     min-height: 1.75rem;
     border: 0;

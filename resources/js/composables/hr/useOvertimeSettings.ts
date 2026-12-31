@@ -30,7 +30,7 @@ export function useOvertimeSettings(props: {
             ? [...new Set([...form.roles, role])]
             : form.roles.filter((r) => r !== role);
     };
-    const save = () => {
+    const save = (done?: () => void) => {
         form.processing = true;
         router.put(
             '/hr/attendance/overtime-settings',
@@ -48,6 +48,7 @@ export function useOvertimeSettings(props: {
                 preserveScroll: true,
                 onSuccess: () => {
                     form.key = crypto.randomUUID();
+                    done?.();
                 },
                 onFinish: () => (form.processing = false),
             },

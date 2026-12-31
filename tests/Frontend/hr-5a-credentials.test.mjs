@@ -10,7 +10,7 @@ const read = (path) =>
 const files = {
     page: 'resources/js/pages/HR/Credentials.vue',
     sheet: 'resources/js/components/hr/credentials/RecordSheet.vue',
-    chip: 'resources/js/components/hr/credentials/StatusChip.vue',
+    dialog: 'resources/js/components/hr/credentials/CredentialDialog.vue',
     roster: 'resources/js/pages/HR/Roster.vue',
     attendance: 'resources/js/pages/HR/Attendance.vue',
     masked: 'resources/js/components/hr/records/MaskedValue.vue',
@@ -21,7 +21,6 @@ const source = Object.fromEntries(
 // The page's and the sheet's script now live in composables (setup only): read both.
 source.page += read('resources/js/composables/hr/useCredentialsPage.ts');
 source.sheet += read('resources/js/composables/hr/useCredentialRecordSheet.ts');
-const types = read('resources/js/components/hr/credentials/types.ts');
 const template = (key) => parse(source[key]).descriptor.template.content;
 
 test('the new page, components and changed pages compile', () => {
@@ -35,83 +34,42 @@ test('the new page, components and changed pages compile', () => {
     }
 });
 
-test('status words carry the time and the date, Expired has an icon and stronger text, and nothing is red', () => {
-    assert.match(
-        types,
-        /`\$\{status\.words\} · \$\{dateLabel\(record\.expiresOn\)\}`/,
-    );
-    assert.match(types, /`Done · \$\{dateLabel\(record\.issuedOn\)\}`/);
-    assert.match(
-        types,
-        /code === 'expiring' \|\| code === 'expired'\s*\? 'warning'/,
-    );
-
-    for (const key of ['page', 'sheet', 'chip']) {
-        assert.doesNotMatch(source[key], /tone="danger"|'danger'/, files[key]);
-    }
-
-    const chip = template('chip');
-    assert.match(chip, /<TriangleAlert\s+v-if="status\.code === 'expired'"/);
-    assert.match(chip, /status\.code === 'expired' \? 'font-semibold'/);
-    assert.match(chip, /class="sr-only">\{\{ spoken \}\}/);
-});
-
-test('My credentials: one outline Add or Renew per card, the reference masked with an audited Show, and the MMC read-only', () => {
+// Owner, 29 Dec 2026 (HR rebuild page 10): the status words, tones and order are checked in hr-credentials-list.
+test('My credentials: one button per row, the reference masked with an audited Show, and the MMC read-only', () => {
     const page = template('page');
+    const dialog = template('dialog');
     assert.match(
-        page,
-        /variant="outline"[\s\S]{0,300}@click="openOwn\(card\)"/,
+        source.page,
+        /card\?\.inForce === null\s*\? 'Add'\s*: card\?\.healthItem\s*\? 'Update'\s*: 'Renew'/,
     );
     assert.match(
-        page,
-        /card\.inForce\s*\? card\.healthItem\s*\? 'Update'\s*: 'Renew'\s*: 'Add'/,
-    );
-    assert.match(
-        page,
-        /:url="`\/hr\/credentials\/records\/\$\{card\.inForce\.id\}\/show-reference`"/,
+        dialog,
+        /<MaskedValue\s+v-if="own"[\s\S]*:url="`\/hr\/credentials\/records\/\$\{v\.record\.id\}\/show-reference`"/,
     );
     assert.match(
         source.masked,
         /props\.url \?\? `\/hr\/records\/\$\{props\.workerId\}\/show-value`/,
     );
-    assert.match(
-        page,
-        /From\s+Clinician\s+credentials\.\s+The\s+Director\s+updates\s+this\./,
-    );
-    assert.match(page, /Someone\s+else checks this\./);
+    assert.match(page, /The Director updates this\./);
     assert.match(page, /Your role needs no credentials\./);
     assert.match(page, /Credentials are not set up yet\./);
-    assert.match(page, /Opening\s+a\s+document\s+is\s+recorded\./);
+    assert.match(dialog, /Opening a document is recorded\./);
 });
 
-test('the register: summary line, sticky header and person column, "—" read as not required, outline Accept and Reject', () => {
-    const page = template('page');
-    assert.match(source.page, /waiting for check` : ''/);
-    assert.match(page, /class="sticky top-0 left-0 z-20/);
-    assert.match(page, /class="sticky left-0 z-10/);
+test('the check: Accept and Reject only for someone who may decide, each asked once more', () => {
     assert.match(
-        page,
-        /aria-hidden="true"[\s\S]{0,300}>Not\s+required<\/span[\s\S]{0,400}not\s+required/,
+        template('dialog'),
+        /v-if="!own && item\.waiting && !item\.decideRefusal"[\s\S]*data-test="reject"[\s\S]*data-test="accept"/,
     );
-
-    for (const label of ['Accept', 'Reject']) {
-        assert.match(
-            page,
-            new RegExp(`variant="outline"[\\s\\S]{0,500}>${label}</Button`),
-        );
-    }
-
-    assert.match(page, /All others valid/);
-    assert.match(page, /'Accept this record\?'\s*: 'Reject this record\?'/);
-    assert.doesNotMatch(page, /legend[^<]*colour/i);
+    assert.match(
+        template('page'),
+        /'Accept this record\?'\s*: 'Reject this record\?'/,
+    );
 });
 
 test('the sheet asks only Done or Not done and a date for a health item, with visible labels, and the file goes to the vault', () => {
     const sheet = template('sheet');
-    assert.match(
-        sheet,
-        /A health item records only Done or Not done and the\s+date\./,
-    );
+    assert.match(sheet, /Do not add test results or notes\./);
     assert.match(
         sheet,
         /<Label for="credential-health"[\s\S]{0,40}<span id="credential-health-label"\s*>Done or not done \*<\/span/,
@@ -121,7 +79,7 @@ test('the sheet asks only Done or Not done and a date for a health item, with vi
         /<Label for="credential-issued">Issue date \*<\/Label>/,
     );
     assert.match(sheet, /accept="application\/pdf,image\/jpeg,image\/png"/);
-    assert.match(sheet, /kept in the\s+staff file as a Certificate\./);
+    assert.match(sheet, /Kept in the staff file\./);
     assert.match(source.sheet, /forceFormData: true/);
     assert.match(
         template('page'),

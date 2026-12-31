@@ -1,10 +1,12 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router, usePage } from '@inertiajs/vue3';
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import type {
     ChecklistPeriod,
     RecordOptions,
     StaffDocument,
+    StaffFileMore,
+    StaffFilesList,
     WorkerHeader,
 } from '@/components/hr/records/types';
 
@@ -14,7 +16,10 @@ import type {
  * Show (a separate request, never made here) releases one.
  */
 export type Tab =
-    'employment' | 'personal' | 'bank' | 'documents' | 'checklist';
+    'employment' | 'personal' | 'bank' | 'documents' | 'checklist' | MoreTab;
+/** The tabs read from the person's other HR pages; only the ones this viewer may see are sent. */
+export type MoreTab =
+    'leave' | 'credentials' | 'training' | 'pay' | 'letters' | 'locum_pay';
 export type Period = {
     id: string;
     type: string;
@@ -51,6 +56,10 @@ export type Correction = {
 };
 
 export type StaffFilePageProps = {
+    files: StaffFilesList;
+    canManage: boolean;
+    /** Shown by /hr/records itself, where a phone sees only the list. */
+    index?: boolean;
     file: {
         tab: Tab;
         options: RecordOptions;
@@ -60,14 +69,34 @@ export type StaffFilePageProps = {
         workPermits: string[];
         isSelf: boolean;
         workers: { id: string; name: string }[];
-        staffList: {
-            rows: Pick<
-                WorkerHeader,
-                'id' | 'name' | 'kind' | 'role' | 'status' | 'statusLabel'
-            >[];
-            total: number;
-            capped: boolean;
-        };
+        tiles: {
+            label: string;
+            value: string;
+            tone: 'plain' | 'green' | 'amber' | 'red';
+        }[];
+        moreTabs: MoreTab[];
+        /** Probation nobody has confirmed yet; daysLeft is below zero once it has ended. */
+        probation: {
+            periodId: string;
+            lockVersion: number;
+            endsOn: string;
+            daysLeft: number;
+            soon: boolean;
+            confirmOn: string;
+            extendTo: string;
+        } | null;
+        /** The contract that ends within 60 days with nothing after it. */
+        contractEnding: {
+            typeLabel: string;
+            endsOn: string;
+            daysLeft: number;
+            startsOn: string;
+            suggestedEnd: string;
+            types: { value: string; label: string }[];
+        } | null;
+        more: StaffFileMore | null;
+        /** The pay of a manager is kept outside KPJaya. */
+        payOutside: boolean;
         worker: WorkerHeader & { lockVersion: number };
         attention: string[];
         signIn: {
@@ -103,6 +132,9 @@ export type StaffFilePageProps = {
             address: boolean;
             personalPhone: boolean;
             emergencyContact: boolean;
+            taxNumber: boolean;
+            epfNumber: boolean;
+            socsoNumber: boolean;
             lockVersion: number;
         };
         bank: { confirmed: Bank | null; waiting: Bank | null };
@@ -129,6 +161,7 @@ export function useStaffFilePage(props: StaffFilePageProps) {
 
     // ---- HR-15a: a locum's KPJaya sign-in ----
     const signIn = reactive({
+        open: false,
         email: '',
         role: 'locum' as 'locum' | 'locum_doctor',
         key: crypto.randomUUID(),
@@ -147,6 +180,7 @@ export function useStaffFilePage(props: StaffFilePageProps) {
             {
                 preserveScroll: true,
                 onSuccess: () => {
+                    signIn.open = false;
                     signIn.email = '';
                     signIn.role = 'locum';
                     signIn.key = crypto.randomUUID();
@@ -176,13 +210,23 @@ export function useStaffFilePage(props: StaffFilePageProps) {
             },
         );
     };
-    const tabs = [
+    const MORE: Record<MoreTab, string> = {
+        leave: 'Leave',
+        credentials: 'Credentials',
+        training: 'Training',
+        pay: 'Pay',
+        letters: 'Letters',
+        locum_pay: 'Locum pay',
+    };
+    const tabs = computed(() => [
         { value: 'employment', label: 'Employment' },
         { value: 'personal', label: 'Personal' },
-        { value: 'bank', label: 'Bank' },
+        // A locum is paid from the locum pay statement, so there is no bank record here.
+        ...(w.value.kind === 'locum' ? [] : [{ value: 'bank', label: 'Bank' }]),
         { value: 'documents', label: 'Documents' },
         { value: 'checklist', label: 'Checklist' },
-    ];
+        ...props.file.moreTabs.map((value) => ({ value, label: MORE[value] })),
+    ]);
     const selectTab = (value: string | number) =>
         router.get(
             `/hr/records/${w.value.id}`,
@@ -276,6 +320,91 @@ export function useStaffFilePage(props: StaffFilePageProps) {
         }
     };
 
+    const renewal = reactive({
+        open: false,
+        type: '',
+        endsOn: '',
+        key: '',
+        processing: false,
+    });
+    const openRenewal = () =>
+        Object.assign(renewal, {
+            open: true,
+            type: props.file.contractEnding?.types[0].value ?? '',
+            endsOn: props.file.contractEnding?.suggestedEnd ?? '',
+            key: crypto.randomUUID(),
+        });
+    const saveRenewal = () => {
+        // Permanent has no end date, so its box is not shown.
+        const endsOn = renewal.type === 'permanent' ? '' : renewal.endsOn;
+        renewal.processing = true;
+        router.post(
+            `/hr/records/${w.value.id}/periods`,
+            {
+                renewal: true,
+                type: renewal.type,
+                starts_on: props.file.contractEnding?.startsOn,
+                ends_on: endsOn,
+                end_reason: endsOn ? 'contract_ended' : '',
+                idempotency_key: renewal.key,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => (renewal.open = false),
+                onFinish: () => (renewal.processing = false),
+            },
+        );
+    };
+    const probation = reactive({
+        open: false,
+        result: 'confirm',
+        confirmOn: '',
+        extendTo: '',
+        key: '',
+        processing: false,
+    });
+    const openProbation = () =>
+        Object.assign(probation, {
+            open: true,
+            result: 'confirm',
+            confirmOn: props.file.probation?.confirmOn ?? '',
+            extendTo: props.file.probation?.extendTo ?? '',
+            key: crypto.randomUUID(),
+        });
+    const saveProbation = () => {
+        probation.processing = true;
+        router.put(
+            `/hr/records/${w.value.id}/periods/${props.file.probation?.periodId}`,
+            {
+                probation: probation.result,
+                ...(probation.result === 'confirm'
+                    ? { confirmed_on: probation.confirmOn }
+                    : { probation_ends_on: probation.extendTo }),
+                expected_lock_version: props.file.probation?.lockVersion,
+                idempotency_key: probation.key,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => (probation.open = false),
+                onFinish: () => (probation.processing = false),
+            },
+        );
+    };
+    // "Renew contract" and "Confirm staff" on the HR dashboard open their pop-up at once.
+    onMounted(() => {
+        const asked = new URLSearchParams(window.location.search);
+
+        if (!props.file.canManage) {
+            return;
+        }
+
+        if (props.file.contractEnding && asked.has('renew')) {
+            openRenewal();
+        } else if (props.file.probation && asked.has('confirm')) {
+            openProbation();
+        }
+    });
+
     const position = reactive({
         open: false,
         title: '',
@@ -334,6 +463,9 @@ export function useStaffFilePage(props: StaffFilePageProps) {
         emName: '',
         emRelationship: '',
         emPhone: '',
+        taxNumber: '',
+        epfNumber: '',
+        socsoNumber: '',
         key: '',
         processing: false,
     });
@@ -357,6 +489,9 @@ export function useStaffFilePage(props: StaffFilePageProps) {
             emName: '',
             emRelationship: '',
             emPhone: '',
+            taxNumber: '',
+            epfNumber: '',
+            socsoNumber: '',
             key: crypto.randomUUID(),
         });
     const savePersonal = () => {
@@ -402,6 +537,18 @@ export function useStaffFilePage(props: StaffFilePageProps) {
                 relationship: personal.emRelationship,
                 phone: personal.emPhone,
             };
+        }
+
+        if (personal.taxNumber) {
+            data.tax_number = personal.taxNumber;
+        }
+
+        if (personal.epfNumber) {
+            data.epf_number = personal.epfNumber;
+        }
+
+        if (personal.socsoNumber) {
+            data.socso_number = personal.socsoNumber;
         }
 
         personal.processing = true;
@@ -668,6 +815,12 @@ export function useStaffFilePage(props: StaffFilePageProps) {
         fieldWords,
         period,
         openPeriod,
+        probation,
+        openProbation,
+        saveProbation,
+        renewal,
+        openRenewal,
+        saveRenewal,
         needsEditReason,
         savePeriod,
         position,

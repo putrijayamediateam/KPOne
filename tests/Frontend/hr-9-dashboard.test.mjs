@@ -131,12 +131,12 @@ test('dates use the branch time zone and leave slots are compared in branch-loca
 test('HR demo port: the rules are a footnote under the branch column, the month figures never scroll sideways (a full table when it fits, label/value cards when narrow), and a missing minimum links to the roster tab', () => {
     assert.match(page, /data-test="rules-note"/);
     assert.match(page, /Minimums apply to every day/);
-    // Owner rule 30 Nov: no table scrolls sideways at 1366 px. The section is a container; below 760 px of its own width
+    // Owner rule 30 Nov: no table scrolls sideways at 1366 px. The section is a container; below 640 px of its own width
     // the figures are label/value cards.
     assert.doesNotMatch(page, /overflow-x-auto|min-w-\[640px\]|scroll-hint/);
     assert.match(page, /@container/);
-    assert.match(page, /@min-\[760px\]:hidden/);
-    assert.match(page, /@min-\[760px\]:block/);
+    assert.match(page, /@min-\[640px\]:hidden/);
+    assert.match(page, /@min-\[640px\]:block/);
     assert.match(page, /data-test="month-cards"/);
     // Page review 2026-12-08 (owner picked layout C): the work column and the helpful-info column.
     assert.match(page, /xl:grid-cols-\[minmax\(0,1fr\)_340px\]/);

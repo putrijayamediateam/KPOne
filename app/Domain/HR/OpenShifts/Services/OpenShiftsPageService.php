@@ -26,6 +26,22 @@ final class OpenShiftsPageService
     public function __construct(private RosterRules $rules) {}
 
     /**
+     * The blue counts on the Roster tabs, for whoever posts and answers them: open shifts, and free times waiting.
+     *
+     * @return array{open: int, free: int}|null
+     */
+    public function counts(User $actor): ?array
+    {
+        if (! $actor->can(OpenShiftPermissions::MANAGE)) {
+            return null;
+        }
+
+        return ['open' => DB::table('hr_open_shifts')->where('organisation_id', $actor->organisation_id)->where('status', 'open')->count(),
+            'free' => LocumAvailabilityPageService::canDecide($actor) ? DB::table('hr_locum_availability')->where('organisation_id', $actor->organisation_id)
+                ->where('status', 'waiting')->where('ends_at', '>', CarbonImmutable::now('UTC'))->count() : 0];
+    }
+
+    /**
      * @param  array<string, mixed>  $query
      * @return array<string, mixed>
      */
@@ -53,7 +69,7 @@ final class OpenShiftsPageService
             'sessions' => array_map(fn (string $v, string $l): array => ['value' => $v, 'label' => $l], array_keys(RosterRules::SESSIONS), RosterRules::SESSIONS),
             'roles' => array_map(fn (string $v, string $l): array => ['value' => $v, 'label' => $l], array_keys(OpenShiftService::ROLES), OpenShiftService::ROLES),
             'declineReasons' => array_map(fn (string $v, string $l): array => ['value' => $v, 'label' => $l], array_keys(OpenShiftService::DECLINE_REASONS), OpenShiftService::DECLINE_REASONS),
-            'maxDaysAhead' => OpenShiftService::MAX_DAYS_AHEAD,
+            'maxDaysAhead' => OpenShiftService::MAX_DAYS_AHEAD, 'counts' => $this->counts($actor),
             'today' => CarbonImmutable::now((string) ($branches->first()->timezone ?? 'UTC'))->toDateString()];
 
         if ($canAsk && $props['linked']) {

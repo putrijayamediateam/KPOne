@@ -69,7 +69,7 @@ class LettersTest extends VisitTestCase
             ->assertSessionHasErrors('body_en');
         $this->post(route('hr.letters.templates.store'), $this->templateInput(['body_en' => 'Dear {name}, a stray { brace is not a field here.']))
             ->assertSessionHasErrors('body_en');
-        $this->post(route('hr.letters.templates.store'), $this->templateInput(['type' => 'offer']))->assertSessionHasErrors('type');
+        $this->post(route('hr.letters.templates.store'), $this->templateInput(['type' => 'payslip']))->assertSessionHasErrors('type');
         $this->post(route('hr.letters.templates.store'), $this->templateInput(['title_bm' => '']))->assertSessionHasErrors('title_bm');
         $this->assertSame(0, DB::table('hr_letter_templates')->count());
 
@@ -136,6 +136,54 @@ class LettersTest extends VisitTestCase
         $this->assertSame(1, DB::table('hr_letter_opens')->count());
         $this->assertNotNull($first);
         $this->assertNotNull($second);
+    }
+
+    public function test_hr_issues_an_appointment_letter_with_typed_terms(): void
+    {
+        $this->businessDetails();
+        $staff = $this->actor('ca');
+        $worker = $this->file($staff);
+        $this->selectBranch($this->hr);
+        $terms = ['type' => 'appointment', 'worker_id' => $worker->public_id, 'job_title' => 'Clinic Assistant', 'branch_id' => $this->branch->id,
+            'start_date' => '2026-03-01', 'pay' => '2,150.50', 'pay_unit' => 'month', 'probation' => '3', 'language' => 'en'];
+        $issue = fn (array $overrides = []) => $this->post(route('hr.letters.issue'), [...$terms, 'expected_template_version' => 0, 'idempotency_key' => (string) Str::uuid(), ...$overrides]);
+
+        // Without a clinic template the sample is used; the position and branch of the staff file fill the form.
+        $this->get(route('hr.letters.index'))->assertInertia(fn (Assert $page) => $page->where('letters.appointment.sample', true)
+            ->where('letters.workers.0.position', 'Clinic Assistant')->where('letters.workers.0.branchId', (string) $this->branch->id)->where('letters.workers.0.startsOn', '2026-03-01'));
+        $preview = $this->postJson(route('hr.letters.preview'), $terms)->assertOk()->json();
+        $this->assertTrue($preview['sample']);
+        $this->assertSame('Letter of appointment', $preview['title']);
+        foreach (['Dear '.$staff->name, 'as Clinic Assistant at Klinik Putrijaya, Cheras', 'Start date: 1 March 2026', 'Pay: RM 2,150.50 a month', 'Probation: 3 months'] as $text) {
+            $this->assertStringContainsString($text, $preview['body']);
+        }
+        $this->postJson(route('hr.letters.preview'), [...$terms, 'pay' => 'free', 'start_date' => '2028-01-01', 'branch_id' => 999999])->assertJsonValidationErrors(['pay', 'start_date', 'branch_id']);
+
+        $key = (string) Str::uuid();
+        $issue(['idempotency_key' => $key])->assertSessionHasNoErrors();
+        $issue(['idempotency_key' => $key])->assertSessionHasNoErrors();
+        $letter = DB::table('hr_letters')->sole();
+        $this->assertSame(['appointment', null], [$letter->type, $letter->template_version_id]);
+        $issue(['idempotency_key' => $key, 'pay' => '9,000.00'])->assertSessionHasErrors();
+        $this->assertStringNotContainsString('2,150', DB::table('audit_logs')->get()->toJson());
+        $this->get(route('hr.letters.index'))->assertInertia(fn (Assert $page) => $page->where('letters.issued.0.title', 'Letter of appointment'));
+
+        // The clinic's own template takes over, is never picked in the ordinary form, and an open preview of the sample is refused.
+        $this->post(route('hr.letters.templates.store'), $this->templateInput(['type' => 'appointment', 'body_en' => self::EN.' {reply_by}']))->assertSessionHasErrors('body_en');
+        $template = $this->template(['type' => 'appointment', 'title' => 'Clinic appointment', 'body_en' => 'Dear {name}, {position}, {salary}, {probation}.']);
+        $issue()->assertSessionHasErrors();
+        $this->issue($worker, $template)->assertSessionHasErrors('template_id');
+        $version = $this->postJson(route('hr.letters.preview'), $terms)->assertOk()->assertJsonPath('title', 'Clinic appointment')->json('templateVersion');
+        $issue(['expected_template_version' => $version, 'replaces' => $letter->public_id])->assertSessionHasNoErrors();
+        $this->assertSame('replaced', DB::table('hr_letters')->where('id', $letter->id)->value('void_reason'));
+
+        // Never their own letter, and only an appointment may go without a template.
+        $own = $this->file($this->hr, $this->director);
+        $this->selectBranch($this->hr);
+        $this->postJson(route('hr.letters.preview'), [...$terms, 'worker_id' => $own->public_id])->assertForbidden();
+        $this->assertRefused('23514', fn () => RowCopies::copy('hr_letters', (int) $letter->id, 1, ['type' => "'other'", 'number' => '900', 'reference' => "'HRL/2026/000900'"]));
+        $this->selectBranch($this->actor('ca'));
+        $this->postJson(route('hr.letters.preview'), $terms)->assertForbidden();
     }
 
     public function test_replace_void_and_given_keep_every_letter(): void

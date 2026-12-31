@@ -16,14 +16,10 @@ test('Classic approval inbox posts the decision to the inbox route with the lock
         /\/agents\/inbox\/\$\{current\.proposal\.id\}\/\$\{current\.action\}/,
     );
     assert.match(page, /lock_version: current\.proposal\.lockVersion/);
-    assert.match(
-        page,
-        /AI agents suggest; you decide\. Approving records your/,
-    );
-    assert.match(page, /data-test="inbox-notice"/);
+    assert.match(page, /Approving records your decision only\./);
 });
 
-test('Classic agents list toggles an agent on its own route with the lock version and keeps its notice (ag-16)', () => {
+test('Classic agents list toggles an agent on its own route with the lock version (ag-16)', () => {
     const page = read('resources/js/pages/Agents/Index.vue');
 
     assert.match(page, /`\/agents\/\$\{agent\.id\}\/enabled`/);
@@ -32,22 +28,15 @@ test('Classic agents list toggles an agent on its own route with the lock versio
         /is_enabled: !agent\.isEnabled, lock_version: agent\.lockVersion/,
     );
     assert.match(page, /canManage/);
-    assert.match(page, /data-test="agents-notice"/);
-    assert.match(page, /KPJaya sends nothing to any AI service/);
 });
 
-test('Classic daily summary reloads its own route with the chosen date inside the server range and keeps its notice (ag-17)', () => {
+test('Classic daily summary reloads its own route with the chosen date inside the server range (ag-17)', () => {
     const page = read('resources/js/pages/Agents/DailySummary.vue');
 
     assert.match(page, /'\/agents\/daily-summary'/);
     assert.match(page, /\{ date: chosen\.value \}/);
     assert.match(page, /:min="summary\.earliest"/);
     assert.match(page, /:max="summary\.today"/);
-    assert.match(page, /data-test="summary-notice"/);
-    assert.match(
-        page,
-        /AI agents read the clinic's totals and write this page; they/,
-    );
     assert.match(page, /canInbox/);
     assert.match(page, /href="\/agents\/inbox"/);
 });
@@ -84,10 +73,6 @@ test('Classic office is Classic only and gets its live behaviour from the one co
     assert.match(classic, /useAgentOffice\(props\)/);
     assert.equal((classic.match(/POLL_MS/g) ?? []).length, 0);
     assert.equal((logic.match(/POLL_MS = 10_000/g) ?? []).length, 1);
-    assert.match(
-        classic,
-        /Everyone in this office is an AI agent, not a member of\s+staff\./,
-    );
 });
 
 test('the office composable keeps an open detail updated on each poll and clears it only on a new selection; motion is remembered (ag-23)', () => {

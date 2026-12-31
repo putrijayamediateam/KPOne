@@ -51,6 +51,8 @@ final class ApplicationsPageService
             ->selectRaw("position_id, count(*) filter (where status in ({$open})) as open_count, count(*) as total")
             ->groupBy('position_id')->get()->keyBy('position_id');
 
+        [$attention, $noWorkingDays] = $this->attention($actor, $zone);
+
         return [
             'tab' => $tab,
             'tabs' => $tabs,
@@ -84,14 +86,17 @@ final class ApplicationsPageService
                 'applications' => (int) ($counts[$p->id]->total ?? 0),
                 'lockVersion' => (int) $p->lock_version,
             ])->values()->all(),
-            'applications' => $tab === 'applications' ? $this->applications($actor, $query, $zone) : null,
+            'applications' => $tab === 'applications' ? $this->applications($actor, $query, $zone, $attention) : null,
             'settings' => $this->settings($actor, $zone),
             'checklist' => $this->checklist($actor),
             'interviewDocuments' => InterviewDocuments::settings((int) $actor->organisation_id, $zone),
             // HR-17e: the talent pool period and, on its tab, who is in the pool.
             'pool' => [...TalentPool::settings((int) $actor->organisation_id),
                 'members' => $tab === 'pool' ? TalentPool::members((int) $actor->organisation_id, $zone) : []],
-            'needsYou' => $this->needsYou($actor, $zone),
+            'needsYou' => [...array_map(fn (array $rows): array => ['count' => count($rows), 'rows' => array_slice($rows, 0, self::NEEDS_YOU_ROWS)], $attention),
+                // A branch with no working days set never auto-rejects (HR-PLAN 19.13).
+                'noWorkingDays' => $noWorkingDays],
+            'today' => JobApplicationService::today((int) $actor->organisation_id),
             'email' => ['enabled' => HiringMessenger::emailEnabled(), 'mailbox' => HiringMessenger::mailbox() !== null],
         ];
     }
@@ -100,9 +105,9 @@ final class ApplicationsPageService
      * HR-17b "Needs you" (HR-PLAN 19.9): new applications, and those the daily check closes at the start of the next
      * working day. Interview slots and interviews today come with HR-17c. Each row says why it is listed.
      *
-     * @return array<string, mixed>
+     * @return array{0:array<string, list<array<string, mixed>>>, 1:bool}
      */
-    private function needsYou(User $actor, string $zone): array
+    private function attention(User $actor, string $zone): array
     {
         $waiting = DB::table('hr_job_applications as a')->join('hr_job_positions as p', 'p.id', '=', 'a.position_id')
             ->where('a.organisation_id', $actor->organisation_id)->whereIn('a.status', HiringDeadlines::WAITING)->whereNull('a.purged_at')
@@ -143,33 +148,33 @@ final class ApplicationsPageService
             ->get(['a.public_id', 'a.status', 'a.name_encrypted', 'p.title', 'i.starts_at'])
             ->map(fn (\stdClass $a): array => $row($a, 'Interview today at '.CarbonImmutable::parse($a->starts_at)->setTimezone($zone)->format('g:i A').'.'))->all();
 
-        return [
-            'picks' => ['count' => count($picks), 'rows' => array_slice($picks, 0, self::NEEDS_YOU_ROWS)],
-            'today' => ['count' => count($today), 'rows' => array_slice($today, 0, self::NEEDS_YOU_ROWS)],
-            'closing' => ['count' => count($closing), 'rows' => array_slice($closing, 0, self::NEEDS_YOU_ROWS)],
-            'new' => ['count' => count($new), 'rows' => array_slice($new, 0, self::NEEDS_YOU_ROWS)],
-            // A branch with no working days set never auto-rejects (HR-PLAN 19.13).
-            'noWorkingDays' => $noDays !== [],
-        ];
+        return [['picks' => array_values($picks), 'today' => array_values($today), 'closing' => $closing, 'new' => $new], $noDays !== []];
     }
 
     /**
      * @param  array<string, mixed>  $query
+     * @param  array<string, list<array<string, mixed>>>  $attention
      * @return array<string, mixed>
      */
-    private function applications(User $actor, array $query, string $zone): array
+    private function applications(User $actor, array $query, string $zone, array $attention): array
     {
-        $status = is_string($query['status'] ?? null) && (isset(JobApplicationService::STATUSES[$query['status']]) || $query['status'] === 'open') ? $query['status'] : 'open';
+        $status = is_string($query['status'] ?? null) && (isset(JobApplicationService::STATUSES[$query['status']]) || in_array($query['status'], ['open', 'action', 'closed'], true)) ? $query['status'] : 'open';
         $position = is_string($query['position'] ?? null) ? $query['position'] : '';
         // "Needs you" opens one application: the list shows just that one (HR-17b).
         $focus = is_string($query['focus'] ?? null) && preg_match('/\A[0-9a-f-]{36}\z/', $query['focus']) === 1 ? $query['focus'] : '';
         $page = max(1, (int) filter_var($query['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['default' => 1]]));
 
+        // "Action required": the same people the dashboard counts. "Closed": everything finished except Passed.
+        $action = array_column(array_merge(...array_values($attention)), 'id');
+        $finished = array_values(array_diff(array_keys(JobApplicationService::STATUSES), JobApplicationService::OPEN, ['passed']));
+
         $base = DB::table('hr_job_applications as a')->join('hr_job_positions as p', 'p.id', '=', 'a.position_id')
             ->where('a.organisation_id', $actor->organisation_id)
             ->when($focus !== '', fn ($q) => $q->where('a.public_id', $focus))
             ->when($focus === '' && $status === 'open', fn ($q) => $q->whereIn('a.status', JobApplicationService::OPEN))
-            ->when($focus === '' && $status !== 'open', fn ($q) => $q->where('a.status', $status))
+            ->when($focus === '' && $status === 'action', fn ($q) => $q->whereIn('a.public_id', $action))
+            ->when($focus === '' && $status === 'closed', fn ($q) => $q->whereIn('a.status', $finished))
+            ->when($focus === '' && isset(JobApplicationService::STATUSES[$status]), fn ($q) => $q->where('a.status', $status))
             ->when($position !== '', fn ($q) => $q->where('p.public_id', $position));
         $total = (clone $base)->count();
         $rows = $base->orderByDesc('a.submitted_at')->orderByDesc('a.id')->offset(($page - 1) * self::PER_PAGE)->limit(self::PER_PAGE)
@@ -182,6 +187,10 @@ final class ApplicationsPageService
             ->whereIn('s.application_id', $rows->pluck('id'))->get(['s.application_id', 's.checklist_version', 's.ticked', 's.rating', 's.note_encrypted', 's.outcome', 's.reject_reason', 's.created_at', 'u.name'])
             ->keyBy('application_id');
         $lists = DB::table('hr_job_screening_checklists')->where('organisation_id', $actor->organisation_id)->get(['version', 'items'])->keyBy('version');
+        $offers = OfferLetters::latest(array_values(array_map('intval', $rows->pluck('id')->all())), $zone);
+        $counts = DB::table('hr_job_applications as a')->join('hr_job_positions as p', 'p.id', '=', 'a.position_id')->where('a.organisation_id', $actor->organisation_id)
+            ->when($position !== '', fn ($q) => $q->where('p.public_id', $position))->groupBy('a.status')->selectRaw('a.status, count(*) as n')->pluck('n', 'status')
+            ->map(fn (mixed $n): int => (int) $n)->all();
         $branches = collect(JobApplicationIntake::branches($actor->organisation_id))->pluck('label', 'value');
 
         return [
@@ -189,6 +198,8 @@ final class ApplicationsPageService
             'page' => $page,
             'perPage' => self::PER_PAGE,
             'total' => $total,
+            'counts' => [...$counts, 'action' => count($action), 'open' => array_sum(array_intersect_key($counts, array_flip(JobApplicationService::OPEN))),
+                'closed' => array_sum(array_intersect_key($counts, array_flip($finished)))],
             'rows' => $rows->map(fn (\stdClass $a): array => [
                 'id' => (string) $a->public_id,
                 'position' => (string) $a->title,
@@ -223,6 +234,7 @@ final class ApplicationsPageService
                 'accountRequest' => StaffAccountRequests::latestFor((int) $a->id, $zone),
                 // HR-15d: the locum file made from a passed Locum candidate, with its sign-in state.
                 'locumHire' => LocumHires::forApplication((int) $a->id),
+                'offer' => $offers[(int) $a->id] ?? null,
                 'lockVersion' => (int) $a->lock_version,
             ])->values()->all(),
         ];

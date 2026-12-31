@@ -54,6 +54,7 @@ class LocumPayTest extends VisitTestCase
         $this->assertSame(['locum'], $holders(LocumPayPermissions::VIEW_OWN));
         $this->assertSame(['director', 'hr_manager'], $holders(LocumPayPermissions::MANAGE));
         $this->assertSame(['director', 'finance_officer'], $holders(LocumPayPermissions::FINANCE));
+        $this->assertSame(['director', 'finance_officer', 'hr_manager'], $holders(LocumPayPermissions::DECIDE_RATE));
         foreach (array_keys(LocumPayPermissions::grants()) as $permission) {
             $this->assertFalse(PermissionCatalogue::isAdministrativeAuthority($permission));
         }
@@ -188,6 +189,20 @@ class LocumPayTest extends VisitTestCase
             ->where('locumPay.rates.0.history.1.statusLabel', 'Not confirmed')->where('locumPay.rates.0.history.1.rejectReason', 'Wrong amount'));
     }
 
+    /** Owner, 28 Dec 2026: the HR Manager confirms a rate they entered; recording the payment stays with Finance and the Director. */
+    public function test_the_hr_manager_confirms_a_rate_they_entered_but_records_no_payment(): void
+    {
+        $this->selectBranch($this->hr);
+        $this->post(route('hr.locum-pay.rates.store', $this->worker->public_id), $this->rate('hour', '50'))->assertSessionHasNoErrors();
+        $this->get(route('hr.locum-pay.index', ['tab' => 'rates']))->assertInertia(fn (Assert $p) => $p
+            ->where('locumPay.waitingRates', 1)->where('locumPay.rates.0.waiting.canDecide', true));
+        $this->get($this->statementUrl())->assertInertia(fn (Assert $p) => $p->where('locumPay.statement.problems',
+            ['No confirmed rate on 6 Oct, 7 Oct: confirm a rate that starts on or before these dates, or mark the shifts not worked.']));
+        $this->post(route('hr.locum-pay.rates.confirm', DB::table('hr_locum_pay_rates')->value('public_id')), $this->lock(1))->assertSessionHasNoErrors();
+        $this->assertSame(['confirmed', $this->hr->id], [DB::table('hr_locum_pay_rates')->value('status'), (int) DB::table('hr_locum_pay_rates')->value('decided_by_user_id')]);
+        $this->post(route('hr.locum-pay.paid', $this->worker->public_id), $this->paid('any'))->assertForbidden();
+    }
+
     public function test_a_mark_on_a_shift_the_roster_replaced_blocks_payment_until_removed(): void
     {
         $this->selectBranch($this->hr);
@@ -240,11 +255,11 @@ class LocumPayTest extends VisitTestCase
 
     public function test_postgresql_keeps_the_rules(): void
     {
-        $this->selectBranch($this->hr);
+        $this->selectBranch($this->director);
         $this->post(route('hr.locum-pay.rates.store', $this->worker->public_id), $this->rate('hour', '50'))->assertSessionHasNoErrors();
         $rate = DB::table('hr_locum_pay_rates')->sole();
         $this->refused('23514', fn () => DB::table('hr_locum_pay_rates')->where('id', $rate->id)->update(['status' => 'confirmed',
-            'decided_by_user_id' => $this->hr->id, 'decided_at' => now()])); // never the entrant
+            'decided_by_user_id' => $this->director->id, 'decided_at' => now()])); // never the entrant, except the HR Manager
         $this->refused('P0001', fn () => DB::table('hr_locum_pay_rates')->where('id', $rate->id)->update(['amount_encrypted' => 'changed']));
         $this->refused('P0001', fn () => DB::table('hr_locum_pay_rates')->delete());
         $this->refused('P0001', fn () => DB::statement('TRUNCATE hr_locum_pay_rates'));

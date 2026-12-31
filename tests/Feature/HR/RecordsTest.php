@@ -4,6 +4,8 @@ namespace Tests\Feature\HR;
 
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Audit\AuditRecorder;
+use App\Domain\HR\Credentials\CredentialPermissions;
+use App\Domain\HR\Dashboard\HrPriorityActions;
 use App\Domain\HR\Records\Models\BankDetail;
 use App\Domain\HR\Records\Models\PersonalDetails;
 use App\Domain\HR\Records\Models\Worker;
@@ -53,6 +55,9 @@ class RecordsTest extends VisitTestCase
         $ca = $this->actor('ca');
         $this->selectBranch($ca);
         $this->get(route('hr.records.index', ['tab' => 'files']))->assertInertia(fn (Assert $page) => $page->where('records.tabs', ['my'])->where('records.files', null));
+        // My payslips opens on its own, without the personal details; only a file manager lands on Staff files.
+        $this->get(route('hr.records.index', ['tab' => 'payslips']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('records.tab', 'payslips')->where('records.payslips', [])->where('records.my', null));
+        $this->get(route('hr.records.index'))->assertInertia(fn (Assert $page) => $page->where('records.tab', 'my'));
         $this->post(route('hr.records.files.store'), ['user_id' => $ca->id, 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
         $this->get(route('hr.records.show', (string) Str::uuid()))->assertForbidden();
         $this->post(route('hr.records.show-value', (string) Str::uuid()), ['field' => 'identity'])->assertForbidden();
@@ -133,16 +138,150 @@ class RecordsTest extends VisitTestCase
         $this->get(route('hr.records.show', $hrWorker->public_id))->assertInertia(fn (Assert $page) => $page->component('HR/StaffFile')
             ->where('file.isSelf', true)->where('file.canManage', false));
 
-        // Stage 3: the list beside the file carries the same people as the Staff files tab, by name, with role and status in
-        // words and nothing else (no pay, bank or identity), and is not capped while there are few.
+        // Staff files (owner, 29 Dec 2026): the list beside the file is the same list as the Staff files tab, by name, with role,
+        // status and what needs attention in words and nothing else (no pay, bank or identity).
         $everyone = Worker::query()->where('organisation_id', $hr->organisation_id)->count();
         $this->get(route('hr.records.show', $hrWorker->public_id))->assertInertia(fn (Assert $page) => $page
-            ->where('file.staffList.total', $everyone)->where('file.staffList.capped', false)
-            ->where('file.staffList.rows', fn ($rows) => count($rows) === $everyone
-                && collect($rows)->every(fn ($r) => array_keys($r) === ['id', 'name', 'kind', 'role', 'status', 'statusLabel'])
+            ->where('files.total', $everyone)
+            ->where('files.rows', fn ($rows) => count($rows) === $everyone
+                && collect($rows)->every(fn ($r) => array_keys($r) === ['id', 'name', 'kind', 'role', 'type', 'typeLabel', 'status', 'statusLabel', 'probationEndsOn', 'hasLocumPhone', 'branchId', 'branch', 'attention'])
                 && collect($rows)->firstWhere('id', $directorWorker->public_id)['role'] === 'Director'
                 && collect($rows)->firstWhere('id', $hrWorker->public_id)['role'] === 'HR Manager'
                 && collect($rows)->pluck('name')->all() === collect($rows)->pluck('name')->sortBy(fn ($n) => mb_strtolower($n))->values()->all()));
+    }
+
+    public function test_a_staff_file_shows_only_the_tabs_of_modules_the_viewer_holds_and_none_on_their_own_file(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $director = $this->actor('director');
+        $caWorker = $this->workerFor($hr, $this->actor('ca'));
+        $own = $this->workerFor($director, $hr);
+        $directorWorker = $this->workerFor($this->actor('director'), $director);
+        $this->selectBranch($hr);
+        $this->post(route('hr.records.locums.store'), ['display_name' => 'Dr Locum Synthetic', 'phone' => '012-345 6789', 'idempotency_key' => (string) Str::uuid()])->assertSessionHasNoErrors();
+        $locum = Worker::query()->where('kind', 'locum')->firstOrFail();
+        $tabs = fn (Worker $w, array $expected) => $this->get(route('hr.records.show', $w->public_id))->assertOk()->assertInertia(fn (Assert $page) => $page->where('file.moreTabs', $expected));
+
+        $tabs($caWorker, ['leave', 'credentials', 'training', 'pay', 'letters']);
+        $tabs($locum, ['credentials', 'training', 'letters', 'locum_pay']);
+        $tabs($own, []);
+        // A Director's pay and letters stay out for the HR Manager, as in Payroll and Letters.
+        $tabs($directorWorker, ['leave', 'credentials', 'training']);
+        $this->get(route('hr.records.show', [$directorWorker->public_id, 'tab' => 'pay']))->assertInertia(fn (Assert $page) => $page->where('file.tab', 'employment')->where('file.more', null));
+        foreach (['leave', 'credentials', 'training', 'pay', 'letters'] as $tab) {
+            $this->get(route('hr.records.show', [$caWorker->public_id, 'tab' => $tab]))->assertInertia(fn (Assert $page) => $page->where('file.tab', $tab)->has('file.more'));
+        }
+        $this->get(route('hr.records.show', [$locum->public_id, 'tab' => 'locum_pay']))->assertInertia(fn (Assert $page) => $page->where('file.tab', 'locum_pay')->has('file.more.total'));
+        $this->get(route('hr.records.show', $caWorker->public_id))->assertInertia(fn (Assert $page) => $page
+            ->where('file.tiles', fn ($tiles) => collect($tiles)->pluck('label')->all() === ['Works today', 'Credentials', 'Employed since', 'Late this month', 'Claims waiting']));
+
+        // Without the module's permission its tab and its tile are gone, not greyed.
+        Role::findByName('hr_manager')->revokePermissionTo(CredentialPermissions::MANAGE);
+        $hr->unsetRelations();
+        $this->get(route('hr.records.show', $caWorker->public_id))->assertInertia(fn (Assert $page) => $page->where('file.moreTabs', ['leave', 'training', 'pay', 'letters'])
+            ->where('file.tiles', fn ($tiles) => ! collect($tiles)->pluck('label')->contains('Credentials')));
+    }
+
+    public function test_tax_epf_and_socso_numbers_are_encrypted_never_in_the_page_and_shown_with_an_audit_row(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $worker = $this->workerFor($hr, $this->actor('ca'));
+        $numbers = ['tax_number' => 'IG 98765432100', 'epf_number' => '87654321', 'socso_number' => 'S7654321'];
+
+        $this->personal($hr, $worker, ['tax_number' => '<b>1</b>'])->assertSessionHasErrors(['tax_number' => 'Use letters, digits and dashes only.']);
+        $this->personal($hr, $worker, $numbers)->assertSessionHasNoErrors();
+        $raw = (string) json_encode((array) DB::table('hr_personal_details')->where('worker_id', $worker->id)->first());
+        $response = $this->get(route('hr.records.show', [$worker->public_id, 'tab' => 'personal']))
+            ->assertInertia(fn (Assert $page) => $page->where('file.personal.taxNumber', true)->where('file.personal.epfNumber', true)->where('file.personal.socsoNumber', true));
+        $page = (string) $response->getContent();
+        foreach ($numbers as $field => $number) {
+            $this->assertStringNotContainsString($number, $raw);
+            $this->assertStringNotContainsString($number, $page);
+            $before = DB::table('audit_logs')->where('event', 'hr.records.value_shown')->count();
+            $this->postJson(route('hr.records.show-value', $worker->public_id), ['field' => $field])->assertOk()->assertJsonPath('value', $number);
+            $this->assertSame($before + 1, DB::table('audit_logs')->where('event', 'hr.records.value_shown')->count());
+        }
+        $this->assertNoValuesInEvidence(array_values($numbers));
+
+        // A refused form goes back to the page it was on: Staff files shows the first person on /hr/records itself.
+        $this->from('/hr/records?tab=files')->personal($hr, $worker, ['tax_number' => '<b>1</b>'])->assertRedirect('/hr/records?tab=files');
+    }
+
+    public function test_a_contract_that_ends_within_sixty_days_is_renewed_from_the_day_after_and_the_card_goes(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $ca = $this->actor('ca');
+        $worker = $this->workerFor($hr, $ca);
+        $show = fn () => $this->get(route('hr.records.show', $worker->public_id));
+        // Today is 8 Mar 2027: 7 May is 60 days away.
+        $this->period($hr, $worker, ['type' => 'contract', 'starts_on' => '2026-05-08', 'ends_on' => '2027-05-07', 'end_reason' => 'contract_ended'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('hr.records.show', ['worker' => $worker->public_id, 'tab' => 'employment']));
+        $show()->assertInertia(fn (Assert $page) => $page->where('file.contractEnding', ['typeLabel' => 'Contract', 'endsOn' => '2027-05-07', 'daysLeft' => 60,
+            'startsOn' => '2027-05-08', 'suggestedEnd' => '2028-05-07', 'types' => [['value' => 'contract', 'label' => 'Contract'], ['value' => 'permanent', 'label' => 'Permanent']]]));
+        $line = fn (): ?array => collect(app(HrPriorityActions::class)->for($hr, [], today($this->branch->timezone)->toDateString(), [], ['sops' => null, 'accountsToConfirm' => null]))
+            ->first(fn (array $l): bool => str_contains($l['what'], 'contract ends'));
+        $this->assertSame(['Renew contract', '/hr/records/'.$worker->public_id.'?tab=employment&renew=1'], [$line()['action'] ?? null, $line()['href'] ?? null]);
+        $this->travelTo(CarbonImmutable::parse('2027-03-07 09:00', $this->branch->timezone));
+        $show()->assertInertia(fn (Assert $page) => $page->where('file.contractEnding', null));
+        $this->travelTo(CarbonImmutable::parse('2027-05-07 09:00', $this->branch->timezone));
+        $show()->assertInertia(fn (Assert $page) => $page->where('file.contractEnding.daysLeft', 0));
+
+        // The next step is the new appointment letter, so the file opens on Letters.
+        $this->period($hr, $worker, ['renewal' => true, 'type' => 'contract', 'starts_on' => '2027-05-08', 'ends_on' => '2028-05-07', 'end_reason' => 'contract_ended'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('hr.records.show', ['worker' => $worker->public_id, 'tab' => 'letters']));
+        $show()->assertInertia(fn (Assert $page) => $page->where('file.contractEnding', null)->has('file.periods', 2)->where('file.periods.1.endsOn', '2027-05-07'));
+        $this->assertNull($line());
+        $this->get(route('hr.letters.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('letters.workers', fn ($all): bool => collect($all)->firstWhere('id', $worker->public_id)['nextStartsOn'] === '2027-05-08'));
+
+        // Someone who resigned has a last day, not a contract to renew.
+        $left = $this->workerFor($hr, $this->actor('ca'));
+        $this->period($hr, $left, ['type' => 'contract', 'starts_on' => '2026-05-08', 'ends_on' => '2027-05-20', 'end_reason' => 'resigned'])->assertSessionHasNoErrors();
+        $this->get(route('hr.records.show', $left->public_id))->assertInertia(fn (Assert $page) => $page->where('file.contractEnding', null));
+    }
+
+    public function test_probation_is_confirmed_or_extended_and_stays_on_the_list_until_someone_answers(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $ca = $this->actor('ca');
+        $worker = $this->workerFor($hr, $ca);
+        $at = fn (string $day) => $this->travelTo(CarbonImmutable::parse($day.' 09:00', $this->branch->timezone));
+        $page = fn (string $path, mixed $value) => $this->get(route('hr.records.show', $worker->public_id))->assertInertia(fn (Assert $p) => $p->where($path, $value));
+        $line = fn (): ?array => collect(app(HrPriorityActions::class)->for($hr, [], today($this->branch->timezone)->toDateString(), [], ['sops' => null, 'accountsToConfirm' => null]))
+            ->first(fn (array $l): bool => str_contains($l['what'], 'probation'));
+        $save = fn (array $input) => $this->put(route('hr.records.periods.update', [$worker->public_id, DB::table('hr_employment_periods')->where('worker_id', $worker->id)->value('public_id')]),
+            [...$input, 'expected_lock_version' => DB::table('hr_employment_periods')->where('worker_id', $worker->id)->value('lock_version'), 'idempotency_key' => (string) Str::uuid()]);
+
+        // Today is 8 Mar 2027; the reminder starts 14 days before the end.
+        $this->period($hr, $worker, ['type' => 'permanent', 'starts_on' => '2027-01-01', 'probation_ends_on' => '2027-03-31'])->assertSessionHasNoErrors();
+        $page('file.probation.soon', false);
+        $this->assertNull($line());
+        $at('2027-03-17');
+        $page('file.attention', ['Probation ends in 14 days']);
+        $this->assertSame([$ca->name.': probation ends in 14 days', 'Confirm staff', '/hr/records/'.$worker->public_id.'?tab=employment&confirm=1'], [$line()['what'] ?? null, $line()['action'] ?? null, $line()['href'] ?? null]);
+
+        // Extended: no edit reason, and the file stays on Employment.
+        $save(['probation' => 'extend', 'probation_ends_on' => '2027-04-30'])->assertSessionHasNoErrors()->assertRedirect(route('hr.records.show', ['worker' => $worker->public_id, 'tab' => 'employment']));
+        $this->assertNull($line());
+
+        // Ended without an answer: still on the list.
+        $at('2027-05-02');
+        $page('file.attention', ['Probation ended, not confirmed']);
+        $this->assertSame($ca->name.': probation ended, not confirmed', $line()['what'] ?? null);
+
+        $save(['probation' => 'confirm', 'confirmed_on' => '2027-05-01'])->assertSessionHasNoErrors()->assertRedirect(route('hr.records.show', ['worker' => $worker->public_id, 'tab' => 'letters']));
+        $page('file.probation', null);
+        $page('file.worker.status', 'active');
+        $this->assertNull($line());
+
+        // Rule 3 holds: nobody confirms their own probation.
+        $own = $this->workerFor($this->actor('director'), $hr);
+        $this->period($this->actor('director'), $own, ['type' => 'permanent', 'starts_on' => '2027-03-01', 'probation_ends_on' => '2027-05-10'])->assertSessionHasNoErrors();
+        $this->selectBranch($hr);
+        $period = DB::table('hr_employment_periods')->where('worker_id', $own->id)->first();
+        $this->put(route('hr.records.periods.update', [$own->public_id, $period?->public_id]), ['probation' => 'confirm', 'confirmed_on' => '2027-05-11', 'expected_lock_version' => 1, 'idempotency_key' => (string) Str::uuid()])
+            ->assertSessionHasErrors('records');
+        $this->assertSame('Open file', $line()['action'] ?? null);
     }
 
     public function test_employment_periods_never_overlap_and_an_ended_period_changes_only_with_a_reason(): void

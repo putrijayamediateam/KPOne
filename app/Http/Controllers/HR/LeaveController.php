@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\HR;
 
 use App\Domain\HR\Leave\Models\LeaveRequest;
+use App\Domain\HR\Leave\Services\LeaveCoverService;
 use App\Domain\HR\Leave\Services\LeaveDefaultsService;
 use App\Domain\HR\Leave\Services\LeaveEntryService;
 use App\Domain\HR\Leave\Services\LeaveEvidenceFiles;
@@ -38,6 +39,12 @@ class LeaveController extends Controller
         } catch (ValidationException $e) {
             return response()->json(['errors' => array_map(fn (array $m): string => $m[0], $e->errors())], 422);
         }
+    }
+
+    /** Who is left on each day of one request, and who could cover it; loaded when the request's pop-up opens. */
+    public function cover(Request $request, string $leaveRequest, LeaveCoverService $cover): JsonResponse
+    {
+        return response()->json($cover->for($request->user(), $leaveRequest));
     }
 
     public function apply(Request $request, LeaveRequestService $leave, LeaveEvidenceService $evidence): RedirectResponse

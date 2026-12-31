@@ -64,8 +64,7 @@ test('HR confirms one time, asks for new times, or cancels with a reason after a
     }
 
     assert.match(t, /pick\.taken \|\|/);
-    assert.match(t, /key: 'today'/);
-    assert.match(t, /key: 'picks'/);
+    assert.match(source.hr, /\['action', 'Action required'\]/);
     assert.match(t, /title="Cancel this interview\?"/);
     assert.match(source.hr, /interview\/\$\{path\}/);
 });
@@ -91,7 +90,7 @@ test('HR confirms a time through a dialog and moves to Interview only when arran
 
     assert.match(t, /Arranged outside KPJaya/);
     assert.match(t, /cancel-label="Keep interview"/);
-    assert.match(t, /'passed',\s*'failed',\s*\]\.includes\(step\.value\)/);
+    assert.match(t, /closingSteps\.includes\(step\.value\)/);
     assert.match(t, /label: 'Interview',\s+value: confirming\?\.label/);
     assert.match(source.hr, /const arrangedOutside = /);
     // HR-15e (owner-approved change): the confirm also sends In person or Online, so the page calls confirmInterview.

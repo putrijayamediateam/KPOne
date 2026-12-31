@@ -12,6 +12,12 @@ const require = createRequire(import.meta.url);
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const source = read('resources/js/pages/BillingApprovalLimits/Index.vue');
+// The page's props come from a type file, which the compiler does not read here: put the types in the page.
+const withTypes = (source) =>
+    source.replace(
+        /import type [^;]*from '@\/types\/approval-limits';/,
+        read('resources/js/types/approval-limits.ts').replaceAll('export ', ''),
+    );
 const transpile = (code) =>
     ts.transpileModule(code, {
         compilerOptions: {
@@ -26,7 +32,7 @@ runInNewContext(transpile(read('resources/js/types/billing.ts')), {
 });
 const module = { exports: {} };
 const posts = [];
-const compile = compileScript(parse(source).descriptor, {
+const compile = compileScript(parse(withTypes(source)).descriptor, {
     id: 'd002-echo',
     inlineTemplate: true,
 }).content;
@@ -109,8 +115,9 @@ for (const [label, value, expected] of [
     });
 }
 
-test('D002 an empty limit reads No limit set and an invalid value never shows a misleading amount', async () => {
-    assert.match(await render(propsFor(null)), /No limit set/);
+test('D002 an empty limit reads Cannot approve yet and an invalid value never shows a misleading amount', async () => {
+    // Settings rebuild (owner, 29 Dec 2026): without a limit the person cannot approve, so the page says that.
+    assert.match(await render(propsFor(null)), /Cannot approve yet/);
 
     for (const value of ['', ' ', '-1', '1.5', '1e3', 'NaN', 'abc', '5,000']) {
         assert.doesNotMatch(await render(propsFor(value)), /RM/);

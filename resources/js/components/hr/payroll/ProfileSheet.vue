@@ -1,27 +1,25 @@
 <script setup lang="ts">
 // HR-7a pay profile (HR-PLAN 14.2): pay group, pay type, basic salary or hourly rate, fixed allowances, the schemes
-// that apply and the date it applies from. Someone else confirms it. Errors show under each field, all in one submit.
+// that apply and the date it applies from. It counts once it is confirmed. Errors show under each field, all
+// in one submit. Owner, 28 Dec 2026: it starts from the pay in force, and what is changed turns blue.
 import { Plus } from '@lucide/vue';
 import { computed } from 'vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { OperationalSelect } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { ErrorState } from '@/components/ui/state';
 import { Switch } from '@/components/ui/switch';
 import { useProfileSheet } from '@/composables/hr/useProfileSheet';
 import type { ProfileSheetProps } from '@/composables/hr/useProfileSheet';
+import { HR_NOTE } from '@/lib/hr-ui';
+import { myr } from '@/types/billing';
 import RmInput from './RmInput.vue';
+import { day } from './types';
 
 const props = defineProps<ProfileSheetProps>();
 const emit = defineEmits<{ 'update:open': [value: boolean] }>();
@@ -37,34 +35,73 @@ const {
     send,
 } = useProfileSheet(props, () => emit('update:open', false));
 
-// Pay profile band: the pay as typed, its group and type, and the schemes that are on.
-const profileRate = computed(() => {
-    const n = Number(String(form.rate).replace(/,/g, ''));
-    const amount =
-        form.rate !== '' && Number.isFinite(n)
-            ? `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-            : 'RM 0.00';
+// Amounts are compared in sen, as the person types them.
+const sen = (text: string | number) => {
+    const n = Number(String(text).replace(/,/g, ''));
 
-    return `${amount} ${form.payType === 'hourly' ? 'an hour' : 'a month'}`;
-});
-const profileLine = computed(() =>
-    [
+    return text !== '' && Number.isFinite(n) ? Math.round(n * 100) : 0;
+};
+const current = computed(() => props.person?.current ?? null);
+const unit = computed(() =>
+    form.payType === 'hourly' ? 'an hour' : 'a month',
+);
+const hero = computed(() => ({
+    label: props.person?.name ?? '',
+    value: `${myr(sen(form.rate))} ${unit.value}`,
+    detail: [
         props.groups.find((g) => String(g.value) === form.payGroup)?.label ??
             'Choose a pay group',
-        payTypes.find((t) => t.value === form.payType)?.label,
+        form.effectiveFrom && `from ${day(form.effectiveFrom)}`,
     ]
         .filter(Boolean)
         .join(' · '),
-);
-const profileChips = computed(() => [
-    ...schemes.filter((s) => form.schemes[s.key]).map((s) => s.label),
-    ...(form.effectiveFrom
-        ? [
-              `From ${new Date(`${form.effectiveFrom}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`,
-          ]
-        : []),
-    'Someone else confirms it',
-]);
+}));
+const schemeWas = (label: string) =>
+    current.value?.schemes
+        .find((s) => s === label || s.startsWith(`${label} (`))
+        ?.match(/\((.*)\)$/)?.[1] ?? '';
+const changed = computed(() => {
+    const now = current.value;
+
+    return {
+        rate: !!now && sen(form.rate) !== (now.rateSen ?? 0),
+        from: form.effectiveFrom !== '',
+        epf: !!now && form.epfCategory !== schemeWas('EPF'),
+        socso: !!now && form.socsoCategory !== schemeWas('SOCSO'),
+    };
+});
+const BLUE =
+    '[--kp-field-bg:color-mix(in_srgb,var(--primary)_9%,var(--card))] [--kp-field-edge:var(--primary)]';
+// Basic pay and fixed allowances, before and after; only when both are paid the same way.
+const difference = computed(() => {
+    const now = current.value;
+
+    if (!now || now.payType !== form.payType || form.rate === '') {
+        return null;
+    }
+
+    const before = now.items.reduce(
+        (sum, i) => sum + (i.amountSen ?? 0),
+        now.rateSen ?? 0,
+    );
+    const after = form.items.reduce(
+        (sum, i) => sum + sen(i.amount),
+        sen(form.rate),
+    );
+
+    // An hourly rate and a monthly allowance do not add up.
+    if (form.payType === 'hourly' && (now.items.length || form.items.length)) {
+        return null;
+    }
+
+    const by = after - before;
+
+    return `${form.payType === 'hourly' ? 'Each hour' : 'Each month'}: ${myr(before)} to ${myr(after)}. ${
+        by === 0
+            ? 'No difference'
+            : `${myr(Math.abs(by))} ${by > 0 ? 'more' : 'less'}`
+    }, before deductions.`;
+});
 const pill = (on: boolean) =>
     on
         ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
@@ -72,325 +109,159 @@ const pill = (on: boolean) =>
 </script>
 
 <template>
-    <Sheet :open="open" @update:open="(v: boolean) => emit('update:open', v)">
-        <SheetContent
-            class="w-full gap-0 overflow-y-auto sm:max-w-lg"
-            data-test="profile-sheet"
+    <HrFormDialog
+        :open="open"
+        :title="
+            person?.current
+                ? 'Change pay profile'
+                : `Pay profile for ${person?.name ?? ''}`
+        "
+        :description="
+            person?.current
+                ? 'Starts from the pay in force. Blue boxes are what you changed. Bank details come from the staff file.'
+                : 'It counts once it is confirmed. Bank details come from the staff file.'
+        "
+        :hero="hero"
+        width="sm:max-w-[720px]"
+        data-test="profile-sheet"
+        @update:open="(v: boolean) => emit('update:open', v)"
+    >
+        <form
+            id="profile-form"
+            class="flex flex-col gap-3.5"
+            @submit.prevent="send"
         >
-            <SheetHeader class="px-4 pt-5 pr-12 pb-3">
-                <SheetTitle>{{
-                    person ? `Pay profile for ${person.name}` : 'Pay profile'
-                }}</SheetTitle>
-                <SheetDescription class="sr-only">
-                    Someone else confirms it before it counts. The profile in
-                    force now stays until then. Bank details come from the staff
-                    file.
-                </SheetDescription>
-            </SheetHeader>
-            <form
-                id="profile-form"
-                class="flex flex-1 flex-col gap-3 px-4 pb-4"
-                @submit.prevent="send"
-            >
-                <ErrorState v-if="failure" :message="failure" />
-                <!-- Owner picked A (9 Dec): the pay as typed in the band, pills, scheme switch rows. -->
-                <div
-                    class="flex flex-col gap-0.5 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                    data-test="profile-band"
-                >
-                    <p class="truncate text-[12.5px] text-white/85">
-                        {{ profileLine }}
-                    </p>
-                    <p class="text-2xl font-extrabold tabular-nums">
-                        {{ profileRate }}
-                    </p>
-                    <p class="mt-1 flex flex-wrap gap-1.5">
-                        <span
-                            v-for="c in profileChips"
-                            :key="c"
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                            >{{ c }}</span
-                        >
-                    </p>
+            <ErrorState v-if="failure" :message="failure" />
+            <div class="grid gap-1.5" :class="changed.from && BLUE">
+                <Label for="profile-from">Applies from *</Label>
+                <div class="sm:w-56">
+                    <DateField
+                        id="profile-from"
+                        v-model="form.effectiveFrom"
+                        :aria-invalid="!!errors.effective_from"
+                    />
                 </div>
-
-                <section
-                    class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
+                <InputError :message="errors.effective_from" />
+            </div>
+            <div v-if="current" class="grid gap-1.5">
+                <Label for="profile-why"
+                    ><span id="profile-why-label">Why</span></Label
                 >
-                    <div class="grid gap-1.5">
-                        <Label for="profile-group"
-                            ><span id="profile-group-label"
-                                >Pay group *</span
-                            ></Label
-                        >
-                        <div
-                            v-if="groups.length <= 5"
-                            id="profile-group"
-                            class="relative grid grid-cols-2 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
-                            role="group"
-                            aria-labelledby="profile-group-label"
-                        >
-                            <SlidingPill />
-                            <Button
-                                v-for="g in groups"
-                                :key="g.value"
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                class="h-auto min-h-11 rounded-full whitespace-normal sm:min-h-8"
-                                :class="pill(form.payGroup === String(g.value))"
-                                :aria-pressed="
-                                    form.payGroup === String(g.value)
-                                "
-                                @click="form.payGroup = String(g.value)"
-                                >{{ g.label }}</Button
-                            >
-                        </div>
-                        <OperationalSelect
-                            v-else
-                            id="profile-group"
-                            v-model="form.payGroup"
-                            labelledby="profile-group-label"
-                            label="Pay group"
-                            placeholder="Choose a pay group"
-                            trigger-class="max-lg:h-11"
-                            :options="groups"
-                            :invalid="!!errors.pay_group_id"
-                        />
-                        <InputError :message="errors.pay_group_id" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="profile-type"
-                            ><span id="profile-type-label"
-                                >Pay type *</span
-                            ></Label
-                        >
-                        <div
-                            id="profile-type"
-                            class="relative grid grid-cols-1 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
-                            role="group"
-                            aria-labelledby="profile-type-label"
-                        >
-                            <SlidingPill />
-                            <Button
-                                v-for="t in payTypes"
-                                :key="t.value"
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                class="h-auto min-h-11 rounded-full whitespace-normal sm:min-h-8"
-                                :class="pill(form.payType === t.value)"
-                                :aria-pressed="form.payType === t.value"
-                                @click="form.payType = String(t.value)"
-                                >{{ t.label }}</Button
-                            >
-                        </div>
-                        <InputError :message="errors.pay_type" />
-                    </div>
-                    <div class="grid items-start gap-3 sm:grid-cols-2">
-                        <div class="grid gap-1.5">
-                            <Label for="profile-rate">{{
-                                form.payType === 'hourly'
-                                    ? 'Hourly rate *'
-                                    : 'Basic monthly salary *'
-                            }}</Label>
-                            <RmInput
-                                id="profile-rate"
-                                v-model="form.rate"
-                                describedby="profile-rate-help"
-                                :invalid="!!errors.rate"
-                            />
-                            <p
-                                id="profile-rate-help"
-                                class="text-xs text-muted-foreground"
-                            >
-                                In RM. For example 2,500.00
-                            </p>
-                            <InputError :message="errors.rate" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label for="profile-from">Applies from *</Label>
-                            <DateField
-                                id="profile-from"
-                                v-model="form.effectiveFrom"
-                                :aria-invalid="!!errors.effective_from"
-                            />
-                            <InputError :message="errors.effective_from" />
-                        </div>
-                    </div>
-                </section>
-
-                <fieldset
-                    class="flex flex-col rounded-[18px] bg-muted/50 px-4 py-1.5"
+                <div
+                    id="profile-why"
+                    class="relative grid grid-cols-2 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
+                    role="group"
+                    aria-labelledby="profile-why-label"
                 >
-                    <legend class="sr-only">Schemes that apply</legend>
-                    <template v-for="s in schemes" :key="s.key">
-                        <div
-                            class="flex min-h-11 items-center justify-between gap-3 py-1"
-                        >
-                            <Label :for="`profile-scheme-${s.key}`">{{
-                                s.label
-                            }}</Label>
-                            <Switch
-                                :id="`profile-scheme-${s.key}`"
-                                :model-value="!!form.schemes[s.key]"
-                                hide-word
-                                :data-test="`profile-scheme-${s.key}`"
-                                @update:model-value="
-                                    (v) => (form.schemes[s.key] = v)
-                                "
-                            />
-                        </div>
-                        <div
-                            v-if="
-                                (s.key === 'epf' || s.key === 'socso') &&
-                                form.schemes[s.key]
-                            "
-                            class="mb-2 grid gap-1.5 rounded-[14px] bg-muted px-3 py-2.5"
-                        >
-                            <Label :for="`profile-${s.key}-category`"
-                                >{{ s.label }} category *</Label
-                            >
-                            <Input
-                                v-if="s.key === 'epf'"
-                                id="profile-epf-category"
-                                v-model="form.epfCategory"
-                                maxlength="60"
-                                list="profile-epf-categories"
-                                class="max-lg:h-11"
-                                :aria-invalid="!!errors.epf_category"
-                            />
-                            <Input
-                                v-else
-                                id="profile-socso-category"
-                                v-model="form.socsoCategory"
-                                maxlength="60"
-                                list="profile-socso-categories"
-                                class="max-lg:h-11"
-                                :aria-invalid="!!errors.socso_category"
-                            />
-                            <p class="text-xs text-muted-foreground">
-                                As named on its statutory table.
-                            </p>
-                            <InputError
-                                :message="
-                                    s.key === 'epf'
-                                        ? errors.epf_category
-                                        : errors.socso_category
-                                "
-                            />
-                        </div>
-                        <div
-                            v-if="s.key === 'mtd' && form.schemes.mtd"
-                            class="mb-2 grid gap-3 rounded-[14px] bg-muted px-3 py-2.5"
-                            data-test="profile-mtd-details"
-                        >
-                            <div class="grid gap-1.5">
-                                <Label for="profile-mtd-category"
-                                    ><span id="profile-mtd-category-label"
-                                        >Tax category</span
-                                    ></Label
-                                >
-                                <OperationalSelect
-                                    id="profile-mtd-category"
-                                    v-model="form.mtdCategory"
-                                    labelledby="profile-mtd-category-label"
-                                    label="Tax category"
-                                    placeholder="None: type MTD each run"
-                                    trigger-class="max-lg:h-11"
-                                    :options="[
-                                        {
-                                            value: 'none',
-                                            label: 'None: type MTD each run',
-                                        },
-                                        ...mtdCategories,
-                                    ]"
-                                    :invalid="!!errors.mtd_category"
-                                />
-                                <p class="text-xs text-muted-foreground">
-                                    With a category, KPJaya works MTD out on
-                                    monthly runs once the year's MTD schedule is
-                                    checked.
-                                </p>
-                                <InputError :message="errors.mtd_category" />
-                            </div>
-                            <template v-if="worksOutMtd">
-                                <div class="grid gap-1.5">
-                                    <Label for="profile-mtd-children"
-                                        >Children for relief</Label
-                                    >
-                                    <Input
-                                        id="profile-mtd-children"
-                                        v-model="form.mtdChildren"
-                                        inputmode="numeric"
-                                        maxlength="2"
-                                        class="w-24 text-right tabular-nums max-lg:h-11"
-                                        :aria-invalid="!!errors.mtd_children"
-                                    />
-                                    <InputError
-                                        :message="errors.mtd_children"
-                                    />
-                                </div>
-                                <div
-                                    class="flex min-h-11 items-center justify-between gap-3"
-                                >
-                                    <Label for="profile-mtd-disabled-switch"
-                                        >Disabled individual</Label
-                                    >
-                                    <Switch
-                                        id="profile-mtd-disabled-switch"
-                                        :model-value="form.mtdDisabledSelf"
-                                        hide-word
-                                        data-test="profile-mtd-disabled"
-                                        @update:model-value="
-                                            (v) => (form.mtdDisabledSelf = v)
-                                        "
-                                    />
-                                </div>
-                                <div
-                                    v-if="form.mtdCategory === '2'"
-                                    class="flex min-h-11 items-center justify-between gap-3"
-                                >
-                                    <Label
-                                        for="profile-mtd-disabled-spouse-switch"
-                                        >Disabled spouse</Label
-                                    >
-                                    <Switch
-                                        id="profile-mtd-disabled-spouse-switch"
-                                        :model-value="form.mtdDisabledSpouse"
-                                        hide-word
-                                        data-test="profile-mtd-disabled-spouse"
-                                        @update:model-value="
-                                            (v) => (form.mtdDisabledSpouse = v)
-                                        "
-                                    />
-                                </div>
-                            </template>
-                        </div>
-                    </template>
-                    <datalist id="profile-epf-categories">
-                        <option
-                            v-for="c in categories.epf"
-                            :key="c"
-                            :value="c"
-                        />
-                    </datalist>
-                    <datalist id="profile-socso-categories">
-                        <option
-                            v-for="c in categories.socso"
-                            :key="c"
-                            :value="c"
-                        />
-                    </datalist>
-                </fieldset>
-
-                <fieldset
-                    class="flex flex-col gap-2 rounded-[18px] bg-muted/50 px-4 py-3"
+                    <SlidingPill />
+                    <Button
+                        v-for="r in changeReasons"
+                        :key="r.value"
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="h-auto min-h-11 rounded-full whitespace-normal sm:min-h-8"
+                        :class="pill(form.why === String(r.value))"
+                        :aria-pressed="form.why === String(r.value)"
+                        @click="form.why = String(r.value)"
+                        >{{ r.label }}</Button
+                    >
+                </div>
+                <InputError :message="errors.change_reason" />
+            </div>
+            <div class="grid gap-1.5">
+                <Label for="profile-group"
+                    ><span id="profile-group-label">Pay group *</span></Label
                 >
-                    <legend class="sr-only">Fixed allowances</legend>
-                    <p class="text-sm font-medium" aria-hidden="true">
-                        Fixed allowances
+                <div
+                    v-if="groups.length <= 5"
+                    id="profile-group"
+                    class="relative grid grid-cols-2 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
+                    role="group"
+                    aria-labelledby="profile-group-label"
+                >
+                    <SlidingPill />
+                    <Button
+                        v-for="g in groups"
+                        :key="g.value"
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="h-auto min-h-11 rounded-full whitespace-normal sm:min-h-8"
+                        :class="pill(form.payGroup === String(g.value))"
+                        :aria-pressed="form.payGroup === String(g.value)"
+                        @click="form.payGroup = String(g.value)"
+                        >{{ g.label }}</Button
+                    >
+                </div>
+                <OperationalSelect
+                    v-else
+                    id="profile-group"
+                    v-model="form.payGroup"
+                    labelledby="profile-group-label"
+                    label="Pay group"
+                    placeholder="Choose a pay group"
+                    trigger-class="max-lg:h-11"
+                    :options="groups"
+                    :invalid="!!errors.pay_group_id"
+                />
+                <InputError :message="errors.pay_group_id" />
+            </div>
+            <div class="grid gap-1.5">
+                <Label for="profile-type"
+                    ><span id="profile-type-label">Pay type *</span></Label
+                >
+                <div
+                    id="profile-type"
+                    class="relative grid grid-cols-1 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
+                    role="group"
+                    aria-labelledby="profile-type-label"
+                >
+                    <SlidingPill />
+                    <Button
+                        v-for="t in payTypes"
+                        :key="t.value"
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="h-auto min-h-11 rounded-full whitespace-normal sm:min-h-8"
+                        :class="pill(form.payType === t.value)"
+                        :aria-pressed="form.payType === t.value"
+                        @click="form.payType = String(t.value)"
+                        >{{ t.label }}</Button
+                    >
+                </div>
+                <InputError :message="errors.pay_type" />
+            </div>
+            <div
+                class="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-[11rem_minmax(0,1fr)]"
+            >
+                <div class="grid gap-1.5" :class="changed.rate && BLUE">
+                    <Label for="profile-rate">{{
+                        form.payType === 'hourly'
+                            ? 'Hourly rate *'
+                            : 'Basic monthly salary *'
+                    }}</Label>
+                    <RmInput
+                        id="profile-rate"
+                        v-model="form.rate"
+                        describedby="profile-rate-help"
+                        :invalid="!!errors.rate"
+                    />
+                    <p
+                        id="profile-rate-help"
+                        class="text-xs text-muted-foreground tabular-nums"
+                    >
+                        <template v-if="changed.rate"
+                            >Was {{ myr(current?.rateSen ?? 0) }}</template
+                        ><template v-else>In RM. For example 2,500.00</template>
                     </p>
+                    <InputError :message="errors.rate" />
+                </div>
+                <fieldset class="flex min-w-0 flex-col gap-2">
+                    <legend class="mb-1.5 text-[13px] font-semibold">
+                        Fixed allowances
+                    </legend>
                     <p
                         v-if="!allowanceTypes.length"
                         class="text-xs text-muted-foreground"
@@ -401,7 +272,7 @@ const pill = (on: boolean) =>
                     <div
                         v-for="(item, i) in form.items"
                         :key="i"
-                        class="flex flex-wrap items-start gap-2 rounded-[14px] bg-muted px-3 py-2"
+                        class="flex flex-wrap items-start gap-2"
                         data-test="profile-item"
                     >
                         <div class="grid min-w-40 flex-1 gap-1">
@@ -453,28 +324,179 @@ const pill = (on: boolean) =>
                         allowance</Button
                     >
                 </fieldset>
-            </form>
-            <div
-                class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
-                data-test="profile-foot"
-            >
-                <Button
-                    type="button"
-                    variant="secondary"
-                    class="min-h-11 flex-1"
-                    @click="emit('update:open', false)"
-                    >Cancel</Button
-                >
-                <Button
-                    type="submit"
-                    form="profile-form"
-                    class="min-h-11 flex-[2]"
-                    :disabled="form.processing"
-                    data-test="profile-send"
-                >
-                    {{ form.processing ? 'Saving…' : 'Enter for confirmation' }}
-                </Button>
             </div>
-        </SheetContent>
-    </Sheet>
+            <fieldset>
+                <legend class="mb-1.5 text-[13px] font-semibold">
+                    Schemes that apply
+                </legend>
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        v-for="s in schemes"
+                        :id="`profile-scheme-${s.key}`"
+                        :key="s.key"
+                        type="button"
+                        class="kp-multi"
+                        :aria-pressed="!!form.schemes[s.key]"
+                        :data-test="`profile-scheme-${s.key}`"
+                        @click="form.schemes[s.key] = !form.schemes[s.key]"
+                    >
+                        {{ s.label }}
+                    </button>
+                </div>
+            </fieldset>
+            <div
+                v-if="
+                    form.schemes.epf || form.schemes.socso || form.schemes.mtd
+                "
+                class="grid items-start gap-3 sm:grid-cols-3"
+                data-test="profile-categories"
+            >
+                <div
+                    v-if="form.schemes.epf"
+                    class="grid gap-1.5"
+                    :class="changed.epf && BLUE"
+                >
+                    <Label for="profile-epf-category">EPF category *</Label>
+                    <Input
+                        id="profile-epf-category"
+                        v-model="form.epfCategory"
+                        maxlength="60"
+                        list="profile-epf-categories"
+                        :aria-invalid="!!errors.epf_category"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        As named on its statutory table.
+                    </p>
+                    <InputError :message="errors.epf_category" />
+                </div>
+                <div
+                    v-if="form.schemes.socso"
+                    class="grid gap-1.5"
+                    :class="changed.socso && BLUE"
+                >
+                    <Label for="profile-socso-category">SOCSO category *</Label>
+                    <Input
+                        id="profile-socso-category"
+                        v-model="form.socsoCategory"
+                        maxlength="60"
+                        list="profile-socso-categories"
+                        :aria-invalid="!!errors.socso_category"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        As named on its statutory table.
+                    </p>
+                    <InputError :message="errors.socso_category" />
+                </div>
+                <div
+                    v-if="form.schemes.mtd"
+                    class="grid gap-1.5"
+                    data-test="profile-mtd-details"
+                >
+                    <Label for="profile-mtd-category"
+                        ><span id="profile-mtd-category-label"
+                            >Tax category</span
+                        ></Label
+                    >
+                    <OperationalSelect
+                        id="profile-mtd-category"
+                        v-model="form.mtdCategory"
+                        labelledby="profile-mtd-category-label"
+                        label="Tax category"
+                        placeholder="None: type MTD each run"
+                        trigger-class="max-lg:h-11"
+                        :options="[
+                            {
+                                value: 'none',
+                                label: 'None: type MTD each run',
+                            },
+                            ...mtdCategories,
+                        ]"
+                        :invalid="!!errors.mtd_category"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        KPJaya works MTD out once the year's schedule is
+                        checked.
+                    </p>
+                    <InputError :message="errors.mtd_category" />
+                </div>
+                <datalist id="profile-epf-categories">
+                    <option v-for="c in categories.epf" :key="c" :value="c" />
+                </datalist>
+                <datalist id="profile-socso-categories">
+                    <option v-for="c in categories.socso" :key="c" :value="c" />
+                </datalist>
+            </div>
+            <div v-if="worksOutMtd" class="grid gap-3">
+                <div class="grid items-start gap-3 sm:grid-cols-3">
+                    <div class="grid gap-1.5">
+                        <Label for="profile-mtd-children"
+                            >Children for relief</Label
+                        >
+                        <Input
+                            id="profile-mtd-children"
+                            v-model="form.mtdChildren"
+                            inputmode="numeric"
+                            maxlength="2"
+                            :aria-invalid="!!errors.mtd_children"
+                        />
+                        <InputError :message="errors.mtd_children" />
+                    </div>
+                </div>
+                <div class="flex min-h-11 items-center justify-between gap-3">
+                    <Label for="profile-mtd-disabled-switch"
+                        >Disabled individual</Label
+                    >
+                    <Switch
+                        id="profile-mtd-disabled-switch"
+                        :model-value="form.mtdDisabledSelf"
+                        hide-word
+                        data-test="profile-mtd-disabled"
+                        @update:model-value="(v) => (form.mtdDisabledSelf = v)"
+                    />
+                </div>
+                <div
+                    v-if="form.mtdCategory === '2'"
+                    class="flex min-h-11 items-center justify-between gap-3"
+                >
+                    <Label for="profile-mtd-disabled-spouse-switch"
+                        >Disabled spouse</Label
+                    >
+                    <Switch
+                        id="profile-mtd-disabled-spouse-switch"
+                        :model-value="form.mtdDisabledSpouse"
+                        hide-word
+                        data-test="profile-mtd-disabled-spouse"
+                        @update:model-value="
+                            (v) => (form.mtdDisabledSpouse = v)
+                        "
+                    />
+                </div>
+            </div>
+            <p
+                v-if="difference"
+                :class="HR_NOTE"
+                class="tabular-nums"
+                role="status"
+                data-test="profile-difference"
+            >
+                {{ difference }}
+            </p>
+        </form>
+        <template #foot>
+            <Button
+                type="button"
+                variant="outline"
+                @click="emit('update:open', false)"
+                >Cancel</Button
+            >
+            <Button
+                type="submit"
+                form="profile-form"
+                :disabled="form.processing"
+                data-test="profile-send"
+            >
+                {{ form.processing ? 'Saving…' : 'Enter for confirmation' }}
+            </Button>
+        </template>
+    </HrFormDialog>
 </template>

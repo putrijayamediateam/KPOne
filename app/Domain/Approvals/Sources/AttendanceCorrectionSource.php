@@ -52,7 +52,7 @@ final class AttendanceCorrectionSource implements ApprovalSource
 
     public function routeParameters(): array
     {
-        return ['tab' => 'review'];
+        return ['tab' => 'review', 'show' => 'decide'];
     }
 
     public function hasReferences(): bool

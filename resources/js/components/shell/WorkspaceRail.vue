@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     ChevronUp,
     ChevronsUpDown,
+    Inbox,
     Menu,
     PanelLeftClose,
     PanelLeftOpen,
@@ -11,9 +12,11 @@ import {
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import IrisPanel from '@/components/agents/IrisPanel.vue';
 import IrisSparkle from '@/components/agents/IrisSparkle.vue';
+import InboxPanel from '@/components/shell/InboxPanel.vue';
 import QuickSearch from '@/components/shell/QuickSearch.vue';
 import ShellAccount from '@/components/shell/ShellAccount.vue';
 import ShellNav from '@/components/shell/ShellNav.vue';
+import ShiftReminder from '@/components/shell/ShiftReminder.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -36,6 +39,7 @@ import {
 import UserMenuContent from '@/components/UserMenuContent.vue';
 import WorkspaceBranchSwitcher from '@/components/workspace/WorkspaceBranchSwitcher.vue';
 import { useApprovalCount } from '@/composables/useApprovalCount';
+import { useInbox } from '@/composables/useInbox';
 import { getInitials } from '@/composables/useInitials';
 import { useIris } from '@/composables/useIris';
 
@@ -61,6 +65,41 @@ const { count: approvalCount, label: approvalLabel } = useApprovalCount();
 const irisEnabled = computed(() => page.props.iris?.enabled === true);
 const { open: irisOpen, toggleIris } = useIris();
 const quickSearchOpen = ref(false);
+// Inbox (owner, 29 Dec 2026): under Search in the panel, beside Search in the phone header.
+const { inbox, load: loadInbox } = useInbox();
+const inboxOpen = ref(false);
+const inboxLabel = computed(() =>
+    inbox.needs.length ? `Inbox, ${inbox.needs.length} need you` : 'Inbox',
+);
+const inboxPages = computed(() => {
+    const held = page.props.auth.permissions;
+
+    return (
+        [
+            ['Memos', '/hr/memos?tab=my', 'hr.memos.read.own'],
+            ['SOPs', '/hr/sops?tab=my', 'hr.sops.acknowledge.own'],
+        ] as const
+    )
+        .filter(([, , permission]) => held.includes(permission))
+        .map(([label, href]): [string, string] => [label, href]);
+});
+let inboxTrigger: HTMLElement | null = null;
+const toggleInbox = (event: MouseEvent) => {
+    inboxTrigger = event.currentTarget as HTMLElement;
+    inboxOpen.value = !inboxOpen.value;
+
+    if (inboxOpen.value) {
+        void loadInbox();
+    }
+};
+const closeInbox = () => {
+    // Back to the button, unless the click already moved the focus elsewhere.
+    if (document.activeElement?.closest('[data-test="inbox-panel"]')) {
+        inboxTrigger?.focus();
+    }
+
+    inboxOpen.value = false;
+};
 const accountOpen = ref(false);
 const accountButton = ref<HTMLElement | null>(null);
 
@@ -107,6 +146,12 @@ const current = computed(() => {
     const visitEncounter = /^\/visits\/[^/]+\/encounter\/?$/.test(path.value);
     const visitBilling = /^\/visits\/[^/]+\/billing(?:\/|$)/.test(path.value);
     const visitFrontDesk = VISIT_FRONT_DESK_PAGE.test(path.value);
+
+    // My profile opens from the name, so no menu row lights.
+    if (path.value.startsWith('/settings/')) {
+        return { key: 'account', hub: null };
+    }
+
     let best: { key: string; hub: string | null; length: number } = {
         key:
             visitBilling && areas.value.some((area) => area.key === 'billing')
@@ -187,7 +232,10 @@ watch(collapseKey, loadCollapsed);
 // The account rows close on every page visit, like a menu.
 watch(
     () => page.url,
-    () => (accountOpen.value = false),
+    () => {
+        accountOpen.value = false;
+        inboxOpen.value = false;
+    },
 );
 
 onBeforeUnmount(() =>
@@ -222,7 +270,6 @@ const closeDrawer = () => {
                 <Link
                     :href="workspace?.defaultUrl ?? '/workspace'"
                     class="flex min-w-0 items-center gap-2.5 rounded-[10px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :class="collapsed ? '' : 'flex-1'"
                     aria-label="Open KPJaya Main Menu"
                 >
                     <img
@@ -230,12 +277,14 @@ const closeDrawer = () => {
                         alt="Klinik Putrijaya"
                         class="size-9 shrink-0 object-contain"
                     />
+                </Link>
+                <div v-if="!collapsed" class="min-w-0 flex-1">
                     <span
-                        v-if="!collapsed"
-                        class="truncate text-[17px] font-bold tracking-tight text-foreground"
+                        class="block truncate text-[17px] leading-5 font-bold tracking-tight text-foreground"
                         >KPJaya</span
                     >
-                </Link>
+                    <WorkspaceBranchSwitcher text />
+                </div>
                 <Tooltip>
                     <TooltipTrigger as-child>
                         <Button
@@ -286,6 +335,51 @@ const closeDrawer = () => {
                     </TooltipTrigger>
                     <TooltipContent side="right" class="text-[12.5px]"
                         >Search pages · Ctrl K</TooltipContent
+                    >
+                </Tooltip>
+            </div>
+            <div class="px-3 pt-2">
+                <Tooltip>
+                    <TooltipTrigger as-child>
+                        <button
+                            type="button"
+                            class="relative flex min-h-9 w-full items-center gap-3 rounded-[13px] text-[14px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="[
+                                collapsed
+                                    ? 'mx-auto size-9 justify-center'
+                                    : 'px-3',
+                                inboxOpen
+                                    ? 'bg-[#eaf2fe] font-semibold text-[#0b4ea2] dark:bg-primary/25 dark:text-[#a9ccff]'
+                                    : 'text-foreground/85 hover:bg-foreground/[0.05]',
+                            ]"
+                            :aria-label="inboxLabel"
+                            aria-haspopup="dialog"
+                            :aria-expanded="inboxOpen"
+                            data-inbox-trigger="rail"
+                            @click="toggleInbox"
+                        >
+                            <Inbox
+                                class="size-[19px] shrink-0"
+                                :stroke-width="1.7"
+                            />
+                            <span v-if="!collapsed" class="flex-1 text-left"
+                                >Inbox</span
+                            >
+                            <span
+                                v-if="inbox.needs.length"
+                                class="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs leading-none font-semibold text-primary-foreground"
+                                :class="
+                                    collapsed
+                                        ? 'absolute -top-1 -right-1.5 ring-2 ring-card'
+                                        : ''
+                                "
+                                aria-hidden="true"
+                                >{{ inbox.needs.length }}</span
+                            >
+                        </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" class="text-[12.5px]"
+                        >Inbox</TooltipContent
                     >
                 </Tooltip>
             </div>
@@ -357,8 +451,7 @@ const closeDrawer = () => {
                 />
             </div>
             <div class="mx-3 mt-2 space-y-1.5 border-t border-border/60 pt-2">
-                <WorkspaceBranchSwitcher v-if="!collapsed" />
-                <Tooltip v-else-if="branch">
+                <Tooltip v-if="collapsed && branch">
                     <TooltipTrigger as-child>
                         <span
                             class="mx-auto flex h-7 w-11 items-center justify-center rounded-lg bg-info-wash text-[12.5px] font-semibold tracking-wide text-info"
@@ -482,6 +575,19 @@ const closeDrawer = () => {
         </aside>
     </TooltipProvider>
 
+    <InboxPanel
+        v-if="inboxOpen"
+        :needs="inbox.needs"
+        :earlier="inbox.earlier"
+        :loaded="inbox.loaded"
+        :failed="inbox.failed"
+        :collapsed="collapsed"
+        :pages="inboxPages"
+        @close="closeInbox"
+        @changed="loadInbox"
+    />
+    <ShiftReminder :shift="inbox.shift" />
+
     <!-- Phone and tablet: header with the drawer -->
     <header
         class="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur lg:hidden"
@@ -506,6 +612,24 @@ const closeDrawer = () => {
             />
         </Link>
         <WorkspaceBranchSwitcher />
+        <Button
+            variant="ghost"
+            size="icon"
+            class="relative size-11 shrink-0 rounded-full"
+            :aria-label="inboxLabel"
+            aria-haspopup="dialog"
+            :aria-expanded="inboxOpen"
+            data-inbox-trigger="bar"
+            @click="toggleInbox"
+        >
+            <Inbox class="size-5" />
+            <span
+                v-if="inbox.needs.length"
+                class="absolute top-0.5 right-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-xs leading-none font-semibold text-primary-foreground"
+                aria-hidden="true"
+                >{{ inbox.needs.length }}</span
+            >
+        </Button>
         <Button
             variant="ghost"
             size="icon"

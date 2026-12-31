@@ -157,7 +157,8 @@ final class OvertimeService
             if ($request->user_id === $actor->id) {
                 throw new AuthorizationException('You may not decide your own overtime.');
             }
-            if ($request->requested_by_user_id === $actor->id) {
+            // Owner, 28 Dec 2026: the HR Manager decides what they entered for someone else.
+            if ($request->requested_by_user_id === $actor->id && ! $actor->hasRole('hr_manager')) {
                 throw new AuthorizationException('You may not decide overtime you asked for.');
             }
             $this->support->assertLock($request, $input);
