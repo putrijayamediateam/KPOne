@@ -75,6 +75,16 @@ export type StaffFilePageProps = {
             tone: 'plain' | 'green' | 'amber' | 'red';
         }[];
         moreTabs: MoreTab[];
+        /** Probation nobody has confirmed yet; daysLeft is below zero once it has ended. */
+        probation: {
+            periodId: string;
+            lockVersion: number;
+            endsOn: string;
+            daysLeft: number;
+            soon: boolean;
+            confirmOn: string;
+            extendTo: string;
+        } | null;
         /** The contract that ends within 60 days with nothing after it. */
         contractEnding: {
             typeLabel: string;
@@ -345,14 +355,53 @@ export function useStaffFilePage(props: StaffFilePageProps) {
             },
         );
     };
-    // "Renew contract" on the HR dashboard opens the pop-up at once.
+    const probation = reactive({
+        open: false,
+        result: 'confirm',
+        confirmOn: '',
+        extendTo: '',
+        key: '',
+        processing: false,
+    });
+    const openProbation = () =>
+        Object.assign(probation, {
+            open: true,
+            result: 'confirm',
+            confirmOn: props.file.probation?.confirmOn ?? '',
+            extendTo: props.file.probation?.extendTo ?? '',
+            key: crypto.randomUUID(),
+        });
+    const saveProbation = () => {
+        probation.processing = true;
+        router.put(
+            `/hr/records/${w.value.id}/periods/${props.file.probation?.periodId}`,
+            {
+                probation: probation.result,
+                ...(probation.result === 'confirm'
+                    ? { confirmed_on: probation.confirmOn }
+                    : { probation_ends_on: probation.extendTo }),
+                expected_lock_version: props.file.probation?.lockVersion,
+                idempotency_key: probation.key,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => (probation.open = false),
+                onFinish: () => (probation.processing = false),
+            },
+        );
+    };
+    // "Renew contract" and "Confirm staff" on the HR dashboard open their pop-up at once.
     onMounted(() => {
-        if (
-            props.file.canManage &&
-            props.file.contractEnding &&
-            new URLSearchParams(window.location.search).has('renew')
-        ) {
+        const asked = new URLSearchParams(window.location.search);
+
+        if (!props.file.canManage) {
+            return;
+        }
+
+        if (props.file.contractEnding && asked.has('renew')) {
             openRenewal();
+        } else if (props.file.probation && asked.has('confirm')) {
+            openProbation();
         }
     });
 
@@ -766,6 +815,9 @@ export function useStaffFilePage(props: StaffFilePageProps) {
         fieldWords,
         period,
         openPeriod,
+        probation,
+        openProbation,
+        saveProbation,
         renewal,
         openRenewal,
         saveRenewal,

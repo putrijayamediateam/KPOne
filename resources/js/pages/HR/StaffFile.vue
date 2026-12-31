@@ -53,6 +53,9 @@ const {
     fieldWords,
     period,
     openPeriod,
+    probation,
+    openProbation,
+    saveProbation,
     renewal,
     openRenewal,
     saveRenewal,
@@ -105,11 +108,8 @@ const periodLine = (p: Period) =>
             !(p.endReason === 'contract_ended' && running(p)) &&
             `${running(p) ? 'leaving' : 'ended'}: ${p.endReasonLabel}${p.hasNote ? ' (note kept)' : ''}`,
     );
-const contractLeft = computed(() => {
-    const days = props.file.contractEnding?.daysLeft ?? 0;
-
-    return days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
-});
+const inDays = (days: number) =>
+    days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
 const signInLine = computed(() => {
     const s = props.file.signIn;
 
@@ -405,6 +405,7 @@ const personalAddress = [
                 (errors.records || errors.bank || errors.correction) &&
                 !period.open &&
                 !renewal.open &&
+                !probation.open &&
                 !position.open &&
                 !personal.open &&
                 !bankForm.open &&
@@ -448,6 +449,39 @@ const personalAddress = [
                 </div>
             </section>
             <section
+                v-if="file.probation"
+                :class="[HR_CARD, PAD]"
+                aria-labelledby="probation-title"
+                data-test="probation"
+            >
+                <div :class="[HEAD, 'items-center']">
+                    <div class="min-w-0">
+                        <h2 id="probation-title" :class="HR_H2">Probation</h2>
+                        <p :class="SUB">
+                            {{ file.probation.daysLeft < 0 ? 'Ended' : 'Ends' }}
+                            {{ dateLabel(file.probation.endsOn) }},
+                            <span
+                                :class="
+                                    file.probation.soon &&
+                                    'font-semibold text-warning'
+                                "
+                                >{{
+                                    file.probation.daysLeft < 0
+                                        ? 'not confirmed'
+                                        : inDays(file.probation.daysLeft)
+                                }}</span
+                            >
+                        </p>
+                    </div>
+                    <Button
+                        v-if="file.canManage"
+                        data-test="confirm-open"
+                        @click="openProbation"
+                        >Confirm staff</Button
+                    >
+                </div>
+            </section>
+            <section
                 v-if="file.contractEnding"
                 :class="[HR_CARD, PAD]"
                 aria-labelledby="contract-ending-title"
@@ -461,7 +495,7 @@ const personalAddress = [
                         <p :class="SUB">
                             {{ dateLabel(file.contractEnding.endsOn) }},
                             <span class="font-semibold text-warning">{{
-                                contractLeft
+                                inDays(file.contractEnding.daysLeft)
                             }}</span>
                         </p>
                     </div>
@@ -487,7 +521,11 @@ const personalAddress = [
                     </div>
                     <Button
                         v-if="file.canManage"
-                        :variant="file.contractEnding ? 'outline' : 'default'"
+                        :variant="
+                            file.contractEnding || file.probation
+                                ? 'outline'
+                                : 'default'
+                        "
                         data-test="add-period"
                         @click="openPeriod(null)"
                         >Add employment period</Button
@@ -1105,6 +1143,88 @@ const personalAddress = [
                 />
             </div>
         </OperationalConfirmDialog>
+        <!-- Probation: confirm or extend -->
+        <HrFormDialog
+            v-if="file.probation"
+            v-model:open="probation.open"
+            title="Confirm staff"
+            :hero="{
+                label: `Probation ${file.probation.daysLeft < 0 ? 'ended' : 'ends'} ${dateLabel(file.probation.endsOn)}`,
+                value: w.name,
+                detail: who,
+            }"
+            data-test="probation-dialog"
+        >
+            <form
+                id="probation-form"
+                class="grid gap-4"
+                @submit.prevent="saveProbation"
+            >
+                <ErrorState
+                    v-if="errors.records || errors.edit_reason"
+                    :message="errors.records ?? errors.edit_reason ?? ''"
+                />
+                <div class="grid gap-1.5">
+                    <Label as="span" class="font-semibold">Result</Label>
+                    <PolicyTabs
+                        v-model="probation.result"
+                        :options="[
+                            { value: 'confirm', label: 'Confirm' },
+                            { value: 'extend', label: 'Extend probation' },
+                        ]"
+                        label="Result"
+                        remember="hr-probation-result"
+                    />
+                </div>
+                <div
+                    v-if="probation.result === 'confirm'"
+                    class="grid min-w-0 gap-1.5"
+                >
+                    <Label for="probation-confirmed">Confirmed from</Label>
+                    <DateField
+                        id="probation-confirmed"
+                        v-model="probation.confirmOn"
+                        :aria-invalid="!!errors.confirmed_on"
+                    />
+                    <InputError :message="errors.confirmed_on" />
+                </div>
+                <div v-else class="grid min-w-0 gap-1.5">
+                    <Label for="probation-extend">New probation end date</Label>
+                    <DateField
+                        id="probation-extend"
+                        v-model="probation.extendTo"
+                        :aria-invalid="!!errors.probation_ends_on"
+                    />
+                    <InputError :message="errors.probation_ends_on" />
+                </div>
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="secondary"
+                    @click="probation.open = false"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="probation-form"
+                    :disabled="
+                        probation.processing ||
+                        !(probation.result === 'confirm'
+                            ? probation.confirmOn
+                            : probation.extendTo)
+                    "
+                    data-test="probation-save"
+                    >{{
+                        probation.processing
+                            ? 'Saving…'
+                            : probation.result === 'confirm'
+                              ? 'Confirm staff'
+                              : 'Extend probation'
+                    }}</Button
+                >
+            </template>
+        </HrFormDialog>
         <!-- Renew contract -->
         <HrFormDialog
             v-if="file.contractEnding"

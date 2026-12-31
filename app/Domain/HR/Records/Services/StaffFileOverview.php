@@ -39,6 +39,11 @@ use Illuminate\Support\Facades\DB;
  */
 final class StaffFileOverview
 {
+    /** Probation is asked about from this many days before it ends, until this many days after it ended without an answer. */
+    public const PROBATION_ALERT_DAYS = 14;
+
+    public const PROBATION_OVERDUE_DAYS = 90;
+
     /** A contract end this close is marked on the card. */
     public const CONTRACT_ALERT_DAYS = 60;
 
@@ -113,6 +118,36 @@ final class StaffFileOverview
             'types' => array_map(fn (string $t): array => ['value' => $t, 'label' => StaffFileService::TYPES[$t]], $types)];
     }
 
+    /**
+     * Probation that is not confirmed yet: running, or ended with nobody saying whether the person stays.
+     *
+     * @return array{periodId: string, lockVersion: int, endsOn: string, daysLeft: int, soon: bool, confirmOn: string, extendTo: string}|null
+     */
+    public static function probation(?EmploymentPeriod $period, CarbonImmutable $today): ?array
+    {
+        $today = CarbonImmutable::parse($today->toDateString());
+        $ends = $period?->probation_ends_on;
+        if ($period === null || $ends === null || $period->confirmed_on !== null || $period->starts_on->greaterThan($today)
+            || ($period->ends_on !== null && $period->ends_on->lessThan($today)) || $ends->lessThan($today->subDays(self::PROBATION_OVERDUE_DAYS))) {
+            return null;
+        }
+        $left = (int) $today->diffInDays($ends, false);
+
+        return ['periodId' => $period->public_id, 'lockVersion' => $period->lock_version, 'endsOn' => $ends->toDateString(), 'daysLeft' => $left,
+            'soon' => $left <= self::PROBATION_ALERT_DAYS, 'confirmOn' => $ends->addDay()->toDateString(), 'extendTo' => $ends->addMonthsNoOverflow(3)->toDateString()];
+    }
+
+    /** "Probation ends in 7 days", or "Probation ended, not confirmed". */
+    public static function probationWords(int $daysLeft): string
+    {
+        return match (true) {
+            $daysLeft < 0 => 'Probation ended, not confirmed',
+            $daysLeft === 0 => 'Probation ends today',
+            $daysLeft === 1 => 'Probation ends tomorrow',
+            default => "Probation ends in {$daysLeft} days",
+        };
+    }
+
     /** @param Collection<int, EmploymentPeriod> $periods */
     private static function continues(Collection $periods, CarbonImmutable $today): bool
     {
@@ -146,8 +181,15 @@ final class StaffFileOverview
             return $tiles;
         }
         $ends = $current?->ends_on;
-        $tiles[] = $tile('Contract ends', $current === null ? 'Not recorded' : ($ends === null ? 'No end date' : $ends->format('j M Y')),
-            $ends !== null && $ends->toDateString() <= $today->addDays(self::CONTRACT_ALERT_DAYS)->toDateString() && $ends->toDateString() >= $today->toDateString() && ! self::continues($periods, $today) ? 'amber' : 'plain');
+        $probation = self::probation($current, $today);
+        if ($ends !== null) {
+            $tiles[] = $tile('Contract ends', $ends->format('j M Y'),
+                $ends->toDateString() <= $today->addDays(self::CONTRACT_ALERT_DAYS)->toDateString() && $ends->toDateString() >= $today->toDateString() && ! self::continues($periods, $today) ? 'amber' : 'plain');
+        } elseif ($probation !== null) {
+            $tiles[] = $tile('Probation ends', CarbonImmutable::parse($probation['endsOn'])->format('j M Y'), $probation['soon'] ? 'amber' : 'plain');
+        } else {
+            $tiles[] = $tile('Employed since', $current === null ? 'Not recorded' : $current->starts_on->format('j M Y'));
+        }
         if ($worker->user !== null && $actor->can(LeavePermissions::MANAGE)) {
             $type = $this->leaveSettings->types($org)->first(fn (LeaveType $t): bool => $t->code === 'ANNUAL' && $t->is_active);
             if ($type !== null) {

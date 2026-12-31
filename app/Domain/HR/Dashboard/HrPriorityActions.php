@@ -17,6 +17,7 @@ use App\Domain\HR\Records\Models\EmploymentPeriod;
 use App\Domain\HR\Records\Models\Worker;
 use App\Domain\HR\Records\RecordPermissions;
 use App\Domain\HR\Records\Services\RecordSupport;
+use App\Domain\HR\Records\Services\StaffFileOverview;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -177,10 +178,17 @@ final class HrPriorityActions
                 continue;
             }
             $file = '/hr/records/'.$worker->public_id;
+            $manages = $actor->can(RecordPermissions::MANAGE) && $this->records->refusal($actor, $worker->user_id) === null;
+            $probation = StaffFileOverview::probation($period, $day);
+            if ($probation !== null && $probation['soon']) {
+                $lines[] = $this->line('week', $worker->name().': '.lcfirst(StaffFileOverview::probationWords($probation['daysLeft'])),
+                    ($probation['daysLeft'] < 0 ? 'Ended ' : 'Ends ').$this->date($probation['endsOn']), ...($manages
+                        ? ['Confirm staff', $file.'?tab=employment&confirm=1'] : ['Open file', $file.'?tab=employment']));
+            }
             if ($period->end_reason === 'contract_ended' && $period->ends_on !== null && ! $renewed->has($period->worker_id) && $period->ends_on->lessThanOrEqualTo($day->addDays(self::CONTRACT_DAYS))) {
                 $left = (int) $day->diffInDays($period->ends_on);
                 $lines[] = $this->line('week', $worker->name().': contract ends '.($left === 0 ? 'today' : ($left === 1 ? 'tomorrow' : "in {$left} days")),
-                    'Ends '.$this->date($period->ends_on->toDateString()), ...($actor->can(RecordPermissions::MANAGE) && $this->records->refusal($actor, $worker->user_id) === null
+                    'Ends '.$this->date($period->ends_on->toDateString()), ...($manages
                         ? ['Renew contract', $file.'?tab=employment&renew=1'] : ['Open file', $file.'?tab=employment']));
             }
             $done = (int) ($ticked[$period->id] ?? 0);

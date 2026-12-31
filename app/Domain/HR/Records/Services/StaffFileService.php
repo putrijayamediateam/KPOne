@@ -165,7 +165,9 @@ final class StaffFileService
             if ($changed === []) {
                 throw ValidationException::withMessages(['records' => 'Nothing was changed.']);
             }
-            $needsReason = $period->ends_on !== null || array_intersect($changed, ['type', 'starts_on']) !== [];
+            // Confirming or extending probation while the period still runs is new information, not a correction.
+            $ended = $period->ends_on !== null && ($period->ends_on->isPast() || array_diff($changed, ['probation_ends_on', 'confirmed_on']) !== []);
+            $needsReason = $ended || array_intersect($changed, ['type', 'starts_on']) !== [];
             $reason = $input['edit_reason'] ?? null;
             if ($needsReason && (! is_string($reason) || ! array_key_exists($reason, self::EDIT_REASONS))) {
                 throw ValidationException::withMessages(['edit_reason' => 'Choose why this is being changed.']);

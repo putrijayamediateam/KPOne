@@ -117,7 +117,15 @@ class RecordsController extends Controller
 
     public function updatePeriod(Request $request, StaffFileService $files, string $worker, string $period): RedirectResponse
     {
-        return $this->run($request, $this->file($worker, 'employment'), 'Employment period saved.', fn () => $files->updatePeriod($request->user(), $worker, $period, $request->only(self::PERIOD_FIELDS)));
+        // Once a person is confirmed, the next step is their confirmation letter.
+        $confirmed = $request->input('probation') === 'confirm';
+        $letter = $confirmed && $request->user()->can(LetterPermissions::ISSUE);
+
+        return $this->run($request, $this->file($worker, $letter ? 'letters' : 'employment'), match (true) {
+            $confirmed => 'Staff confirmed.'.($letter ? ' You can write the confirmation letter here.' : ''),
+            $request->input('probation') === 'extend' => 'Probation extended.',
+            default => 'Employment period saved.',
+        }, fn () => $files->updatePeriod($request->user(), $worker, $period, $request->only(self::PERIOD_FIELDS)));
     }
 
     public function addPosition(Request $request, StaffFileService $files, string $worker): RedirectResponse
