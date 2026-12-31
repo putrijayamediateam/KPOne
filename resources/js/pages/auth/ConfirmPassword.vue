@@ -10,7 +10,6 @@ import { store } from '@/routes/password/confirm';
 defineOptions({
     layout: {
         title: 'Confirm your password',
-        description: 'Enter your password again to continue.',
     },
 });
 </script>
@@ -22,23 +21,28 @@ defineOptions({
         v-bind="store.form()"
         :reset-on-success="['password']"
         v-slot="{ errors, processing }"
-        class="space-y-6"
+        class="grid gap-4"
     >
-        <div class="grid gap-2">
+        <div class="grid gap-1.5">
             <Label for="password">Password</Label>
             <PasswordInput
                 id="password"
                 name="password"
+                :aria-invalid="Boolean(errors.password)"
                 required
                 autofocus
                 autocomplete="current-password"
+                class="h-12"
             />
             <InputError :message="errors.password" />
         </div>
 
-        <Button class="w-full" :disabled="processing">
+        <Button
+            class="h-12 w-full text-base font-semibold"
+            :disabled="processing"
+        >
             <Spinner v-if="processing" />
-            Confirm password
+            Continue
         </Button>
     </Form>
 </template>

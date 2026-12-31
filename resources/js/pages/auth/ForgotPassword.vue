@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
+import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
+import { watchEffect } from 'vue';
 import InputError from '@/components/InputError.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
@@ -12,13 +13,18 @@ import { email } from '@/routes/password';
 defineOptions({
     layout: {
         title: 'Forgot password',
-        description: "Enter your work email and we'll send you a reset link.",
     },
 });
 
-defineProps<{
+const props = defineProps<{
     status?: string;
 }>();
+
+watchEffect(() =>
+    setLayoutProps({
+        title: props.status ? 'Check your email' : 'Forgot password',
+    }),
+);
 </script>
 
 <template>
@@ -32,40 +38,43 @@ defineProps<{
         {{ status }}
     </div>
 
-    <div class="space-y-6">
-        <Form v-bind="email.form()" v-slot="{ errors, processing }">
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    autocomplete="off"
-                    autofocus
-                    placeholder="Your work email"
-                />
-                <InputError :message="errors.email" />
-            </div>
-
-            <div class="my-6 flex items-center justify-start">
-                <Button
-                    class="w-full"
-                    :disabled="processing"
-                    data-test="email-password-reset-link-button"
-                >
-                    <Spinner v-if="processing" />
-                    Send reset link
-                </Button>
-            </div>
-        </Form>
-
-        <div class="text-center text-sm">
-            <!-- 44 px tap area on phones; the negative margin keeps the spacing. -->
-            <TextLink
-                :href="login()"
-                class="-my-3 inline-flex min-h-11 items-center sm:my-0 sm:min-h-0"
-                >‹ Back to sign in</TextLink
-            >
+    <Form
+        v-if="!status"
+        v-bind="email.form()"
+        v-slot="{ errors, processing }"
+        class="grid gap-4"
+    >
+        <div class="grid gap-1.5">
+            <Label for="email">Email address</Label>
+            <Input
+                id="email"
+                type="email"
+                name="email"
+                :aria-invalid="Boolean(errors.email)"
+                required
+                autocomplete="email"
+                autofocus
+                class="h-12"
+                placeholder="Your work email"
+            />
+            <InputError :message="errors.email" />
         </div>
+
+        <Button
+            class="h-12 w-full text-base font-semibold"
+            :disabled="processing"
+            data-test="email-password-reset-link-button"
+        >
+            <Spinner v-if="processing" />
+            Send reset link
+        </Button>
+    </Form>
+
+    <div class="text-center">
+        <TextLink
+            :href="login()"
+            class="inline-flex min-h-11 items-center text-[15px] font-medium text-link! no-underline! hover:underline!"
+            >Back to sign in</TextLink
+        >
     </div>
 </template>
