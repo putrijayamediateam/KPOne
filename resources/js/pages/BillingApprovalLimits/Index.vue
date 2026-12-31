@@ -304,9 +304,9 @@ const clearLimit = () => {
                 class="confirm-card form-card sm:max-w-[480px]"
                 v-if="editing"
             >
-                <DialogTitle>{{ editing.name }}</DialogTitle>
+                <DialogTitle>Approval limit</DialogTitle>
                 <ConfirmHero
-                    label="Approval limit"
+                    label="Approver"
                     :value="editing.name"
                     :detail="
                         [editing.role, branch.name].filter(Boolean).join(' · ')

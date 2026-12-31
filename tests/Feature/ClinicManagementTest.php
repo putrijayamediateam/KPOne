@@ -110,6 +110,10 @@ class ClinicManagementTest extends VisitTestCase
             if (! $actor->hasAnyPermission(['billing.view.branch', 'billing.summary.branch'])) {
                 $expected = array_values(array_diff($expected, ['/financial-work', '/panel-responsibility']));
             }
+            // Owner, 31 Dec 2026: these five roles keep their staff permissions, but the Staff page is not theirs to open.
+            if (in_array($role, ['ca', 'medical_assistant', 'resident_doctor', 'marketing', 'business_development'], true)) {
+                $expected = array_values(array_diff($expected, ['/staff']));
+            }
             $this->get('/clinic-management')->assertOk()->assertInertia(fn (Assert $page) => $page
                 ->component('ClinicManagement/Index')
                 ->where('workspace.navigation.clinicManagement', true)

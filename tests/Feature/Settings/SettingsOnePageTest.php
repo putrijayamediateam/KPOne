@@ -53,10 +53,11 @@ class SettingsOnePageTest extends TestCase
     public function test_a_limit_changed_on_payments_returns_there_even_when_it_is_refused(): void
     {
         $director = $this->staff('director');
+        $bad = ['expected_branch_id' => Branch::query()->where('code', 'CHERAS')->value('id'), 'user_id' => $director->id, 'capability' => 'panel', 'limit_sen' => 'not a number'];
 
-        $this->actingAs($director)->post(route('billing-approval-limits.store'), ['on_payments' => true])
+        $this->actingAs($director)->post(route('billing-approval-limits.store'), [...$bad, 'on_payments' => true])
             ->assertSessionHasErrors()->assertRedirect(route('payment-methods.index'));
-        $this->actingAs($director)->post(route('billing-approval-limits.store'), [])
+        $this->actingAs($director)->post(route('billing-approval-limits.store'), $bad)
             ->assertSessionHasErrors()->assertRedirect(route('billing-approval-limits.index'));
     }
 
@@ -65,7 +66,7 @@ class SettingsOnePageTest extends TestCase
         Cache::flush();
         $director = $this->staff('director');
         app(AuditRecorder::class)->record('staff.synthetic_event', $director, [], $director);
-        $other = User::factory()->create(['organisation_id' => Organisation::query()->forceCreate(['code' => 'OTHER', 'name' => 'Other', 'timezone' => 'Asia/Kuala_Lumpur'])->id]);
+        $other = User::factory()->create(['organisation_id' => Organisation::query()->forceCreate(['code' => 'OTHER', 'name' => 'Other'])->id]);
 
         $this->actingAs($director)->get(route('audit-logs.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('staffOptions', fn ($rows) => collect($rows)->contains('id', $director->id) && ! collect($rows)->contains('id', $other->id))

@@ -95,7 +95,7 @@ class StaffDirectoryTest extends TestCase
 
     public function test_branch_scoped_filter_cannot_probe_an_unassigned_branch(): void
     {
-        $viewer = $this->createStaff('store_admin', $this->clinical, [$this->cheras]);
+        $viewer = $this->createStaff('branch_manager', $this->clinical, [$this->cheras]);
         $this->createStaff('finance_officer', $this->finance, [$this->cheras, $this->puchong], 'multi.branch@kpone.test');
 
         $this->actingAs($viewer)->get(route('staff.index', ['branch' => $this->puchong->id]))

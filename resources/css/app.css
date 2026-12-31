@@ -1446,6 +1446,9 @@ body:has(#main-content[data-board-dialog])
     padding-top: 0.625rem;
 }
 .form-more > :is(button, a) {
+    /* A link's words sit on the same line as the buttons beside it. */
+    display: inline-flex;
+    align-items: center;
     height: auto;
     min-height: 1.75rem;
     border: 0;

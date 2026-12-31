@@ -17,7 +17,6 @@ import { PageFrame } from '@/components/ui/page-frame';
 import { OperationalSelect } from '@/components/ui/select';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTabs } from '@/components/ui/tabs';
-import { formatClinicDayTime } from '@/lib/clinic-time';
 import type { DisplaySettings } from '@/lib/queue-display';
 import type { TvTheme, TvThemeChoice } from '@/lib/tv-themes';
 import { TV_THEME_OPTIONS } from '@/lib/tv-themes';
@@ -361,22 +360,19 @@ const MODE_PRIVACY: Record<string, string> = {
                 >
                     <span data-testid="settings-saved"
                         >Last saved:
-                        {{
-                            settingsSaved?.savedAt
-                                ? formatClinicDayTime(settingsSaved.savedAt)
-                                : 'Not saved yet'
+                        {{ settingsSaved?.savedAt ?? 'Not saved yet'
                         }}<template v-if="settingsSaved?.savedBy"
                             >, {{ settingsSaved.savedBy }}</template
                         ></span
-                    ><span data-testid="tv-today-line"
-                        >Calls today: {{ callsToday?.total ?? 0 }}, repeated:
-                        {{ callsToday?.recalls ?? 0 }}</span
                     ><a
                         :href="screenUrl"
                         target="_blank"
                         rel="noopener"
                         class="font-semibold text-link hover:underline"
                         >Open TV display</a
+                    ><span class="w-full" data-testid="tv-today-line"
+                        >Calls today: {{ callsToday?.total ?? 0 }}, repeated:
+                        {{ callsToday?.recalls ?? 0 }}</span
                     >
                 </div>
             </aside>

@@ -11,7 +11,7 @@ import {
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 /**
- * Page review (owner, 9 Dec 2026): the Clinic settings hub, copied from StaffAccessTabs. One sliding pill group links
+ * Page review (owner, 9 Dec 2026): the Clinic settings hub. One sliding pill group links
  * the clinic settings pages. A tab shows only for a person who may open that page (the same permissions and active
  * branch the routes and ClinicManagementNavigation check); each page keeps its own address, data and server calls.
  */
