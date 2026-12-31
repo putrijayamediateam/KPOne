@@ -39,11 +39,11 @@ const chosen = computed(() =>
                         ? 'border-primary bg-primary/10 text-primary'
                         : 'border-border bg-card text-foreground hover:bg-muted'
                 "
-                :aria-label="`Clinic phrases for ${label}`"
+                :aria-label="`Prescribing phrases for ${label}`"
                 data-testid="clinic-phrases"
             >
                 <span class="truncate">{{
-                    chosen ? value : 'Clinic phrases'
+                    chosen ? value : 'Prescribing phrases'
                 }}</span>
                 <ChevronDown class="size-3.5 shrink-0" />
             </button>

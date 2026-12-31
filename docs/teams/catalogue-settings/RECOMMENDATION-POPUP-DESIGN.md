@@ -1,9 +1,11 @@
 # Recommendation popup on the consultation page: design note (SUG)
 
 Status: approved by the owner on 25 Nov 2026 with the recommended answers; SUG-1 (lists and doctor review) is built.
-**SUG-2 phrases (owner, 31 Dec 2026):** the medicine pop-up on the Consultation page has a "Clinic phrases" menu for
+**SUG-2 phrases (owner, 31 Dec 2026):** the medicine pop-up on the Consultation page has a "Prescribing phrases" menu for
 Frequency, Duration, Instruction and Precaution. It lists active, approved phrases only, starts in Bahasa Melayu, and is a
-menu beside the quick choices rather than a list that opens while typing. The order keeps its own text. Owner request 25 Nov 2026, relayed by
+menu beside the quick choices rather than a list that opens while typing. The order keeps its own text. The same day the
+owner asked for the system's words (Dosage, Frequency, Duration, Once daily) and an "Others" choice beside the buttons
+of every field for the doctor's own wording; it replaces the "Or type it" block. Owner request 25 Nov 2026, relayed by
 B.E.R.N.I.S.S: while the doctor types a diagnosis or a medicine, a popup offers standard wording to pick.
 The owner pointed at mims.com/malaysia as the example and chose **"Bina sendiri dulu"**: KPOne builds its own
 lists first, and a licensed feed may come later on the same foundation. MIMS content is licensed and is never
