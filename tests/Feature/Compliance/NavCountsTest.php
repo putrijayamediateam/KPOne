@@ -32,13 +32,13 @@ class NavCountsTest extends VisitTestCase
             $this->post(route('clinic-compliance.licences.store'), ['type_id' => $type, 'branch_id' => $this->branch->id, 'issued_on' => '2026-01-01', 'expires_on' => $expires, 'reference' => 'LIC-'.$expires, 'idempotency_key' => (string) Str::uuid()])->assertSessionHasNoErrors();
         }
 
-        // One expired and one expiring soon need attention; all three licences are counted, on any tab.
-        $this->get(route('clinic-compliance.index', ['tab' => 'fridge']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('compliance.navCounts', ['overview' => 2, 'licences' => 3]));
+        // One expired and one expiring soon need attention; all three licences are counted, on every tab with licences.
+        $this->get(route('clinic-compliance.index', ['tab' => 'settings']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('compliance.navCounts', ['overview' => 2, 'licences' => 3]));
     }
 
-    public function test_a_fridge_only_user_gets_no_counts(): void
+    public function test_a_fridge_only_user_lands_on_the_fridge_log(): void
     {
         $this->selectBranch($this->actor('ca'));
-        $this->get(route('clinic-compliance.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('compliance.navCounts', null));
+        $this->get(route('clinic-compliance.index'))->assertRedirect(route('fridge-log.index'));
     }
 }

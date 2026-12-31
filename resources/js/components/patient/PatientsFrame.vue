@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Rebuild page 7 (owner, 22 Dec 2026): the prototype's Patients header. Title, the branch box, the Front desk pills
-// (Registration board, Check-in requests, Follow-ups due, Patients) and the underline tabs Patient directory and
+// (Registration board, Check-in requests, Follow-ups due, Patients, Fridge log) and the underline tabs Patient directory and
 // Merge requests. Each pill and tab shows only to people the server lets open it.
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -48,6 +48,12 @@ const pills = computed(() =>
             show: permissions.value.includes('visits.create.branch'),
         },
         { label: 'Patients', href: '/patients', count: null, show: true },
+        {
+            label: 'Fridge log',
+            href: '/fridge-log',
+            count: page.props.fridgeLog?.due ?? null,
+            show: !!page.props.fridgeLog,
+        },
     ].filter((pill) => pill.show),
 );
 const tabs = computed(() => [
@@ -87,13 +93,13 @@ const tabs = computed(() => [
     </header>
     <nav
         aria-label="Registration"
-        class="flex flex-wrap gap-0.5 self-start rounded-full bg-black/[0.06] p-1 dark:bg-white/10"
+        class="flex flex-wrap gap-0.5 self-start rounded-full bg-black/[0.06] p-1 max-sm:rounded-3xl dark:bg-white/10"
     >
         <Link
             v-for="pill in pills"
             :key="pill.label"
             :href="pill.href"
-            class="flex items-center gap-2 rounded-full px-[18px] py-[9px] text-[14px] font-bold"
+            class="flex items-center gap-2 rounded-full px-[18px] py-[9px] text-[14px] font-bold max-sm:px-[11px] max-sm:text-[13px]"
             :class="
                 pill.label === 'Patients'
                     ? 'bg-white text-[#1d1d1f] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-card dark:text-foreground'

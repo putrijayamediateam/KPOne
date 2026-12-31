@@ -87,10 +87,11 @@ test('the reading time is never sent, saves carry an idempotency key, and target
     assert.match(src.tab, /max-lg:h-11/);
 });
 
-test('the Settings tab shows fridges to those who manage them and the page offers the Fridge log tab', () => {
+test('the Settings tab shows fridges to those who manage them and the log is a Front desk page', () => {
     assert.match(src.page, /FridgeSettings/);
     assert.match(src.page, /compliance\.settings\.fridges/);
-    assert.match(src.page, /fridge: 'Fridge log'/);
+    assert.doesNotMatch(src.page, /<FridgeTab/);
+    assert.match(read('resources/js/pages/FridgeLog/Index.vue'), /<FridgeTab/);
     assert.match(
         src.settings,
         /range with your pharmacist or vaccine supplier/i,

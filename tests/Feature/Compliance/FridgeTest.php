@@ -58,7 +58,7 @@ class FridgeTest extends VisitTestCase
         $fridge = $this->addFridge();
         foreach (['technical_admin', 'resident_doctor', 'finance_officer', 'panel_officer', 'marketing', 'business_development', 'queue_display'] as $role) {
             $this->selectBranch($this->actor($role));
-            $this->get(route('clinic-compliance.index', ['tab' => 'fridge']))->assertForbidden();
+            $this->get(route('fridge-log.index'))->assertForbidden();
             $this->read($fridge)->assertForbidden();
         }
         // The CA records but cannot review, manage or mark in error.
@@ -68,6 +68,29 @@ class FridgeTest extends VisitTestCase
         $this->post(route('clinic-compliance.readings.review', $reading), ['action' => 'rechecked_ok', 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
         $this->post(route('clinic-compliance.readings.error', $reading), ['reason' => 'duplicate', 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
         $this->post(route('clinic-compliance.fridges.save'), ['branch_id' => $this->branch->id, 'name' => 'X1', 'min' => '2', 'max' => '8', 'readings_per_day' => 1, 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
+    }
+
+    public function test_the_log_is_a_front_desk_page_and_its_pill_counts_the_readings_still_to_take(): void
+    {
+        $this->asDirector();
+        $fridge = $this->addFridge();
+        // The old address opens the new page, on the same month; the set-up stays in Compliance, Settings.
+        $this->get('/clinic-compliance?tab=fridge&month=2027-02')->assertRedirect(route('fridge-log.index', ['month' => '2027-02']));
+        $this->get(route('clinic-compliance.index', ['tab' => 'settings']))->assertInertia(fn (Assert $page) => $page->has('compliance.settings.fridges', 1));
+
+        $this->selectBranch($this->actor('ca'));
+        $row = collect($this->get(route('my-day'))->inertiaProps('todo'))->firstWhere('icon', 'fridge');
+        $this->assertSame('/fridge-log?record='.$fridge, $row['href'], 'My day opens the form of the fridge that is due');
+        foreach (['/registration', '/follow-ups', '/patients', '/fridge-log'] as $address) {
+            $this->get($address)->assertOk()->assertInertia(fn (Assert $page) => $page->where('fridgeLog.due', 1));
+        }
+        $this->read($fridge, ['temp' => ''])->assertRedirect(route('fridge-log.index'))->assertSessionHasErrors('temp');
+        $this->read($fridge)->assertRedirect(route('fridge-log.index'));
+        $this->get('/fridge-log')->assertInertia(fn (Assert $page) => $page->where('fridgeLog.due', 0)->where('canManageFridges', false));
+
+        // No fridge permission: the Front desk pages carry no pill.
+        $this->selectBranch($this->actor('resident_doctor'));
+        $this->get('/patients')->assertInertia(fn (Assert $page) => $page->where('fridgeLog', null));
     }
 
     public function test_tenths_are_exact_and_bounded(): void
@@ -152,7 +175,7 @@ class FridgeTest extends VisitTestCase
         $this->read($fridge, ['temp' => '1.9'])->assertSessionHasNoErrors();
         $this->assertSame(2, (int) DB::table('compliance_fridge_readings')->get()->filter(fn ($r) => FridgeService::outOfRange($r))->count());
 
-        $this->get(route('clinic-compliance.index', ['tab' => 'fridge']))->assertInertia(fn (Assert $page) => $page->where('compliance.fridge.alertCount', 2)->where('compliance.fridge.fridges.0.todayCount', 3));
+        $this->get(route('fridge-log.index'))->assertInertia(fn (Assert $page) => $page->where('fridge.alertCount', 2)->where('fridge.fridges.0.todayCount', 3));
 
         // In-range readings need no action.
         $this->post(route('clinic-compliance.readings.review', $inRange), ['action' => 'rechecked_ok', 'idempotency_key' => (string) Str::uuid()])->assertSessionHasErrors('compliance');
@@ -162,7 +185,7 @@ class FridgeTest extends VisitTestCase
         $this->post(route('clinic-compliance.readings.review', $out), ['action' => 'other', 'note' => 'Synthetic note', 'idempotency_key' => (string) Str::uuid()])->assertSessionHasNoErrors();
         $this->assertNotSame('Synthetic note', DB::table('compliance_fridge_reviews')->value('note_encrypted'));
         $this->post(route('clinic-compliance.readings.review', $out), ['action' => 'moved_stock', 'idempotency_key' => (string) Str::uuid()])->assertSessionHasErrors('compliance');
-        $this->get(route('clinic-compliance.index', ['tab' => 'fridge']))->assertInertia(fn (Assert $page) => $page->where('compliance.fridge.alertCount', 1));
+        $this->get(route('fridge-log.index'))->assertInertia(fn (Assert $page) => $page->where('fridge.alertCount', 1));
         $this->assertStringNotContainsString('Synthetic note', json_encode(AuditLog::query()->where('event', 'compliance.fridge_reading_reviewed')->get()->pluck('metadata')));
 
         // A reading is never changed by its review.
@@ -177,8 +200,8 @@ class FridgeTest extends VisitTestCase
         for ($i = 0; $i < 60; $i++) {
             $this->read($fridge, ['temp' => '5.0'])->assertSessionHasNoErrors();
         }
-        $this->get(route('clinic-compliance.index', ['tab' => 'fridge']))->assertInertia(fn (Assert $page) => $page
-            ->where('compliance.fridge.alertCount', 1)->where('compliance.fridge.fridges.0.alerts.0.temp', '12.0'));
+        $this->get(route('fridge-log.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('fridge.alertCount', 1)->where('fridge.fridges.0.alerts.0.temp', '12.0'));
     }
 
     public function test_marking_a_reading_in_error_removes_the_alert_and_the_daily_count_but_keeps_it(): void
@@ -192,8 +215,8 @@ class FridgeTest extends VisitTestCase
         $this->post(route('clinic-compliance.readings.error', $reading), ['reason' => 'duplicate', 'idempotency_key' => (string) Str::uuid()])->assertSessionHasErrors('compliance');
         $this->post(route('clinic-compliance.readings.review', $reading), ['action' => 'rechecked_ok', 'idempotency_key' => (string) Str::uuid()])->assertSessionHasErrors('compliance');
         $this->assertSame(1, DB::table('compliance_fridge_readings')->count());
-        $this->get(route('clinic-compliance.index', ['tab' => 'fridge']))->assertInertia(fn (Assert $page) => $page
-            ->where('compliance.fridge.alertCount', 0)->where('compliance.fridge.fridges.0.todayCount', 0)->where('compliance.fridge.fridges.0.recent.0.errorReason', 'Wrong number'));
+        $this->get(route('fridge-log.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('fridge.alertCount', 0)->where('fridge.fridges.0.todayCount', 0)->where('fridge.fridges.0.recent.0.errorReason', 'Wrong number'));
     }
 
     public function test_a_branch_assignment_is_needed_to_record_or_review_and_each_person_sees_their_branch(): void
@@ -211,8 +234,8 @@ class FridgeTest extends VisitTestCase
         $this->selectBranch($this->actor('ca_supervisor'));
         $this->read($elsewhere)->assertSessionHasErrors('compliance');
         $this->read($mine)->assertSessionHasNoErrors();
-        $this->get(route('clinic-compliance.index', ['tab' => 'fridge']))->assertInertia(fn (Assert $page) => $page
-            ->has('compliance.fridge.fridges', 1)->where('compliance.fridge.fridges.0.name', 'Vaccine fridge 1')->where('compliance.fridge.fridges.0.canRecord', true));
+        $this->get(route('fridge-log.index'))->assertInertia(fn (Assert $page) => $page
+            ->has('fridge.fridges', 1)->where('fridge.fridges.0.name', 'Vaccine fridge 1')->where('fridge.fridges.0.canRecord', true));
         $this->assertSame(0, DB::table('compliance_fridge_readings')->where('fridge_id', DB::table('compliance_fridges')->where('name', 'Other branch fridge')->value('id'))->count());
         $this->read((string) Str::uuid())->assertNotFound();
     }
@@ -223,7 +246,7 @@ class FridgeTest extends VisitTestCase
         $fridge = $this->addFridge(['readings_per_day' => 2, 'expect_by' => '10:00']);
         $this->travelTo(CarbonImmutable::parse('2027-03-08 09:00', $this->branch->timezone));
         $this->read($fridge, ['temp' => '5.0'])->assertSessionHasNoErrors();
-        $days = fn () => $this->get(route('clinic-compliance.index', ['tab' => 'fridge']))->viewData('page')['props']['compliance']['fridge']['fridges'][0]['days'];
+        $days = fn () => $this->get(route('fridge-log.index'))->viewData('page')['props']['fridge']['fridges'][0]['days'];
         // 09:00, before the 10:00 cut-off: today is not yet missed.
         $this->assertFalse($days()[0]['missed']);
         $this->travelTo(CarbonImmutable::parse('2027-03-08 10:30', $this->branch->timezone));

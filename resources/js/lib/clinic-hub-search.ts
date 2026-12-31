@@ -119,7 +119,8 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
     Roster: ['shift', 'schedule', 'rota'],
     Payroll: ['payslip', 'salary', 'EPF', 'SOCSO'],
     'Staff claims': ['expenses', 'reimbursement'],
-    'Compliance & Quality': ['fridge', 'temperature', 'licence'],
+    'Compliance & Quality': ['licence', 'audit'],
+    'Fridge log': ['vaccine', 'temperature'],
     'Waiting-room Display': ['television', 'waiting room', 'display'],
     'Waiting-room Display Settings': [
         'television',

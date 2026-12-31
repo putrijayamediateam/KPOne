@@ -192,9 +192,9 @@ final class MyDayPage
             // A manager's plain address opens the clinic's attendance.
             $links[] = ['title' => 'My attendance', 'href' => route('hr.attendance.index', $actor->can('hr.attendance.review.organisation') ? ['tab' => 'my'] : [], false), 'space' => null];
         }
-        // Owner, 29 Dec 2026: the fridge is read every day, but its page sits under Settings, where the floor does not look.
+        // Owner, 29 Dec 2026: the fridge is read every day.
         if ($actor->can(CompliancePermissions::FRIDGE_RECORD)) {
-            $links[] = ['title' => 'Vaccine fridge log', 'href' => route('clinic-compliance.index', ['tab' => 'fridge'], absolute: false), 'space' => null];
+            $links[] = ['title' => 'Vaccine fridge log', 'href' => route('fridge-log.index', absolute: false), 'space' => null];
         }
 
         return $links;

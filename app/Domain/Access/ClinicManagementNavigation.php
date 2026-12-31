@@ -3,6 +3,7 @@
 namespace App\Domain\Access;
 
 use App\Domain\Approvals\ApprovalSources;
+use App\Domain\Organisation\Compliance\CompliancePermissions;
 use App\Models\User;
 
 /** Read-only destinations; their existing controllers remain the authority for access and scope. */
@@ -64,7 +65,7 @@ final class ClinicManagementNavigation
         $add('In-clinic', 'clinic', [
             [$actor->hasAnyPermission($this->approvals->approvalPermissions()), 'Approvals & tasks', 'Everything waiting for your decision, with how long it has waited.', 'approvals.index'],
             [$settings, 'Business details', 'Manage organisation identity, branch contact details and the shared logo.', 'business-details.index'],
-            [$actor->can('compliance.licences.manage.organisation') || $actor->can('compliance.fridge.manage.organisation') || $actor->can('compliance.fridge.record.branch') || $actor->can('compliance.fridge.review.branch'), 'Compliance & Quality', 'Clinic licences and the vaccine fridge log.', 'clinic-compliance.index'],
+            [$actor->canAny(CompliancePermissions::PAGE), 'Compliance & Quality', 'Clinic licences and monthly audits.', 'clinic-compliance.index'],
             [$settings, 'Registration settings', 'Set required details in registration.', 'registration-settings.index'],
             [$actor->can('public_checkin_links.manage.organisation') || $actor->can('public_checkin_links.manage.branch'), 'Check-in QR Links', 'Manage the public check-in QR links for your authorized branches.', 'public-checkin-links.index'],
             [$settings, 'Consultation settings', 'Manage preset diagnoses for consultations.', 'diagnosis-presets.index'],
@@ -76,6 +77,7 @@ final class ClinicManagementNavigation
             [$actor->can('billing.approval_limits.manage.organisation'), 'Approval Limits', 'Manage the existing Panel and pay-later approval limits.', 'billing-approval-limits.index'],
             [$branch && $actor->can('visits.view.branch'), 'Patient Registration', 'Open the existing branch registration board.', 'registration.index'],
             [$branch && ($actor->can('queue.view.own') || $actor->can('queue.view.branch')), 'Consultation', 'Open your authorized consultation queue.', 'queue.index'],
+            [$actor->canAny(CompliancePermissions::FRIDGE_LOG), 'Fridge log', 'Record and review the vaccine fridge temperature.', 'fridge-log.index'],
             [$branch && $actor->can('public_intakes.review.branch'), 'Online Check-in Requests', 'Review patients who checked in by QR before they join the queue.', 'registration-review.index'],
         ]);
         $add('Inventory & services', 'inventory', [

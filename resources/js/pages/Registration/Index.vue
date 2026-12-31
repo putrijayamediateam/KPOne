@@ -89,6 +89,7 @@ const props = defineProps<{
     tab?: string | null;
 }>();
 const page = usePage();
+const fridgeLog = computed(() => page.props?.fridgeLog);
 
 type BoardTab =
     | 'all'
@@ -980,14 +981,14 @@ const clearAll = () => resetFilters();
 
         <nav
             aria-label="Registration"
-            class="flex flex-wrap gap-0.5 self-start rounded-full bg-black/[0.06] p-1 dark:bg-white/10"
+            class="flex flex-wrap gap-0.5 self-start rounded-full bg-black/[0.06] p-1 max-sm:rounded-3xl dark:bg-white/10"
         >
             <button
                 v-for="tab in viewTabs"
                 :key="tab.value"
                 type="button"
                 :data-tab="tab.value"
-                class="flex items-center gap-2 rounded-full px-[18px] py-[9px] text-[14px] font-bold"
+                class="flex items-center gap-2 rounded-full px-[18px] py-[9px] text-[14px] font-bold max-sm:px-[11px] max-sm:text-[13px]"
                 :class="
                     (isQrIntake ? 'qr-intake' : 'all') === tab.value &&
                     !showAllBranches
@@ -1012,7 +1013,7 @@ const clearAll = () => resetFilters();
             <Link
                 v-if="can('visits.create.branch')"
                 href="/follow-ups"
-                class="flex items-center gap-2 rounded-full px-[18px] py-[9px] text-[14px] font-bold text-[#6e6e73] hover:text-[#1d1d1f] dark:text-zinc-400 dark:hover:text-foreground"
+                class="flex items-center gap-2 rounded-full px-[18px] py-[9px] text-[14px] font-bold text-[#6e6e73] hover:text-[#1d1d1f] max-sm:px-[11px] max-sm:text-[13px] dark:text-zinc-400 dark:hover:text-foreground"
                 >Follow-ups due<span
                     v-if="followUpsDue"
                     class="rounded-full bg-[#006ae0] px-2 py-px text-xs text-white tabular-nums"
@@ -1022,8 +1023,18 @@ const clearAll = () => resetFilters();
             <Link
                 v-if="can('patients.search.organisation')"
                 href="/patients"
-                class="flex items-center gap-2 rounded-full px-[18px] py-[9px] text-[14px] font-bold text-[#6e6e73] hover:text-[#1d1d1f] dark:text-zinc-400 dark:hover:text-foreground"
+                class="flex items-center gap-2 rounded-full px-[18px] py-[9px] text-[14px] font-bold text-[#6e6e73] hover:text-[#1d1d1f] max-sm:px-[11px] max-sm:text-[13px] dark:text-zinc-400 dark:hover:text-foreground"
                 >Patients</Link
+            >
+            <Link
+                v-if="fridgeLog"
+                href="/fridge-log"
+                class="flex items-center gap-2 rounded-full px-[18px] py-[9px] text-[14px] font-bold text-[#6e6e73] hover:text-[#1d1d1f] max-sm:px-[11px] max-sm:text-[13px] dark:text-zinc-400 dark:hover:text-foreground"
+                >Fridge log<span
+                    v-if="fridgeLog.due"
+                    class="rounded-full bg-[#006ae0] px-2 py-px text-xs text-white tabular-nums"
+                    >{{ fridgeLog.due }}</span
+                ></Link
             >
         </nav>
 

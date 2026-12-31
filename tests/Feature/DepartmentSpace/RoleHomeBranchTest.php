@@ -127,11 +127,11 @@ class RoleHomeBranchTest extends VisitTestCase
 
     public function test_whoever_records_the_vaccine_fridge_gets_its_link_and_it_opens_the_log(): void
     {
-        $link = ['title' => 'Vaccine fridge log', 'href' => '/clinic-compliance?tab=fridge'];
+        $link = ['title' => 'Vaccine fridge log', 'href' => '/fridge-log'];
         foreach (['ca', 'ca_supervisor'] as $role) {
             $this->selectBranch($this->actor($role));
             $this->assertContains($link, $this->get(route('my-day'))->assertOk()->inertiaProps('heroLinks'));
-            $this->get($link['href'])->assertOk()->assertInertia(fn ($p) => $p->where('compliance.tab', 'fridge'));
+            $this->get($link['href'])->assertOk()->assertInertia(fn ($p) => $p->component('FridgeLog/Index')->where('fridge.canRecord', true));
         }
 
         $this->selectBranch($this->actor('resident_doctor'));

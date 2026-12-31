@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 /**
- * HR-11b page props for the Fridge log tab and the fridge part of Settings. Read only. In range, Out of range, Done and
+ * HR-11b page props for the Fridge log page and the fridge part of Settings. Read only. In range, Out of range, Done and
  * Missed are worked out here when the page opens, in the branch-local day, and never stored. A person sees the fridges
  * of the branches they are assigned to (Director and Administrator, who manage fridges, see every branch).
  */
@@ -70,7 +70,7 @@ final class FridgePageService
     /**
      * My day: the branch's fridges with no reading yet today, or with fewer than they need once the time set for them has passed.
      *
-     * @return list<array{name: string, taken: int, needed: int}>
+     * @return list<array{id: string, name: string, taken: int, needed: int}>
      */
     public function readingsDue(User $actor, Branch $branch): array
     {
@@ -86,7 +86,7 @@ final class FridgePageService
             $n = (int) ($taken[$f->id] ?? 0);
             $late = $f->expect_by !== null && $now->format('H:i') > substr((string) $f->expect_by, 0, 5);
             if ($n === 0 || ($late && $n < (int) $f->readings_per_day)) {
-                $due[] = ['name' => (string) $f->name, 'taken' => $n, 'needed' => (int) $f->readings_per_day];
+                $due[] = ['id' => (string) $f->public_id, 'name' => (string) $f->name, 'taken' => $n, 'needed' => (int) $f->readings_per_day];
             }
         }
 
