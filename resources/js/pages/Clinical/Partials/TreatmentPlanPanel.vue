@@ -11,6 +11,7 @@ import {
     Search,
 } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import ClinicPhraseMenu from '@/components/clinical/ClinicPhraseMenu.vue';
 import InputError from '@/components/InputError.vue';
 import PanelMedicineWarnings from '@/components/PanelMedicineWarnings.vue';
 import { Button } from '@/components/ui/button';
@@ -31,12 +32,15 @@ import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.v
 import { OperationalSelect } from '@/components/ui/select';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { usePanelMedicineWarnings } from '@/composables/usePanelMedicineWarnings';
+import { requestJson } from '@/lib/json-client';
 import { formatDate } from '@/lib/presentation';
 import { quantityProblem } from '@/lib/quantity-check';
 import { treatmentSaveButtonVariant } from '@/lib/r1c2-presentation';
 import { INDICATION_LABEL_LIMIT, prefillTexts } from '@/lib/treatment-prefill';
 import type {
     ClinicalAllergySafety,
+    ClinicPhrase,
+    PhraseLanguage,
     TreatmentPlanPage,
 } from '@/types/clinical';
 
@@ -855,6 +859,43 @@ const pickInstruction = (item: MedicineFormRow, value: string) => {
     item.administration_instruction =
         item.administration_instruction === value ? '' : value;
 };
+// SUG-2: the clinic's approved phrases, asked for once when a medicine pop-up first opens. A help, never a gate: if they
+// cannot load, the quick choices and typing still work and the next opening asks again. Bahasa Melayu first, because the
+// drug label is for the patient.
+const phrases = ref<ClinicPhrase[] | null>(null);
+const phraseLanguage = ref<PhraseLanguage>('ms');
+const phrasesFor = (kind: ClinicPhrase['kind']) =>
+    phrases.value?.filter((phrase) => phrase.kind === kind) ?? [];
+watch(
+    () => form.medicines.some((item) => expandedOrders.value[orderKey(item)]),
+    async (open) => {
+        if (!open || phrases.value) {
+            return;
+        }
+
+        try {
+            phrases.value = (
+                await requestJson<{ data: ClinicPhrase[] }>(
+                    `/visits/${encodeURIComponent(props.visitNumber)}/encounter/treatment-plan/phrases?expected_branch_id=${props.branchId}`,
+                )
+            ).data;
+        } catch {
+            phrases.value = null;
+        }
+    },
+);
+const pickDuration = (item: MedicineFormRow, value: string) => {
+    item.duration_composer = parseAmountUnit(value, durationUnits, true);
+    syncMedicine(item);
+};
+// A precaution is added to what is there, so a warning already on the order is never lost.
+const addPrecaution = (item: MedicineFormRow, value: string) => {
+    const current = item.precaution.trim();
+
+    if (!current.includes(value)) {
+        item.precaution = current ? `${current}, ${value}` : value;
+    }
+};
 // Dose × times a day × days, only when the dose is in the medicine's own unit; the doctor still chooses to use it.
 const suggestedQuantity = (item: MedicineFormRow): number | null => {
     const perDay = FREQUENCY_CHIPS.find(
@@ -1625,26 +1666,47 @@ defineExpose({
                                                 How often
                                             </div>
                                             <div
-                                                class="relative mt-1 flex w-fit flex-wrap"
+                                                class="mt-1 flex flex-wrap items-center gap-1.5"
                                             >
-                                                <SlidingPill />
-                                                <button
-                                                    v-for="chip in FREQUENCY_CHIPS"
-                                                    :key="chip.value"
-                                                    type="button"
-                                                    :aria-pressed="
-                                                        item.frequency ===
-                                                        chip.value
-                                                    "
-                                                    @click="
-                                                        pickFrequency(
-                                                            item,
-                                                            chip.value,
-                                                        )
-                                                    "
+                                                <div
+                                                    class="relative flex w-fit flex-wrap"
                                                 >
-                                                    {{ chip.label }}
-                                                </button>
+                                                    <SlidingPill />
+                                                    <button
+                                                        v-for="chip in FREQUENCY_CHIPS"
+                                                        :key="chip.value"
+                                                        type="button"
+                                                        :aria-pressed="
+                                                            item.frequency ===
+                                                            chip.value
+                                                        "
+                                                        @click="
+                                                            pickFrequency(
+                                                                item,
+                                                                chip.value,
+                                                            )
+                                                        "
+                                                    >
+                                                        {{ chip.label }}
+                                                    </button>
+                                                </div>
+                                                <ClinicPhraseMenu
+                                                    v-model:language="
+                                                        phraseLanguage
+                                                    "
+                                                    label="How often"
+                                                    :phrases="
+                                                        phrasesFor('frequency')
+                                                    "
+                                                    :value="item.frequency"
+                                                    @pick="
+                                                        (text) =>
+                                                            pickFrequency(
+                                                                item,
+                                                                text,
+                                                            )
+                                                    "
+                                                />
                                             </div>
                                         </div>
                                         <div>
@@ -1654,22 +1716,43 @@ defineExpose({
                                                 For how long
                                             </div>
                                             <div
-                                                class="relative mt-1 flex w-fit flex-wrap"
+                                                class="mt-1 flex flex-wrap items-center gap-1.5"
                                             >
-                                                <SlidingPill />
-                                                <button
-                                                    v-for="days in DAY_CHIPS"
-                                                    :key="days"
-                                                    type="button"
-                                                    :aria-pressed="
-                                                        isDays(item, days)
-                                                    "
-                                                    @click="
-                                                        pickDays(item, days)
-                                                    "
+                                                <div
+                                                    class="relative flex w-fit flex-wrap"
                                                 >
-                                                    {{ days }} days
-                                                </button>
+                                                    <SlidingPill />
+                                                    <button
+                                                        v-for="days in DAY_CHIPS"
+                                                        :key="days"
+                                                        type="button"
+                                                        :aria-pressed="
+                                                            isDays(item, days)
+                                                        "
+                                                        @click="
+                                                            pickDays(item, days)
+                                                        "
+                                                    >
+                                                        {{ days }} days
+                                                    </button>
+                                                </div>
+                                                <ClinicPhraseMenu
+                                                    v-model:language="
+                                                        phraseLanguage
+                                                    "
+                                                    label="For how long"
+                                                    :phrases="
+                                                        phrasesFor('duration')
+                                                    "
+                                                    :value="item.duration"
+                                                    @pick="
+                                                        (text) =>
+                                                            pickDuration(
+                                                                item,
+                                                                text,
+                                                            )
+                                                    "
+                                                />
                                             </div>
                                         </div>
                                         <div>
@@ -1679,26 +1762,49 @@ defineExpose({
                                                 Instruction
                                             </div>
                                             <div
-                                                class="relative mt-1 flex w-fit flex-wrap"
+                                                class="mt-1 flex flex-wrap items-center gap-1.5"
                                             >
-                                                <SlidingPill />
-                                                <button
-                                                    v-for="chip in INSTRUCTION_CHIPS"
-                                                    :key="chip"
-                                                    type="button"
-                                                    :aria-pressed="
-                                                        item.administration_instruction ===
-                                                        chip
+                                                <div
+                                                    class="relative flex w-fit flex-wrap"
+                                                >
+                                                    <SlidingPill />
+                                                    <button
+                                                        v-for="chip in INSTRUCTION_CHIPS"
+                                                        :key="chip"
+                                                        type="button"
+                                                        :aria-pressed="
+                                                            item.administration_instruction ===
+                                                            chip
+                                                        "
+                                                        @click="
+                                                            pickInstruction(
+                                                                item,
+                                                                chip,
+                                                            )
+                                                        "
+                                                    >
+                                                        {{ chip }}
+                                                    </button>
+                                                </div>
+                                                <ClinicPhraseMenu
+                                                    v-model:language="
+                                                        phraseLanguage
                                                     "
-                                                    @click="
-                                                        pickInstruction(
-                                                            item,
-                                                            chip,
+                                                    label="Instruction"
+                                                    :phrases="
+                                                        phrasesFor(
+                                                            'instruction',
                                                         )
                                                     "
-                                                >
-                                                    {{ chip }}
-                                                </button>
+                                                    :value="
+                                                        item.administration_instruction
+                                                    "
+                                                    @pick="
+                                                        (text) =>
+                                                            (item.administration_instruction =
+                                                                text)
+                                                    "
+                                                />
                                             </div>
                                         </div>
                                         <div
@@ -2045,18 +2151,44 @@ defineExpose({
                                                     maxlength="2000"
                                                     rows="2"
                                                     class="mt-1 w-full rounded-md border border-input bg-card p-2 text-sm text-foreground outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                                /></label
-                                            ><label
-                                                ><span
-                                                    >Precaution / additional
-                                                    instruction</span
-                                                ><textarea
-                                                    v-model="item.precaution"
-                                                    maxlength="2000"
-                                                    rows="2"
-                                                    class="mt-1 w-full rounded-md border border-input bg-card p-2 text-sm text-foreground outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
                                                 />
                                             </label>
+                                            <div>
+                                                <label
+                                                    ><span
+                                                        >Precaution / additional
+                                                        instruction</span
+                                                    ><textarea
+                                                        v-model="
+                                                            item.precaution
+                                                        "
+                                                        maxlength="2000"
+                                                        rows="2"
+                                                        class="mt-1 w-full rounded-md border border-input bg-card p-2 text-sm text-foreground outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                                    />
+                                                </label>
+                                                <div class="mt-1.5">
+                                                    <ClinicPhraseMenu
+                                                        v-model:language="
+                                                            phraseLanguage
+                                                        "
+                                                        label="Precaution"
+                                                        :phrases="
+                                                            phrasesFor(
+                                                                'precaution',
+                                                            )
+                                                        "
+                                                        value=""
+                                                        @pick="
+                                                            (text) =>
+                                                                addPrecaution(
+                                                                    item,
+                                                                    text,
+                                                                )
+                                                        "
+                                                    />
+                                                </div>
+                                            </div>
                                         </div>
                                     </details>
                                 </div>

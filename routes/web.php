@@ -1645,6 +1645,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('visits/{visit}/encounter/treatment-plan/catalogue/medicines/search', [TreatmentPlanCatalogueController::class, 'medicines'])
             ->middleware(['permission:treatment_plans.view.own', 'throttle:60,1'])
             ->name('encounters.treatment-plan.catalogue.medicines');
+        Route::get('visits/{visit}/encounter/treatment-plan/phrases', [TreatmentPlanCatalogueController::class, 'phrases'])
+            ->middleware(['permission:treatment_plans.view.own', 'throttle:60,1'])
+            ->name('encounters.treatment-plan.phrases');
         Route::post('visits/{visit}/encounter/treatment-plan/panel-medicine-warnings', [TreatmentPlanCatalogueController::class, 'panelMedicineWarnings'])
             ->middleware(['permission:treatment_plans.view.own', 'throttle:120,1'])
             ->name('encounters.treatment-plan.panel-medicine-warnings');

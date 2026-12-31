@@ -8,6 +8,7 @@ use App\Domain\Clinical\Models\ClinicalServiceCatalogueItem;
 use App\Domain\Clinical\Models\ConsultationCheckout;
 use App\Domain\Clinical\Models\MedicineCatalogueItem;
 use App\Domain\Clinical\Models\PatientAllergyProfile;
+use App\Domain\Clinical\Models\PrescribingPhrase;
 use App\Domain\Clinical\Models\TreatmentPlan;
 use App\Domain\Clinical\Models\TreatmentPlanMedicineOrder;
 use App\Domain\Clinical\Models\TreatmentPlanServiceOrder;
@@ -96,6 +97,27 @@ class TreatmentPlanDirectoryService
                     'inStock' => $item->getAttribute('linked_sku_id') === null ? null : (float) $item->getAttribute('in_stock'),
                     'firstExpiry' => $item->getAttribute('first_expiry') === null ? null : substr((string) $item->getAttribute('first_expiry'), 0, 10),
                 ])->all());
+        });
+    }
+
+    /**
+     * SUG-2: the clinic's prescribing phrases a doctor may put into a medicine order: active and approved ones only, so a
+     * draft never reaches a prescription. Same access as the medicine search. Read only; the order keeps its own text.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return list<array{id: int, kind: string, en: string, ms: string}>
+     */
+    public function phrases(User $actor, Visit $visit, array $attributes): array
+    {
+        return DB::transaction(function () use ($actor, $visit, $attributes): array {
+            $branch = $this->currentCare->activeBranch($actor, $visit, $attributes);
+            $this->currentCare->lock($actor, $visit, $branch, 'treatment_plans.view.own', allowHeld: true);
+
+            // shortcut: every phrase in one answer, add a search per kind if a clinic ever keeps more than 400.
+            return array_values(PrescribingPhrase::query()->where('organisation_id', $actor->organisation_id)
+                ->where('is_active', true)->where('status', 'approved')
+                ->orderBy('label_en')->orderBy('id')->limit(400)->get(['id', 'kind', 'label_en', 'label_ms'])
+                ->map(fn (PrescribingPhrase $phrase): array => ['id' => $phrase->id, 'kind' => $phrase->kind, 'en' => $phrase->label_en, 'ms' => $phrase->label_ms])->all());
         });
     }
 
