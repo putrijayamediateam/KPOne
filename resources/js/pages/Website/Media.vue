@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ImageUp, Lock } from '@lucide/vue';
+import { ImageUp } from '@lucide/vue';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import { Button } from '@/components/ui/button';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
@@ -28,6 +29,7 @@ defineOptions({
 });
 const blocked = ref(false);
 const filter = ref('all');
+const adding = ref(false);
 const shown = computed(() =>
     props.library.assets.filter(
         (asset) =>
@@ -91,6 +93,7 @@ const upload = () => {
             onSuccess: async () => {
                 await nextTick();
                 clear();
+                adding.value = false;
             },
         });
     }
@@ -132,10 +135,6 @@ const filterTabs = computed(() => [
     { value: 'active', label: 'Active', count: count('active') },
     { value: 'retired', label: 'Retired', count: count('retired') },
 ]);
-const withPerson = computed(
-    () =>
-        props.library.assets.filter((asset) => asset.identifiablePerson).length,
-);
 const fileType = (mime: string) =>
     ({ 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WebP' })[mime] ??
     mime;
@@ -160,10 +159,9 @@ const inputClass =
             <template v-if="!blocked" #actions>
                 <WebsiteReleasesButton />
                 <Button
-                    as="a"
-                    href="#website-media-form"
-                    variant="outline"
-                    class="rounded-full xl:hidden"
+                    type="button"
+                    class="rounded-full"
+                    @click="adding = true"
                     >Upload image</Button
                 >
             </template>
@@ -181,102 +179,30 @@ const inputClass =
             >
                 <p v-for="error in errors" :key="error">{{ error }}</p>
             </div>
-            <div
-                class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]"
-                data-test="media-columns"
-            >
+            <div class="flex min-w-0 flex-col gap-4" data-test="media-columns">
                 <div class="min-w-0 space-y-4">
-                    <section
-                        class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
-                        data-test="media-top-card"
-                    >
-                        <div
-                            class="flex min-w-0 flex-wrap items-start justify-between gap-3"
-                        >
-                            <div class="min-w-0">
-                                <h2
-                                    class="text-[19px] font-semibold tracking-[-0.01em]"
-                                >
-                                    Media library
-                                </h2>
-                                <details
-                                    class="mt-1 text-sm text-muted-foreground"
-                                >
-                                    <summary
-                                        class="flex min-h-11 cursor-pointer list-none items-center gap-1.5 lg:min-h-0"
-                                    >
-                                        <Lock
-                                            class="size-3.5"
-                                            aria-hidden="true"
-                                        />Nothing is public yet.
-                                        <span
-                                            class="text-link underline-offset-4 hover:underline"
-                                            >Rules</span
-                                        >
-                                    </summary>
-                                    <p class="mt-2 max-w-prose">
-                                        Private website media only. Nothing is
-                                        public yet. Retiring an asset prevents
-                                        new attachments. Existing draft
-                                        revisions keep their image. There is no
-                                        hard-delete action.
-                                    </p>
-                                </details>
-                            </div>
-                            <OperationalTabs
-                                v-if="library.assets.length"
-                                v-model="filter"
-                                :tabs="filterTabs"
-                                label="Show images"
-                                variant="pill"
-                            />
-                        </div>
-                        <div
-                            class="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4"
-                        >
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{ count('all') }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    On this page
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{ count('active') }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Can be attached
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{ withPerson }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Show a person
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{ count('retired') }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Retired
-                                </p>
-                            </div>
-                        </div>
-                    </section>
+                    <OperationalTabs
+                        v-model="filter"
+                        class="w-fit max-w-full"
+                        :tabs="filterTabs"
+                        label="Show images"
+                        variant="pill"
+                    />
                     <p
                         v-if="!library.assets.length"
-                        :class="[cardClass, 'text-sm text-muted-foreground']"
+                        :class="[
+                            cardClass,
+                            'py-10 text-center text-sm text-muted-foreground',
+                        ]"
                     >
-                        No images yet. Upload one; it stays private.
+                        No images found
                     </p>
                     <p
                         v-else-if="!shown.length"
-                        :class="[cardClass, 'text-sm text-muted-foreground']"
+                        :class="[
+                            cardClass,
+                            'py-10 text-center text-sm text-muted-foreground',
+                        ]"
                     >
                         No {{ filter }} images on this page.
                     </p>
@@ -374,132 +300,138 @@ const inputClass =
                         >
                     </nav>
                 </div>
-                <form
-                    id="website-media-form"
-                    :class="[cardClass, 'space-y-3 xl:sticky xl:top-4']"
-                    @submit.prevent="upload"
+                <HrFormDialog
+                    v-model:open="adding"
+                    title="Upload image"
+                    :hero="{
+                        label: 'Media library',
+                        value: form.image?.name ?? 'New image',
+                        detail: 'JPG, PNG or WebP, up to 5 MB',
+                    }"
+                    ><form
+                        id="website-media-form"
+                        class="space-y-4"
+                        @submit.prevent="upload"
+                    >
+                        <label
+                            class="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-dashed border-input p-3 text-center text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-ring hover:bg-muted/50"
+                        >
+                            <img
+                                v-if="chosenUrl"
+                                :src="chosenUrl"
+                                alt="Chosen image"
+                                class="max-h-40 rounded-xl object-contain"
+                            />
+                            <ImageUp v-else class="size-6" aria-hidden="true" />
+                            <span class="font-medium text-foreground">{{
+                                form.image ? form.image.name : 'Choose an image'
+                            }}</span>
+                            <span class="text-[12px]"
+                                >JPG, PNG or still WebP · up to 5 MB,
+                                {{ library.limits.dimension }} pixels per side
+                                and 12 million pixels</span
+                            >
+                            <input
+                                ref="fileInput"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                class="sr-only"
+                                @change="
+                                    form.image =
+                                        ($event.target as HTMLInputElement)
+                                            .files?.[0] ?? null;
+                                    choose(form.image);
+                                "
+                            />
+                        </label>
+                        <label class="block min-w-0 text-sm"
+                            ><span class="kp-count"
+                                >Alt text (English)<span
+                                    class="ml-2 text-xs font-normal text-muted-foreground tabular-nums"
+                                    >{{ form.alt_en.length }}/200</span
+                                ></span
+                            ><input
+                                v-model="form.alt_en"
+                                maxlength="200"
+                                required
+                                :class="inputClass"
+                        /></label>
+                        <label class="block min-w-0 text-sm"
+                            ><span class="kp-count"
+                                >Alt text (Bahasa Melayu)<span
+                                    class="ml-2 text-xs font-normal text-muted-foreground tabular-nums"
+                                    >{{ form.alt_bm.length }}/200</span
+                                ></span
+                            ><input
+                                v-model="form.alt_bm"
+                                maxlength="200"
+                                required
+                                :class="inputClass"
+                        /></label>
+                        <label class="block min-w-0 text-sm"
+                            ><span class="kp-count"
+                                >Rights reference<span
+                                    class="ml-2 text-xs font-normal text-muted-foreground tabular-nums"
+                                    >{{
+                                        form.rights_reference.length
+                                    }}/200</span
+                                ></span
+                            ><input
+                                v-model="form.rights_reference"
+                                maxlength="200"
+                                required
+                                :class="inputClass"
+                        /></label>
+                        <div
+                            class="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted/50 p-3"
+                        >
+                            <span class="text-sm"
+                                >Shows an identifiable person</span
+                            >
+                            <Switch
+                                :model-value="form.identifiable_person"
+                                label="This image includes an identifiable person"
+                                on-word="Yes"
+                                off-word="No"
+                                @update:model-value="
+                                    form.identifiable_person = $event
+                                "
+                            />
+                        </div>
+                        <label
+                            v-if="form.identifiable_person"
+                            class="block min-w-0 text-sm"
+                            ><span class="kp-count"
+                                >Consent reference (required for an identifiable
+                                person)<span
+                                    class="ml-2 text-xs font-normal text-muted-foreground tabular-nums"
+                                    >{{
+                                        form.consent_reference.length
+                                    }}/200</span
+                                ></span
+                            ><input
+                                v-model="form.consent_reference"
+                                maxlength="200"
+                                required
+                                :class="inputClass"
+                        /></label>
+                    </form>
+                    <template #foot
+                        ><Button
+                            type="button"
+                            variant="outline"
+                            class="rounded-full"
+                            @click="adding = false"
+                            >Cancel</Button
+                        ><Button
+                            type="submit"
+                            form="website-media-form"
+                            class="rounded-full"
+                            :disabled="form.processing || !form.image"
+                            >Upload</Button
+                        ></template
+                    ></HrFormDialog
                 >
-                    <div>
-                        <h2 class="text-[15px] font-semibold">
-                            Upload an image
-                        </h2>
-                        <p class="text-[12.5px] text-muted-foreground">
-                            It stays private. The image is re-encoded without
-                            hidden data; the original is not kept.
-                        </p>
-                    </div>
-                    <label
-                        class="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-dashed border-input p-3 text-center text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-ring hover:bg-muted/50"
-                    >
-                        <img
-                            v-if="chosenUrl"
-                            :src="chosenUrl"
-                            alt="Chosen image"
-                            class="max-h-40 rounded-xl object-contain"
-                        />
-                        <ImageUp v-else class="size-6" aria-hidden="true" />
-                        <span class="font-medium text-foreground">{{
-                            form.image ? form.image.name : 'Choose an image'
-                        }}</span>
-                        <span class="text-[12px]"
-                            >JPG, PNG or still WebP · up to 5 MB,
-                            {{ library.limits.dimension }} pixels per side and
-                            12 million pixels</span
-                        >
-                        <input
-                            ref="fileInput"
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            class="sr-only"
-                            @change="
-                                form.image =
-                                    ($event.target as HTMLInputElement)
-                                        .files?.[0] ?? null;
-                                choose(form.image);
-                            "
-                        />
-                    </label>
-                    <label class="block min-w-0 text-sm"
-                        ><span class="flex justify-between gap-2"
-                            >Alt text (English)<span
-                                class="text-xs text-muted-foreground tabular-nums"
-                                >{{ form.alt_en.length }}/200</span
-                            ></span
-                        ><input
-                            v-model="form.alt_en"
-                            maxlength="200"
-                            required
-                            :class="inputClass"
-                    /></label>
-                    <label class="block min-w-0 text-sm"
-                        ><span class="flex justify-between gap-2"
-                            >Alt text (Bahasa Melayu)<span
-                                class="text-xs text-muted-foreground tabular-nums"
-                                >{{ form.alt_bm.length }}/200</span
-                            ></span
-                        ><input
-                            v-model="form.alt_bm"
-                            maxlength="200"
-                            required
-                            :class="inputClass"
-                    /></label>
-                    <label class="block min-w-0 text-sm"
-                        ><span class="flex justify-between gap-2"
-                            >Rights reference<span
-                                class="text-xs text-muted-foreground tabular-nums"
-                                >{{ form.rights_reference.length }}/200</span
-                            ></span
-                        ><input
-                            v-model="form.rights_reference"
-                            maxlength="200"
-                            required
-                            :class="inputClass"
-                    /></label>
-                    <div
-                        class="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted/50 p-3"
-                    >
-                        <span class="text-sm"
-                            >Shows an identifiable person</span
-                        >
-                        <Switch
-                            :model-value="form.identifiable_person"
-                            label="This image includes an identifiable person"
-                            on-word="Yes"
-                            off-word="No"
-                            @update:model-value="
-                                form.identifiable_person = $event
-                            "
-                        />
-                    </div>
-                    <label
-                        v-if="form.identifiable_person"
-                        class="block min-w-0 text-sm"
-                        ><span class="flex justify-between gap-2"
-                            >Consent reference (required for an identifiable
-                            person)<span
-                                class="text-xs text-muted-foreground tabular-nums"
-                                >{{ form.consent_reference.length }}/200</span
-                            ></span
-                        ><input
-                            v-model="form.consent_reference"
-                            maxlength="200"
-                            required
-                            :class="inputClass"
-                    /></label>
-                    <Button
-                        type="submit"
-                        size="lg"
-                        class="w-full rounded-full"
-                        :disabled="form.processing || !form.image"
-                        >Upload private image</Button
-                    >
-                    <p
-                        v-if="!form.image"
-                        class="text-center text-[12.5px] text-muted-foreground"
-                    >
-                        Choose an image and fill the required fields.
-                    </p>
-                </form>
             </div>
             <OperationalConfirmDialog
                 :open="retireTarget !== null"

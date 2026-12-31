@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ChevronRight, Lock, Plus, Search, User } from '@lucide/vue';
+import { Plus, User } from '@lucide/vue';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { PageHeader } from '@/components/ui/page-header';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
-import { StatusBadge } from '@/components/ui/status';
 import { Switch } from '@/components/ui/switch';
 import OperationalTabs from '@/components/ui/tabs/OperationalTabs.vue';
+import DraftList from '@/components/website/DraftList.vue';
+import DraftTop from '@/components/website/DraftTop.vue';
 import WebsiteReleasesButton from '@/components/website/WebsiteReleasesButton.vue';
 import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
 import { formatDate, formatDateTime } from '@/lib/presentation';
@@ -178,7 +180,8 @@ const sectionTabs = computed(() =>
               { value: 'where', label: 'Where it shows' },
           ],
 );
-const showHelp = ref(true);
+const showHelp = ref(false);
+const helpTab = ref('preview');
 const languageName = { en: 'English', bm: 'Bahasa Melayu' } as const;
 const singular = computed(() => (doctor.value ? 'doctor' : 'job'));
 const draftTitle = computed(
@@ -187,11 +190,6 @@ const draftTitle = computed(
         props.people.item?.title ||
         `New ${singular.value}`,
 );
-const missingWord = (lang: 'en' | 'bm') => {
-    const count = props.people.drafts[lang].missing.length;
-
-    return count ? `${count} missing` : 'Complete';
-};
 const summary = computed(() => {
     const missing = props.people.drafts[language.value].missing;
 
@@ -199,13 +197,6 @@ const summary = computed(() => {
         ? `${languageName[language.value]} needs: ${missing.map(label).join(', ')}`
         : `${languageName[language.value]} is complete`;
 });
-const readyBoth = computed(
-    () =>
-        props.people.items.filter(
-            (item) =>
-                item.languages?.en.complete && item.languages?.bm.complete,
-        ).length,
-);
 const branchNames = (ids: number[] = []) =>
     ids
         .map(
@@ -286,391 +277,38 @@ onUnmounted(stop);
             continue.
         </p>
         <template v-else>
-            <div
-                class="grid min-w-0 items-start gap-4"
-                :class="
-                    people.editing
-                        ? showHelp
-                            ? 'lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_320px]'
-                            : 'lg:grid-cols-[240px_minmax(0,1fr)]'
-                        : 'lg:grid-cols-[minmax(0,1fr)_320px]'
-                "
-                data-test="people-columns"
-            >
-                <!-- The list: a rail beside the item being edited, the main column otherwise. -->
-                <section
-                    :aria-label="`${title} list`"
-                    :class="[
-                        cardClass,
-                        people.editing
-                            ? 'space-y-3 p-3 max-lg:order-3 sm:p-3'
-                            : 'space-y-4',
-                    ]"
-                >
-                    <div
-                        class="flex min-w-0 flex-wrap items-center gap-2"
-                        role="search"
-                    >
-                        <label class="relative min-w-0 flex-1 basis-48">
-                            <span class="sr-only">Search {{ title }}</span>
-                            <Search
-                                class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                                aria-hidden="true"
-                            />
-                            <input
-                                v-model="filters.search"
-                                type="search"
-                                maxlength="150"
-                                :placeholder="`Search ${title.toLowerCase()}`"
-                                :class="[inputClass, 'mt-0 pl-10']"
-                            />
-                        </label>
-                        <template v-if="!people.editing">
-                            <label class="min-w-0 basis-60">
-                                <span class="sr-only">Branch</span>
-                                <select
-                                    v-model="filters.branch_id"
-                                    :class="[inputClass, 'mt-0']"
-                                >
-                                    <option value="">
-                                        All organisation branches
-                                    </option>
-                                    <option
-                                        v-for="branch in people.branches"
-                                        :key="branch.id"
-                                        :value="branch.id"
-                                    >
-                                        {{ branch.name }}
-                                    </option>
-                                </select>
-                            </label>
-                            <label
-                                class="inline-flex min-h-11 items-center gap-2 rounded-full bg-muted px-4 text-sm lg:min-h-9"
-                                ><input
-                                    v-model="filters.archived"
-                                    type="checkbox"
-                                />Show archived</label
-                            >
-                        </template>
-                    </div>
-                    <Link
-                        v-if="people.canManage && people.editing"
-                        :href="`${base}/create`"
-                        class="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-link hover:bg-muted lg:min-h-9"
-                        ><Plus class="size-4" aria-hidden="true" />Add
-                        {{ singular }}</Link
-                    >
-                    <p
-                        v-if="!people.items.length"
-                        class="rounded-xl bg-muted/60 p-4 text-sm text-muted-foreground"
-                    >
-                        No drafts yet.
-                        {{
-                            doctor
-                                ? 'Profiles are entered manually; staff and credentials are never imported.'
-                                : 'Create a private content draft to begin.'
-                        }}
-                    </p>
-                    <ul
-                        v-else
-                        class="divide-y divide-border/70"
-                        :class="people.editing ? '-mx-1' : ''"
-                    >
-                        <li v-for="item in people.items" :key="item.publicId">
-                            <Link
-                                :href="`${base}/${item.publicId}`"
-                                :aria-current="
-                                    item.publicId === people.item?.publicId
-                                        ? 'page'
-                                        : undefined
-                                "
-                                class="flex min-h-14 min-w-0 items-center justify-between gap-3 rounded-xl px-3 py-2.5 hover:bg-muted"
-                                :class="
-                                    item.publicId === people.item?.publicId
-                                        ? 'bg-primary/10 text-link hover:bg-primary/10'
-                                        : ''
-                                "
-                            >
-                                <span class="min-w-0">
-                                    <span
-                                        class="line-clamp-2 block font-medium"
-                                        :title="item.title"
-                                        >{{
-                                            item.title || 'Incomplete draft'
-                                        }}</span
-                                    >
-                                    <span
-                                        class="mt-1 flex flex-wrap items-center gap-1.5"
-                                    >
-                                        <span
-                                            v-for="lang in [
-                                                'en',
-                                                'bm',
-                                            ] as const"
-                                            :key="lang"
-                                            class="rounded-full px-2 py-0.5 text-xs font-medium"
-                                            :class="
-                                                item.languages?.[lang].complete
-                                                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                                                    : 'bg-amber-500/12 text-amber-800 dark:text-amber-300'
-                                            "
-                                            >{{ lang.toUpperCase() }}
-                                            {{
-                                                item.languages?.[lang].complete
-                                                    ? 'ready'
-                                                    : 'incomplete'
-                                            }}</span
-                                        >
-                                        <StatusBadge
-                                            v-if="item.archived"
-                                            status="archived"
-                                            tone="neutral"
-                                            label="Archived"
-                                        />
-                                        <span
-                                            v-if="item.branchIds.length"
-                                            class="text-[12px] text-muted-foreground"
-                                            >{{
-                                                branchNames(item.branchIds)
-                                            }}</span
-                                        >
-                                    </span>
-                                </span>
-                                <ChevronRight
-                                    v-if="!people.editing"
-                                    class="size-4 shrink-0 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                            </Link>
-                        </li>
-                    </ul>
-                    <nav
-                        v-if="people.pages > 1"
-                        class="flex flex-wrap items-center gap-3 px-3 text-sm"
-                    >
-                        <Link
-                            v-if="people.page > 1"
-                            :href="base"
-                            :data="{ ...filters.data(), page: people.page - 1 }"
-                            class="text-link"
-                            >Previous</Link
-                        ><span class="text-muted-foreground"
-                            >{{ people.page }} / {{ people.pages }}</span
-                        ><Link
-                            v-if="people.page < people.pages"
-                            :href="base"
-                            :data="{ ...filters.data(), page: people.page + 1 }"
-                            class="text-link"
-                            >Next</Link
-                        >
-                    </nav>
-                </section>
-
-                <!-- List view: the overview card with the rules and the Add button. -->
-                <aside
+            <div class="flex min-w-0 flex-col gap-4" data-test="people-columns">
+                <DraftList
                     v-if="!people.editing"
-                    class="min-w-0 space-y-4 max-lg:order-first"
-                >
-                    <section
-                        class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
-                    >
-                        <h2
-                            class="text-[19px] font-semibold tracking-[-0.01em]"
-                        >
-                            {{ title }}
-                        </h2>
-                        <p
-                            class="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"
-                        >
-                            <Lock class="size-3.5" aria-hidden="true" />Private
-                            drafts. Nothing is public yet.
-                        </p>
-                        <div class="mt-4 grid grid-cols-2 gap-2.5">
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-xl font-semibold">
-                                    {{ people.items.length }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    On this page
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-xl font-semibold">
-                                    {{ readyBoth }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Ready in both languages
-                                </p>
-                            </div>
-                        </div>
-                        <Link
-                            v-if="people.canManage"
-                            :href="`${base}/create`"
-                            class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground lg:min-h-10"
-                            ><Plus class="size-4" aria-hidden="true" />Add
-                            {{ singular }}</Link
-                        >
-                    </section>
-                    <details :class="[cardClass, 'text-sm']">
-                        <summary
-                            class="-my-3 cursor-pointer py-3 font-medium lg:my-0 lg:py-0"
-                        >
-                            Rules for these drafts
-                        </summary>
-                        <p class="mt-2 text-muted-foreground">
-                            Nothing is public yet. Private draft intent only;
-                            this screen cannot publish. Do not include patient
-                            data or private staff contact details.
-                            {{
-                                doctor
-                                    ? 'Manual entries only. Registration text and consent references are entered by a human and are not verified or filled by KPJaya.'
-                                    : 'Content only. No applicant records or application form.'
-                            }}
-                        </p>
-                    </details>
-                </aside>
-
+                    :data="people"
+                    :base="base"
+                    :title="title"
+                    :singular="singular"
+                    verb="Add"
+                    :filters="filters"
+                    column="Branch"
+                    :column-text="(x: any) => branchNames(x.branchIds)"
+                />
                 <!-- Editing: the blue card and the form in the middle. -->
                 <div
                     v-if="people.editing"
                     class="min-w-0 space-y-4 max-lg:order-1"
                 >
-                    <section
-                        class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
-                        data-test="people-top-card"
-                    >
-                        <div
-                            class="flex min-w-0 flex-wrap items-start justify-between gap-3"
-                        >
-                            <div class="min-w-0">
-                                <p
-                                    class="text-[12.5px] font-medium text-muted-foreground"
-                                >
-                                    {{ doctor ? 'Doctor profile' : 'Job post' }}
-                                </p>
-                                <h2
-                                    class="text-[21px] font-semibold tracking-[-0.01em]"
-                                >
-                                    {{ draftTitle }}
-                                </h2>
-                                <details
-                                    class="mt-1 text-sm text-muted-foreground"
-                                >
-                                    <summary
-                                        class="flex min-h-11 cursor-pointer list-none items-center gap-1.5 lg:min-h-0"
-                                    >
-                                        <Lock
-                                            class="size-3.5"
-                                            aria-hidden="true"
-                                        />Private draft. Nothing is public yet.
-                                        <span
-                                            class="text-link underline-offset-4 hover:underline"
-                                            >Rules</span
-                                        >
-                                    </summary>
-                                    <p class="mt-2 max-w-prose">
-                                        This screen cannot publish. Do not
-                                        include patient data or private staff
-                                        contact details.
-                                        {{
-                                            doctor
-                                                ? 'Manual entries only. Registration text and consent references are entered by a human and are not verified or filled by KPJaya. A profile consent reference is required for completeness; showing registration text needs its approval reference.'
-                                                : 'Content only. No applicant records or application form. Give exactly one HTTPS application link or public HR email.'
-                                        }}
-                                    </p>
-                                </details>
-                            </div>
-                            <Button
-                                v-if="people.canManage"
-                                type="submit"
-                                form="website-people-form"
-                                size="lg"
-                                class="rounded-full max-sm:w-full"
-                                :disabled="
-                                    form.processing || people.item?.archived
-                                "
-                                >Save {{ language.toUpperCase() }} draft</Button
-                            >
-                        </div>
-                        <div
-                            class="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4"
-                        >
-                            <div
-                                v-for="lang in ['en', 'bm'] as const"
-                                :key="lang"
-                                class="rounded-xl bg-card/70 p-3"
-                            >
-                                <p
-                                    class="text-[17px] font-semibold"
-                                    :class="
-                                        people.drafts[lang].missing.length
-                                            ? 'text-amber-700 dark:text-amber-300'
-                                            : 'text-emerald-700 dark:text-emerald-300'
-                                    "
-                                >
-                                    {{ missingWord(lang) }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    {{ languageName[lang] }}
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{
-                                        doctor
-                                            ? form.content
-                                                  .profile_consent_reference
-                                                ? 'Entered'
-                                                : 'Not entered'
-                                            : form.content.closing_date
-                                              ? formatDate(
-                                                    String(
-                                                        form.content
-                                                            .closing_date,
-                                                    ),
-                                                )
-                                              : 'Not set'
-                                    }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    {{
-                                        doctor
-                                            ? 'Consent reference'
-                                            : 'Closing date'
-                                    }}
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{
-                                        (
-                                            doctor
-                                                ? form.content
-                                                      .include_on_website
-                                                : form.content.open
-                                        )
-                                            ? 'On'
-                                            : 'Off'
-                                    }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    {{
-                                        doctor
-                                            ? 'In the next release'
-                                            : 'Accepting applications'
-                                    }}
-                                </p>
-                            </div>
-                        </div>
-                        <p role="status" class="mt-3 text-sm">
-                            {{
-                                people.drafts[language].missing.length
-                                    ? `Incomplete · ${summary}`
-                                    : summary
-                            }}
-                            · revision {{ people.drafts[language].number }}
-                        </p>
-                    </section>
+                    <DraftTop
+                        :title="draftTitle"
+                        :drafts="people.drafts"
+                        :summary="summary"
+                        :language="language"
+                        form-id="website-people-form"
+                        :can-save="people.canManage && !people.item?.archived"
+                        :busy="form.processing"
+                        :back="base"
+                        :back-label="title"
+                        @preview="
+                            helpTab = 'preview';
+                            showHelp = true;
+                        "
+                    />
                     <p
                         v-if="!people.canManage"
                         class="rounded-2xl bg-muted/60 p-3 text-sm"
@@ -734,18 +372,6 @@ onUnmounted(stop);
                                 label="Draft sections"
                                 variant="pill"
                             />
-                            <button
-                                type="button"
-                                class="hidden text-[12.5px] text-muted-foreground hover:text-foreground xl:inline"
-                                :aria-pressed="showHelp"
-                                @click="showHelp = !showHelp"
-                            >
-                                {{
-                                    showHelp
-                                        ? 'Hide helpful info'
-                                        : 'Show helpful info'
-                                }}
-                            </button>
                         </div>
                         <p
                             v-if="form.isDirty"
@@ -770,10 +396,10 @@ onUnmounted(stop);
                                 v-show="sectionOf[key] === section"
                                 :key="key"
                                 class="block text-sm"
-                                ><span class="flex justify-between gap-2"
+                                ><span class="kp-count"
                                     >{{ label(key)
                                     }}<span
-                                        class="text-xs text-muted-foreground tabular-nums"
+                                        class="ml-2 text-xs font-normal text-muted-foreground tabular-nums"
                                         >{{
                                             String(form.content[key] ?? '')
                                                 .length
@@ -1007,264 +633,300 @@ onUnmounted(stop);
                                 </div>
                             </div>
                         </fieldset>
-                        <details class="text-[12.5px] text-muted-foreground">
-                            <summary class="cursor-pointer">
-                                Show details
-                            </summary>
-                            <p class="mt-2">
-                                Plain text only; no markup, line breaks or
-                                hidden characters. Incomplete private drafts may
-                                be saved. Changing the branches appends a
-                                matching revision for the other language,
-                                keeping its text. Each language is saved as its
-                                own revision. No automatic translation.
-                            </p>
-                        </details>
                     </form>
                 </div>
 
-                <!-- Helpful info: the saved preview and the history, with Archive at the end. -->
-                <aside
+                <HrFormDialog
                     v-if="people.editing"
-                    v-show="showHelp"
-                    class="min-w-0 space-y-4 max-lg:order-2 lg:col-start-2 xl:col-start-auto"
-                    aria-label="Helpful info"
+                    v-model:open="showHelp"
+                    title="Preview and history"
+                    :hero="{
+                        label: 'Draft',
+                        value: draftTitle,
+                        detail: `${languageName[preview.language as 'en' | 'bm']} · Revision ${preview.number}`,
+                    }"
                 >
-                    <section
-                        :class="[cardClass, 'space-y-3']"
-                        aria-label="Saved draft preview"
-                    >
-                        <h2 class="text-[15px] font-semibold">
-                            Saved draft preview ·
-                            {{ preview.language.toUpperCase() }} · revision
-                            {{ preview.number }}
-                        </h2>
-                        <p class="text-[12.5px] text-muted-foreground">
-                            Nothing is public yet. This saved draft is visible
-                            only inside KPJaya.
-                        </p>
-                        <template v-if="doctor">
-                            <div class="flex min-w-0 items-center gap-3">
-                                <img
-                                    v-if="preview.portraitPublicId"
-                                    :src="`/website/media/${preview.portraitPublicId}/image`"
-                                    alt="Saved portrait"
-                                    class="size-14 shrink-0 rounded-full object-cover"
-                                />
-                                <span
-                                    v-else
-                                    class="flex size-14 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
-                                    ><User class="size-6" aria-hidden="true"
-                                /></span>
-                                <div class="min-w-0">
+                    <OperationalTabs
+                        v-model="helpTab"
+                        class="w-fit max-w-full"
+                        :tabs="[
+                            { value: 'preview', label: 'Preview' },
+                            { value: 'history', label: 'History' },
+                            { value: 'rules', label: 'Content rules' },
+                        ]"
+                        label="Preview and history"
+                        variant="pill"
+                    />
+                    <div v-show="helpTab === 'preview'" class="draft-preview">
+                        <section
+                            class="space-y-3"
+                            aria-label="Saved draft preview"
+                        >
+                            <template v-if="doctor">
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <img
+                                        v-if="preview.portraitPublicId"
+                                        :src="`/website/media/${preview.portraitPublicId}/image`"
+                                        alt="Saved portrait"
+                                        class="size-14 shrink-0 rounded-full object-cover"
+                                    />
+                                    <span
+                                        v-else
+                                        class="flex size-14 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+                                        ><User
+                                            class="size-6"
+                                            aria-hidden="true"
+                                    /></span>
+                                    <div class="min-w-0">
+                                        <p class="font-semibold">
+                                            {{ text('display_name') || '—' }}
+                                        </p>
+                                        <p
+                                            class="text-sm text-muted-foreground"
+                                        >
+                                            {{ text('professional_title') }}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div
+                                    v-if="
+                                        preview.branchIds?.length ||
+                                        entries('languages_spoken').length
+                                    "
+                                    class="flex flex-wrap gap-1.5"
+                                >
+                                    <span
+                                        v-for="name in branchNames(
+                                            preview.branchIds,
+                                        )
+                                            .split(', ')
+                                            .filter(Boolean)"
+                                        :key="name"
+                                        class="rounded-full bg-muted px-2.5 py-0.5 text-[12px]"
+                                        >{{ name }}</span
+                                    ><span
+                                        v-for="name in entries(
+                                            'languages_spoken',
+                                        )"
+                                        :key="`l-${name}`"
+                                        class="rounded-full bg-primary/10 px-2.5 py-0.5 text-[12px] text-link"
+                                        >{{ name }}</span
+                                    >
+                                </div>
+                                <p
+                                    v-if="text('biography')"
+                                    class="text-sm whitespace-pre-wrap"
+                                >
+                                    {{ text('biography') }}
+                                </p>
+                                <div
+                                    v-for="key in [
+                                        'qualifications',
+                                        'areas_of_practice',
+                                    ]"
+                                    v-show="entries(key).length"
+                                    :key="key"
+                                >
+                                    <h3 class="text-xs font-semibold">
+                                        {{ label(key) }}
+                                    </h3>
+                                    <ul
+                                        class="mt-1 list-inside list-disc text-sm"
+                                    >
+                                        <li
+                                            v-for="(entry, index) in entries(
+                                                key,
+                                            )"
+                                            :key="index"
+                                        >
+                                            {{ entry }}
+                                        </li>
+                                    </ul>
+                                </div>
+                                <p
+                                    v-if="text('public_registration_text')"
+                                    class="text-[12.5px] text-muted-foreground"
+                                >
+                                    {{ text('public_registration_text') }}
+                                </p>
+                            </template>
+                            <template v-else>
+                                <div>
                                     <p class="font-semibold">
-                                        {{ text('display_name') || '—' }}
+                                        {{ text('title') || '—' }}
                                     </p>
                                     <p class="text-sm text-muted-foreground">
-                                        {{ text('professional_title') }}
+                                        {{
+                                            [
+                                                label(text('employment_type')),
+                                                text('location_note'),
+                                                branchNames(preview.branchIds),
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')
+                                        }}
+                                    </p>
+                                    <p
+                                        v-if="text('closing_date')"
+                                        class="mt-1 text-sm"
+                                    >
+                                        Closes
+                                        {{ formatDate(text('closing_date')) }}
                                     </p>
                                 </div>
-                            </div>
-                            <div
-                                v-if="
-                                    preview.branchIds?.length ||
-                                    entries('languages_spoken').length
-                                "
-                                class="flex flex-wrap gap-1.5"
-                            >
-                                <span
-                                    v-for="name in branchNames(
-                                        preview.branchIds,
-                                    )
-                                        .split(', ')
-                                        .filter(Boolean)"
-                                    :key="name"
-                                    class="rounded-full bg-muted px-2.5 py-0.5 text-[12px]"
-                                    >{{ name }}</span
-                                ><span
-                                    v-for="name in entries('languages_spoken')"
-                                    :key="`l-${name}`"
-                                    class="rounded-full bg-primary/10 px-2.5 py-0.5 text-[12px] text-link"
-                                    >{{ name }}</span
+                                <p
+                                    v-if="text('summary')"
+                                    class="text-sm whitespace-pre-wrap"
                                 >
-                            </div>
-                            <p
-                                v-if="text('biography')"
-                                class="text-sm whitespace-pre-wrap"
-                            >
-                                {{ text('biography') }}
-                            </p>
-                            <div
-                                v-for="key in [
-                                    'qualifications',
-                                    'areas_of_practice',
-                                ]"
-                                v-show="entries(key).length"
-                                :key="key"
-                            >
-                                <h3 class="text-xs font-semibold">
-                                    {{ label(key) }}
-                                </h3>
-                                <ul class="mt-1 list-inside list-disc text-sm">
-                                    <li
-                                        v-for="(entry, index) in entries(key)"
-                                        :key="index"
-                                    >
-                                        {{ entry }}
-                                    </li>
-                                </ul>
-                            </div>
-                            <p
-                                v-if="text('public_registration_text')"
-                                class="text-[12.5px] text-muted-foreground"
-                            >
-                                {{ text('public_registration_text') }}
-                            </p>
-                        </template>
-                        <template v-else>
-                            <div>
-                                <p class="font-semibold">
-                                    {{ text('title') || '—' }}
+                                    {{ text('summary') }}
                                 </p>
-                                <p class="text-sm text-muted-foreground">
+                                <div
+                                    v-for="key in [
+                                        'responsibilities',
+                                        'requirements',
+                                    ]"
+                                    v-show="entries(key).length"
+                                    :key="key"
+                                >
+                                    <h3 class="text-xs font-semibold">
+                                        {{ label(key) }}
+                                    </h3>
+                                    <ul
+                                        class="mt-1 list-inside list-disc text-sm"
+                                    >
+                                        <li
+                                            v-for="(entry, index) in entries(
+                                                key,
+                                            )"
+                                            :key="index"
+                                        >
+                                            {{ entry }}
+                                        </li>
+                                    </ul>
+                                </div>
+                                <p
+                                    v-if="
+                                        text('apply_url') || text('apply_email')
+                                    "
+                                    class="rounded-xl bg-muted/50 p-3 text-sm break-all"
+                                >
+                                    How to apply:
                                     {{
-                                        [
-                                            label(text('employment_type')),
-                                            text('location_note'),
-                                            branchNames(preview.branchIds),
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' · ')
+                                        text('apply_url') || text('apply_email')
                                     }}
                                 </p>
-                                <p
-                                    v-if="text('closing_date')"
-                                    class="mt-1 text-sm"
+                            </template>
+                        </section>
+                    </div>
+                    <div v-show="helpTab === 'history'">
+                        <section :class="['space-y-3']">
+                            <ol
+                                class="space-y-1 border-l-2 border-primary/60 pl-3"
+                            >
+                                <li
+                                    v-for="revision in people.history"
+                                    :key="revision.id ?? 0"
                                 >
-                                    Closes
-                                    {{ formatDate(text('closing_date')) }}
-                                </p>
-                            </div>
-                            <p
-                                v-if="text('summary')"
-                                class="text-sm whitespace-pre-wrap"
-                            >
-                                {{ text('summary') }}
-                            </p>
-                            <div
-                                v-for="key in [
-                                    'responsibilities',
-                                    'requirements',
-                                ]"
-                                v-show="entries(key).length"
-                                :key="key"
-                            >
-                                <h3 class="text-xs font-semibold">
-                                    {{ label(key) }}
-                                </h3>
-                                <ul class="mt-1 list-inside list-disc text-sm">
-                                    <li
-                                        v-for="(entry, index) in entries(key)"
-                                        :key="index"
+                                    <button
+                                        type="button"
+                                        class="block w-full rounded-xl px-2 py-1.5 text-left text-sm hover:bg-muted"
+                                        :class="
+                                            selected?.id === revision.id
+                                                ? 'row-chosen pl-4 font-semibold'
+                                                : ''
+                                        "
+                                        @click="
+                                            selected = revision;
+                                            helpTab = 'preview';
+                                        "
                                     >
-                                        {{ entry }}
-                                    </li>
-                                </ul>
-                            </div>
-                            <p
-                                v-if="text('apply_url') || text('apply_email')"
-                                class="rounded-xl bg-muted/50 p-3 text-sm break-all"
-                            >
-                                How to apply:
-                                {{ text('apply_url') || text('apply_email') }}
-                            </p>
-                        </template>
-                    </section>
-                    <section :class="[cardClass, 'space-y-3']">
-                        <h2 class="text-[15px] font-semibold">
-                            Revision history · read only
-                        </h2>
-                        <ol class="space-y-1 border-l-2 border-primary/60 pl-3">
-                            <li
-                                v-for="revision in people.history"
-                                :key="revision.id ?? 0"
-                            >
-                                <button
-                                    type="button"
-                                    class="block w-full rounded-xl px-2 py-1.5 text-left text-sm hover:bg-muted"
-                                    :class="
-                                        selected?.id === revision.id
-                                            ? 'bg-primary/10 text-link'
-                                            : ''
-                                    "
-                                    @click="selected = revision"
-                                >
-                                    {{ languageName[revision.language] }}
-                                    revision {{ revision.number }}
-                                    <span
-                                        class="block text-[12.5px] text-muted-foreground"
-                                        >{{
-                                            formatDateTime(revision.createdAt)
-                                        }}</span
-                                    >
-                                </button>
-                            </li>
-                        </ol>
-                        <Button
-                            v-if="selected"
-                            variant="outline"
-                            class="rounded-full"
-                            @click="selected = null"
-                            >Show current saved draft</Button
-                        >
-                        <nav
-                            v-if="people.historyPages > 1"
-                            class="flex flex-wrap gap-3 text-sm"
-                        >
-                            <Link
-                                v-if="people.historyPage > 1"
-                                :href="`${base}/${people.item?.publicId}`"
-                                :data="{
-                                    history_page: people.historyPage - 1,
-                                }"
-                                class="text-link"
-                                >Previous revisions</Link
-                            ><span
-                                >{{ people.historyPage }} /
-                                {{ people.historyPages }}</span
-                            ><Link
-                                v-if="people.historyPage < people.historyPages"
-                                :href="`${base}/${people.item?.publicId}`"
-                                :data="{
-                                    history_page: people.historyPage + 1,
-                                }"
-                                class="text-link"
-                                >Next revisions</Link
-                            >
-                        </nav>
-                        <div
-                            v-if="people.item && people.canManage"
-                            class="border-t border-border/70 pt-3"
-                        >
+                                        {{ languageName[revision.language] }}
+                                        revision {{ revision.number }}
+                                        <span
+                                            class="block text-[12.5px] text-muted-foreground"
+                                            >{{
+                                                formatDateTime(
+                                                    revision.createdAt,
+                                                )
+                                            }}</span
+                                        >
+                                    </button>
+                                </li>
+                            </ol>
                             <Button
-                                type="button"
+                                v-if="selected"
                                 variant="outline"
                                 class="rounded-full"
-                                :disabled="form.processing || form.isDirty"
-                                @click="archive"
-                                >{{
-                                    people.item.archived
-                                        ? 'Unarchive'
-                                        : `Archive this ${doctor ? 'profile' : 'job post'}`
-                                }}</Button
+                                @click="selected = null"
+                                >Show current saved draft</Button
                             >
-                            <p class="mt-2 text-[12.5px] text-muted-foreground">
-                                Archive never deletes revisions. Save or reload
-                                changes before archiving.
-                            </p>
-                        </div>
-                    </section>
-                </aside>
+                            <nav
+                                v-if="people.historyPages > 1"
+                                class="flex flex-wrap gap-3 text-sm"
+                            >
+                                <Link
+                                    v-if="people.historyPage > 1"
+                                    :href="`${base}/${people.item?.publicId}`"
+                                    :data="{
+                                        history_page: people.historyPage - 1,
+                                    }"
+                                    class="text-link"
+                                    >Previous revisions</Link
+                                ><span
+                                    >{{ people.historyPage }} /
+                                    {{ people.historyPages }}</span
+                                ><Link
+                                    v-if="
+                                        people.historyPage < people.historyPages
+                                    "
+                                    :href="`${base}/${people.item?.publicId}`"
+                                    :data="{
+                                        history_page: people.historyPage + 1,
+                                    }"
+                                    class="text-link"
+                                    >Next revisions</Link
+                                >
+                            </nav>
+                        </section>
+                    </div>
+                    <p v-if="helpTab === 'rules'" class="text-[13.5px]">
+                        Do not include patient data or private staff contact
+                        details. Registration text and consent references are
+                        typed by hand and are not checked by KPJaya. Plain text
+                        only. Nothing is public from here.
+                    </p>
+                    <template v-if="people.item && people.canManage" #more
+                        ><button
+                            type="button"
+                            class="text-[13px] font-semibold disabled:opacity-50"
+                            :class="
+                                people.item.archived
+                                    ? 'text-link'
+                                    : 'text-destructive'
+                            "
+                            :disabled="form.processing || form.isDirty"
+                            @click="
+                                archive();
+                                showHelp = false;
+                            "
+                        >
+                            {{
+                                people.item.archived
+                                    ? 'Restore'
+                                    : `Archive this ${doctor ? 'profile' : 'job post'}`
+                            }}
+                        </button></template
+                    >
+                    <template #foot
+                        ><Button
+                            type="button"
+                            variant="outline"
+                            class="rounded-full"
+                            @click="showHelp = false"
+                            >Close</Button
+                        ></template
+                    >
+                </HrFormDialog>
             </div>
         </template>
     </main>

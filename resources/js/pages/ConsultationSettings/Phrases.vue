@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { Search } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import SettingsFrame from '@/components/settings/SettingsFrame.vue';
@@ -14,9 +15,8 @@ import {
 import { PageFrame } from '@/components/ui/page-frame';
 import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
-import { EmptyState } from '@/components/ui/state';
-import { OperationalTable } from '@/components/ui/table';
+import { StatusBadge } from '@/components/ui/status';
+import { OperationalTabs } from '@/components/ui/tabs';
 
 type Phrase = {
     id: number;
@@ -197,21 +197,6 @@ const emptyTitle = computed(() =>
         ? 'No phrases match.'
         : 'No phrases yet.',
 );
-const statusChip = (phrase: Phrase) =>
-    !phrase.active
-        ? {
-              label: 'Archived',
-              tone: 'bg-black/[0.06] text-[#3a3a3c] dark:bg-white/10 dark:text-zinc-300',
-          }
-        : phrase.status === 'draft'
-          ? {
-                label: 'Waiting for doctor review',
-                tone: 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300',
-            }
-          : {
-                label: 'Active',
-                tone: 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300',
-            };
 const inputClass =
     'h-10 w-full rounded-[10px] border-0 !border-[1px] border-solid !border-[#c7c7cc] !bg-white px-3 text-[14px] font-normal shadow-none dark:!border-white/20 dark:!bg-card';
 </script>
@@ -220,233 +205,143 @@ const inputClass =
     <Head title="Prescribing phrases" />
     <PageFrame width="default">
         <SettingsFrame current="phrases" />
-        <section
-            class="min-w-0 rounded-[18px] bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5"
-            aria-labelledby="phrases-heading"
+        <Teleport defer to="#settings-actions"
+            ><Button data-testid="add-phrase" @click="openAdd"
+                >Add phrase</Button
+            ></Teleport
         >
-            <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <h2 id="phrases-heading" class="text-[15px] font-bold">
-                        Prescribing phrases
-                    </h2>
-                    <p class="mt-0.5 text-[12px] text-muted-foreground">
-                        Up to {{ MAX }} characters each, so it fits the drug
-                        label · a doctor reviews each phrase before it is
-                        offered while typing
-                    </p>
-                </div>
-                <Button
-                    class="min-h-11 shrink-0 lg:min-h-9"
-                    data-testid="add-phrase"
-                    @click="openAdd"
-                    >Add phrase</Button
-                >
-            </div>
-
-            <div class="mt-4 flex flex-wrap items-center gap-3">
-                <nav
-                    aria-label="Phrase status"
-                    class="inline-flex gap-0.5 rounded-full bg-muted p-[3px]"
-                >
-                    <SlidingPill />
-                    <button
-                        v-for="tab in statusTabs"
-                        :key="tab.value"
-                        type="button"
-                        :aria-current="
-                            status === tab.value ? 'page' : undefined
-                        "
-                        :class="[
-                            'min-h-11 rounded-full px-4 text-[13px] font-medium lg:min-h-8',
-                            status === tab.value
-                                ? 'bg-card font-semibold text-foreground shadow-card'
-                                : 'text-muted-foreground',
-                        ]"
-                        @click="go(1, { status: tab.value })"
-                    >
-                        {{ tab.label }}
-                    </button>
-                </nav>
-                <div class="w-44">
+        <div class="flex min-w-0 flex-col gap-4">
+            <p
+                v-if="generalError && !adding && !editing"
+                role="alert"
+                class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
+            >
+                {{ generalError }}
+            </p>
+            <div class="flex flex-wrap items-center gap-3">
+                <OperationalTabs
+                    :model-value="status"
+                    :tabs="statusTabs"
+                    label="Status"
+                    variant="pill"
+                    class="w-fit max-w-full"
+                    @update:model-value="(v) => go(1, { status: v })"
+                />
+                <div class="w-full sm:w-44">
                     <OperationalSelect
                         :model-value="kind"
                         label="Phrase kind"
                         :options="kindTabs"
-                        trigger-class="min-h-11 lg:min-h-9"
-                        @update:model-value="
-                            (value) => go(1, { kind: String(value) })
-                        "
+                        trigger-class="min-h-11 lg:min-h-10"
+                        @update:model-value="(v) => go(1, { kind: String(v) })"
                     />
                 </div>
                 <form
-                    class="flex min-w-0 items-center gap-2 md:ml-auto"
+                    class="relative w-full min-w-0 sm:ml-auto sm:w-72"
                     role="search"
-                    @submit.prevent="go(1)"
+                    @submit.prevent="go()"
                 >
-                    <label for="phrase-search" class="sr-only"
-                        >Search phrases</label
-                    ><input
+                    <Search
+                        class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    /><input
                         id="phrase-search"
                         v-model="search"
                         type="search"
                         maxlength="200"
-                        placeholder="English or Bahasa Melayu"
-                        :class="inputClass"
-                        class="md:w-60"
-                    /><Button
-                        type="submit"
-                        variant="outline"
-                        class="min-h-11 lg:min-h-9"
-                        >Search</Button
-                    >
+                        :aria-label="'Search phrases'"
+                        :placeholder="'English or Bahasa Melayu'"
+                        class="h-11 w-full rounded-[10px] border border-input bg-card pr-3 pl-9 text-[14px] outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 lg:h-10"
+                    />
                 </form>
             </div>
-            <p
-                v-if="generalError && !adding && !editing"
-                role="alert"
-                class="mt-3 rounded border border-destructive p-3 text-sm text-destructive"
+            <section
+                class="min-w-0 rounded-2xl bg-card p-3 shadow-card sm:p-4 dark:ring-1 dark:ring-white/5"
+                aria-label="Prescribing phrases"
             >
-                {{ generalError }}
-            </p>
-            <EmptyState
-                v-if="phrases.length === 0"
-                class="mt-4"
-                :title="emptyTitle"
-            />
-            <template v-else>
-                <ul
-                    class="mt-4 grid gap-3 md:hidden"
-                    aria-label="Prescribing phrases"
+                <p
+                    v-if="!phrases.length"
+                    class="py-8 text-center text-[14px] text-muted-foreground"
                 >
-                    <li
-                        v-for="phrase in phrases"
-                        :key="phrase.id"
-                        class="grid cursor-pointer gap-2 rounded-[12px] bg-black/[0.04] p-4 dark:bg-white/[0.06]"
-                        data-testid="phrase-row"
-                        @click="onRow($event, phrase)"
-                    >
-                        <p class="text-[12px] text-muted-foreground">
-                            {{ phrase.kindLabel }}
-                        </p>
-                        <p class="text-sm font-semibold break-words">
-                            {{ phrase.labelEn }}
-                        </p>
-                        <p class="text-sm break-words">
-                            {{ phrase.labelMs }}
-                        </p>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span
-                                class="rounded-full px-2 py-0.5 text-[12px] font-semibold"
-                                :class="statusChip(phrase).tone"
-                                data-testid="status-word"
-                                >{{ statusChip(phrase).label }}</span
-                            >
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                class="ml-auto min-h-9 max-lg:min-h-11"
-                                :disabled="busy !== null"
-                                :aria-label="`Edit ${phrase.labelEn}`"
-                                @click="openEdit(phrase)"
-                                >Edit</Button
-                            >
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                class="min-h-9 max-lg:min-h-11"
-                                :disabled="busy !== null"
-                                :aria-label="`${phrase.active ? 'Archive' : 'Restore'} ${phrase.labelEn}`"
-                                @click="toggle(phrase)"
-                                >{{
-                                    phrase.active ? 'Archive' : 'Restore'
-                                }}</Button
-                            >
-                        </div>
-                    </li>
-                </ul>
-                <div class="mt-4 hidden min-w-0 md:block">
-                    <OperationalTable
-                        label="Prescribing phrases"
-                        class="[&_table]:table-fixed"
-                        :columns="4"
-                        min-width="0"
-                    >
-                        <template #head>
-                            <tr>
-                                <th>Phrase</th>
-                                <th>Bahasa Melayu</th>
-                                <th class="w-44">Status</th>
-                                <th class="w-44 text-right">
-                                    <span class="sr-only">Actions</span>
-                                </th>
-                            </tr>
-                        </template>
-                        <template #body>
-                            <tr
-                                v-for="phrase in phrases"
-                                :key="phrase.id"
-                                class="cursor-pointer hover:bg-muted/40"
-                                @click="onRow($event, phrase)"
-                            >
-                                <td class="[overflow-wrap:anywhere]">
-                                    <span class="block font-semibold">{{
-                                        phrase.labelEn
-                                    }}</span>
-                                    <span
-                                        class="block text-[12px] text-muted-foreground"
-                                        >{{ phrase.kindLabel }}</span
-                                    >
-                                </td>
-                                <td class="[overflow-wrap:anywhere]">
-                                    {{ phrase.labelMs }}
-                                </td>
-                                <td>
-                                    <span
-                                        class="inline-flex rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap"
-                                        :class="statusChip(phrase).tone"
-                                        data-testid="status-word"
-                                        >{{ statusChip(phrase).label }}</span
-                                    >
-                                </td>
-                                <td class="text-right whitespace-nowrap">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        class="min-h-9"
-                                        :disabled="busy !== null"
-                                        :aria-label="`Edit ${phrase.labelEn}`"
-                                        @click="openEdit(phrase)"
-                                        >Edit</Button
-                                    >
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        class="ml-2 min-h-9"
-                                        :disabled="busy !== null"
-                                        :aria-label="`${phrase.active ? 'Archive' : 'Restore'} ${phrase.labelEn}`"
-                                        @click="toggle(phrase)"
-                                        >{{
-                                            phrase.active
-                                                ? 'Archive'
-                                                : 'Restore'
-                                        }}</Button
-                                    >
-                                </td>
-                            </tr>
-                        </template>
-                    </OperationalTable>
-                </div>
-            </template>
-            <div class="mt-3 [&_button]:min-h-9 max-lg:[&_button]:min-h-11">
+                    {{ emptyTitle }}
+                </p>
+                <table v-else class="w-full text-left text-[14px]">
+                    <thead>
+                        <tr
+                            class="border-b text-[13px] text-muted-foreground [&_th]:px-2 [&_th]:py-2.5 [&_th]:font-medium"
+                        >
+                            <th>Phrase</th>
+                            <th class="max-md:hidden">Bahasa Melayu</th>
+                            <th class="max-md:hidden">Kind</th>
+                            <th>Status</th>
+                            <th><span class="sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="phrase in phrases"
+                            :key="phrase.id"
+                            data-testid="phrase-row"
+                            class="cursor-pointer border-b last:border-b-0 hover:bg-muted/60 [&_td]:px-2 [&_td]:py-3"
+                            @click="onRow($event, phrase)"
+                        >
+                            <td>
+                                <span class="font-semibold">{{
+                                    phrase.labelEn
+                                }}</span
+                                ><span
+                                    class="block text-[13px] text-muted-foreground md:hidden"
+                                    >{{ phrase.labelMs }} ·
+                                    {{ phrase.kindLabel }}</span
+                                >
+                            </td>
+                            <td class="max-md:hidden">{{ phrase.labelMs }}</td>
+                            <td class="max-md:hidden">
+                                {{ phrase.kindLabel }}
+                            </td>
+                            <td>
+                                <StatusBadge
+                                    :status="phrase.status"
+                                    :label="
+                                        !phrase.active
+                                            ? 'Archived'
+                                            : phrase.status === 'draft'
+                                              ? 'Pending review'
+                                              : 'Active'
+                                    "
+                                    :tone="
+                                        !phrase.active
+                                            ? 'neutral'
+                                            : phrase.status === 'draft'
+                                              ? 'warning'
+                                              : 'success'
+                                    "
+                                />
+                            </td>
+                            <td class="text-right">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    class="rounded-full"
+                                    @click="openEdit(phrase)"
+                                    >Edit<span class="sr-only">
+                                        {{ phrase.labelEn }}</span
+                                    ></Button
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
                 <CompactPagination
+                    v-if="pagination.lastPage > 1"
+                    class="mt-3"
                     :current-page="pagination.currentPage"
                     :last-page="pagination.lastPage"
                     :total="pagination.total"
                     @change="go"
                 />
-            </div>
-        </section>
-
+            </section>
+        </div>
         <Dialog
             :open="editing !== null"
             @update:open="(open) => !open && (editingId = null)"

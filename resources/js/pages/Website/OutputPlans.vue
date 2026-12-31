@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Check, Circle, Lock } from '@lucide/vue';
+import { ArrowLeft } from '@lucide/vue';
+import { Check, Circle } from '@lucide/vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import { Button } from '@/components/ui/button';
@@ -181,8 +182,7 @@ const remove = router.on('before', (event) => {
 onUnmounted(remove);
 const cardClass =
     'min-w-0 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5';
-const topClass =
-    'rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]';
+const topClass = 'min-w-0';
 const inputClass =
     'mt-1 min-h-11 w-full min-w-0 rounded-full border border-input bg-field-fill px-4 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9';
 const areaClass =
@@ -228,90 +228,82 @@ const counterClass =
         </section>
         <div
             v-if="page"
-            class="grid min-w-0 items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_320px]"
+            class="flex min-w-0 flex-col gap-4"
             data-test="output-plan-columns"
         >
-            <!-- Saved plans, as a rail. -->
             <section
+                v-if="!page.release && !page.detail"
+                class="min-w-0 rounded-2xl bg-card p-3 shadow-card sm:p-4 dark:ring-1 dark:ring-white/5"
                 aria-label="Saved output plans"
-                :class="[cardClass, 'space-y-2 p-3 max-lg:order-3 sm:p-3']"
             >
-                <h2 class="px-3 pt-1 text-[15px] font-semibold">
-                    Saved output plans
-                </h2>
-                <p
-                    v-if="page.release && !page.detail"
-                    class="rounded-xl bg-primary/10 px-3 py-2.5 text-sm text-link"
-                    aria-current="page"
-                >
-                    New plan for {{ page.release.number }}
-                </p>
                 <p
                     v-if="!page.plans.length"
-                    class="rounded-xl bg-muted/60 p-4 text-sm text-muted-foreground"
+                    class="py-8 text-center text-sm text-muted-foreground"
                 >
-                    No output plan has been prepared. Prepare a plan from an
-                    approved release.
+                    No output plans yet
                 </p>
-                <ul v-else class="-mx-1 divide-y divide-border/70">
-                    <li v-for="plan in page.plans" :key="plan.id">
-                        <Link
-                            :href="`/website/releases/output-plans/${plan.id}`"
-                            :aria-current="
-                                plan.id === page.detail?.id ? 'page' : undefined
-                            "
-                            class="block min-w-0 rounded-xl px-3 py-2.5 wrap-anywhere hover:bg-muted"
-                            :class="
-                                plan.id === page.detail?.id
-                                    ? 'bg-primary/10 text-link hover:bg-primary/10'
-                                    : ''
-                            "
+                <table v-else class="w-full text-left text-[13.5px]">
+                    <thead>
+                        <tr
+                            class="border-b text-[13px] text-muted-foreground [&_th]:px-2 [&_th]:py-2.5 [&_th]:font-medium"
                         >
-                            <span
-                                class="flex flex-wrap items-center justify-between gap-2"
-                            >
-                                <strong class="whitespace-nowrap">{{
-                                    plan.number
-                                }}</strong>
+                            <th>Output plan</th>
+                            <th>Release</th>
+                            <th class="hidden md:table-cell">Prepared by</th>
+                            <th class="hidden md:table-cell">Approved by</th>
+                            <th>Status</th>
+                            <th><span class="sr-only">Action</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="plan in page.plans"
+                            :key="plan.id"
+                            class="border-b last:border-b-0 [&_td]:px-2 [&_td]:py-3"
+                        >
+                            <td class="font-semibold">{{ plan.number }}</td>
+                            <td>{{ plan.releaseNumber }}</td>
+                            <td class="hidden md:table-cell">
+                                {{ plan.creator }}
+                            </td>
+                            <td class="hidden md:table-cell">
+                                {{ plan.approver ?? '—' }}
+                            </td>
+                            <td>
                                 <StatusBadge
                                     :status="plan.state"
                                     :tone="stateTone(plan.state)"
                                 />
-                            </span>
-                            <span
-                                class="mt-1 block text-[12.5px] text-muted-foreground"
-                                >For {{ plan.releaseNumber }} ·
-                                {{ plan.creator }}</span
-                            >
-                            <span
-                                v-if="plan.approver"
-                                class="block text-[12.5px] text-muted-foreground"
-                                >Approved by {{ plan.approver }}</span
-                            >
-                        </Link>
-                    </li>
-                </ul>
+                            </td>
+                            <td class="text-right">
+                                <Button
+                                    as-child
+                                    variant="outline"
+                                    size="sm"
+                                    class="rounded-full"
+                                    ><Link
+                                        :href="`/website/releases/output-plans/${plan.id}`"
+                                        >View</Link
+                                    ></Button
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </section>
-
-            <!-- Nothing chosen yet. -->
-            <section v-if="!page.release && !page.detail" :class="topClass">
-                <h2 class="text-[19px] font-semibold tracking-[-0.01em]">
-                    Choose a plan
-                </h2>
-                <p class="mt-1 text-sm text-muted-foreground">
-                    Nothing is public. This does not build a website. Pick a
-                    plan from the list, or open an approved release and choose
-                    Prepare output plan.
-                </p>
-                <Link
-                    href="/website/releases"
-                    class="mt-3 inline-flex min-h-11 items-center rounded-full bg-card px-5 text-sm font-medium text-link shadow-card hover:bg-muted lg:min-h-9"
-                    >Open releases</Link
-                >
-            </section>
+            <Link
+                v-else
+                href="/website/releases/output-plans"
+                class="inline-flex min-h-9 w-fit items-center gap-1.5 text-[13.5px] font-medium text-link hover:underline"
+                ><ArrowLeft class="size-4" aria-hidden="true" />Output
+                plans</Link
+            >
 
             <!-- Prepare a new plan. -->
-            <template v-if="page.release && !page.detail">
+            <div
+                v-if="page.release && !page.detail"
+                class="flex min-w-0 flex-col gap-4"
+            >
                 <form
                     id="website-output-plan-form"
                     class="min-w-0 space-y-4"
@@ -332,28 +324,6 @@ const counterClass =
                                 >
                                     For {{ page.release.number }}
                                 </h2>
-                                <details
-                                    class="mt-1 text-sm text-muted-foreground"
-                                >
-                                    <summary
-                                        class="flex cursor-pointer list-none items-center gap-1.5"
-                                    >
-                                        <Lock
-                                            class="size-3.5"
-                                            aria-hidden="true"
-                                        />Nothing is public.
-                                        <span
-                                            class="text-link underline-offset-4 hover:underline"
-                                            >Rules</span
-                                        >
-                                    </summary>
-                                    <p class="mt-2 max-w-prose">
-                                        This does not build a website. A plan
-                                        freezes site-level inputs only; no HTML
-                                        output, artifact or deployment is
-                                        created.
-                                    </p>
-                                </details>
                             </div>
                             <Button
                                 type="submit"
@@ -362,46 +332,6 @@ const counterClass =
                                 :disabled="form.processing"
                                 >Prepare plan</Button
                             >
-                        </div>
-                        <div
-                            class="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4"
-                        >
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{ originOk ? 'Entered' : 'Not yet' }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Web address
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{ filled }} of {{ page.targets.length }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Short addresses
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{ form.content.pages.length }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Pages chosen
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{
-                                        form.content.logo_public_id
-                                            ? 'Chosen'
-                                            : 'None'
-                                    }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Logo
-                                </p>
-                            </div>
                         </div>
                         <div class="mt-4">
                             <OperationalTabs
@@ -659,71 +589,26 @@ const counterClass =
                     </section>
                 </form>
 
-                <aside
-                    class="min-w-0 space-y-4 lg:col-start-2 xl:col-start-3 xl:row-start-1"
+                <ul
+                    class="order-first flex flex-wrap gap-x-5 gap-y-2 text-[13px]"
+                    aria-label="Checklist"
                 >
-                    <section :class="[cardClass, 'space-y-2']">
-                        <h2 class="text-[15px] font-semibold">
-                            Ready to prepare?
-                        </h2>
-                        <ul class="space-y-1.5 text-sm">
-                            <li
-                                v-for="item in checklist"
-                                :key="item.label"
-                                class="flex items-center gap-2"
-                                :class="
-                                    item.done ? '' : 'text-muted-foreground'
-                                "
-                            >
-                                <Check
-                                    v-if="item.done"
-                                    class="size-4 text-emerald-600 dark:text-emerald-400"
-                                    aria-hidden="true"
-                                /><Circle
-                                    v-else
-                                    class="size-4"
-                                    aria-hidden="true"
-                                />{{ item.label }}
-                                <span class="sr-only">{{
-                                    item.done ? 'done' : 'not done'
-                                }}</span>
-                            </li>
-                        </ul>
-                        <Button
-                            type="submit"
-                            form="website-output-plan-form"
-                            class="w-full rounded-full"
-                            :disabled="form.processing"
-                            >Prepare plan</Button
-                        >
-                    </section>
-                    <section :class="[cardClass, 'space-y-2 text-sm']">
-                        <h2 class="text-[15px] font-semibold">Bound release</h2>
-                        <p class="flex flex-wrap items-center gap-2">
-                            {{ page.release.number }}
-                            <StatusBadge
-                                :status="page.release.state"
-                                :tone="stateTone(page.release.state)"
-                            />
-                        </p>
-                        <p class="text-muted-foreground">
-                            The About page is not part of this job. A logo is
-                            optional. English sits at the main address and
-                            Bahasa Melayu under /bm/.
-                        </p>
-                        <details class="text-muted-foreground">
-                            <summary
-                                class="cursor-pointer text-link underline-offset-4 hover:underline"
-                            >
-                                Show details
-                            </summary>
-                            <p class="mt-2 font-mono text-xs break-all">
-                                Manifest SHA-256: {{ page.release.hash }}
-                            </p>
-                        </details>
-                    </section>
-                </aside>
-            </template>
+                    <li
+                        v-for="item in checklist"
+                        :key="item.label"
+                        class="flex items-center gap-1.5"
+                        :class="item.done ? '' : 'text-muted-foreground'"
+                    >
+                        <Check
+                            v-if="item.done"
+                            class="size-4 text-success"
+                            aria-hidden="true"
+                        /><Circle v-else class="size-4" aria-hidden="true" />{{
+                            item.label
+                        }}
+                    </li>
+                </ul>
+            </div>
 
             <!-- A saved plan. -->
             <template v-if="page.detail">
@@ -746,72 +631,6 @@ const counterClass =
                                 :tone="stateTone(page.detail.state)"
                             />
                         </h2>
-                        <details class="mt-1 text-sm text-muted-foreground">
-                            <summary
-                                class="flex cursor-pointer list-none items-center gap-1.5"
-                            >
-                                <Lock
-                                    class="size-3.5"
-                                    aria-hidden="true"
-                                />Nothing is public.
-                                <span
-                                    class="text-link underline-offset-4 hover:underline"
-                                    >Rules</span
-                                >
-                            </summary>
-                            <p class="mt-2 max-w-prose">
-                                This does not build a website. A plan freezes
-                                site-level inputs only; no HTML output, artifact
-                                or deployment is created.
-                            </p>
-                        </details>
-                        <div
-                            class="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4"
-                        >
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p
-                                    class="text-[17px] font-semibold"
-                                    :class="
-                                        page.usable
-                                            ? 'text-emerald-700 dark:text-emerald-300'
-                                            : ''
-                                    "
-                                >
-                                    {{ page.usable ? 'Yes' : 'No' }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Usable for a future build
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{ page.detail.aliasRows.length }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Short addresses
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{ frozenPages.length }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Pages
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{
-                                        page.detail.content.logo
-                                            ? 'Yes'
-                                            : 'None'
-                                    }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Logo
-                                </p>
-                            </div>
-                        </div>
                         <p class="mt-3 text-sm text-muted-foreground">
                             {{
                                 page.usable
@@ -980,9 +799,7 @@ const counterClass =
                                 )
                             "
                             ><label class="block text-sm"
-                                ><span
-                                    >Reason for refusal or withdrawal
-                                    (required)</span
+                                ><span>Reason (required)</span
                                 ><textarea
                                     v-model="form.reason"
                                     maxlength="300"

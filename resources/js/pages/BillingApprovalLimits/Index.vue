@@ -14,29 +14,16 @@ import {
 } from '@/components/ui/dialog';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
+import type { ApprovalLimitsPage, ApproverRow } from '@/types/approval-limits';
 import { myr, toSen } from '@/types/billing';
 
 type Capability = 'panel' | 'deferment';
-type ApproverRow = {
-    id: number;
-    name: string;
-    email: string;
-    role: string | null;
-    canPanelApprove: boolean;
-    canDefermentApprove: boolean;
-    panelLimitSen: number | null;
-    defermentLimitSen: number | null;
-};
-
-const props = defineProps<{
-    branch: { id: number; name: string };
-    approvers: ApproverRow[];
-    adjustmentThreshold: {
-        configured: boolean;
-        limitSen: number | null;
-        lockVersion: number;
-    };
-}>();
+const props = defineProps<
+    ApprovalLimitsPage & {
+        // Shown under the payment methods on Settings > Payments.
+        embedded?: boolean;
+    }
+>();
 
 const box =
     'h-11 w-full rounded-[10px] border-0 !border-[1px] border-[#d2d2d7] bg-card px-3 text-[15px] font-normal tabular-nums outline-none focus-visible:border-primary dark:border-white/15';
@@ -125,6 +112,7 @@ const saveLimits = (queue: Capability[] = [...changes.value]) => {
             user_id: row.id,
             capability,
             limit_sen: toSen(amounts[capability]),
+            on_payments: props.embedded,
         },
         {
             preserveScroll: true,
@@ -171,6 +159,7 @@ const clearLimit = () => {
             expected_branch_id: props.branch.id,
             user_id: row.id,
             capability,
+            on_payments: props.embedded,
         },
         {
             preserveScroll: true,
@@ -189,10 +178,17 @@ const clearLimit = () => {
 </script>
 
 <template>
-    <Head title="Approval limits" />
-    <main class="flex w-full flex-1 flex-col gap-4 px-4 py-6 md:px-6 lg:px-8">
-        <PageHeader title="Money setup" :description="branch.name" />
-        <MoneySetupTabs current="limits" />
+    <Head v-if="!embedded" title="Approval limits" />
+    <component
+        :is="embedded ? 'section' : 'main'"
+        aria-label="Approval limits"
+        class="flex w-full flex-col gap-4"
+        :class="!embedded && 'flex-1 px-4 py-6 md:px-6 lg:px-8'"
+    >
+        <template v-if="!embedded">
+            <PageHeader title="Money setup" :description="branch.name" />
+            <MoneySetupTabs current="limits" />
+        </template>
 
         <!-- Billing and Panel page 10 (owner, 28 Dec 2026): one table like the prototype; limits are typed in ringgit in a pop-up. -->
         <section
@@ -200,9 +196,6 @@ const clearLimit = () => {
         >
             <div>
                 <h2 class="text-[16px] font-semibold">Approver limits</h2>
-                <p class="text-[13px] text-muted-foreground">
-                    A blank limit means none is set for this approver.
-                </p>
             </div>
             <p
                 v-if="approvers.length === 0"
@@ -254,7 +247,7 @@ const clearLimit = () => {
                             <span
                                 v-else-if="row.panelLimitSen === null"
                                 class="text-muted-foreground"
-                                >No limit set</span
+                                >Cannot approve yet</span
                             >
                             <template v-else>{{
                                 limitText(row.panelLimitSen)
@@ -274,7 +267,7 @@ const clearLimit = () => {
                             <span
                                 v-else-if="row.defermentLimitSen === null"
                                 class="text-muted-foreground"
-                                >No limit set</span
+                                >Cannot approve yet</span
                             >
                             <template v-else>{{
                                 limitText(row.defermentLimitSen)
@@ -300,6 +293,7 @@ const clearLimit = () => {
             :branch-id="branch.id"
             :branch-name="branch.name"
             :threshold="adjustmentThreshold"
+            :on-payments="embedded"
         />
 
         <Dialog
@@ -443,5 +437,5 @@ const clearLimit = () => {
             @update:open="(open) => !open && (clearing = null)"
             @confirm="clearLimit"
         />
-    </main>
+    </component>
 </template>

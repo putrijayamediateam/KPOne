@@ -26,17 +26,9 @@ const time = (value: string) => {
 </script>
 <template>
     <section
-        class="min-w-0 rounded-2xl bg-card p-4 text-card-foreground shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
+        class="min-w-0 text-card-foreground"
         aria-label="Saved draft preview"
     >
-        <h2 class="text-[15px] font-semibold">
-            Saved draft preview · {{ revision.language.toUpperCase() }} ·
-            revision {{ revision.number }}
-        </h2>
-        <p class="mt-1 text-[12.5px] text-muted-foreground">
-            Private draft only. Nothing is public yet. Text is shown exactly as
-            saved.
-        </p>
         <p
             v-if="revision.isSeedCopy"
             class="mt-3 rounded-xl bg-muted/50 p-3 text-sm"

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // HR-11c monthly audits and supervisor tasks. A record of what a person typed, not a certification. Nothing is sent: the
 // "last month not audited" line and the open tasks show only when this page is opened. Photos are images only.
-import { Link, router, usePage } from '@inertiajs/vue3';
-import { Ellipsis, TriangleAlert } from '@lucide/vue';
+import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import ConfirmHero from '@/components/ui/ConfirmHero.vue';
@@ -14,35 +14,15 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
-import { EmptyState, ErrorState } from '@/components/ui/state';
+import { ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { openRow } from '@/composables/useRowLink';
+import { OperationalTabs } from '@/components/ui/tabs';
 import type { AuditItem, AuditsTabData, TaskRow } from './auditTypes';
-import {
-    panelBand,
-    panelContent,
-    panelFoot,
-    panelForm,
-    panelGroup,
-    panelLabel,
-} from './panel';
+import { panelContent, panelGroup, panelLabel } from './panel';
 import PanelPills from './PanelPills.vue';
 
 const props = defineProps<{ audits: AuditsTabData }>();
@@ -51,12 +31,6 @@ const errors = computed(
     () => (page.props.errors ?? {}) as Record<string, string | undefined>,
 );
 const base = '/clinic-compliance';
-const auditHref = (audit: string) =>
-    `${base}?tab=audits&audit=${encodeURIComponent(audit)}`;
-// Page review (9 Dec 2026): with the Start card on screen, last month's gaps sit inside it, so the page says it once.
-const missedInStartCard = computed(
-    () => props.audits.canPerform && props.audits.checklistReady,
-);
 const open = (audit?: string) =>
     router.get(base, audit ? { tab: 'audits', audit } : { tab: 'audits' }, {
         preserveScroll: !audit,
@@ -293,6 +267,51 @@ const addTaskPhoto = (t: TaskRow, event: Event) => {
     );
     input.value = '';
 };
+// ---- One list at a time; an audit or a task opens in the pop-up (29 Dec 2026) ----
+const part = ref('audits');
+const parts = computed(() => [
+    {
+        value: 'audits',
+        label: 'Monthly audits',
+        count: props.audits.audits.length,
+    },
+    {
+        value: 'tasks',
+        label: 'Supervisor tasks',
+        count: props.audits.tasks.length,
+    },
+]);
+const starting = ref(false);
+const taskId = ref(''),
+    showTask = ref(false);
+const task = computed(
+    () => props.audits.tasks.find((t) => t.id === taskId.value) ?? null,
+);
+const openTask = (t: TaskRow) => {
+    taskId.value = t.id;
+    showTask.value = true;
+};
+const taskStatus = (
+    t: TaskRow,
+): { label: string; tone: 'warning' | 'neutral' | 'success' } =>
+    t.status === 'open'
+        ? { label: 'Open', tone: 'warning' }
+        : t.status === 'done' && t.verifyRequired
+          ? { label: 'Pending verification', tone: 'neutral' }
+          : { label: 'Done', tone: 'success' };
+const taskFacts = computed(() => {
+    const t = task.value;
+
+    return t
+        ? [
+              ['Audit', `${t.monthLabel}`],
+              ['Location', t.branchName],
+              ['Status', taskStatus(t).label],
+              ['Completed by', t.doneBy],
+              ['Remarks', t.doneNote],
+          ].filter(([, v]) => v)
+        : [];
+});
 const statusLabel = (s: string) =>
     s === 'open'
         ? 'Open'
@@ -305,91 +324,267 @@ const statusLabel = (s: string) =>
 
 <template>
     <section class="flex flex-col gap-4" aria-label="Audits">
+        <Teleport defer to="#settings-actions"
+            ><Button
+                v-if="audits.canPerform && audits.checklistReady"
+                data-test="start-audit"
+                @click="starting = true"
+                >Start audit</Button
+            ></Teleport
+        >
         <ErrorState
             v-if="errors.compliance && !done.open && !cancel.open"
             :message="errors.compliance"
         />
-
-        <div
-            v-if="
-                audits.missedLastMonth.length &&
-                !audits.selected &&
-                !missedInStartCard
-            "
-            class="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning-strong"
-            role="status"
-            data-test="missed-month"
+        <OperationalTabs
+            v-model="part"
+            :tabs="parts"
+            label="Audits"
+            variant="pill"
+            class="max-w-full self-start"
+        />
+        <p
+            v-if="audits.canPerform && !audits.checklistReady"
+            class="text-[14px] text-muted-foreground"
         >
-            <p class="flex items-start gap-2">
-                <TriangleAlert
-                    class="mt-0.5 size-4 shrink-0"
-                    aria-hidden="true"
-                />
-                <span>No submitted audit for last month.</span>
-            </p>
-            <ul class="flex flex-wrap gap-2">
-                <li v-for="m in audits.missedLastMonth" :key="m.branchId">
-                    <Button
-                        v-if="m.canStart"
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 lg:min-h-9"
-                        :disabled="start.processing"
-                        @click="startFor(m.branchId, 'previous')"
-                        >Start {{ m.branchName }}, {{ m.monthLabel }}</Button
-                    >
-                    <span
-                        v-else
-                        class="inline-flex min-h-11 items-center lg:min-h-9"
-                        >{{ m.branchName }}, {{ m.monthLabel }}</span
-                    >
-                </li>
-            </ul>
-        </div>
-
-        <!-- One audit open on screen -->
-        <template v-if="audits.selected">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <Button
-                    type="button"
-                    variant="outline"
-                    class="min-h-11 lg:min-h-9"
-                    @click="open()"
-                    >Back to audits</Button
-                >
-                <p class="text-sm font-medium">
-                    {{ audits.selected.branchName }} ·
-                    {{ audits.selected.monthLabel }}
-                    <StatusBadge
-                        :status="audits.selected.status"
-                        :label="
-                            statusLabel(
-                                audits.selected.status === 'open'
-                                    ? 'Open'
-                                    : 'submitted',
-                            )
-                        "
-                        :tone="
-                            audits.selected.status === 'open'
-                                ? 'warning'
-                                : 'success'
-                        "
-                    />
-                </p>
-            </div>
+            No checklist yet. Add it under Settings.
+        </p>
+        <section
+            v-if="part === 'audits'"
+            class="rounded-2xl bg-card p-3 shadow-card sm:p-4 dark:ring-1 dark:ring-white/5"
+        >
             <p
-                v-if="audits.selected.canEdit"
-                class="text-sm text-muted-foreground"
+                v-if="!audits.audits.length && !audits.missedLastMonth.length"
+                class="py-8 text-center text-[14px] text-muted-foreground"
             >
-                Answer every item, then submit. A failed item needs a note, and
-                a photo where the checklist asks for one. Do not photograph
-                patients or papers. Submitting is final. {{ answered }} of
-                {{ items.length }} answered.
+                No audits yet.
             </p>
+            <table v-else class="w-full text-left text-[14px]">
+                <thead>
+                    <tr
+                        class="border-b text-[13px] text-muted-foreground [&_th]:px-2 [&_th]:py-2.5 [&_th]:font-medium"
+                    >
+                        <th>Month</th>
+                        <th>Location</th>
+                        <th class="max-lg:hidden">Submitted by</th>
+                        <th class="max-md:hidden">Open tasks</th>
+                        <th class="max-sm:hidden">Status</th>
+                        <th><span class="sr-only">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="a in audits.audits"
+                        :key="a.id"
+                        class="cursor-pointer border-b last:border-b-0 hover:bg-muted/60 [&_td]:px-2 [&_td]:py-3"
+                        data-test="audit-row"
+                        @click="open(a.id)"
+                    >
+                        <td class="font-semibold">{{ a.monthLabel }}</td>
+                        <td>{{ a.branchName }}</td>
+                        <td class="max-lg:hidden">
+                            {{ a.submittedBy ?? '—' }}
+                        </td>
+                        <td class="tabular-nums max-md:hidden">
+                            {{ a.unfinishedTasks }}
+                        </td>
+                        <td class="max-sm:hidden">
+                            <StatusBadge
+                                :status="a.status"
+                                :label="
+                                    a.status === 'open'
+                                        ? 'In progress'
+                                        : 'Submitted'
+                                "
+                                :tone="
+                                    a.status === 'open' ? 'warning' : 'success'
+                                "
+                            />
+                        </td>
+                        <td class="text-right">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                class="rounded-full"
+                                @click.stop="open(a.id)"
+                                >{{
+                                    a.status === 'open' && audits.canPerform
+                                        ? 'Continue'
+                                        : 'View'
+                                }}<span class="sr-only">
+                                    {{ a.monthLabel }} {{ a.branchName }}</span
+                                ></Button
+                            >
+                        </td>
+                    </tr>
+                    <tr
+                        v-for="m in audits.missedLastMonth"
+                        :key="`m${m.branchId}`"
+                        class="border-b last:border-b-0 [&_td]:px-2 [&_td]:py-3"
+                        data-test="missed-month"
+                    >
+                        <td class="font-semibold">{{ m.monthLabel }}</td>
+                        <td>{{ m.branchName }}</td>
+                        <td class="max-lg:hidden">—</td>
+                        <td class="max-md:hidden">—</td>
+                        <td class="max-sm:hidden">
+                            <StatusBadge
+                                status="overdue"
+                                label="Not submitted"
+                                tone="danger"
+                            />
+                        </td>
+                        <td class="text-right">
+                            <Button
+                                v-if="m.canStart && audits.checklistReady"
+                                variant="outline"
+                                size="sm"
+                                class="rounded-full"
+                                :disabled="start.processing"
+                                @click="startFor(m.branchId, 'previous')"
+                                >Start<span class="sr-only">
+                                    {{ m.branchName }}, {{ m.monthLabel }}</span
+                                ></Button
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+        <section
+            v-else
+            class="rounded-2xl bg-card p-3 shadow-card sm:p-4 dark:ring-1 dark:ring-white/5"
+        >
+            <p
+                v-if="!audits.tasks.length"
+                class="py-8 text-center text-[14px] text-muted-foreground"
+            >
+                No open tasks.
+            </p>
+            <table v-else class="w-full text-left text-[14px]">
+                <thead>
+                    <tr
+                        class="border-b text-[13px] text-muted-foreground [&_th]:px-2 [&_th]:py-2.5 [&_th]:font-medium"
+                    >
+                        <th>Task</th>
+                        <th class="max-sm:hidden">Location</th>
+                        <th class="max-md:hidden">Audit</th>
+                        <th>Status</th>
+                        <th><span class="sr-only">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="t in audits.tasks"
+                        :key="t.id"
+                        class="cursor-pointer border-b last:border-b-0 hover:bg-muted/60 [&_td]:px-2 [&_td]:py-3"
+                        data-test="task-row"
+                        @click="openTask(t)"
+                    >
+                        <td class="font-semibold">
+                            {{ t.itemTitle
+                            }}<span
+                                class="block text-[13px] font-normal text-muted-foreground sm:hidden"
+                                >{{ t.branchName }}</span
+                            >
+                        </td>
+                        <td class="max-sm:hidden">{{ t.branchName }}</td>
+                        <td class="max-md:hidden">{{ t.monthLabel }}</td>
+                        <td>
+                            <StatusBadge status="task" v-bind="taskStatus(t)" />
+                        </td>
+                        <td class="text-right">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                class="rounded-full"
+                                @click.stop="openTask(t)"
+                                >View<span class="sr-only">
+                                    {{ t.itemTitle }}, {{ t.branchName }}</span
+                                ></Button
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <HrFormDialog
+            v-model:open="starting"
+            title="Start audit"
+            :hero="{
+                label: 'Monthly audit',
+                value:
+                    branchOptions.find((b) => b.value === start.branch)
+                        ?.label ?? 'Select a branch',
+                detail:
+                    start.month === 'previous' ? 'Last month' : 'This month',
+            }"
+            width="sm:max-w-[480px]"
+        >
+            <form
+                id="start-form"
+                class="grid gap-4"
+                @submit.prevent="
+                    starting = false;
+                    startAudit();
+                "
+            >
+                <div class="grid gap-1.5">
+                    <p id="start-branch-label" :class="panelLabel">Branch *</p>
+                    <PanelPills
+                        v-if="branchOptions.length <= 4"
+                        v-model="start.branch"
+                        :options="branchOptions"
+                        labelledby="start-branch-label"
+                    /><OperationalSelect
+                        v-else
+                        v-model="start.branch"
+                        labelledby="start-branch-label"
+                        label="Branch"
+                        placeholder="Select"
+                        :options="branchOptions"
+                    /><InputError :message="errors.branch_id" />
+                </div>
+                <div class="grid gap-1.5">
+                    <p id="start-month-label" :class="panelLabel">Month *</p>
+                    <PanelPills
+                        v-model="start.month"
+                        :options="monthOptions"
+                        labelledby="start-month-label"
+                    />
+                </div>
+            </form>
+            <template #foot
+                ><Button variant="outline" @click="starting = false"
+                    >Cancel</Button
+                ><Button
+                    type="submit"
+                    form="start-form"
+                    :disabled="start.processing || !start.branch"
+                    >Start audit</Button
+                ></template
+            >
+        </HrFormDialog>
+
+        <HrFormDialog
+            v-if="audits.selected"
+            :open="true"
+            title="Monthly audit"
+            :hero="{
+                label: audits.selected.branchName,
+                value: audits.selected.monthLabel,
+                detail: audits.selected.canEdit
+                    ? `${answered} of ${items.length} answered`
+                    : 'Submitted',
+            }"
+            width="sm:max-w-[640px]"
+            @update:open="(v: boolean) => !v && open()"
+        >
             <fieldset
                 v-for="s in audits.selected.sections"
                 :key="s.title"
-                class="flex flex-col gap-3 rounded-[14px] bg-card p-4 shadow-card"
+                class="flex flex-col gap-3 rounded-[14px] border px-4 py-3"
             >
                 <legend class="px-1 text-sm font-semibold">
                     {{ s.title }}
@@ -545,338 +740,126 @@ const statusLabel = (s: string) =>
                 </div>
             </fieldset>
             <InputError :message="errors.photo" />
-            <div v-if="audits.selected.canEdit" class="flex flex-wrap gap-2">
-                <Button
-                    type="button"
-                    variant="outline"
-                    class="min-h-11 lg:min-h-9"
-                    :disabled="saving || !answered"
-                    @click="saveAnswers()"
-                    >Save answers</Button
-                >
-                <Button
-                    type="button"
-                    class="min-h-11 lg:min-h-9"
-                    :disabled="saving || answered < items.length"
-                    :aria-describedby="
-                        answered < items.length ? 'submit-reason' : undefined
-                    "
-                    data-test="submit-audit"
-                    @click="startSubmit"
-                    >Submit audit</Button
-                >
-                <p
-                    v-if="answered < items.length"
-                    id="submit-reason"
-                    class="basis-full text-xs text-muted-foreground"
-                >
-                    Answer every item to submit ({{ items.length - answered }}
-                    left).
-                </p>
-            </div>
-            <OperationalConfirmDialog
-                :open="confirmSubmit"
-                title="Submit this audit?"
-                :description="submitDescription"
-                :hero="{
-                    label: 'Audit',
-                    value: audits.selected?.monthLabel,
-                    detail: `${audits.selected?.branchName ?? ''} · ${failedCount} failed ${failedCount === 1 ? 'item' : 'items'}`,
-                }"
-                confirm-label="Submit audit"
-                processing-label="Submitting…"
-                :processing="submitting"
-                :error="errors.compliance"
-                @update:open="(v: boolean) => (confirmSubmit = v)"
-                @confirm="submitAudit"
-            />
-        </template>
-
-        <!-- Start and list -->
-        <template v-else>
-            <div
-                v-if="audits.canPerform"
-                class="flex flex-col gap-3 rounded-[14px] bg-card p-4 shadow-card"
+            <template #foot
+                ><template v-if="audits.selected.canEdit"
+                    ><Button
+                        variant="outline"
+                        :disabled="saving || !answered"
+                        @click="saveAnswers()"
+                        >Save answers</Button
+                    ><Button
+                        :disabled="saving || answered < items.length"
+                        data-test="submit-audit"
+                        @click="startSubmit"
+                        >Submit audit</Button
+                    ></template
+                ><Button v-else variant="outline" @click="open()"
+                    >Close</Button
+                ></template
             >
-                <h2 class="text-sm font-semibold">Start an audit</h2>
-                <p
-                    v-if="!audits.checklistReady"
-                    class="text-sm text-muted-foreground"
-                >
-                    There is no checklist yet. Ask the Director or Administrator
-                    to add it under Settings.
-                </p>
+        </HrFormDialog>
+        <OperationalConfirmDialog
+            v-if="audits.selected"
+            :open="confirmSubmit"
+            title="Submit this audit?"
+            :description="submitDescription"
+            :hero="{
+                label: 'Audit',
+                value: audits.selected?.monthLabel,
+                detail: `${audits.selected?.branchName ?? ''} · ${failedCount} failed ${failedCount === 1 ? 'item' : 'items'}`,
+            }"
+            confirm-label="Submit audit"
+            processing-label="Submitting…"
+            :processing="submitting"
+            :error="errors.compliance"
+            @update:open="(v: boolean) => (confirmSubmit = v)"
+            @confirm="submitAudit"
+        />
+
+        <HrFormDialog
+            v-if="task"
+            v-model:open="showTask"
+            title="Supervisor task"
+            :hero="{
+                label: 'Task',
+                value: task.itemTitle,
+                detail: `${task.branchName} · ${taskStatus(task).label}`,
+            }"
+            width="sm:max-w-[520px]"
+        >
+            <dl>
                 <div
-                    v-if="
-                        audits.checklistReady && audits.missedLastMonth.length
-                    "
-                    class="flex flex-col gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning-strong"
-                    role="status"
-                    data-test="missed-month-start"
+                    v-for="[k, v] in taskFacts"
+                    :key="String(k)"
+                    class="grid min-h-10 grid-cols-[130px_1fr] items-center gap-3 border-b py-1.5 text-[14px] last:border-b-0"
                 >
-                    <p class="flex items-start gap-2">
-                        <TriangleAlert
-                            class="mt-0.5 size-4 shrink-0"
-                            aria-hidden="true"
-                        />
-                        <span
-                            >No submitted audit for last month. Start one in a
-                            click, or choose below.</span
-                        >
-                    </p>
-                    <ul class="flex flex-wrap gap-2">
-                        <li
-                            v-for="m in audits.missedLastMonth"
-                            :key="m.branchId"
-                        >
-                            <Button
-                                v-if="m.canStart"
-                                type="button"
-                                variant="outline"
-                                class="min-h-11 bg-card lg:min-h-9"
-                                :disabled="start.processing"
-                                @click="startFor(m.branchId, 'previous')"
-                                >Start {{ m.branchName }},
-                                {{ m.monthLabel }}</Button
-                            >
-                            <span
-                                v-else
-                                class="inline-flex min-h-11 items-center lg:min-h-9"
-                                >{{ m.branchName }}, {{ m.monthLabel }}</span
-                            >
-                        </li>
-                    </ul>
+                    <dt class="text-muted-foreground">{{ k }}</dt>
+                    <dd class="font-medium">{{ v }}</dd>
                 </div>
-                <form
-                    v-if="audits.checklistReady"
-                    class="flex flex-wrap items-end gap-3"
-                    @submit.prevent="startAudit"
+                <div
+                    class="grid min-h-10 grid-cols-[130px_1fr] items-center gap-3 border-b py-1.5 text-[14px] last:border-b-0"
                 >
-                    <div class="grid min-w-44 gap-1.5">
-                        <Label for="start-branch"
-                            ><span id="start-branch-label"
-                                >Branch *</span
-                            ></Label
-                        >
-                        <OperationalSelect
-                            id="start-branch"
-                            v-model="start.branch"
-                            labelledby="start-branch-label"
-                            trigger-class="max-lg:h-11"
-                            label="Branch"
-                            placeholder="Choose"
-                            :options="branchOptions"
-                            :invalid="!!errors.branch_id"
-                        />
-                        <InputError :message="errors.branch_id" />
-                    </div>
-                    <div class="grid min-w-36 gap-1.5">
-                        <Label for="start-month"
-                            ><span id="start-month-label">Month *</span></Label
-                        >
-                        <OperationalSelect
-                            id="start-month"
-                            v-model="start.month"
-                            labelledby="start-month-label"
-                            trigger-class="max-lg:h-11"
-                            label="Month"
-                            :options="monthOptions"
-                        />
-                    </div>
-                    <Button
-                        type="submit"
-                        class="min-h-11 lg:min-h-9"
-                        :disabled="start.processing || !start.branch"
-                        :aria-describedby="
-                            start.branch ? undefined : 'start-reason'
-                        "
-                        data-test="start-audit"
-                        >Start audit</Button
-                    >
-                    <p
-                        v-if="!start.branch"
-                        id="start-reason"
-                        class="basis-full text-xs text-muted-foreground"
-                    >
-                        Choose a branch to start.
-                    </p>
-                </form>
-            </div>
-
-            <h2 class="text-[13px] font-semibold text-muted-foreground">
-                Audits
-            </h2>
-            <EmptyState
-                v-if="!audits.audits.length"
-                title="No audits yet."
-                description="Start the first monthly audit above."
-            />
-            <ul v-else class="flex flex-col gap-3">
-                <li
-                    v-for="a in audits.audits"
-                    :key="a.id"
-                    class="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-[14px] bg-card p-4 shadow-card hover:bg-muted/40"
-                    data-test="audit-row"
-                    @click="openRow($event, auditHref(a.id))"
-                >
-                    <div class="min-w-0">
-                        <p class="text-sm font-semibold break-words">
-                            <Link
-                                :href="auditHref(a.id)"
-                                class="hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                >{{ a.monthLabel }} · {{ a.branchName }}</Link
-                            >
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            Started by {{ a.startedBy
-                            }}<template v-if="a.submittedBy">
-                                · Submitted by {{ a.submittedBy }}</template
-                            >
-                            · {{ a.tasks }} {{ a.tasks === 1 ? 'task' : 'tasks'
-                            }}<template v-if="a.unfinishedTasks">
-                                ({{ a.unfinishedTasks }} not finished)</template
-                            >
-                        </p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <StatusBadge
-                            :status="a.status"
-                            :label="a.status === 'open' ? 'Open' : 'Submitted'"
-                            :tone="a.status === 'open' ? 'warning' : 'success'"
-                        />
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="min-h-11 lg:min-h-9"
-                            @click="open(a.id)"
-                            >{{
-                                a.status === 'open' && audits.canPerform
-                                    ? 'Continue'
-                                    : 'View'
-                            }}<span class="sr-only">
-                                {{ a.monthLabel }} {{ a.branchName }}</span
-                            ></Button
-                        >
-                    </div>
-                </li>
-            </ul>
-        </template>
-
-        <!-- Tasks -->
-        <h2 class="text-[13px] font-semibold text-muted-foreground">
-            Supervisor tasks
-        </h2>
-        <p v-if="!audits.tasks.length" class="text-sm text-muted-foreground">
-            No open tasks.
-        </p>
-        <ul v-else class="flex flex-col gap-3">
-            <li
-                v-for="t in audits.tasks"
-                :key="t.id"
-                class="flex flex-col gap-2 rounded-[14px] bg-card p-4 shadow-card"
-                data-test="task-row"
-            >
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                    <p class="min-w-0 text-sm font-semibold break-words">
-                        {{ t.itemTitle
-                        }}<span
-                            class="block text-xs font-normal text-muted-foreground"
-                            >{{ t.branchName }} · {{ t.monthLabel }}</span
-                        >
-                    </p>
-                    <StatusBadge
-                        :status="t.status"
-                        :label="
-                            statusLabel(
-                                t.status === 'done' && !t.verifyRequired
-                                    ? 'done'
-                                    : t.status,
-                            )
-                        "
-                        :tone="t.status === 'open' ? 'warning' : 'neutral'"
-                    />
-                </div>
-                <p
-                    v-if="t.doneBy"
-                    class="text-xs break-words text-muted-foreground"
-                >
-                    Done by {{ t.doneBy
-                    }}<template v-if="t.doneNote"> · {{ t.doneNote }}</template>
-                </p>
-                <ul v-if="t.photos.length" class="flex flex-wrap gap-2">
-                    <li v-for="p in t.photos" :key="p.id">
+                    <dt class="text-muted-foreground">Photos</dt>
+                    <dd class="flex flex-wrap gap-3">
                         <a
+                            v-for="p in task.photos"
+                            :key="p.id"
                             :href="`${base}/task-photos/${p.id}`"
                             target="_blank"
                             rel="noopener"
-                            class="inline-flex min-h-11 items-center rounded-md border border-input bg-card px-3 text-sm font-medium text-brand-strong hover:bg-muted/50 lg:min-h-9"
+                            class="font-medium text-link hover:underline"
                             >{{ p.label }}</a
-                        >
-                    </li>
-                </ul>
-                <div v-if="t.canAct" class="flex flex-wrap items-center gap-2">
-                    <Button
-                        v-if="t.status === 'open'"
-                        type="button"
-                        class="min-h-11 lg:min-h-9"
-                        @click="openDone(t)"
-                        >Mark done<span class="sr-only">
-                            {{ t.itemTitle }}</span
-                        ></Button
-                    >
-                    <Button
-                        v-if="
-                            t.status === 'done' &&
-                            t.verifyRequired &&
-                            !t.doneByMe
-                        "
-                        type="button"
-                        class="min-h-11 lg:min-h-9"
-                        @click="verify(t)"
-                        >Verify<span class="sr-only">
-                            {{ t.itemTitle }}</span
-                        ></Button
-                    >
-                    <p
-                        v-if="
-                            t.status === 'done' &&
-                            t.verifyRequired &&
-                            t.doneByMe
-                        "
-                        class="text-xs text-muted-foreground"
-                    >
-                        Someone else verifies this.
-                    </p>
-                    <FileChooseButton
-                        v-if="t.photos.length < 3"
-                        :id="`task-photo-${t.id}`"
-                        accept="image/jpeg,image/png"
-                        :label="`Add a photo for ${t.itemTitle}`"
-                        status="JPG or PNG"
-                        :status-id="`task-photo-state-${t.id}`"
-                        @change="addTaskPhoto(t, $event)"
-                    />
-                    <DropdownMenu>
-                        <DropdownMenuTrigger as-child>
-                            <Button
-                                variant="outline"
-                                size="icon"
-                                class="min-h-11 min-w-11 lg:min-h-9 lg:min-w-9"
-                                :aria-label="`More actions for ${t.itemTitle}`"
-                                ><Ellipsis class="size-4" aria-hidden="true"
-                            /></Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" class="w-48">
-                            <DropdownMenuItem
-                                class="min-h-11 lg:min-h-9"
-                                @select="openCancel(t)"
-                                >Cancel task</DropdownMenuItem
-                            >
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                        ><span v-if="!task.photos.length">None</span>
+                    </dd>
                 </div>
-            </li>
-        </ul>
+            </dl>
+            <FileChooseButton
+                v-if="task.canAct && task.photos.length < 3"
+                :id="`task-photo-${task.id}`"
+                accept="image/jpeg,image/png"
+                label="Add photo"
+                status="JPG or PNG"
+                :status-id="`task-photo-state-${task.id}`"
+                @change="addTaskPhoto(task, $event)"
+            />
+            <InputError :message="errors.photo" />
+            <template v-if="task.canAct" #more
+                ><button
+                    type="button"
+                    class="text-destructive"
+                    @click="
+                        showTask = false;
+                        openCancel(task);
+                    "
+                >
+                    Cancel task
+                </button></template
+            >
+            <template #foot
+                ><Button variant="outline" @click="showTask = false"
+                    >Close</Button
+                ><Button
+                    v-if="task.canAct && task.status === 'open'"
+                    @click="
+                        showTask = false;
+                        openDone(task);
+                    "
+                    >Mark as done</Button
+                ><Button
+                    v-else-if="
+                        task.canAct &&
+                        task.status === 'done' &&
+                        task.verifyRequired &&
+                        !task.doneByMe
+                    "
+                    @click="
+                        verify(task);
+                        showTask = false;
+                    "
+                    >Verify</Button
+                ></template
+            >
+        </HrFormDialog>
 
         <Dialog
             :open="done.open"
@@ -945,73 +928,48 @@ const statusLabel = (s: string) =>
             >
         </Dialog>
 
-        <Sheet
-            :open="cancel.open"
-            @update:open="(v: boolean) => (cancel.open = v)"
+        <HrFormDialog
+            v-model:open="cancel.open"
+            title="Cancel task"
+            :hero="{
+                label: 'Task',
+                value: cancel.task?.itemTitle,
+                detail: cancel.task?.branchName,
+                destructive: true,
+            }"
+            width="sm:max-w-[480px]"
         >
-            <SheetContent :class="panelContent" data-test="task-cancel-sheet">
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle>Cancel task</SheetTitle>
-                    <SheetDescription
-                        >The task stays in the record.</SheetDescription
-                    >
-                </SheetHeader>
-                <form
-                    id="task-cancel-form"
-                    :class="panelForm"
-                    @submit.prevent="sendCancel"
-                >
-                    <ErrorState
-                        v-if="errors.compliance"
-                        :message="errors.compliance"
-                    />
-                    <div
-                        v-if="cancel.task"
-                        :class="panelBand"
-                        data-test="task-cancel-preview"
-                    >
-                        <p class="text-base font-semibold">
-                            {{ cancel.task.itemTitle }}
-                        </p>
-                        <p class="text-[12.5px] text-white/85">
-                            {{ cancel.task.branchName }} ·
-                            {{ cancel.task.monthLabel }} audit
-                        </p>
-                    </div>
-                    <section :class="panelGroup">
-                        <div class="grid gap-1.5">
-                            <p
-                                id="task-cancel-reason-label"
-                                :class="panelLabel"
-                            >
-                                Reason *
-                            </p>
-                            <PanelPills
-                                v-model="cancel.reason"
-                                :options="audits.cancelReasons"
-                                labelledby="task-cancel-reason-label"
-                            />
-                            <InputError :message="errors.reason" />
-                        </div>
-                    </section>
-                </form>
-                <div :class="panelFoot">
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1"
-                        @click="cancel.open = false"
-                        >Keep task</Button
-                    >
-                    <Button
-                        type="submit"
-                        form="task-cancel-form"
-                        class="min-h-11 flex-[2]"
-                        :disabled="cancel.processing || !cancel.reason"
-                        >Cancel task</Button
-                    >
+            <form
+                id="task-cancel-form"
+                class="grid gap-3"
+                @submit.prevent="sendCancel"
+            >
+                <ErrorState
+                    v-if="errors.compliance"
+                    :message="errors.compliance"
+                />
+                <div class="grid gap-1.5">
+                    <p id="task-cancel-reason-label" :class="panelLabel">
+                        Reason *
+                    </p>
+                    <PanelPills
+                        v-model="cancel.reason"
+                        :options="audits.cancelReasons"
+                        labelledby="task-cancel-reason-label"
+                    /><InputError :message="errors.reason" />
                 </div>
-            </SheetContent>
-        </Sheet>
+            </form>
+            <template #foot
+                ><Button variant="outline" @click="cancel.open = false"
+                    >Keep task</Button
+                ><Button
+                    type="submit"
+                    form="task-cancel-form"
+                    variant="destructive"
+                    :disabled="cancel.processing || !cancel.reason"
+                    >Cancel task</Button
+                ></template
+            >
+        </HrFormDialog>
     </section>
 </template>

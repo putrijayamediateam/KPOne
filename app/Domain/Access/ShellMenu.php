@@ -91,13 +91,10 @@ final class ShellMenu
     ];
 
     /** Pills whose addresses are one page (owner, 31 Dec 2026), so they show no small tabs. */
-    private const STACKED_PILLS = ['Business and branches'];
+    private const STACKED_PILLS = ['Business and branches', 'Registration', 'Payments'];
 
     /** The pill's name for a person who may open only this page of it. */
     private const ONE_PAGE_PILLS = ['/branches' => 'Branches', '/public-checkin-links' => 'Check-in QR links'];
-
-    /** Owner, 31 Dec 2026: roles whose menu has no staff list (they could only look at it; the page itself is unchanged here). */
-    private const NO_STAFF_LIST = ['ca', PermissionCatalogue::MEDICAL_ASSISTANT_ROLE, 'resident_doctor', 'marketing', 'business_development'];
 
     /** Inventory hub pages that are not menu rows, so the open hub still lights on them (the pages of inventory-hubs.ts). */
     /** PNL-MED-2: the Medicine lookup is a Panel claims tab with no menu row of its own. */
@@ -203,7 +200,7 @@ final class ShellMenu
             $links[] = ['title' => 'Connected apps', 'href' => '/agents/connected-apps'];
         }
         // Owner, 31 Dec 2026: these roles can only look at the staff list, so it leaves their menu.
-        if ($actor->hasAnyRole(self::NO_STAFF_LIST)) {
+        if (! app(StaffAccessService::class)->opensDirectory($actor)) {
             $links = array_filter($links, static fn (array $link): bool => $link['href'] !== '/staff');
         }
 

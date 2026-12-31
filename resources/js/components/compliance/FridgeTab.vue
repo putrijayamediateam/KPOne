@@ -2,8 +2,9 @@
 // HR-11b vaccine fridge log. A record of what a person typed, not a certification. In range, Out of range and Missed are
 // worked out by the server when the page opens. Alerts use the danger tone with an icon and words, never colour alone.
 import { router, usePage } from '@inertiajs/vue3';
-import { Ellipsis, TriangleAlert } from '@lucide/vue';
-import { computed, reactive } from 'vue';
+import { ChevronLeft, ChevronRight, TriangleAlert } from '@lucide/vue';
+import { computed, reactive, ref } from 'vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import { dateLabel } from '@/components/hr/records/types';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -14,37 +15,18 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
+import { OperationalTabs } from '@/components/ui/tabs';
 import type {
     DayView,
     FridgeCard,
     FridgeTabData,
     ReadingView,
 } from './fridgeTypes';
-import {
-    panelBand,
-    panelContent,
-    panelFoot,
-    panelForm,
-    panelGroup,
-    panelLabel,
-} from './panel';
+import { panelContent, panelGroup, panelLabel } from './panel';
 import PanelPills from './PanelPills.vue';
 
 const props = defineProps<{ fridge: FridgeTabData; setUpHint: boolean }>();
@@ -68,18 +50,73 @@ const clock = (iso: string, zone: string) =>
     }).format(new Date(iso));
 const goMonth = (month: string) =>
     router.get(base, { tab: 'fridge', month }, { preserveScroll: true });
-const numbers = (r: ReadingView) =>
-    [
-        `${r.temp} °C`,
-        r.low !== null ? `lowest ${r.low}` : null,
-        r.high !== null ? `highest ${r.high}` : null,
-    ]
-        .filter(Boolean)
-        .join(' · ');
-const dayLine = (d: DayView) =>
-    d.count === 0
-        ? 'No reading'
-        : `${d.count} reading${d.count === 1 ? '' : 's'}`;
+
+// ---- One line a day; View shows that day's readings (29 Dec 2026) ----
+const pickedFridge = ref(props.fridge.fridges[0]?.id ?? '');
+const f = computed(
+    () =>
+        props.fridge.fridges.find((x) => x.id === pickedFridge.value) ??
+        props.fridge.fridges[0] ??
+        null,
+);
+const only = ref('all'),
+    all = ref(false);
+const matches = computed(() =>
+    (f.value?.days ?? []).filter(
+        (d) =>
+            only.value === 'all' ||
+            (only.value === 'out' ? d.outOfRange : d.missed),
+    ),
+);
+const list = computed(() =>
+    all.value ? matches.value : matches.value.slice(0, 10),
+);
+const dayFilters = computed(() => [
+    { value: 'all', label: 'All', count: f.value?.days.length ?? 0 },
+    {
+        value: 'out',
+        label: 'Out of range',
+        count: f.value?.days.filter((d) => d.outOfRange).length ?? 0,
+    },
+    {
+        value: 'missed',
+        label: 'Missed',
+        count: f.value?.days.filter((d) => d.missed).length ?? 0,
+    },
+]);
+const dayStatus = (
+    d: DayView,
+): { label: string; tone: 'danger' | 'warning' | 'success' | 'neutral' } =>
+    d.outOfRange
+        ? { label: 'Out of range', tone: 'danger' }
+        : d.missed
+          ? { label: 'Missed', tone: 'warning' }
+          : d.count
+            ? { label: 'In range', tone: 'success' }
+            : { label: 'Pending', tone: 'neutral' };
+const showDay = ref(false),
+    day = ref<DayView | null>(null);
+const dayOf = (takenAt: string) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: f.value?.timezone }).format(
+        new Date(takenAt),
+    );
+// A day whose only reading was marked as a mistake counts none, but still opens.
+const recorded = computed(
+    () => new Set(f.value?.recent.map((r) => dayOf(r.takenAt))),
+);
+const openDay = (d: DayView) => {
+    if (recorded.value.has(d.date)) {
+        day.value = d;
+        showDay.value = true;
+    }
+};
+const readings = computed(() =>
+    day.value
+        ? (f.value?.recent ?? []).filter(
+              (r) => dayOf(r.takenAt) === day.value!.date,
+          )
+        : [],
+);
 
 // ---- Add a reading ----
 // A live warning while typing: the server decides what is out of range; this only tells the person beforehand.
@@ -243,30 +280,14 @@ const sendMistake = () => {
 
 <template>
     <section class="flex flex-col gap-4" aria-label="Fridge log">
-        <div
-            class="flex flex-wrap items-center justify-between gap-2"
-            data-test="fridge-month"
+        <Teleport defer to="#settings-actions"
+            ><Button
+                v-if="f?.canRecord"
+                data-test="add-reading"
+                @click="openReading(f)"
+                >Add reading</Button
+            ></Teleport
         >
-            <Button
-                type="button"
-                variant="outline"
-                class="min-h-11 lg:min-h-9"
-                @click="goMonth(fridge.previousMonth)"
-                >Previous<span class="sr-only"> month</span></Button
-            >
-            <p class="text-sm font-medium" aria-live="polite">
-                {{ fridge.monthLabel }}
-            </p>
-            <Button
-                type="button"
-                variant="outline"
-                class="min-h-11 lg:min-h-9"
-                :disabled="!fridge.nextMonth"
-                @click="fridge.nextMonth && goMonth(fridge.nextMonth)"
-                >Next<span class="sr-only"> month</span></Button
-            >
-        </div>
-
         <ErrorState
             v-if="
                 errors.compliance &&
@@ -276,119 +297,233 @@ const sendMistake = () => {
             "
             :message="errors.compliance"
         />
-
-        <div
-            v-if="fridge.alertCount > 0 && fridge.fridges.length >= 2"
-            class="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
-            role="status"
-            data-test="fridge-alert-banner"
-        >
-            <TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <p>
-                {{ fridge.alertCount }}
-                {{ fridge.alertCount === 1 ? 'reading is' : 'readings are' }}
-                out of range and waiting for an action.
-            </p>
-        </div>
-
         <EmptyState
-            v-if="!fridge.setUp"
-            title="No fridges to show."
+            v-if="!fridge.setUp || !f"
+            title="No fridges yet."
             :description="
                 setUpHint
-                    ? 'Add the clinic fridges and their allowed range under Settings.'
+                    ? 'Add the fridges under Settings.'
                     : 'Ask the Director to add the fridges for your branch.'
             "
         />
-
-        <article
-            v-for="f in fridge.fridges"
-            :key="f.id"
-            class="rounded-[14px] bg-card p-4 shadow-card"
-            data-test="fridge-card"
-        >
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <h2 class="text-sm font-semibold break-words">
-                        {{ f.name }}
-                    </h2>
-                    <p class="text-xs text-muted-foreground">
-                        {{ f.branchName }} · Allowed {{ f.min }} to
-                        {{ f.max }} °C · {{ f.todayCount }}
-                        {{ f.todayCount === 1 ? 'reading' : 'readings' }} today
-                        ({{ f.readingsPerDay }} expected)
+        <template v-else>
+            <OperationalTabs
+                v-if="fridge.fridges.length > 1"
+                v-model="pickedFridge"
+                :tabs="
+                    fridge.fridges.map((x) => ({
+                        value: x.id,
+                        label: fridge.fridges.every((y) => y.name === x.name)
+                            ? x.branchName
+                            : `${x.name}, ${x.branchName}`,
+                        count: x.alerts.length || undefined,
+                    }))
+                "
+                label="Fridge"
+                variant="pill"
+                class="max-w-full self-start"
+            />
+            <div
+                class="flex flex-wrap items-center justify-between gap-4 rounded-[20px] bg-[linear-gradient(150deg,#0a5fd6,#1a6fe6)] px-6 py-5 text-white"
+                data-test="fridge-card"
+            >
+                <div>
+                    <p class="text-[13px]">{{ f.name }}, {{ f.branchName }}</p>
+                    <p
+                        class="text-[29px] leading-tight font-bold tracking-tight tabular-nums"
+                    >
+                        {{
+                            f.recent[0]
+                                ? `${f.recent[0].temp} °C`
+                                : 'No reading'
+                        }}
+                    </p>
+                    <p v-if="f.recent[0]" class="mt-0.5 text-[13px]">
+                        Latest reading:
+                        {{ when(f.recent[0].takenAt, f.timezone) }}
                     </p>
                 </div>
-                <Button
-                    v-if="f.canRecord"
-                    type="button"
-                    class="min-h-11 lg:min-h-9"
-                    data-test="add-reading"
-                    @click="openReading(f)"
-                    >Add a reading<span class="sr-only">
-                        for {{ f.name }}</span
-                    ></Button
+                <dl class="flex gap-8 text-[13px]">
+                    <div>
+                        <dt>Allowed range</dt>
+                        <dd class="text-[17px] font-semibold tabular-nums">
+                            {{ f.min }} – {{ f.max }} °C
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Readings today</dt>
+                        <dd class="text-[17px] font-semibold tabular-nums">
+                            {{ f.todayCount }} of {{ f.readingsPerDay }}
+                        </dd>
+                    </div>
+                </dl>
+            </div>
+            <div
+                v-for="a in f.alerts"
+                :key="a.id"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-destructive/10 px-4 py-3 text-[14px]"
+                role="status"
+                data-test="fridge-alert"
+            >
+                <span class="flex items-center gap-2"
+                    ><TriangleAlert
+                        class="size-4 flex-none text-destructive"
+                        aria-hidden="true"
+                    /><b class="text-destructive">Out of range</b>
+                    {{ a.temp }} °C, {{ when(a.takenAt, f.timezone) }}</span
+                ><Button
+                    v-if="f.canReview"
+                    variant="outline"
+                    size="sm"
+                    class="rounded-full"
+                    @click="openReview(a)"
+                    >Record action</Button
                 >
             </div>
-
-            <ul v-if="f.alerts.length" class="mt-3 flex flex-col gap-2">
-                <li
-                    v-for="a in f.alerts"
-                    :key="a.id"
-                    class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm"
-                    data-test="fridge-alert"
-                >
-                    <span class="flex min-w-0 flex-wrap items-center gap-2">
-                        <TriangleAlert
-                            class="size-4 shrink-0 text-destructive"
-                            aria-hidden="true"
-                        />
-                        <span class="font-semibold text-destructive"
-                            >Out of range</span
-                        >
-                        <span class="break-words"
-                            >{{ numbers(a) }} ·
-                            {{ when(a.takenAt, f.timezone) }}</span
-                        >
-                    </span>
-                    <Button
-                        v-if="f.canReview"
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 lg:min-h-9"
-                        @click="openReview(a)"
-                        >Record action<span class="sr-only">
-                            for the reading at
-                            {{ when(a.takenAt, f.timezone) }}</span
-                        ></Button
-                    >
-                </li>
-            </ul>
-
-            <h3 class="mt-4 text-[13px] font-semibold text-muted-foreground">
-                Recent readings
-            </h3>
-            <p
-                v-if="!f.recent.length"
-                class="mt-1 text-sm text-muted-foreground"
+            <div
+                class="flex flex-wrap items-center justify-between gap-3"
+                data-test="fridge-month"
             >
-                No readings this month.
-            </p>
-            <ul v-else class="mt-1 divide-y">
-                <li
-                    v-for="r in f.recent"
-                    :key="r.id"
-                    class="relative flex flex-col gap-1 py-3 pr-14 text-sm"
+                <OperationalTabs
+                    v-model="only"
+                    :tabs="dayFilters"
+                    label="Status"
+                    variant="pill"
+                    class="max-w-full self-start"
+                />
+                <div class="flex items-center gap-1">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        class="rounded-full"
+                        aria-label="Previous month"
+                        @click="goMonth(fridge.previousMonth)"
+                        ><ChevronLeft class="size-4"
+                    /></Button>
+                    <p
+                        class="min-w-32 text-center text-[14px] font-semibold"
+                        aria-live="polite"
+                    >
+                        {{ fridge.monthLabel }}
+                    </p>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        class="rounded-full"
+                        aria-label="Next month"
+                        :disabled="!fridge.nextMonth"
+                        @click="fridge.nextMonth && goMonth(fridge.nextMonth)"
+                        ><ChevronRight class="size-4"
+                    /></Button>
+                </div>
+            </div>
+            <section
+                class="rounded-2xl bg-card p-3 shadow-card sm:p-4 dark:ring-1 dark:ring-white/5"
+            >
+                <p
+                    v-if="!list.length"
+                    class="py-8 text-center text-[14px] text-muted-foreground"
                 >
-                    <p class="flex flex-wrap items-center gap-2">
+                    No records found.
+                </p>
+                <table v-else class="w-full text-left text-[14px]">
+                    <thead>
+                        <tr
+                            class="border-b text-[13px] text-muted-foreground [&_th]:px-2 [&_th]:py-2.5 [&_th]:font-medium"
+                        >
+                            <th>Date</th>
+                            <th class="max-sm:hidden">Readings</th>
+                            <th class="max-sm:hidden">Lowest – highest</th>
+                            <th>Status</th>
+                            <th><span class="sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="d in list"
+                            :key="d.date"
+                            class="cursor-pointer border-b last:border-b-0 hover:bg-muted/60 [&_td]:px-2 [&_td]:py-3"
+                            @click="openDay(d)"
+                        >
+                            <td class="font-semibold whitespace-nowrap">
+                                {{ dateLabel(d.date)
+                                }}<span
+                                    v-if="d.lowest !== null"
+                                    class="block text-[13px] font-normal text-muted-foreground tabular-nums sm:hidden"
+                                    >{{ d.lowest }} – {{ d.highest }} °C</span
+                                >
+                            </td>
+                            <td class="tabular-nums max-sm:hidden">
+                                {{ d.count }} of {{ f.readingsPerDay }}
+                            </td>
+                            <td class="tabular-nums max-sm:hidden">
+                                {{
+                                    d.lowest !== null
+                                        ? `${d.lowest} – ${d.highest} °C`
+                                        : '—'
+                                }}
+                            </td>
+                            <td>
+                                <StatusBadge
+                                    status="day"
+                                    v-bind="dayStatus(d)"
+                                />
+                            </td>
+                            <td class="text-right">
+                                <Button
+                                    v-if="recorded.has(d.date)"
+                                    variant="outline"
+                                    size="sm"
+                                    class="rounded-full"
+                                    @click.stop="openDay(d)"
+                                    >View<span class="sr-only">
+                                        {{ dateLabel(d.date) }}</span
+                                    ></Button
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <button
+                    v-if="matches.length > 10"
+                    type="button"
+                    class="mt-2 min-h-9 px-2 text-[13px] font-semibold text-link hover:underline"
+                    @click="all = !all"
+                >
+                    {{ all ? 'Show less' : `Show all ${matches.length} days` }}
+                </button>
+            </section>
+        </template>
+
+        <HrFormDialog
+            v-if="day && f"
+            v-model:open="showDay"
+            title="Fridge readings"
+            :hero="{
+                label: `${f.name}, ${f.branchName}`,
+                value: dateLabel(day.date),
+                detail: dayStatus(day).label,
+                destructive: day.outOfRange,
+            }"
+            width="sm:max-w-[520px]"
+        >
+            <div>
+                <div
+                    v-for="r in readings"
+                    :key="r.id"
+                    class="border-b py-2.5 text-[14px] last:border-b-0"
+                >
+                    <div class="flex items-center justify-between gap-3">
+                        <p>
+                            <b class="text-[17px] tabular-nums"
+                                >{{ r.temp }} °C</b
+                            >
+                            <span class="text-muted-foreground tabular-nums">{{
+                                clock(r.takenAt, f.timezone)
+                            }}</span>
+                        </p>
                         <StatusBadge
-                            :status="
-                                r.errorReason
-                                    ? 'entered_in_error'
-                                    : r.outOfRange
-                                      ? 'out_of_range'
-                                      : 'in_range'
-                            "
+                            status="reading"
                             :label="
                                 r.errorReason
                                     ? 'Entered in error'
@@ -404,180 +539,63 @@ const sendMistake = () => {
                                       : 'success'
                             "
                         />
-                        <span class="break-words">{{ numbers(r) }}</span>
-                        <span
-                            v-if="r.errorReason"
-                            class="text-xs text-muted-foreground"
-                            >· entered in error ({{ r.errorReason }})</span
-                        >
+                    </div>
+                    <p class="text-[13px] text-muted-foreground">
+                        {{
+                            [
+                                r.low !== null && `Lowest ${r.low}`,
+                                r.high !== null && `Highest ${r.high}`,
+                                r.enteredBy,
+                            ]
+                                .filter(Boolean)
+                                .join(' · ')
+                        }}
                     </p>
-                    <p class="text-xs text-muted-foreground">
-                        {{ when(r.takenAt, f.timezone) }} · {{ r.enteredBy }}
-                        <template v-if="r.reason"> · {{ r.reason }}</template>
+                    <p v-if="r.reason || r.errorReason" class="text-[13px]">
+                        Reason: {{ r.errorReason ?? r.reason }}
                     </p>
-                    <p v-if="r.review" class="text-xs break-words">
-                        Action: {{ r.review.action
+                    <p v-if="r.review" class="text-[13px]">
+                        Action taken: {{ r.review.action
                         }}<template v-if="r.review.note">
                             ({{ r.review.note }})</template
-                        >
-                        · {{ r.review.by }}, {{ when(r.review.at, f.timezone) }}
+                        >, {{ r.review.by }}
                     </p>
-                    <div
-                        v-if="f.canManage && !r.errorReason"
-                        class="absolute top-2 right-0"
-                    >
-                        <DropdownMenu>
-                            <DropdownMenuTrigger as-child>
-                                <Button
-                                    variant="outline"
-                                    size="icon"
-                                    class="min-h-11 min-w-11 lg:min-h-9 lg:min-w-9"
-                                    :aria-label="`More actions for the ${clock(r.takenAt, f.timezone)} reading`"
-                                    data-action="reading-menu"
-                                >
-                                    <Ellipsis
-                                        class="size-4"
-                                        aria-hidden="true"
-                                    />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start" class="w-56">
-                                <DropdownMenuItem
-                                    class="min-h-11 lg:min-h-9"
-                                    @select="openMistake(r)"
-                                    >Mark entered in error</DropdownMenuItem
-                                >
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                    <div class="flex gap-4">
+                        <button
+                            v-if="
+                                r.outOfRange &&
+                                !r.review &&
+                                !r.errorReason &&
+                                f.canReview
+                            "
+                            type="button"
+                            class="text-[13px] font-semibold text-link hover:underline"
+                            @click="
+                                showDay = false;
+                                openReview(r);
+                            "
+                        >
+                            Record action</button
+                        ><button
+                            v-if="f.canManage && !r.errorReason"
+                            type="button"
+                            class="text-[13px] font-semibold text-destructive hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                            @click="
+                                showDay = false;
+                                openMistake(r);
+                            "
+                        >
+                            Mark as entered in error
+                        </button>
                     </div>
-                </li>
-            </ul>
-
-            <h3 class="mt-4 text-[13px] font-semibold text-muted-foreground">
-                Day by day
-            </h3>
-            <ul class="mt-1 divide-y lg:hidden" data-test="day-cards">
-                <li
-                    v-for="d in f.days"
-                    :key="d.date"
-                    class="flex flex-col gap-1 py-3 text-sm"
-                >
-                    <p
-                        class="flex flex-wrap items-center justify-between gap-2"
-                    >
-                        <span class="font-medium">{{ dateLabel(d.date) }}</span>
-                        <span class="flex flex-wrap items-center gap-1">
-                            <StatusBadge
-                                v-if="d.outOfRange"
-                                status="out_of_range"
-                                label="Out of range"
-                                tone="danger"
-                            />
-                            <StatusBadge
-                                v-if="d.missed"
-                                status="missed"
-                                label="Missed"
-                                tone="warning"
-                            />
-                            <span
-                                v-if="!d.outOfRange && !d.missed"
-                                class="text-xs text-muted-foreground"
-                                >{{
-                                    d.count > 0
-                                        ? 'Done'
-                                        : d.isToday
-                                          ? 'Not yet'
-                                          : ''
-                                }}</span
-                            >
-                        </span>
-                    </p>
-                    <p class="text-xs text-muted-foreground tabular-nums">
-                        {{ dayLine(d)
-                        }}<template v-if="d.lowest !== null">
-                            · {{ d.lowest }} to {{ d.highest }} °C</template
-                        >
-                    </p>
-                </li>
-            </ul>
-            <div class="mt-1 hidden overflow-x-auto lg:block">
-                <table class="w-full min-w-[28rem] text-sm">
-                    <caption class="sr-only">
-                        Daily readings for
-                        {{
-                            f.name
-                        }},
-                        {{
-                            fridge.monthLabel
-                        }}
-                    </caption>
-                    <thead>
-                        <tr
-                            class="border-b text-left text-xs text-muted-foreground"
-                        >
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                Day
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                Readings
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                Lowest to highest
-                            </th>
-                            <th scope="col" class="py-2 font-medium">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="d in f.days"
-                            :key="d.date"
-                            class="border-b last:border-0"
-                        >
-                            <td class="py-2 pr-3 whitespace-nowrap">
-                                {{ dateLabel(d.date) }}
-                            </td>
-                            <td class="py-2 pr-3">{{ dayLine(d) }}</td>
-                            <td
-                                class="py-2 pr-3 whitespace-nowrap tabular-nums"
-                            >
-                                {{
-                                    d.lowest !== null
-                                        ? `${d.lowest} to ${d.highest} °C`
-                                        : ''
-                                }}
-                            </td>
-                            <td class="py-2">
-                                <span class="flex flex-wrap items-center gap-1">
-                                    <StatusBadge
-                                        v-if="d.outOfRange"
-                                        status="out_of_range"
-                                        label="Out of range"
-                                        tone="danger"
-                                    />
-                                    <StatusBadge
-                                        v-if="d.missed"
-                                        status="missed"
-                                        label="Missed"
-                                        tone="warning"
-                                    />
-                                    <span
-                                        v-if="!d.outOfRange && !d.missed"
-                                        class="text-xs text-muted-foreground"
-                                        >{{
-                                            d.count > 0
-                                                ? 'Done'
-                                                : d.isToday
-                                                  ? 'Not yet'
-                                                  : ''
-                                        }}</span
-                                    >
-                                </span>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                </div>
             </div>
-        </article>
+            <template #foot
+                ><Button variant="outline" @click="showDay = false"
+                    >Close</Button
+                ></template
+            >
+        </HrFormDialog>
 
         <!-- Add a reading -->
         <Dialog
@@ -756,7 +774,7 @@ const sendMistake = () => {
                         <section :class="panelGroup">
                             <div class="grid gap-1.5">
                                 <p id="review-action-label" :class="panelLabel">
-                                    What was done *
+                                    Action taken *
                                 </p>
                                 <PanelPills
                                     v-model="review.action"
@@ -803,76 +821,47 @@ const sendMistake = () => {
         </Dialog>
 
         <!-- Entered in error -->
-        <Sheet
-            :open="mistake.open"
-            @update:open="(v: boolean) => (mistake.open = v)"
+        <HrFormDialog
+            v-model:open="mistake.open"
+            title="Mark as entered in error"
+            :hero="{
+                label: 'Reading',
+                value: mistake.reading ? readingTitle(mistake.reading) : '',
+                detail: mistake.reading ? readingLine(mistake.reading) : '',
+            }"
+            width="sm:max-w-[480px]"
         >
-            <SheetContent
-                :class="panelContent"
-                data-test="reading-mistake-sheet"
+            <form
+                id="reading-mistake-form"
+                class="grid gap-3"
+                @submit.prevent="sendMistake"
             >
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle>Mark entered in error</SheetTitle>
-                    <SheetDescription
-                        >The reading stays in the record. It no longer counts
-                        for the day or raises an alert.</SheetDescription
-                    >
-                </SheetHeader>
-                <form
-                    id="reading-mistake-form"
-                    :class="panelForm"
-                    @submit.prevent="sendMistake"
-                >
-                    <ErrorState
-                        v-if="errors.compliance"
-                        :message="errors.compliance"
-                    />
-                    <div
-                        v-if="mistake.reading"
-                        :class="panelBand"
-                        data-test="reading-mistake-preview"
-                    >
-                        <p class="text-base font-semibold tabular-nums">
-                            {{ readingTitle(mistake.reading) }}
-                        </p>
-                        <p class="text-[12.5px] text-white/85">
-                            {{ readingLine(mistake.reading) }}
-                        </p>
-                    </div>
-                    <section :class="panelGroup">
-                        <div class="grid gap-1.5">
-                            <p
-                                id="reading-mistake-reason-label"
-                                :class="panelLabel"
-                            >
-                                Reason *
-                            </p>
-                            <PanelPills
-                                v-model="mistake.reason"
-                                :options="fridge.correctionReasons"
-                                labelledby="reading-mistake-reason-label"
-                            />
-                            <InputError :message="errors.reason" />
-                        </div>
-                    </section>
-                </form>
-                <div :class="panelFoot">
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1"
-                        @click="mistake.open = false"
-                        >Cancel</Button
-                    >
-                    <Button
-                        type="submit"
-                        form="reading-mistake-form"
-                        class="min-h-11 flex-[2]"
-                        :disabled="mistake.processing || !mistake.reason"
-                        >Mark entered in error</Button
-                    >
+                <ErrorState
+                    v-if="errors.compliance"
+                    :message="errors.compliance"
+                />
+                <div class="grid gap-1.5">
+                    <p id="reading-mistake-reason-label" :class="panelLabel">
+                        Reason *
+                    </p>
+                    <PanelPills
+                        v-model="mistake.reason"
+                        :options="fridge.correctionReasons"
+                        labelledby="reading-mistake-reason-label"
+                    /><InputError :message="errors.reason" />
                 </div>
-            </SheetContent>
-        </Sheet>
+            </form>
+            <template #foot
+                ><Button variant="outline" @click="mistake.open = false"
+                    >Cancel</Button
+                ><Button
+                    type="submit"
+                    form="reading-mistake-form"
+                    variant="destructive"
+                    :disabled="mistake.processing || !mistake.reason"
+                    >Confirm</Button
+                ></template
+            >
+        </HrFormDialog>
     </section>
 </template>
