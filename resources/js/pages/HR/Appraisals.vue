@@ -10,6 +10,7 @@ import HrPolicies from '@/components/hr/HrPolicies.vue';
 import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
 import PolicyRows from '@/components/hr/policies/PolicyRows.vue';
 import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
+import StaffPicker from '@/components/hr/StaffPicker.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -17,7 +18,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { OperationalTable } from '@/components/ui/table';
 
@@ -63,17 +63,6 @@ const {
     textareaClass,
 } = useAppraisalsPage(props);
 
-// Open a cycle panel: Everyone picks every listed person, Choose clears the list so names can be tapped one by one.
-const staffModes = [
-    { value: 'everyone', label: 'Everyone' },
-    { value: 'choose', label: 'Choose' },
-] as const;
-const staffMode = computed(() => (allChosen.value ? 'everyone' : 'choose'));
-const chooseStaffMode = (mode: 'everyone' | 'choose') => {
-    if ((mode === 'everyone') !== allChosen.value) {
-        toggleAll();
-    }
-};
 const cyclePeriod = computed(() =>
     cycleForm.start && cycleForm.end
         ? `${hrDate(cycleForm.start)} to ${hrDate(cycleForm.end)}`
@@ -590,43 +579,26 @@ const hero = computed(() => {
                         >
                             Staff to appraise *
                         </h3>
-                        <div
-                            class="relative inline-flex rounded-full bg-muted p-[3px]"
-                            role="group"
-                            aria-label="Who to appraise"
-                            data-test="cycle-staff-mode"
+                        <p
+                            class="flex items-center gap-3 text-[13px] text-muted-foreground"
                         >
-                            <SlidingPill />
-                            <Button
-                                v-for="m in staffModes"
-                                :key="m.value"
+                            {{ cycleForm.workers.length }} selected
+                            <button
                                 type="button"
-                                variant="ghost"
-                                size="sm"
-                                class="min-h-11 rounded-full sm:min-h-8"
-                                :class="
-                                    staffMode === m.value
-                                        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
-                                        : 'text-muted-foreground'
-                                "
-                                :aria-pressed="staffMode === m.value"
-                                @click="chooseStaffMode(m.value)"
-                                >{{ m.label }}</Button
+                                :class="HR_LINK.blue"
+                                data-test="cycle-staff-all"
+                                @click="toggleAll"
                             >
-                        </div>
+                                {{ allChosen ? 'Clear' : 'Select all' }}
+                            </button>
+                        </p>
                     </div>
-                    <ul class="flex flex-wrap gap-1.5" data-test="cycle-staff">
-                        <li v-for="w in appraisals.workers" :key="w.id">
-                            <label class="kp-multi">
-                                <input
-                                    v-model="cycleForm.workers"
-                                    type="checkbox"
-                                    :value="w.id"
-                                    class="sr-only"
-                                />{{ w.name }}
-                            </label>
-                        </li>
-                    </ul>
+                    <StaffPicker
+                        v-model="cycleForm.workers"
+                        :staff="appraisals.workers"
+                        labelledby="cycle-staff-label"
+                        data-test="cycle-staff"
+                    />
                     <p class="text-xs text-foreground/75">
                         Active staff with a staff file. Locums are not
                         appraised.

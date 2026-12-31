@@ -63,7 +63,7 @@ final class ShellMenu
             ['Clinic settings', ['/business-details', '/registration-settings', '/consultation-settings', '/consultation-settings/review', '/triage-guideline', '/medical-certificate-templates', '/inventory-services-settings/medicine-details', '/dispensary-settings', '/queue-display-settings', '/queue-display']],
             ['Staff and access', ['/staff', '/branches', '/access-control', '/audit-logs']],
             // Owner, 28 Dec 2026: HR Policies sits here, not on the HR pages; a row for each part the person may change.
-            ['HR Policies', ['/hr/leave?tab=settings', '/hr/attendance?tab=settings', '/hr/roster?tab=minimums', '/hr/payroll?tab=settings', '/hr/payroll?tab=tables', '/hr/claims?tab=settings', '/hr/records?tab=settings', '/hr/credentials?tab=settings', '/hr/applications?tab=settings', '/hr/letters?tab=templates', '/hr/messages?tab=settings', '/hr/appraisals?tab=criteria']],
+            ['HR Policies', ['/hr/leave?tab=settings', '/hr/attendance?tab=settings', '/hr/roster?tab=minimums', '/hr/payroll?tab=settings', '/hr/payroll?tab=tables', '/hr/claims?tab=settings', '/hr/records?tab=settings', '/hr/credentials?tab=settings', '/hr/applications?tab=settings', '/hr/letters?tab=templates', '/hr/messages?tab=settings', '/hr/incidents?tab=types', '/hr/appraisals?tab=criteria']],
             ['Money setup', ['/payment-methods', '/billing-approval-limits']],
             ['Compliance', ['/clinic-compliance']],
             ['Check-in QR links', ['/public-checkin-links']],
@@ -107,6 +107,7 @@ final class ShellMenu
         '/hr/applications?tab=settings' => ['Job applications policy', 'hr.applications.manage.organisation'],
         '/hr/letters?tab=templates' => ['Letter templates', 'hr.letters.issue.organisation'],
         '/hr/messages?tab=settings' => ['Message channels', 'hr.messages.manage.organisation'],
+        '/hr/incidents?tab=types' => ['Incident types', 'hr.incidents.manage.organisation'],
         '/hr/appraisals?tab=criteria' => ['Appraisal criteria', 'hr.appraisal.manage.organisation'],
     ];
 

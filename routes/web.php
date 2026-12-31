@@ -683,6 +683,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware(['same-origin.open', 'permission:hr.incidents.report.own,hr.incidents.manage.organisation', 'throttle:60,1'])->name('hr.incidents.photos.show');
         Route::post('/', 'store')->middleware(['permission:hr.incidents.report.own', 'throttle:10,1'])->name('hr.incidents.store');
         Route::middleware(['permission:hr.incidents.manage.organisation', 'throttle:30,1'])->group(function (): void {
+            Route::post('types', 'addType')->name('hr.incidents.types.add');
+            Route::post('types/{code}', 'switchType')->where('code', '[a-z0-9_]{3,20}')->name('hr.incidents.types.switch');
             Route::post('{incident}/acknowledge', 'acknowledge')->whereUuid('incident')->name('hr.incidents.acknowledge');
             Route::post('{incident}/notes', 'note')->whereUuid('incident')->name('hr.incidents.note');
             Route::post('{incident}/actions', 'action')->whereUuid('incident')->name('hr.incidents.action');

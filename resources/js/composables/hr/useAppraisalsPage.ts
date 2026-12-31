@@ -54,7 +54,12 @@ export type AppraisalsPageProps = {
         } | null;
         /** The appraisal in the pop-up: the appraisal's own read. */
         open: AppraisalPageProps['appraisal'] | null;
-        workers: { id: string; name: string }[];
+        workers: {
+            id: string;
+            name: string;
+            branch: string;
+            position: string | null;
+        }[];
         today: string;
     };
 };

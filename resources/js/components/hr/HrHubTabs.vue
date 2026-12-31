@@ -449,6 +449,12 @@ const POLICIES: Pill[] = (
                     'messages.manage',
                 ],
                 [
+                    'incidents',
+                    'Incident types',
+                    '/hr/incidents?tab=types',
+                    'incidents.manage',
+                ],
+                [
                     'appraisals',
                     'Appraisal criteria',
                     '/hr/appraisals?tab=criteria',

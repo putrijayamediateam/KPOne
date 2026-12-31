@@ -35,6 +35,7 @@ final class AppraisalsPageService
         $criteria = DB::table('hr_appraisal_criteria_versions')->where('organisation_id', $actor->organisation_id)->orderByDesc('version')->first();
         $cycles = $canManage ? $this->cycles($actor) : [];
         $open = $query['open'] ?? null;
+        $today = CarbonImmutable::now($zone)->toDateString();
 
         return [
             'tab' => $tab,
@@ -48,8 +49,8 @@ final class AppraisalsPageService
             'cycle' => $canManage && $tab === 'cycles' ? $this->cycle($actor, $query['cycle'] ?? $cycles[0]['id'] ?? null) : null,
             // The appraisal in the pop-up: the same read, refusal and audit as /hr/appraisals/{id}. Nothing is read without an id.
             'open' => is_string($open) && Str::isUuid($open) ? $this->appraisal($actor, $open) : null,
-            'workers' => $canManage ? $this->workers($actor) : [],
-            'today' => CarbonImmutable::now($zone)->toDateString(),
+            'workers' => $canManage ? $this->workers($actor, $today) : [],
+            'today' => $today,
         ];
     }
 
@@ -164,12 +165,20 @@ final class AppraisalsPageService
             })->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all())];
     }
 
-    /** @return list<array{id:string, name:string}> */
-    private function workers(User $actor): array
+    /** @return list<array{id:string, name:string, branch:string, position:?string}> */
+    private function workers(User $actor, string $today): array
     {
-        return array_values(Worker::query()->with('user')->where('organisation_id', $actor->organisation_id)->whereNotNull('user_id')->limit(500)->get()
-            ->filter(fn (Worker $w): bool => $w->user !== null && $w->user->is_active)
-            ->map(fn (Worker $w): array => ['id' => (string) $w->public_id, 'name' => $w->name()])
+        $workers = Worker::query()->with('user')->where('organisation_id', $actor->organisation_id)->whereNotNull('user_id')->limit(500)->get()
+            ->filter(fn (Worker $w): bool => $w->user !== null && $w->user->is_active);
+        // The last row of a person wins: the current main branch and the current position.
+        $branches = DB::table('staff_branch_assignments as a')->join('staff_profiles as p', 'p.id', '=', 'a.staff_profile_id')->join('branches as b', 'b.id', '=', 'a.branch_id')
+            ->whereIn('p.user_id', $workers->pluck('user_id')->all())->where('a.is_primary', true)->whereDate('a.valid_from', '<=', $today)
+            ->where(fn ($q) => $q->whereNull('a.valid_until')->orWhereDate('a.valid_until', '>=', $today))->orderBy('a.valid_from')->pluck('b.name', 'p.user_id');
+        $positions = DB::table('hr_positions')->whereIn('worker_id', $workers->pluck('id')->all())->where('from_date', '<=', $today)
+            ->orderBy('from_date')->orderBy('id')->pluck('title', 'worker_id');
+
+        return array_values($workers->map(fn (Worker $w): array => ['id' => (string) $w->public_id, 'name' => $w->name(),
+            'branch' => (string) ($branches[$w->user_id] ?? 'No branch'), 'position' => $positions[$w->id] ?? null])
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all());
     }
 

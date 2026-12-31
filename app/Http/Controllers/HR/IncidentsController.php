@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\HR;
 
 use App\Domain\Audit\AuditRecorder;
+use App\Domain\HR\Incidents\Services\IncidentKindService;
 use App\Domain\HR\Incidents\Services\IncidentService;
 use App\Domain\HR\Incidents\Services\IncidentsPageService;
 use App\Http\Controllers\Controller;
@@ -99,6 +100,18 @@ class IncidentsController extends Controller
     {
         return $this->run($request, $this->back($request, $incident), 'Report closed.',
             fn () => $incidents->close($request->user(), $incident, $request->only(['outcome', 'expected_lock_version', 'idempotency_key'])));
+    }
+
+    public function addType(Request $request, IncidentKindService $kinds): RedirectResponse
+    {
+        return $this->run($request, route('hr.incidents.index', ['tab' => 'types']), 'Incident type added.',
+            fn () => $kinds->add($request->user(), $request->only(['name', 'idempotency_key'])));
+    }
+
+    public function switchType(Request $request, IncidentKindService $kinds, string $code): RedirectResponse
+    {
+        return $this->run($request, route('hr.incidents.index', ['tab' => 'types']), 'Incident type saved.',
+            fn () => $kinds->setActive($request->user(), $code, $request->only(['active', 'expected_lock_version', 'idempotency_key'])));
     }
 
     /** The list with this report open in its pop-up, on the tab it was opened from. */

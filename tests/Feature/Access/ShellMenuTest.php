@@ -155,7 +155,7 @@ class ShellMenuTest extends VisitTestCase
         $this->assertContains('/hr/records?tab=payslips', $hr['today']['My Employment']);
 
         // HR Policies opens from Settings, only for whoever may change a part of it (owner, 28 Dec 2026).
-        $this->assertCount(12, $hr['settings']['HR Policies']);
+        $this->assertCount(13, $hr['settings']['HR Policies']);
         $this->assertContains('/hr/leave?tab=settings', $hr['settings']['HR Policies']);
         foreach (['ca', 'finance_officer', 'resident_doctor', 'technical_admin'] as $role) {
             $this->assertArrayNotHasKey('HR Policies', $hrefs($this->actor($role))['settings'] ?? [], $role);
