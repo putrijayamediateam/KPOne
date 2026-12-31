@@ -118,6 +118,27 @@ export const hrTeams = <T extends { role: string }>(rows: T[]) =>
         ),
     })).filter((team) => team.rows.length > 0);
 
+const ROLE_GROUPS: Record<string, string[]> = {
+    Clinic: ['resident_doctor', 'ca', 'ca_supervisor', 'medical_assistant'],
+    'Finance and Panel': [
+        'finance_officer',
+        'account_assistant',
+        'panel_officer',
+    ],
+    Management: ['director', 'administrator', 'branch_manager', 'hr_manager'],
+};
+/** Roles as rows of the staff list (StaffPicker), under their group; a role added later goes under Other roles. */
+export const roleRows = (roles: { value: string; label: string }[]) =>
+    roles.map((r) => ({
+        id: r.value,
+        name: r.label,
+        branch:
+            Object.keys(ROLE_GROUPS).find((g) =>
+                ROLE_GROUPS[g].includes(r.value),
+            ) ?? 'Other roles',
+        position: null,
+    }));
+
 // ---- HR Policies (owner, 28 Dec 2026) ----
 /** The one button of a table row, as on Money setup (owner, 28 Dec 2026); anything else is a link in its pop-up. */
 export const HR_ROW = 'h-11 rounded-full px-4 text-[13px] font-semibold sm:h-8';

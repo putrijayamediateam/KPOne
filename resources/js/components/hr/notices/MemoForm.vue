@@ -5,6 +5,7 @@ import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
+import StaffPicker from '@/components/hr/StaffPicker.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -17,7 +18,7 @@ import type {
     MemosPageProps,
     useMemosPage,
 } from '@/composables/hr/useMemosPage';
-import { dots, hrDate } from '@/lib/hr-ui';
+import { dots, hrDate, roleRows } from '@/lib/hr-ui';
 
 const props = defineProps<{
     options: MemosPageProps['memos']['options'];
@@ -41,26 +42,14 @@ const {
 const aboutWords = computed(() =>
     peopleKnown.value ? ` (about ${peopleWords.value})` : '',
 );
-const toggleIn = (list: string[], value: string) => {
-    const at = list.indexOf(value);
-
-    if (at === -1) {
-        list.push(value);
-    } else {
-        list.splice(at, 1);
-    }
+const toggleBranch = (value: string) => {
+    form.branches = form.branches.includes(value)
+        ? form.branches.filter((b) => b !== value)
+        : [...form.branches, value];
 };
 const textareaClass =
     'w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-[invalid=true]:border-destructive';
 const user = usePage().props.auth.user;
-const choices = computed(() => [
-    {
-        key: 'branches' as const,
-        label: 'Branches',
-        options: props.options.branches,
-    },
-    { key: 'roles' as const, label: 'Roles', options: props.options.roles },
-]);
 </script>
 
 <template>
@@ -131,26 +120,40 @@ const choices = computed(() => [
                     </p>
                     <InputError :message="errors.body" />
                 </div>
-                <fieldset v-for="c in choices" :key="c.key">
+                <fieldset>
                     <legend class="mb-1.5 text-[13px] font-semibold">
-                        {{ c.label }}
+                        Branches
                         <span class="font-normal text-muted-foreground"
                             >· none ticked = all</span
                         >
                     </legend>
                     <div class="flex flex-wrap gap-2">
                         <button
-                            v-for="o in c.options"
+                            v-for="o in options.branches"
                             :key="o.value"
                             type="button"
                             class="kp-multi"
-                            :aria-pressed="form[c.key].includes(o.value)"
-                            @click="toggleIn(form[c.key], o.value)"
+                            :aria-pressed="form.branches.includes(o.value)"
+                            @click="toggleBranch(o.value)"
                         >
                             {{ o.label }}
                         </button>
                     </div>
                 </fieldset>
+                <div class="grid gap-1.5">
+                    <p id="memo-roles-label" class="text-[13px] font-semibold">
+                        Roles that must read it
+                        <span class="font-normal text-muted-foreground"
+                            >· none ticked = all</span
+                        >
+                    </p>
+                    <StaffPicker
+                        v-model="form.roles"
+                        :staff="roleRows(options.roles)"
+                        noun="roles"
+                        labelledby="memo-roles-label"
+                    />
+                </div>
                 <p
                     v-if="form.branches.length && form.roles.length"
                     class="text-xs text-muted-foreground"

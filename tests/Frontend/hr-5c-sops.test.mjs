@@ -107,6 +107,6 @@ test('My HR details links to the SOPs still to read, and every write sends an id
         /const failure = computed\(\(\) => errors\.value\.sop \?\? errors\.value\.records\)/,
     );
     assert.equal((source.page.match(/errors\.sop/g) ?? []).length, 0);
-    // The shared chip is 44 px high below 1024 px.
-    assert.match(source.page, /class="kp-multi"/);
+    // The roles use the shared list by group (owner, 31 Dec 2026).
+    assert.match(source.page, /<StaffPicker[\s\S]*?noun="roles"/);
 });

@@ -9,6 +9,7 @@ import ConductHero from '@/components/hr/conduct/ConductHero.vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import NotYetList from '@/components/hr/notices/NotYetList.vue';
 import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
+import StaffPicker from '@/components/hr/StaffPicker.vue';
 import StepLine from '@/components/hr/StepLine.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,7 @@ import {
     HR_NOTE,
     HR_ROW,
     HR_TABLE,
+    roleRows,
 } from '@/lib/hr-ui';
 
 const props = defineProps<SopsPageProps>();
@@ -143,15 +145,9 @@ watch(
         }
     },
 );
-const toggleRole = (value: string) => {
-    const index = form.roles.indexOf(value);
-
-    if (index === -1) {
-        form.roles.push(value);
-    } else {
-        form.roles.splice(index, 1);
-    }
-};
+const allRoles = computed(
+    () => form.roles.length === props.sops.options.roles.length,
+);
 const aside = computed(() => formOpen.value || withdrawing.value !== null);
 const close = (open: boolean) => {
     if (!open && !aside.value) {
@@ -601,24 +597,36 @@ const ON_BLUE =
                 </p>
                 <InputError :message="errors.file" />
             </div>
-            <fieldset>
-                <legend class="mb-1.5 text-[13px] font-semibold">
-                    Roles that must read it *
-                </legend>
-                <div class="flex flex-wrap gap-2">
-                    <button
-                        v-for="r in sops.options.roles"
-                        :key="r.value"
-                        type="button"
-                        class="kp-multi"
-                        :aria-pressed="form.roles.includes(r.value)"
-                        @click="toggleRole(r.value)"
+            <div class="grid gap-1.5">
+                <div class="flex flex-wrap items-center gap-x-3">
+                    <Label id="sop-roles-label"
+                        >Roles that must read it *</Label
                     >
-                        {{ r.label }}
-                    </button>
+                    <p
+                        class="ml-auto flex items-center gap-3 text-[13px] whitespace-nowrap text-muted-foreground"
+                    >
+                        {{ form.roles.length }} selected
+                        <button
+                            type="button"
+                            :class="HR_LINK.blue"
+                            @click="
+                                form.roles = allRoles
+                                    ? []
+                                    : sops.options.roles.map((r) => r.value)
+                            "
+                        >
+                            {{ allRoles ? 'Clear' : 'Select all' }}
+                        </button>
+                    </p>
                 </div>
+                <StaffPicker
+                    v-model="form.roles"
+                    :staff="roleRows(sops.options.roles)"
+                    noun="roles"
+                    labelledby="sop-roles-label"
+                />
                 <InputError :message="errors.roles" />
-            </fieldset>
+            </div>
             <p class="text-xs text-muted-foreground">
                 Staff can acknowledge the SOP only after they open it. Opens and
                 acknowledgements are kept for good.
