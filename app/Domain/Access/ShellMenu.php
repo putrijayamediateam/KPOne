@@ -76,6 +76,8 @@ final class ShellMenu
     /** PNL-MED-2: the Medicine lookup is a Panel claims tab with no menu row of its own. */
     // The Dispensing tab's pages (Returns to check, a dispensing case) belong to the Registration board's row.
     private const PAGE_MATCH = ['Panel' => ['/panel-medicines'], 'Billing' => ['/cash-closings/month'], 'Registration board' => ['/dispensary', '/follow-ups'],
+        // HR reports are tabs beside Labour cost.
+        'Payroll and Claims' => ['/hr/reports'],
         // Owner, 28 Dec 2026: the Insights tabs, and the two pages Branch reports borrows, light Reports and not Home.
         'Insights' => ['/insights/sales', '/insights/in-clinic', '/insights/payments', '/insights/inventory', '/insights/patients'],
         'Branch reports' => ['/panel-invoices?via=reports', '/inventory/stock-value?via=reports']];

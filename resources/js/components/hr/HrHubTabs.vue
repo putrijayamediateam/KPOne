@@ -116,7 +116,7 @@ const HUBS: Record<Hub, { label: string; tabs: Tab[] }> = {
             },
             {
                 key: 'labour-cost',
-                label: 'Labour cost',
+                label: 'HR reports',
                 href: '/hr/labour-cost',
                 any: ['hr.labour_cost.view.organisation'],
             },
@@ -340,6 +340,33 @@ const locumPayTabs = computed<Tab[]>(() => [
     part('rates', 'Rates', `${LOCUM}rates`, PAY_LOCUMS, props.waiting),
 ]);
 const TRAINER = ['hr.records.manage.organisation'];
+// HR reports: Labour cost and one tab for each report the person may open; the chosen dates stay on while they switch.
+const reportTabs = computed<Tab[]>(() => {
+    const [path, query] = usePage().url.split('?');
+    const chosen = new URLSearchParams(path === '/hr/reports' ? query : '');
+    const dates = ['from', 'to']
+        .filter((key) => chosen.get(key))
+        .map((key) => `&${key}=${encodeURIComponent(chosen.get(key)!)}`)
+        .join('');
+    const report = (key: string, label: string, any: string[]) =>
+        part(key, label, `/hr/reports?report=${key}${dates}`, any);
+    const review = ['hr.attendance.review.organisation'];
+
+    return [
+        part('labour-cost', 'Labour cost', '/hr/labour-cost', [
+            'hr.labour_cost.view.organisation',
+        ]),
+        report('attendance', 'Attendance by person', review),
+        report('overtime', 'Overtime', review),
+        report('leave', 'Leave taken', ['hr.leave.manage.organisation']),
+        report('training', 'Training hours', TRAINER),
+        report('claims', 'Claims by type', [
+            'hr.claims.approve.organisation',
+            'hr.claims.manage.organisation',
+            'hr.claims.pay.organisation',
+        ]),
+    ].filter((tab) => holds(tab.any));
+});
 const TRAINING: Tab[] = [
     part('records', 'Training records', '/hr/training?tab=records', TRAINER),
     part('hours', 'Hours by staff', '/hr/training?tab=hours', TRAINER),
@@ -560,26 +587,28 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
                           ? payrollTabs.value
                           : tab.key === 'locum-pay'
                             ? locumPayTabs.value
-                            : tab.key === 'training'
-                              ? TRAINING
-                              : tab.key === 'applications'
-                                ? HIRING
-                                : tabs
-                                      .filter(
-                                          (t) =>
-                                              t.key === tab.key ||
-                                              t.under === tab.key,
-                                      )
-                                      // Beside Clinician credentials, the pill's own page is its register.
-                                      .map((t) =>
-                                          t.key === 'credentials'
-                                              ? {
-                                                    ...t,
-                                                    label: 'Register',
-                                                    count: props.waiting,
-                                                }
-                                              : t,
-                                      ),
+                            : tab.key === 'labour-cost'
+                              ? reportTabs.value
+                              : tab.key === 'training'
+                                ? TRAINING
+                                : tab.key === 'applications'
+                                  ? HIRING
+                                  : tabs
+                                        .filter(
+                                            (t) =>
+                                                t.key === tab.key ||
+                                                t.under === tab.key,
+                                        )
+                                        // Beside Clinician credentials, the pill's own page is its register.
+                                        .map((t) =>
+                                            t.key === 'credentials'
+                                                ? {
+                                                      ...t,
+                                                      label: 'Register',
+                                                      count: props.waiting,
+                                                  }
+                                                : t,
+                                        ),
             }));
     };
 

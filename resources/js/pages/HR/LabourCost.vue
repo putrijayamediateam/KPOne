@@ -5,6 +5,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight } from '@lucide/vue';
 import { computed } from 'vue';
+import CsvButton from '@/components/hr/CsvButton.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
@@ -102,13 +103,24 @@ const figures = (row: Line) => [row.pay, row.employer, row.locum, row.total];
 <template>
     <Head title="Labour cost" />
     <header class="flex min-w-0 flex-col gap-2 px-4 pt-5 md:px-5 lg:px-7">
-        <h1 class="text-[26px] leading-tight font-bold tracking-[-0.02em]">
-            Labour cost
-        </h1>
-        <p class="text-[13px] text-muted-foreground">
-            Pay, employer contributions and locum pay by branch for one month.
-        </p>
-        <HrHubTabs hub="pay" current="labour-cost" />
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+                <h1
+                    class="text-[26px] leading-tight font-bold tracking-[-0.02em]"
+                >
+                    Labour cost
+                </h1>
+                <p class="mt-2 text-[13px] text-muted-foreground">
+                    Pay, employer contributions and locum pay by branch for one
+                    month.
+                </p>
+            </div>
+            <CsvButton
+                report="labour-cost"
+                :query="{ month: labourCost.month }"
+            />
+        </div>
+        <HrHubTabs hub="pay" current="labour-cost" section="labour-cost" />
     </header>
     <div
         class="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5 lg:px-7"
