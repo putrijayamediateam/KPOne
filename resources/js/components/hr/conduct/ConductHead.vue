@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 
-/** The title, main button and tabs of Incidents, Discipline and Appraisals. */
-defineProps<{
-    title: string;
-    current: 'incidents' | 'discipline' | 'appraisals';
-}>();
+/** The title, main button and tabs of the Conduct and the Notices pages. */
+withDefaults(
+    defineProps<{
+        title: string;
+        current: string;
+        hub?: 'conduct' | 'notices';
+    }>(),
+    { hub: 'conduct' },
+);
 </script>
 
 <template>
@@ -21,6 +25,6 @@ defineProps<{
             </div>
             <slot name="actions" />
         </div>
-        <HrHubTabs hub="conduct" :current="current" />
+        <HrHubTabs :hub="hub" :current="current" />
     </header>
 </template>

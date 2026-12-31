@@ -1,6 +1,5 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
-import type FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
 import { csrf } from '@/components/hr/records/types';
 
 /**
@@ -179,11 +178,6 @@ export function useMemosPage(props: MemosPageProps) {
             opening.value = '';
         }
     };
-    const hideBody = (id: string) => {
-        const rest = { ...bodies.value };
-        delete rest[id];
-        bodies.value = rest;
-    };
     const markPdfOpened = (id: string) => {
         pdfOpenedHere.value = new Set([...pdfOpenedHere.value, id]);
     };
@@ -228,10 +222,8 @@ export function useMemosPage(props: MemosPageProps) {
         key: '',
         processing: false,
     });
-    const fileInput = ref<InstanceType<typeof FileChooseButton> | null>(null);
     const fileStatus = computed(() => form.file?.name ?? 'No file chosen');
     const startPublish = (replaces = '') => {
-        fileInput.value?.clear();
         Object.assign(form, {
             open: true,
             title: '',
@@ -386,20 +378,6 @@ export function useMemosPage(props: MemosPageProps) {
         );
     };
 
-    const expanded = ref<string | null>(null);
-    const toggle = (id: string) =>
-        (expanded.value = expanded.value === id ? null : id);
-    const published = computed(() =>
-        (props.memos.manage?.memos ?? []).filter(
-            (m) => m.status !== 'withdrawn',
-        ),
-    );
-    const withdrawn = computed(() =>
-        (props.memos.manage?.memos ?? []).filter(
-            (m) => m.status === 'withdrawn',
-        ),
-    );
-
     return {
         errors,
         failure,
@@ -407,19 +385,20 @@ export function useMemosPage(props: MemosPageProps) {
         tabs,
         selectTab,
         shownTab,
+        toRead,
         bodies,
         opening,
         openError,
         pdfUrl,
         openMemo,
-        hideBody,
         markPdfOpened,
+        memoOpened,
+        pdfOpened,
         ready,
         hint,
         ack,
         acknowledge,
         form,
-        fileInput,
         fileStatus,
         startPublish,
         onFile,
@@ -434,9 +413,5 @@ export function useMemosPage(props: MemosPageProps) {
         withdrawBusy,
         askWithdraw,
         withdraw,
-        expanded,
-        toggle,
-        published,
-        withdrawn,
     };
 }

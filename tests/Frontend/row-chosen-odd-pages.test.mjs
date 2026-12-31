@@ -11,7 +11,7 @@ const read = (p) =>
     ).replace(/\s+/g, ' ');
 
 for (const page of [
-    'HR/Memos.vue',
+    // HR/Memos.vue left (owner, 31 Dec 2026): one table with a pop-up; the chosen row is checked in hr-memos-layout-b.
     // HR/Records.vue left (owner, 29 Dec 2026): its list is StaffFilesFrame.vue, checked in hr-records-layout-b.
     'HR/Letters.vue',
     // ClinicianCredentials/Index.vue left (owner, 29 Dec 2026, HR page 10): one table with a pop-up, no chosen row.

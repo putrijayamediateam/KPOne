@@ -18,8 +18,8 @@ test('Classic Memos takes its requests from useMemosPage', () => {
 });
 
 test('Classic Memos renders its own markup and no V2 part', () => {
-    // Notices hub (owner, 9 Dec 2026): the standard PageHeader with the hub tabs, like Letters and Messages.
-    assert.match(classic, /<PageHeader[^>]*title="Memos"/);
+    // HR rebuild (owner, 31 Dec 2026): the HR page header, as on Conduct.
+    assert.match(classic, /<ConductHead[^>]*title="Memos"/);
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
 });
 

@@ -60,21 +60,21 @@ test('All SOPs: "N of M acknowledged", who hasn\'t as plain text with no red or 
         page,
         /\{\{ sop\.acknowledged \}\}\s+of\s+\{\{ sop\.audience \}\}\s*acknowledged/,
     );
+    // HR rebuild (owner, 31 Dec 2026): the list is NotYetList, shared with Memos, under its own tab.
+    assert.match(page, /label: 'Not acknowledged yet'/);
     assert.match(
         page,
-        /Who\s+hasn't\s+acknowledged\s+version\s+\{\{\s*sop\.version\s*\}\}/,
+        /:people="sop\.notYet"[\s\S]{0,100}who have not acknowledged version \$\{sop\.version\}/,
     );
-    assert.match(
-        page,
-        /\{\{\s*p\.name\s*\}\}\s*<\/span\s*>[\s\S]{0,200}\{\{\s*p\.role/,
-    );
+    const list = read('resources/js/components/hr/notices/NotYetList.vue');
+    assert.match(list, /p\.name[\s\S]{0,200}dots\(p\.role, p\.branch\)/);
+    assert.doesNotMatch(list, /danger|text-red|bg-red|destructive/);
     // Page review 94 (owner, 9 Dec 2026): the date is the same on every row, so the list drops it.
     assert.doesNotMatch(page, /\bp\.publishedOn/);
     // Owner, 28 Dec 2026 (confirm pop-ups, design E): only the Withdraw pop-up is red.
     assert.doesNotMatch(source.page, /danger|text-red|bg-red/);
     assert.equal(source.page.match(/destructive/g)?.length, 1);
 
-    // Demo port: the publish form is a card in the right column and Publish SOP is the one filled button of the HR view.
     assert.match(page, /data-test="sop-save"[\s\S]{0,300}Publish SOP/);
 
     for (const label of ['New version', 'Withdraw']) {
@@ -84,7 +84,7 @@ test('All SOPs: "N of M acknowledged", who hasn\'t as plain text with no red or 
     assert.match(page, /Its versions and acknowledgements are kept\./);
     // Demo port: the who-hasn't list is always shown under the SOP, with a short line at 0 instead of an empty list.
     assert.match(page, /Everyone it is for has acknowledged it\./);
-    assert.match(page, /v-if="!sop\.notYet\.length"/);
+    assert.match(list, /v-if="!people\.length"/);
     assert.match(page, /title="No SOPs published yet\."/);
     assert.match(page, /accept="application\/pdf"/);
     assert.match(page, /PDF only, up to \{\{ sops\.options\.maxMb \}\} MB\./);
@@ -107,5 +107,6 @@ test('My HR details links to the SOPs still to read, and every write sends an id
         /const failure = computed\(\(\) => errors\.value\.sop \?\? errors\.value\.records\)/,
     );
     assert.equal((source.page.match(/errors\.sop/g) ?? []).length, 0);
-    assert.match(source.page, /class="[^"]*max-lg:min-h-11/);
+    // The shared chip is 44 px high below 1024 px.
+    assert.match(source.page, /class="kp-multi"/);
 });

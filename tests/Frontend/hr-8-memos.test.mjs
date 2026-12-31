@@ -16,6 +16,12 @@ const source = Object.fromEntries(
 // The request logic moved into composables shared with Version 2; the source is the file plus its composable.
 source.records += read('resources/js/composables/hr/useRecordsPage.ts');
 const template = (key) => parse(source[key]).descriptor.template.content;
+// HR rebuild (owner, 31 Dec 2026): the write form and the not-yet list are components of the page.
+const formSource = read('resources/js/components/hr/notices/MemoForm.vue');
+const writeForm = parse(formSource).descriptor.template.content;
+const notYetList = parse(
+    read('resources/js/components/hr/notices/NotYetList.vue'),
+).descriptor.template.content;
 const script =
     parse(source.page).descriptor.scriptSetup.content +
     read('resources/js/composables/hr/useMemosPage.ts');
@@ -37,7 +43,7 @@ test('My memos: Open, the PDF link, then the one primary "I have read this", dis
     assert.match(page, /data-test="memo-open"/);
     assert.match(
         page,
-        /:href="pdfUrl\(memo\.id\)"[\s\S]{0,200}@click="markPdfOpened\(memo\.id\)"/,
+        /:href="pdfUrl\(memo\.id\)"[\s\S]{0,300}@click="markPdfOpened\(memo\.id\)"/,
     );
     assert.match(page, /:disabled="\s*!ready\(memo\)/);
     assert.match(page, />I have read this|'I have read this'/);
@@ -49,7 +55,7 @@ test('My memos: Open, the PDF link, then the one primary "I have read this", dis
     // The text is asked for from the server (the open is recorded there) and shown as plain text.
     assert.match(script, /fetch\(`\/hr\/memos\/\$\{memo\.id\}\/open`/);
     assert.match(script, /'X-XSRF-TOKEN': csrf\(\)/);
-    assert.match(page, /whitespace-pre-wrap/);
+    assert.match(source.page, /whitespace-pre-wrap/);
     assert.doesNotMatch(source.page, /v-html/);
     assert.match(
         page,
@@ -72,25 +78,19 @@ test('All memos: "N of M expected now have read", who hasn\'t as plain text with
         // Layout B (owner, 9 Dec 2026): "N of M read" with a thin bar on the memo card.
         /\{\{\s*memo\.read\s*\}\}\s+of\s+\{\{\s*memo\.expected\s*\}\}\s+read/,
     );
-    // Demo port: the not-yet list is always shown under the memo instead of behind a toggle button.
-    assert.match(page, /Who hasn't read yet/);
+    assert.match(page, /label: 'Not read yet'/);
     assert.match(
         page,
-        // Layout B (owner, 9 Dec 2026): name, then role · branch; the memo's own publish date is no longer repeated per row.
-        /\{\{\s*p\.name\s*\}\}\s*<\/span\s*>[\s\S]{0,200}\{\{\s*p\.role/,
+        /:people="memo\.notYet"[\s\S]{0,200}data-test="memo-not-yet"/,
     );
-    const notYet = page.slice(page.indexOf('data-test="memo-not-yet"'));
-    assert.doesNotMatch(
-        notYet.slice(0, 800),
-        /danger|text-red|bg-red|destructive/,
-    );
+    assert.match(notYetList, /p\.name[\s\S]{0,200}dots\(p\.role, p\.branch\)/);
+    assert.doesNotMatch(notYetList, /danger|text-red|bg-red|destructive/);
     assert.match(
         page,
         /The\s+people\s+below\s+are\s+asked\s+to\s+read\s+the\s+newer\s+memo\./,
     );
 
-    // Demo port: the write form is a card in the right column and Publish memo is the one filled button of the HR view.
-    assert.match(page, /data-test="memo-save"[\s\S]{0,200}Publish memo/);
+    assert.match(writeForm, /data-test="memo-save"[\s\S]{0,200}Publish memo/);
 
     for (const label of ['Replace with a new memo', 'Withdraw']) {
         assert.match(page, new RegExp(`>\\s*${label}\\s*<`), label);
@@ -105,14 +105,14 @@ test('All memos: "N of M expected now have read", who hasn\'t as plain text with
 });
 
 test('The publish form: title hint, plain text with a count, audience with a live count, open until, replaces and an optional PDF', () => {
-    const page = template('page');
+    const page = writeForm;
     assert.match(
         page,
         /Don't put a staff member's name, health\s+or\s+pay\s+in\s+the\s+title\./,
     );
     assert.match(page, /Plain text, \{\{ form\.body\.length \}\} of/);
-    assert.match(page, /Branches\s+<span[^>]*>·\s+none ticked = all/);
-    assert.match(page, /Roles\s+<span[^>]*>·\s+none ticked = all/);
+    assert.match(page, /· none ticked = all/);
+    assert.match(formSource, /key: 'branches'[\s\S]*key: 'roles'/);
     assert.match(
         page,
         /Branch and role ticked together means both must\s+match\./,
@@ -125,10 +125,10 @@ test('The publish form: title hint, plain text with a count, audience with a liv
     assert.match(page, /title="Publish this memo\?"/);
     assert.match(page, /A published memo cannot be edited; to correct it/);
     assert.match(page, /@submit\.prevent="confirmPublish = true"/);
-    assert.match(page, /:aria-pressed="\s*form\.branches\.includes/);
+    assert.match(page, /:aria-pressed="\s*form\[c\.key\]\.includes/);
     assert.match(script, /\/hr\/memos\/audience\?/);
     assert.match(page, />Open until</);
-    assert.match(page, /:min="memos\.options\.today"/);
+    assert.match(page, /:min="options\.today"/);
     assert.match(page, />Replaces</);
     assert.match(page, /<DateField\s+id="memo-until"/);
     assert.match(
@@ -136,8 +136,8 @@ test('The publish form: title hint, plain text with a count, audience with a liv
         /<FileChooseButton[\s\S]{0,200}accept="application\/pdf"/,
     );
     assert.doesNotMatch(page, /type="date"|type="file"/);
-    assert.match(page, /PDF only, up to \{\{ memos\.options\.maxMb \}\} MB\./);
-    assert.match(source.page, /class="[^"]*max-lg:min-h-11/);
+    assert.match(page, /PDF only, up to \{\{ options\.maxMb \}\} MB\./);
+    assert.match(formSource, /class="[^"]*max-lg:min-h-11/);
 });
 
 test('My HR details links to the memos still to read, and every write sends an idempotency key', () => {

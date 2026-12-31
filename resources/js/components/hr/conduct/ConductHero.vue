@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The dark blue summary of Incidents, Discipline and Appraisals, as on Payroll (owner, 29 Dec 2026). It shows only
+// The dark blue summary of the Conduct and Notices pages, as on Payroll (owner, 29 Dec 2026). It shows only
 // counts the server already sends; it never works a count out of anything else.
 defineProps<{
     label: string;

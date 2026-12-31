@@ -213,9 +213,6 @@ export function useSopsPage(props: SopsPageProps) {
         );
     };
 
-    const expanded = ref<string | null>(null);
-    const toggle = (id: string) =>
-        (expanded.value = expanded.value === id ? null : id);
     const active = computed(() =>
         (props.sops.manage?.sops ?? []).filter((s) => s.isActive),
     );
@@ -244,8 +241,6 @@ export function useSopsPage(props: SopsPageProps) {
         withdrawBusy,
         askWithdraw,
         withdraw,
-        expanded,
-        toggle,
         active,
         withdrawn,
     };
