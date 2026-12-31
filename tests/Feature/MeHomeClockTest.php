@@ -79,6 +79,34 @@ class MeHomeClockTest extends VisitTestCase
             ->where('me.week.summary', '1 missed'));
     }
 
+    public function test_the_clock_in_screen_reads_the_persons_own_shift_branch_and_grace(): void
+    {
+        $this->at('2027-03-01 09:00');
+        [$hr, $director, $ca, $free] = [$this->actor('hr_manager'), $this->actor('director'), $this->actor('ca'), $this->actor('ca')];
+        $this->roster($hr, $director, [[$ca, '08:00', '14:00', 30]]);
+        $panel = function (User $actor): array {
+            $this->selectBranch($actor);
+
+            return $this->getJson(route('hr.attendance.clock-state'))->assertOk()->json('panel');
+        };
+        $shift = ['startsAt' => '2027-03-08T00:00:00+00:00', 'endsAt' => '2027-03-08T06:00:00+00:00', 'onCall' => false];
+
+        $this->at('2027-03-08 07:54');
+        $this->assertSame($shift, $panel($ca)['shift']);
+        $this->assertSame($this->branch->name, $panel($ca)['branch']);
+        $ca->update(['name' => 'Bella Test']);
+        $this->assertSame('Bella', $panel($ca)['firstName']);
+        $ca->update(['name' => 'Nur Aina Binti Test']);
+        $this->assertSame('Nur Aina', $panel($ca)['firstName']);
+        $this->assertNull($panel($free)['shift']); // nobody sees another person's shift
+
+        // Clocked in, the screen follows the shift this session belongs to.
+        $this->selectBranch($ca);
+        $this->clock($ca, 'in')->assertSessionHasNoErrors();
+        $this->at('2027-03-08 14:05');
+        $this->assertSame($shift, $panel($ca)['shift']);
+    }
+
     private function at(string $time): void
     {
         $this->travelTo(CarbonImmutable::parse($time, $this->branch->timezone));

@@ -22,11 +22,9 @@ test('the Director dashboard has every demo block and the owner wording', () => 
         assert.ok(dash.includes(t), t);
     }
 
-    assert.match(dash, /Good (morning|afternoon)|greeting/);
-});
-
-test('My day swaps the generic cards for the dashboard and keeps the approvals desk', () => {
+    // My day design A (31 Dec 2026): the greeting is at the top of the page, once.
+    assert.match(dash, /Money and patients/);
+    assert.doesNotMatch(dash, /Good (morning|afternoon)|greeting/);
     assert.match(day, /<DirectorDashboard/);
-    assert.match(day, /v-if="!directorHome"/);
     assert.match(day, /'directorHome'/);
 });

@@ -137,6 +137,19 @@ class UndoClockOutTest extends VisitTestCase
         $this->assertSame('closed', $session->refresh()->status);
     }
 
+    public function test_the_clock_out_screen_offers_the_undo_and_gets_json_back(): void
+    {
+        $this->clockedOut();
+        $session = ClockSession::query()->sole();
+        $this->getJson(route('hr.attendance.clock-state'))->assertOk()
+            ->assertJsonPath('undo.sessionId', $session->public_id)->assertJsonPath('undo.lockVersion', $session->lock_version);
+        $input = ['session_id' => $session->public_id, 'expected_lock_version' => $session->lock_version, 'idempotency_key' => (string) Str::uuid()];
+        $this->postJson(route('hr.attendance.clock-out.undo'), $input)->assertOk()->assertExactJson(['undone' => true]);
+        $this->assertSame('open', $session->refresh()->status);
+        $this->getJson(route('hr.attendance.clock-state'))->assertJsonPath('state', 'in')->assertJsonPath('undo', null);
+        $this->postJson(route('hr.attendance.clock-out.undo'), [...$input, 'idempotency_key' => (string) Str::uuid()])->assertUnprocessable()->assertJsonValidationErrors('clock');
+    }
+
     private function clockedOut(): User
     {
         $ca = $this->actor('ca');

@@ -9,7 +9,7 @@ const panel = read(
     'resources/js/components/inventory/InventoryOperationsPanel.vue',
 );
 const inventory = read('resources/js/pages/Inventory/Index.vue');
-const myDay = read('resources/js/pages/MyDay/Index.vue');
+const todoList = read('app/Domain/DepartmentSpace/MyDayList.php');
 const template = (source) => source.slice(source.indexOf('<template>'));
 // The source without comments, so a note such as "no cost" never counts as code.
 const code = page.replace(/<!--[\s\S]*?-->|\/\/[^\n]*/g, '');
@@ -117,13 +117,9 @@ test('STK-60: the off-day warning is a warning wash at the top of the request fo
     assert.doesNotMatch(panel, /:disabled="[^"]*storeOffDayWarning/);
 });
 
-test('STK-60: the reminder shows in info tone with one outline link on Inventory and My day', () => {
-    for (const source of [inventory, myDay]) {
-        assert.match(source, />Start a store request<\/(Button|Link)/);
-        assert.match(source, /<Info/);
-    }
-
-    assert.match(myDay, /border-info\/25 bg-info-wash/);
+test('STK-60: the reminder shows in info tone with one outline link on Inventory', () => {
+    assert.match(inventory, />Start a store request<\/(Button|Link)/);
+    assert.match(inventory, /<Info/);
     // Page 44 (owner pick C, 8 Dec 2026): on the Stock page the reminder is a line inside the blue card.
     assert.match(
         inventory,
@@ -138,13 +134,8 @@ test('STK-60: the reminder shows in info tone with one outline link on Inventory
         /router\.visit\('\/inventory\/transfers#store-request'\)/,
     );
     assert.match(panel, /defineExpose\(\{ openStoreRequest \}\);/);
-    assert.match(myDay, /v-if="storeReminder"/);
-    // The CA Supervisor's My day home is the RoleHome frame, so the reminder sits there.
-    const day = template(myDay);
-    const reminder = day.indexOf('data-test="my-day-store-reminder"');
-    assert.ok(day.indexOf('<RoleHome') < reminder);
-    assert.ok(reminder < day.indexOf('<div v-else class="space-main is-day">'));
-    assert.match(myDay, /style="order: -1; grid-column: 1 \/ -1"/);
+    // My day design A (31 Dec 2026): the reminder is a row in To do now.
+    assert.match(todoList, /'storeday'[\s\S]*?'Store request'/);
 });
 
 test('STK-47: the Central store link shows only to warehouse holders', () => {

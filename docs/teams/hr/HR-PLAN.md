@@ -3268,6 +3268,13 @@ use**. Nothing is built until the owner answers 22.1 and says "start HR-16".
 
 ### 22.3 Rules both slices share
 
+> **Changed by the owner, 31 Dec 2026:** where the location check is on, Clock in needs location turned on; refused or
+> not found, the clock-in is refused before the camera opens and the way out is a correction. A press from outside the
+> radius (suggested 500 m) is still recorded and HR sees "outside". Clock out is never blocked. It may be on at every
+> branch at once. The consent text says so and is still a draft until the PDPA review. This replaces "a refusal never
+> blocks" for Clock in, and 22.2's one branch at a time. A branch turned on under the older consent text needs its
+> text saved again.
+
 - **Off by default for every branch.** A Director turns one on for one branch, with the consent text shown to staff
   once and their acknowledgement recorded before their first press there.
 - **Only at the moment of the press.** The browser reads the location or takes the photo when the person presses

@@ -3,8 +3,10 @@
 namespace App\Domain\Approvals\Sources;
 
 use App\Domain\Approvals\ApprovalItem;
-use App\Domain\Approvals\ApprovalSource;
+use App\Domain\Approvals\ApprovalRequest;
+use App\Domain\Approvals\ListsRequests;
 use App\Domain\Organisation\Models\Branch;
+use App\Domain\Visit\Billing\Models\PaymentRefund;
 use App\Domain\Visit\Billing\Services\RefundService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -17,8 +19,10 @@ use Illuminate\Support\Facades\DB;
  * may open that page; anyone else sees the count with the Cash closing page, which also carries the day's refunds. A row's reference
  * is the visit number: no name and no amount.
  */
-final class PaymentRefundSource implements ApprovalSource
+final class PaymentRefundSource implements ListsRequests
 {
+    use BuildsRequests;
+
     public function key(): string
     {
         return 'payment_refund';
@@ -103,5 +107,32 @@ final class PaymentRefundSource implements ApprovalSource
         }
 
         return $items;
+    }
+
+    public function requests(User $actor, ?Branch $branch): array
+    {
+        if ($branch === null) {
+            return [];
+        }
+        $rows = self::waitingFor($actor, $branch)->join('payments as p', 'p.id', '=', 'rf.payment_id')
+            ->joinLateral(DB::table('payment_allocations as pa')->join('invoices as inv', 'inv.id', '=', 'pa.invoice_id')->join('visits as v', 'v.id', '=', 'inv.visit_id')
+                ->whereColumn('pa.payment_id', 'rf.payment_id')->orderBy('v.id')->limit(1)->select('v.visit_number'), 'bill')
+            ->orderBy('rf.created_at')->orderBy('rf.id')
+            ->get(['rf.public_id', 'rf.amount_sen', 'rf.reason_code', 'rf.recorded_by_user_id', 'rf.created_at', 'rf.method_snapshot', 'p.receipt_number', 'p.method_snapshot as paid_by', 'p.received_at', 'bill.visit_number']);
+        $name = self::people($actor, $rows->pluck('recorded_by_user_id'));
+        $reasons = PaymentRefund::REASONS + PaymentRefund::AFTER_COMPLETION_REASONS;
+        $canOpen = $actor->canAny(['billing.view.branch', 'billing.summary.branch']);
+
+        return array_values($rows->map(function (\stdClass $r) use ($branch, $name, $reasons, $canOpen): ApprovalRequest {
+            $body = ['expected_branch_id' => $branch->id];
+            $amount = self::rm((int) $r->amount_sen);
+
+            return new ApprovalRequest('refund-'.$r->public_id, 'Refund', 'Money', 'Refund '.$amount, 'Receipt '.$r->receipt_number, $branch->name, self::at($r->created_at), $amount,
+                [['Receipt', (string) $r->receipt_number], ['Paid by', $r->paid_by.', '.self::day($r->received_at, $branch->timezone)], ['Refund by', (string) $r->method_snapshot],
+                    ['Asked by', $name($r->recorded_by_user_id)], ['Reason', $reasons[$r->reason_code] ?? 'Other']],
+                $canOpen ? ['label' => 'Payments', 'href' => route('billing.payments', $r->visit_number, false)] : ['label' => 'Daily cash closing', 'href' => $this->href()],
+                self::send('Approve', route('billing.refund.decide', [$r->visit_number, $r->public_id, 'approved'], false), $body),
+                self::send('Reject', route('billing.refund.decide', [$r->visit_number, $r->public_id, 'rejected'], false), $body, [self::choice(PaymentRefund::REJECT_REASONS, 'Reason', 'reason_code')]));
+        })->all());
     }
 }

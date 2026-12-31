@@ -341,7 +341,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::put('settings', 'saveSettings')->name('hr.attendance.settings');
             Route::put('overtime-settings', 'saveOvertimeSettings')->name('hr.attendance.overtime-settings');
         });
-        // HR-16a: the Director turns the location check on or off for one branch (HR-PLAN 22).
+        // HR-16a: the Director turns the location check on or off for a branch (HR-PLAN 22).
         Route::middleware(['permission:hr.attendance.location.manage.organisation', 'throttle:30,1'])->group(function (): void {
             Route::put('location-check', 'saveLocationCheck')->name('hr.attendance.location-check');
         });

@@ -144,7 +144,8 @@ class InventoryController extends Controller
             'inventory' => $directory->directory($actor, $filters),
             'operations' => $operationDirectory,
             // Slice 3 (owner, 18 Dec 2026): the prototype's "Waiting for you" box, from the approvals inbox and this page's data.
-            'waitingForYou' => [...app(ApprovalInbox::class)->waitingIn($actor, 'Stock'), ...InventoryOperationsDirectoryService::waitingItems($operationDirectory)],
+            // Purchase orders and store requests are already counted by this page's own rows.
+            'waitingForYou' => [...array_filter(app(ApprovalInbox::class)->waitingIn($actor, 'Stock'), fn (array $row): bool => ! in_array($row['key'], ['purchase_order', 'store_request'], true)), ...InventoryOperationsDirectoryService::waitingItems($operationDirectory)],
             // Owner, 18 Dec 2026 (3:39pm): the Stock list as in the prototype, on /inventory only.
             'stockList' => $request->routeIs('inventory.index') ? app(StockListService::class)->page($actor, $request->query()) : null,
             'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),

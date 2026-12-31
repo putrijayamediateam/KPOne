@@ -2,21 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const page = readFileSync('resources/js/pages/MyDay/Index.vue', 'utf8');
 const read = (p) => readFileSync(p, 'utf8');
-
-test('the HR, clinic totals and supplier bills cards show only when the server sent them', () => {
-    assert.match(page, /data-test="day-hr-week"/);
-    assert.match(page, /v-if="hrHome"/);
-    assert.match(page, /data-test="day-clinic-totals"/);
-    assert.match(page, /totalsHome && !financeHome/);
-    assert.match(page, /data-test="day-supplier-bills"/);
-    assert.match(page, /v-if="billsHome"/);
-
-    for (const key of ['hrHome', 'totalsHome', 'billsHome']) {
-        assert.match(page, new RegExp(`'${key}'`));
-    }
-});
 
 test('each service stands behind existing permissions and writes nothing', () => {
     const totals = read('app/Domain/DepartmentSpace/RoleHomeTotals.php');

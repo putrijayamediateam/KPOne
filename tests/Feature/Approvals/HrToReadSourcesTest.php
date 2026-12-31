@@ -94,9 +94,9 @@ final class HrToReadSourcesTest extends VisitTestCase
         $tv = $this->actor('queue_display');
         $this->selectBranch($tv);
         $this->assertSame([], $sources->visibleTo($tv, $this->branch));
-        $doctor = $this->actor('resident_doctor');
-        $this->selectBranch($doctor);
-        $this->actingAs($doctor)->get(route('approvals.index'))->assertForbidden();
+        $viewer = $this->actor('marketing');
+        $this->selectBranch($viewer);
+        $this->actingAs($viewer)->get(route('approvals.index'))->assertForbidden();
     }
 
     /** @param list<string> $roles */

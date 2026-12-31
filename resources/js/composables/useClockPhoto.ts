@@ -32,6 +32,7 @@ export type ClockPhotoStep =
     | 'idle'
     | 'consent'
     | 'locating'
+    | 'blocked'
     | 'starting'
     | 'notice'
     | 'camera'
@@ -215,7 +216,7 @@ export const clockPhotoState = state;
 
 /**
  * HR-16a: the location result for a press, read once, at the press, and never before or after. A refusal, a failure or
- * "without location" still records the press. `consent` is true when the person has just agreed in the dialog.
+ * "without location" still records a clock-out; a clock-in needs the location. `consent` is true when the person has just agreed in the dialog.
  */
 export const readLocation = (
     consent: boolean,
@@ -250,7 +251,7 @@ export const readLocation = (
     });
 };
 
-/** "Clock in without location": the press is recorded with the reason, and no position is read. */
+/** "Clock out without location": the press is recorded with the reason, and no position is read. */
 export const WITHOUT_LOCATION = { location_unavailable: 'declined' } as const;
 
 export function useClockPhoto() {

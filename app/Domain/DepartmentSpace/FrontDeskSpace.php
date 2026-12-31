@@ -91,7 +91,7 @@ final class FrontDeskSpace
     /**
      * The visits awaiting billing, from the Registration board's own Billing tab: only for people who can open it.
      *
-     * @return array{total: int, rows: list<array{queueNumber: string|null, patient: string, registeredAt: string}>}|null
+     * @return array{total: int, rows: list<array{queueNumber: string|null, patient: string, registeredAt: string, minutes: int|null, href: string|null}>}|null
      */
     public function awaitingBilling(User $actor): ?array
     {
@@ -104,6 +104,8 @@ final class FrontDeskSpace
             'queueNumber' => $r['queueNumber'],
             'patient' => SpaceDisplay::shortName((string) $r['patientName']),
             'registeredAt' => (string) $r['registeredAt'],
+            'minutes' => isset($r['durationMinutes']) ? (int) $r['durationMinutes'] : null,
+            'href' => $r['billingUrl'] ?? null,
         ], array_slice($this->rowsOf($result), 0, 10))];
     }
 

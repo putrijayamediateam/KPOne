@@ -29,7 +29,7 @@ final class RoleHomeBranch
     ) {}
 
     /**
-     * @return array{branchName: string, patientsToday: array{today: int, lastWeek: int, thisMonth: int, href: string}|null, averageWait: array{minutes: int|null, samples: int}|null, cashYesterday: array{status: string, text: string, href: string}|null}|null
+     * @return array{branchName: string, patientsToday: array{today: int, lastWeek: int, thisMonth: int, href: string}|null, averageWait: array{minutes: int|null, samples: int}|null, cashYesterday: array{status: string, text: string, href: string, due: bool, date: string}|null}|null
      */
     public function today(User $actor): ?array
     {
@@ -88,7 +88,7 @@ final class RoleHomeBranch
     /**
      * Yesterday's closing status only (the word, never an amount), for people who may open Cash closing.
      *
-     * @return array{status: string, text: string, href: string}|null
+     * @return array{status: string, text: string, href: string, due: bool, date: string}|null
      */
     public function cashYesterday(User $actor): ?array
     {
@@ -104,6 +104,9 @@ final class RoleHomeBranch
             'status' => (string) $page['status'],
             'text' => $words[$page['status']] ?? (string) $page['status'],
             'href' => route('cash-closings.index', ['date' => $date], absolute: false),
+            // Only a day the clinic really has to count: the month view's rule (never before the clinic's first count).
+            'due' => in_array($this->closings->status($branch, CarbonImmutable::parse($date, $branch->timezone)), ['not_counted', 'returned'], true),
+            'date' => $date,
         ];
     }
 

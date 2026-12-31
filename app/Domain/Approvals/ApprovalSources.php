@@ -4,19 +4,32 @@ namespace App\Domain\Approvals;
 
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Approvals\Sources\AttendanceCorrectionSource;
+use App\Domain\Approvals\Sources\BankDetailsSource;
 use App\Domain\Approvals\Sources\CashCloseSource;
+use App\Domain\Approvals\Sources\ClinicalTextSource;
+use App\Domain\Approvals\Sources\CredentialCheckSource;
 use App\Domain\Approvals\Sources\DispensaryReturnSource;
+use App\Domain\Approvals\Sources\ItemCostSource;
 use App\Domain\Approvals\Sources\LeaveRequestSource;
+use App\Domain\Approvals\Sources\LocumRateSource;
 use App\Domain\Approvals\Sources\MemoToReadSource;
 use App\Domain\Approvals\Sources\OvertimeRequestSource;
+use App\Domain\Approvals\Sources\PanelMedicineListSource;
+use App\Domain\Approvals\Sources\PanelShareSource;
 use App\Domain\Approvals\Sources\PatientMergeSource;
+use App\Domain\Approvals\Sources\PayLaterSource;
 use App\Domain\Approvals\Sources\PaymentRefundSource;
+use App\Domain\Approvals\Sources\PayrollRunSource;
+use App\Domain\Approvals\Sources\PurchaseOrderSource;
 use App\Domain\Approvals\Sources\PurchaseRequestSource;
+use App\Domain\Approvals\Sources\RosterWeekSource;
 use App\Domain\Approvals\Sources\SopToReadSource;
 use App\Domain\Approvals\Sources\StaffClaimSource;
 use App\Domain\Approvals\Sources\StockVarianceSource;
 use App\Domain\Approvals\Sources\StockWriteOffSource;
+use App\Domain\Approvals\Sources\StoreRequestSource;
 use App\Domain\Approvals\Sources\SupplierInvoiceSource;
+use App\Domain\Approvals\Sources\SupplierReturnSource;
 use App\Domain\Approvals\Sources\UnorderedItemSource;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
@@ -35,13 +48,26 @@ final class ApprovalSources
         PurchaseRequestSource::class,
         PatientMergeSource::class,
         PaymentRefundSource::class,
+        PanelShareSource::class,
+        PayLaterSource::class,
+        PanelMedicineListSource::class,
         DispensaryReturnSource::class,
         StockVarianceSource::class,
         StockWriteOffSource::class,
+        PurchaseOrderSource::class,
+        StoreRequestSource::class,
+        SupplierReturnSource::class,
+        ItemCostSource::class,
         LeaveRequestSource::class,
         AttendanceCorrectionSource::class,
         OvertimeRequestSource::class,
         StaffClaimSource::class,
+        CredentialCheckSource::class,
+        BankDetailsSource::class,
+        RosterWeekSource::class,
+        PayrollRunSource::class,
+        LocumRateSource::class,
+        ClinicalTextSource::class,
         SopToReadSource::class,
         MemoToReadSource::class,
     ];
