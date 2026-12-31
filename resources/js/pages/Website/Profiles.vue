@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Lock, Plus } from '@lucide/vue';
+import { Plus } from '@lucide/vue';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { Switch } from '@/components/ui/switch';
 import OperationalTabs from '@/components/ui/tabs/OperationalTabs.vue';
+import DraftTop from '@/components/website/DraftTop.vue';
 import WebsiteReleasesButton from '@/components/website/WebsiteReleasesButton.vue';
 import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
 import { formatDateTime } from '@/lib/presentation';
@@ -154,38 +156,18 @@ const sections: {
     { value: 'photo', label: 'Photo', fields: [] },
 ];
 const section = ref('address');
-const showHelp = ref(true);
+const showHelp = ref(false);
+const helpTab = ref('preview');
 const missingName = (key: string) =>
     key.startsWith('opening_hours.')
         ? `${dayName[key.slice(14) as Day]} hours`
         : (fieldLabel[key as TextField] ?? key);
-const missingWord = (lang: Language) => {
-    const count = props.profile.drafts[lang].missing.length;
-
-    return count ? `${count} missing` : 'Complete';
-};
 const summary = computed(() => {
     const missing = props.profile.drafts[language.value].missing;
 
     return missing.length
         ? `${languageName[language.value]} needs: ${missing.map(missingName).join(', ')}`
         : `${languageName[language.value]} is complete`;
-});
-const openDays = computed(
-    () =>
-        weekdays.filter((day) => !form.content.opening_hours[day].closed)
-            .length,
-);
-const photoName = computed(() => {
-    const asset = props.profile.assets.find(
-        (item) => item.public_id === form.hero_asset_public_id,
-    );
-
-    return asset
-        ? language.value === 'en'
-            ? asset.alt_en
-            : asset.alt_bm
-        : 'None';
 });
 const setOpen = (day: Day, open: boolean) => {
     form.content.opening_hours[day].closed = !open;
@@ -220,117 +202,25 @@ const inputClass =
         </p>
         <template v-else>
             <div
-                class="grid min-w-0 items-start gap-4"
-                :class="showHelp ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : ''"
+                class="flex min-w-0 flex-col gap-4"
                 data-test="profile-columns"
             >
                 <div class="min-w-0 space-y-4">
-                    <section
-                        class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
-                        data-test="profile-top-card"
-                    >
-                        <div
-                            class="flex min-w-0 flex-wrap items-start justify-between gap-3"
-                        >
-                            <div class="min-w-0">
-                                <p
-                                    class="text-[12.5px] font-medium text-muted-foreground"
-                                >
-                                    {{ profile.branch.name }} branch page
-                                </p>
-                                <h2
-                                    class="text-[21px] font-semibold tracking-[-0.01em]"
-                                >
-                                    {{
-                                        form.content.display_name ||
-                                        profile.branch.name
-                                    }}
-                                </h2>
-                                <details
-                                    class="mt-1 text-sm text-muted-foreground"
-                                >
-                                    <summary
-                                        class="flex min-h-11 cursor-pointer list-none items-center gap-1.5 lg:min-h-0"
-                                    >
-                                        <Lock
-                                            class="size-3.5"
-                                            aria-hidden="true"
-                                        />Private draft. Nothing is public yet.
-                                        <span
-                                            class="text-link underline-offset-4 hover:underline"
-                                            >Rules</span
-                                        >
-                                    </summary>
-                                    <p class="mt-2 max-w-prose">
-                                        Each save keeps a new draft revision
-                                        that cannot be changed afterwards. This
-                                        screen cannot publish. English and
-                                        Bahasa Melayu are saved separately. No
-                                        HTML or hidden control characters.
-                                    </p>
-                                </details>
-                            </div>
-                            <Button
-                                v-if="profile.canManage"
-                                type="submit"
-                                form="branch-profile-form"
-                                size="lg"
-                                class="rounded-full max-sm:w-full"
-                                :disabled="form.processing"
-                                >Save {{ language.toUpperCase() }} draft</Button
-                            >
-                        </div>
-                        <div
-                            class="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4"
-                        >
-                            <div
-                                v-for="lang in ['en', 'bm'] as const"
-                                :key="lang"
-                                class="rounded-xl bg-card/70 p-3"
-                            >
-                                <p
-                                    class="text-[17px] font-semibold"
-                                    :class="
-                                        profile.drafts[lang].missing.length
-                                            ? 'text-amber-700 dark:text-amber-300'
-                                            : 'text-emerald-700 dark:text-emerald-300'
-                                    "
-                                >
-                                    {{ missingWord(lang) }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    {{ languageName[lang] }}
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p class="text-[17px] font-semibold">
-                                    {{ openDays }} of 7 days
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Open
-                                </p>
-                            </div>
-                            <div class="rounded-xl bg-card/70 p-3">
-                                <p
-                                    class="line-clamp-2 text-[15px] leading-snug font-semibold"
-                                    :title="photoName"
-                                >
-                                    {{ photoName }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Photo
-                                </p>
-                            </div>
-                        </div>
-                        <p role="status" class="mt-3 text-sm">
-                            {{
-                                profile.drafts[language].missing.length
-                                    ? `Incomplete · ${summary}`
-                                    : summary
-                            }}
-                            · revision {{ profile.drafts[language].number }}
-                        </p>
-                    </section>
+                    <DraftTop
+                        :title="
+                            form.content.display_name || profile.branch.name
+                        "
+                        :drafts="profile.drafts"
+                        :summary="summary"
+                        :language="language"
+                        form-id="branch-profile-form"
+                        :can-save="profile.canManage"
+                        :busy="form.processing"
+                        @preview="
+                            helpTab = 'preview';
+                            showHelp = true;
+                        "
+                    />
                     <p
                         v-if="!profile.canManage"
                         class="rounded-2xl bg-muted/60 p-3 text-sm"
@@ -385,18 +275,6 @@ const inputClass =
                                 label="Profile sections"
                                 variant="pill"
                             />
-                            <button
-                                type="button"
-                                class="hidden text-[12.5px] text-muted-foreground hover:text-foreground xl:inline"
-                                :aria-pressed="showHelp"
-                                @click="showHelp = !showHelp"
-                            >
-                                {{
-                                    showHelp
-                                        ? 'Hide helpful info'
-                                        : 'Show helpful info'
-                                }}
-                            </button>
                         </div>
                         <p
                             v-if="form.isDirty"
@@ -510,11 +388,10 @@ const inputClass =
                                                 ? 'sm:col-span-2'
                                                 : ''
                                         "
-                                        ><span
-                                            class="flex justify-between gap-2"
+                                        ><span class="kp-count"
                                             >{{ fieldLabel[key]
                                             }}<span
-                                                class="text-xs text-muted-foreground tabular-nums"
+                                                class="ml-2 text-xs font-normal text-muted-foreground tabular-nums"
                                                 >{{
                                                     (form.content[key] ?? '')
                                                         .length
@@ -571,10 +448,9 @@ const inputClass =
                                         class="space-y-2 rounded-2xl bg-muted/50 p-3"
                                     >
                                         <label class="block text-sm"
-                                            ><span
-                                                class="flex justify-between gap-2"
+                                            ><span class="kp-count"
                                                 >Label<span
-                                                    class="text-xs text-muted-foreground tabular-nums"
+                                                    class="ml-2 text-xs font-normal text-muted-foreground tabular-nums"
                                                     >{{
                                                         block.label.length
                                                     }}/60</span
@@ -584,10 +460,9 @@ const inputClass =
                                                 maxlength="60"
                                                 :class="inputClass" /></label
                                         ><label class="block text-sm"
-                                            ><span
-                                                class="flex justify-between gap-2"
+                                            ><span class="kp-count"
                                                 >Text<span
-                                                    class="text-xs text-muted-foreground tabular-nums"
+                                                    class="ml-2 text-xs font-normal text-muted-foreground tabular-nums"
                                                     >{{
                                                         block.text.length
                                                     }}/300</span
@@ -661,77 +536,115 @@ const inputClass =
                         </fieldset>
                     </form>
                 </div>
-                <!-- Helpful info: the saved preview and the history. -->
-                <aside
-                    v-show="showHelp"
-                    class="min-w-0 space-y-4"
-                    aria-label="Helpful info"
+                <HrFormDialog
+                    v-model:open="showHelp"
+                    title="Preview and history"
+                    :hero="{
+                        label: 'Draft',
+                        value: profile.branch.name,
+                        detail: `${languageName[preview.language as 'en' | 'bm']} · Revision ${preview.number}`,
+                    }"
                 >
-                    <DraftPreview :revision="preview" />
-                    <section :class="[cardClass, 'space-y-3']">
-                        <h2 class="text-[15px] font-semibold">
-                            Revision history · read only
-                        </h2>
-                        <ol class="space-y-1 border-l-2 border-primary/60 pl-3">
-                            <li
-                                v-for="revision in profile.history.data"
-                                :key="revision.id ?? 0"
+                    <OperationalTabs
+                        v-model="helpTab"
+                        class="w-fit max-w-full"
+                        :tabs="[
+                            { value: 'preview', label: 'Preview' },
+                            { value: 'history', label: 'History' },
+                            { value: 'rules', label: 'Content rules' },
+                        ]"
+                        label="Preview and history"
+                        variant="pill"
+                    />
+                    <div v-show="helpTab === 'preview'" class="draft-preview">
+                        <DraftPreview :revision="preview" />
+                    </div>
+                    <div v-show="helpTab === 'history'">
+                        <section :class="['space-y-3']">
+                            <ol
+                                class="space-y-1 border-l-2 border-primary/60 pl-3"
                             >
-                                <button
-                                    type="button"
-                                    class="block w-full rounded-xl px-2 py-1.5 text-left text-sm hover:bg-muted"
-                                    :class="
-                                        selected?.id === revision.id
-                                            ? 'bg-primary/10 text-link'
-                                            : ''
-                                    "
-                                    @click="selected = revision"
+                                <li
+                                    v-for="revision in profile.history.data"
+                                    :key="revision.id ?? 0"
                                 >
-                                    {{ languageName[revision.language] }}
-                                    revision {{ revision.number }}
-                                    <span
-                                        class="block text-[12.5px] text-muted-foreground"
-                                        >{{
-                                            revision.isSeedCopy
-                                                ? 'First copy from branch details, not checked yet · '
+                                    <button
+                                        type="button"
+                                        class="block w-full rounded-xl px-2 py-1.5 text-left text-sm hover:bg-muted"
+                                        :class="
+                                            selected?.id === revision.id
+                                                ? 'row-chosen pl-4 font-semibold'
                                                 : ''
-                                        }}{{
-                                            formatDateTime(revision.createdAt)
-                                        }}</span
+                                        "
+                                        @click="
+                                            selected = revision;
+                                            helpTab = 'preview';
+                                        "
                                     >
-                                </button>
-                            </li>
-                        </ol>
-                        <Button
-                            v-if="selected"
+                                        {{ languageName[revision.language] }}
+                                        revision {{ revision.number }}
+                                        <span
+                                            class="block text-[12.5px] text-muted-foreground"
+                                            >{{
+                                                revision.isSeedCopy
+                                                    ? 'First copy from branch details, not checked yet · '
+                                                    : ''
+                                            }}{{
+                                                formatDateTime(
+                                                    revision.createdAt,
+                                                )
+                                            }}</span
+                                        >
+                                    </button>
+                                </li>
+                            </ol>
+                            <Button
+                                v-if="selected"
+                                variant="outline"
+                                class="rounded-full"
+                                @click="selected = null"
+                                >Show current saved draft</Button
+                            >
+                            <nav
+                                v-if="profile.history.pages > 1"
+                                class="flex flex-wrap gap-3 text-sm"
+                            >
+                                <Link
+                                    v-if="profile.history.page > 1"
+                                    :href="`/website/branch-profiles?page=${profile.history.page - 1}`"
+                                    class="text-link"
+                                    >Previous revisions</Link
+                                ><span
+                                    >{{ profile.history.page }} /
+                                    {{ profile.history.pages }}</span
+                                ><Link
+                                    v-if="
+                                        profile.history.page <
+                                        profile.history.pages
+                                    "
+                                    :href="`/website/branch-profiles?page=${profile.history.page + 1}`"
+                                    class="text-link"
+                                    >Next revisions</Link
+                                >
+                            </nav>
+                        </section>
+                    </div>
+                    <p v-if="helpTab === 'rules'" class="text-[13.5px]">
+                        Each save keeps a new revision. English and Bahasa
+                        Melayu are saved separately. Plain text only. Nothing is
+                        public from here.
+                    </p>
+
+                    <template #foot
+                        ><Button
+                            type="button"
                             variant="outline"
                             class="rounded-full"
-                            @click="selected = null"
-                            >Show current saved draft</Button
-                        >
-                        <nav
-                            v-if="profile.history.pages > 1"
-                            class="flex flex-wrap gap-3 text-sm"
-                        >
-                            <Link
-                                v-if="profile.history.page > 1"
-                                :href="`/website/branch-profiles?page=${profile.history.page - 1}`"
-                                class="text-link"
-                                >Previous revisions</Link
-                            ><span
-                                >{{ profile.history.page }} /
-                                {{ profile.history.pages }}</span
-                            ><Link
-                                v-if="
-                                    profile.history.page < profile.history.pages
-                                "
-                                :href="`/website/branch-profiles?page=${profile.history.page + 1}`"
-                                class="text-link"
-                                >Next revisions</Link
-                            >
-                        </nav>
-                    </section>
-                </aside>
+                            @click="showHelp = false"
+                            >Close</Button
+                        ></template
+                    >
+                </HrFormDialog>
             </div>
         </template>
     </main>

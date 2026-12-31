@@ -5,10 +5,17 @@ import test from 'node:test';
 
 const read = (p) =>
     readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
-const classic = read('resources/js/pages/Branches/Index.vue');
+// Settings page 2 (owner, 31 Dec 2026): the cards and the props type are shared with Business details.
+const classic = [
+    'resources/js/pages/Branches/Index.vue',
+    'resources/js/components/settings/BranchCards.vue',
+    'resources/js/types/branches.ts',
+]
+    .map(read)
+    .join('\n');
 const tight = (s) => s.replace(/\s+/g, '');
 
-test('Classic Branches keeps its props and the link to each branch', () => {
+test('Classic Branches keeps its props and opens the branch in the address', () => {
     for (const piece of [
         'id: number;',
         'code: string;',
@@ -16,8 +23,8 @@ test('Classic Branches keeps its props and the link to each branch', () => {
         'timezone: string;',
         'isActive: boolean;',
         'selectedBranchId: number | null;',
-        ':href="`/branches/${current.id}`"',
-        'View authorised branch →',
+        ':open-branch-id="selectedBranchId"',
+        'const show = ref(props.openBranchId != null);',
     ]) {
         assert.ok(
             tight(classic).includes(tight(piece)),
@@ -27,13 +34,7 @@ test('Classic Branches keeps its props and the link to each branch', () => {
 });
 
 test('Classic Branches keeps its wording', () => {
-    for (const text of [
-        'Branches',
-        'Locations available within your current permission scope.',
-        'Active',
-        'Inactive',
-        'Klinik Putrijaya branch',
-    ]) {
+    for (const text of ['Branches', 'Active', 'Inactive', 'Branch details']) {
         assert.ok(
             tight(classic).includes(tight(text)),
             `Classic lacks: ${text}`,

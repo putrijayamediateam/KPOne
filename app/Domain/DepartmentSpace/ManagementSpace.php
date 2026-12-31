@@ -3,6 +3,7 @@
 namespace App\Domain\DepartmentSpace;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Access\StaffAccessService;
 use App\Domain\Identity\Services\StaffDirectoryService;
 use App\Domain\Organisation\BusinessDetails\DocumentReadinessService;
 use App\Models\User;
@@ -19,6 +20,7 @@ final class ManagementSpace
         private BranchAccessService $branches,
         private StaffDirectoryService $staff,
         private DocumentReadinessService $documents,
+        private StaffAccessService $access,
     ) {}
 
     /**
@@ -30,7 +32,7 @@ final class ManagementSpace
         $staff = $this->staffCounts($actor);
         $documents = $this->documentSummary($actor);
         $links = $this->links($actor, (bool) $branch);
-        $primary = $branch !== null && $actor->can('staff.view.organisation')
+        $primary = $branch !== null && $actor->can('staff.view.organisation') && $this->access->opensDirectory($actor)
             ? ['title' => 'Open Staff directory', 'href' => route('staff.index', absolute: false)]
             : ($branch !== null && $actor->can('catalogue.settings.manage.organisation') ? ['title' => 'Open Business details', 'href' => route('business-details.index', absolute: false)] : null);
 

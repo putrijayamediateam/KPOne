@@ -146,6 +146,12 @@ const current = computed(() => {
     const visitEncounter = /^\/visits\/[^/]+\/encounter\/?$/.test(path.value);
     const visitBilling = /^\/visits\/[^/]+\/billing(?:\/|$)/.test(path.value);
     const visitFrontDesk = VISIT_FRONT_DESK_PAGE.test(path.value);
+
+    // My profile opens from the name, so no menu row lights.
+    if (path.value.startsWith('/settings/')) {
+        return { key: 'account', hub: null };
+    }
+
     let best: { key: string; hub: string | null; length: number } = {
         key:
             visitBilling && areas.value.some((area) => area.key === 'billing')
@@ -264,7 +270,6 @@ const closeDrawer = () => {
                 <Link
                     :href="workspace?.defaultUrl ?? '/workspace'"
                     class="flex min-w-0 items-center gap-2.5 rounded-[10px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :class="collapsed ? '' : 'flex-1'"
                     aria-label="Open KPJaya Main Menu"
                 >
                     <img
@@ -272,12 +277,14 @@ const closeDrawer = () => {
                         alt="Klinik Putrijaya"
                         class="size-9 shrink-0 object-contain"
                     />
+                </Link>
+                <div v-if="!collapsed" class="min-w-0 flex-1">
                     <span
-                        v-if="!collapsed"
-                        class="truncate text-[17px] font-bold tracking-tight text-foreground"
+                        class="block truncate text-[17px] leading-5 font-bold tracking-tight text-foreground"
                         >KPJaya</span
                     >
-                </Link>
+                    <WorkspaceBranchSwitcher text />
+                </div>
                 <Tooltip>
                     <TooltipTrigger as-child>
                         <Button
@@ -444,8 +451,7 @@ const closeDrawer = () => {
                 />
             </div>
             <div class="mx-3 mt-2 space-y-1.5 border-t border-border/60 pt-2">
-                <WorkspaceBranchSwitcher v-if="!collapsed" />
-                <Tooltip v-else-if="branch">
+                <Tooltip v-if="collapsed && branch">
                     <TooltipTrigger as-child>
                         <span
                             class="mx-auto flex h-7 w-11 items-center justify-center rounded-lg bg-info-wash text-[12.5px] font-semibold tracking-wide text-info"

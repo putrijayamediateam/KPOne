@@ -15,10 +15,11 @@ test('the page compiles', () => {
     );
 });
 
-test('statuses come from the server and expired or expiring are warnings, never red', () => {
-    assert.match(src, /:label="row\.status\.words"/);
+test('statuses come from the server and are said in words, never colour alone', () => {
+    assert.match(src, /\[r\.status\.code\] \?\? r\.status\.words/);
+    assert.match(src, /:label="statusOf\(r\)"/);
+    assert.match(src, /expired: 'Expired'/);
     assert.match(src, /code === 'expired' \|\| code === 'expiring'/);
-    assert.doesNotMatch(src, /destructive|text-red|bg-red/);
 });
 
 test('every field has a visible label and every error is announced through InputError', () => {
@@ -49,7 +50,17 @@ test('every field has a visible label and every error is announced through Input
 });
 
 test('touch targets are 44 px below 1024 px and saves carry an idempotency key and the lock version', () => {
-    assert.match(src, /min-h-11 lg:min-h-9/);
+    // The shared buttons and tabs are 44 px below 1024 px.
+    assert.match(
+        readFileSync(
+            new URL(
+                '../../resources/js/components/ui/button/index.ts',
+                import.meta.url,
+            ),
+            'utf8',
+        ),
+        /"default": "h-9 max-lg:h-11/,
+    );
     assert.match(src, /crypto\.randomUUID\(\)/);
     assert.match(src, /expected_lock_version/);
     assert.match(src, /forceFormData: true/);
@@ -60,12 +71,10 @@ test('files open through the audited route and at most three can be added', () =
     assert.match(src, /sheet\.files\.length < 3/);
 });
 
-test('dates use the shared dd/mm/yyyy box, Expired has an icon and stronger text, and History is a chevron button', () => {
+test('dates use the shared dd/mm/yyyy box, Expired has the strongest tone, and History is a tab of the pop-up', () => {
     assert.match(src, /<DateField/);
     assert.doesNotMatch(src, /type="date"/);
-    assert.match(src, /status\.code === 'expired'/);
-    assert.match(src, /TriangleAlert/);
-    assert.match(src, /:aria-expanded="openRows\.has\(row\.id\)"/);
+    assert.match(src, /status\.code === 'expired'\s*\? 'danger'/);
+    assert.match(src, /value: 'history',\s*label: 'History'/);
     assert.doesNotMatch(src, /<details|<summary/);
-    assert.match(src, /Suggested names:/);
 });

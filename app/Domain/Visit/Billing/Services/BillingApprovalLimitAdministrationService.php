@@ -28,6 +28,16 @@ class BillingApprovalLimitAdministrationService
         private BranchAccessService $branchAccess,
     ) {}
 
+    /** @return array{branch: array{id: int, name: string}, adjustmentThreshold: array<string, mixed>, approvers: array<int, array<string, mixed>>} */
+    public function page(User $actor, Branch $branch): array
+    {
+        return [
+            'branch' => ['id' => $branch->id, 'name' => $branch->name],
+            'adjustmentThreshold' => InvoiceAdjustmentService::threshold($branch->id),
+            'approvers' => $this->rows($actor, $branch),
+        ];
+    }
+
     /**
      * @return array<int, array{id:int, name:string, email:string, role:string|null, canPanelApprove:bool, canDefermentApprove:bool, panelLimitSen:int|null, defermentLimitSen:int|null}>
      */

@@ -101,12 +101,12 @@ final class InsightsSalesAccessTest extends ClinicalTestCase
         $sections = collect(collect(app(ShellMenu::class)->for($director))->firstWhere('key', 'reports')['sections'])->keyBy('title');
         $this->assertSame(['/insights/sales', '/insights/in-clinic', '/insights/payments', '/insights/inventory', '/insights/patients'], $sections['Insights']['match']);
         $this->assertSame(['/panel-invoices?via=reports', '/inventory/stock-value?via=reports'], $sections['Branch reports']['match']);
-        // Reports idea 1: two rows; AI agents sits in Settings.
+        // Reports idea 1: two rows; AI agents sits in Settings (Website and AI since 29 Dec 2026).
         $this->assertSame(['Insights', 'Branch reports'], $sections->keys()->all());
         $this->assertContains('/insights/overview', array_column($sections['Insights']['links'], 'href'));
         $this->assertContains('/sales-targets', array_column($sections['Insights']['links'], 'href'));
         $settings = collect(app(ShellMenu::class)->for($director))->firstWhere('key', 'settings')['sections'];
-        $this->assertContains('AI agents', array_column($settings, 'title'));
+        $this->assertContains('/agents', array_column(collect($settings)->firstWhere('title', 'Website and AI')['links'], 'href'));
     }
 
     public function test_a_section_opens_on_this_month_so_far_on_the_clinic_calendar(): void

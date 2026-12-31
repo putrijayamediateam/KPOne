@@ -62,27 +62,21 @@ test('DARK-1 S1-001: selected patient uses Clean Look blue washes in both themes
     );
 });
 
-test('DARK-1 S1-006: both selected sign-in cards adapt to dark mode and retain their light appearance', () => {
-    const labels = elements(template('Staff/Create.vue')).filter(
-        (node) =>
-            node.tag === 'label' &&
-            directive(node, 'bind', 'class')?.includes('credential_strategy'),
+test('DARK-1 S1-006: the selected sign-in choice adapts to dark mode and an unselected one stays plain', () => {
+    // Settings rebuild (owner, 31 Dec 2026): two choice buttons in the New staff pop-up (one look for all choices).
+    const form = readFileSync(
+        new URL(
+            '../../resources/js/components/staff/StaffForm.vue',
+            import.meta.url,
+        ),
+        'utf8',
     );
-    assert.equal(labels.length, 2);
-
-    for (const [index, strategy] of ['google_only', 'password'].entries()) {
-        includes(
-            classes(labels[index], { form: { credential_strategy: strategy } }),
-            'border-primary bg-primary/10',
-        );
-        const unselected = classes(labels[index], {
-            form: {
-                credential_strategy:
-                    strategy === 'password' ? 'google_only' : 'password',
-            },
-        });
-        assert.ok(!unselected.includes('bg-primary/10'));
-    }
+    assert.match(
+        form,
+        /form\.credential_strategy === s\.value\s*\? 'border-primary bg-primary\/10 text-primary'\s*: 'border-border'/,
+    );
+    assert.match(form, /value: 'google_only'/);
+    assert.match(form, /value: 'password'/);
 });
 
 test('DARK-1 S1-007: confirmed and unconfirmed OTC allergy states have dark surfaces and readable Recorded text', () => {

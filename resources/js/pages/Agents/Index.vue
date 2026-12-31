@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AgentHub from '@/components/agents/AgentHub.vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import { Button } from '@/components/ui/button';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { StatusBadge } from '@/components/ui/status';
+import { Switch } from '@/components/ui/switch';
 import { formatDateTime } from '@/lib/presentation';
 
 type Light = 'green' | 'yellow' | 'red' | 'grey';
@@ -47,45 +49,13 @@ const props = defineProps<{
 }>();
 
 // Page review option C: agent cards and one detail panel. Everything here is computed from the props already sent.
+const viewing = ref(false);
 const selectedId = ref<number | null>(null);
 const current = computed(
     () =>
         props.agents.find((agent) => agent.id === selectedId.value) ??
         props.agents[0] ??
         null,
-);
-const enabledCount = computed(
-    () => props.agents.filter((agent) => agent.isEnabled).length,
-);
-// Page review (owner, 8 Dec 2026), option C: one "today" line from the runs already sent (the latest 25).
-const malaysiaDay = (value: string | Date) =>
-    new Date(value).toLocaleDateString('en-CA', {
-        timeZone: 'Asia/Kuala_Lumpur',
-    });
-const todayLine = computed(() => {
-    const today = malaysiaDay(new Date());
-    const runs = props.activity.filter(
-        (run) => run.startedAt && malaysiaDay(run.startedAt) === today,
-    ).length;
-    const waiting = props.activity.filter(
-        (run) => run.status === 'awaiting_approval',
-    ).length;
-
-    return `Today: ${runs} ${runs === 1 ? 'run' : 'runs'} · ${
-        waiting === 0 ? 'nothing waiting for you' : `${waiting} waiting for you`
-    }`;
-});
-const page = usePage();
-const permissions = computed<string[]>(
-    () => (page.props.auth as { permissions?: string[] })?.permissions ?? [],
-);
-const canSummary = computed(() =>
-    permissions.value.includes('ai_daily_summary.view.branch'),
-);
-const canInbox = computed(
-    () =>
-        permissions.value.includes('ai_proposals.view.branch') &&
-        Boolean(page.props.branchContext?.active),
 );
 // The card already says AI agent; the title drops its "(AI agent)" ending.
 const role = (title: string) => title.replace(/\s*\(AI agent\)$/, '');
@@ -97,10 +67,6 @@ const sourceName = (code: string) => {
 
     return words.charAt(0).toUpperCase() + words.slice(1);
 };
-const sourcesText = (count: number) =>
-    count === 0
-        ? 'reads no clinic data'
-        : `reads ${count} ${count === 1 ? 'source' : 'sources'}`;
 const currentRuns = computed(() =>
     current.value
         ? props.activity.filter(
@@ -108,32 +74,12 @@ const currentRuns = computed(() =>
           )
         : [],
 );
-const initials = (name: string) =>
-    name
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((word) => word.charAt(0).toUpperCase())
-        .join('');
 
 const lightLabels: Record<Light, string> = {
     green: 'Working',
     yellow: 'Waiting for approval',
     red: 'Last run failed',
     grey: 'Idle',
-};
-// The agent cards show a short state word; the detail panel keeps the full wording.
-const lightShort: Record<Light, string> = {
-    green: 'Working',
-    yellow: 'Waiting',
-    red: 'Failed',
-    grey: 'Idle',
-};
-const lightClasses: Record<Light, string> = {
-    green: 'bg-success',
-    yellow: 'bg-warning',
-    red: 'bg-destructive',
-    grey: 'bg-muted-foreground/40',
 };
 type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 const runTones: Record<string, Tone> = {
@@ -196,193 +142,115 @@ const toggle = () => {
     <PageFrame width="wide">
         <AgentHub current="agents" />
 
-        <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-            <div class="flex min-w-0 flex-col gap-4">
-                <section
-                    class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.24),rgba(0,98,204,0.08))] dark:ring-1 dark:ring-white/5"
-                    data-test="agents-today"
-                >
-                    <div class="min-w-0 flex-1 basis-72">
-                        <h2
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            {{ todayLine }}
-                        </h2>
-                        <p
-                            class="mt-1 text-[13px] text-muted-foreground"
-                            data-test="agents-notice"
-                        >
-                            These are AI agents, not staff. They propose work
-                            for people to approve and change no clinic data.
-                            KPJaya sends nothing to any AI service.
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <Button
-                            v-if="canSummary"
-                            variant="outline"
-                            class="max-lg:min-h-11"
-                            as-child
-                        >
-                            <Link href="/agents/daily-summary">
-                                Daily summary
-                            </Link>
-                        </Button>
-                        <Button
-                            v-if="canInbox"
-                            class="max-lg:min-h-11"
-                            as-child
-                        >
-                            <Link href="/agents/inbox">Approval inbox</Link>
-                        </Button>
-                    </div>
-                </section>
-
-                <section aria-labelledby="agents" class="flex flex-col gap-2.5">
-                    <div class="flex items-baseline justify-between px-1">
-                        <h2
-                            id="agents"
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            Agents
-                        </h2>
-                        <span class="text-[13px] text-muted-foreground"
-                            >{{ enabledCount }} switched on</span
-                        >
-                    </div>
-                    <div
-                        v-if="agents.length === 0"
-                        class="rounded-2xl bg-card p-5 text-sm text-muted-foreground shadow-card dark:ring-1 dark:ring-white/5"
-                    >
-                        No AI agents are registered yet.
-                    </div>
-                    <ul v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        <li
-                            v-for="agent in agents"
-                            :key="agent.id"
-                            class="relative flex min-w-0 flex-col gap-2.5 rounded-2xl bg-card p-4 shadow-card transition-shadow dark:ring-1 dark:ring-white/5"
-                            :class="
-                                current?.id === agent.id &&
-                                'ring-2 ring-primary dark:ring-2 dark:ring-primary'
-                            "
-                            :data-test="`agent-${agent.code}`"
-                        >
-                            <div class="flex min-w-0 items-center gap-2.5">
-                                <span
-                                    class="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-[13px] font-semibold"
-                                    aria-hidden="true"
-                                    >{{ initials(agent.displayName) }}</span
-                                >
-                                <button
-                                    type="button"
-                                    class="min-w-0 flex-1 text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
-                                    :aria-pressed="current?.id === agent.id"
-                                    @click="selectedId = agent.id"
-                                >
-                                    <span
-                                        class="block truncate font-semibold"
-                                        >{{ agent.displayName }}</span
-                                    >
-                                    <span
-                                        class="block truncate text-[13px] text-muted-foreground"
-                                        :title="role(agent.jobTitle)"
-                                        >{{ role(agent.jobTitle) }}</span
-                                    >
-                                </button>
-                                <button
-                                    v-if="canManage"
-                                    type="button"
-                                    role="switch"
-                                    class="relative z-10 inline-flex h-[26px] w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-lg:my-2.5"
-                                    :class="
-                                        agent.isEnabled
-                                            ? 'bg-success'
-                                            : 'bg-muted-foreground/40'
-                                    "
-                                    :aria-checked="agent.isEnabled"
-                                    :aria-label="
-                                        agent.isEnabled
-                                            ? `Disable ${agent.displayName}`
-                                            : `Enable ${agent.displayName}`
-                                    "
-                                    :data-test="`toggle-${agent.code}`"
-                                    @click="askToggle(agent)"
-                                >
-                                    <span
-                                        class="inline-block size-[22px] rounded-full bg-white shadow transition-transform"
-                                        :class="
-                                            agent.isEnabled
-                                                ? 'translate-x-[20px]'
-                                                : 'translate-x-[2px]'
-                                        "
-                                    />
-                                </button>
-                                <StatusBadge
-                                    v-else
-                                    :status="
-                                        agent.isEnabled ? 'enabled' : 'disabled'
-                                    "
-                                    :label="agent.isEnabled ? 'On' : 'Off'"
-                                    :tone="
-                                        agent.isEnabled ? 'success' : 'neutral'
-                                    "
-                                />
-                            </div>
-                            <p
-                                class="flex items-center gap-1.5 text-[13px] text-muted-foreground"
-                            >
-                                <span
-                                    class="size-2 shrink-0 rounded-full"
-                                    :class="lightClasses[agent.light]"
-                                    aria-hidden="true"
-                                />
-                                {{ lightShort[agent.light] }} ·
-                                {{ sourcesText(agent.tools.length) }}
-                            </p>
-                        </li>
-                    </ul>
-                </section>
-            </div>
-
-            <aside
-                v-if="current"
-                class="flex min-w-0 flex-col gap-3.5 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                data-test="agent-detail"
+        <section
+            class="min-w-0 rounded-2xl bg-card p-3 shadow-card sm:p-4 dark:ring-1 dark:ring-white/5"
+            aria-label="Agents"
+        >
+            <p
+                v-if="agents.length === 0"
+                class="py-8 text-center text-sm text-muted-foreground"
             >
-                <div class="flex items-center gap-3">
-                    <span
-                        class="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold"
-                        aria-hidden="true"
-                        >{{ initials(current.displayName) }}</span
+                No agents found
+            </p>
+            <table v-else class="w-full text-left text-[13.5px]">
+                <thead>
+                    <tr
+                        class="border-b text-[13px] text-muted-foreground [&_th]:px-2 [&_th]:py-2.5 [&_th]:font-medium"
                     >
-                    <div class="min-w-0">
-                        <h2
-                            class="truncate text-[18px] font-semibold tracking-[-0.01em]"
-                        >
-                            {{ current.displayName }}
-                        </h2>
-                        <p class="truncate text-[13px] text-muted-foreground">
-                            {{ role(current.jobTitle) }}
-                            <template v-if="current.department">
-                                · {{ current.department }}
-                            </template>
-                        </p>
-                    </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <StatusBadge
-                        status="ai_agent"
-                        label="AI agent"
-                        tone="accent"
-                    />
-                    <StatusBadge
-                        :status="current.isEnabled ? 'enabled' : 'disabled'"
-                        :label="
-                            current.isEnabled ? 'Switched on' : 'Switched off'
-                        "
-                        :tone="current.isEnabled ? 'success' : 'neutral'"
-                    />
-                </div>
+                        <th>Agent</th>
+                        <th class="hidden md:table-cell">Role</th>
+                        <th class="hidden sm:table-cell">Status</th>
+                        <th class="hidden lg:table-cell">Data sources</th>
+                        <th class="w-28">Active</th>
+                        <th class="w-20">
+                            <span class="sr-only">Action</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="agent in agents"
+                        :key="agent.id"
+                        class="border-b last:border-b-0 [&_td]:px-2 [&_td]:py-3"
+                        :data-test="`agent-${agent.code}`"
+                    >
+                        <td class="font-semibold">
+                            {{ agent.displayName
+                            }}<span
+                                class="block text-[12.5px] font-normal text-muted-foreground md:hidden"
+                                >{{ role(agent.jobTitle) }}</span
+                            >
+                        </td>
+                        <td class="hidden md:table-cell">
+                            {{ role(agent.jobTitle) }}
+                        </td>
+                        <td class="hidden sm:table-cell">
+                            <StatusBadge
+                                :status="agent.light"
+                                :label="lightLabels[agent.light]"
+                                :tone="
+                                    (
+                                        {
+                                            green: 'success',
+                                            yellow: 'warning',
+                                            red: 'danger',
+                                            grey: 'neutral',
+                                        } as const
+                                    )[agent.light]
+                                "
+                            />
+                        </td>
+                        <td class="hidden tabular-nums lg:table-cell">
+                            {{ agent.tools.length || '—' }}
+                        </td>
+                        <td>
+                            <Switch
+                                v-if="canManage"
+                                :model-value="agent.isEnabled"
+                                :label="`${agent.displayName} active`"
+                                on-word="On"
+                                off-word="Off"
+                                @update:model-value="askToggle(agent)"
+                            /><StatusBadge
+                                v-else
+                                :status="
+                                    agent.isEnabled ? 'enabled' : 'disabled'
+                                "
+                                :label="agent.isEnabled ? 'On' : 'Off'"
+                                :tone="agent.isEnabled ? 'success' : 'neutral'"
+                            />
+                        </td>
+                        <td class="text-right">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="rounded-full"
+                                :aria-label="`View ${agent.displayName}`"
+                                @click="
+                                    selectedId = agent.id;
+                                    viewing = true;
+                                "
+                                >View</Button
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+        <HrFormDialog
+            v-if="current"
+            v-model:open="viewing"
+            title="Agent details"
+            :hero="{
+                label: 'AI agent',
+                value: current.displayName,
+                detail: [role(current.jobTitle), current.department]
+                    .filter(Boolean)
+                    .join(' · '),
+            }"
+        >
+            <div class="flex flex-col gap-4">
                 <dl class="flex flex-col text-[13px]">
                     <div
                         class="flex min-h-10 items-center justify-between gap-3 border-b py-1"
@@ -505,9 +373,17 @@ const toggle = () => {
                         </li>
                     </ol>
                 </div>
-            </aside>
-        </div>
-
+            </div>
+            <template #foot
+                ><Button
+                    type="button"
+                    variant="outline"
+                    class="rounded-full"
+                    @click="viewing = false"
+                    >Close</Button
+                ></template
+            >
+        </HrFormDialog>
         <OperationalConfirmDialog
             :open="confirming !== null"
             :title="

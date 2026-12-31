@@ -7,19 +7,23 @@ use App\Http\Requests\Settings\ProfileUpdateRequest;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ProfileController extends Controller
 {
     /**
-     * Show the user's profile settings page.
+     * My profile (owner, 29 Dec 2026): name, password and appearance on one page. The old Security and Appearance addresses
+     * open it too.
      */
     public function edit(Request $request): Response
     {
         return Inertia::render('settings/Profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
+            'roles' => $request->user()->getRoleNames(),
+            'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]);
     }
 

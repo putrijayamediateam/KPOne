@@ -103,9 +103,6 @@ const offer = computed(() =>
 const preparing = computed(
     () => offer.value !== null && mode.value === 'prepare',
 );
-const anyPrepare = computed(() =>
-    props.proposals.some((row) => row.prepare != null || row.prepared != null),
-);
 const close = (value: boolean) => {
     if (!value) {
         deciding.value = null;
@@ -193,26 +190,8 @@ const pageLink = (page: number) =>
 
 <template>
     <Head title="AI Approval Inbox" />
-    <main class="flex w-full flex-1 flex-col gap-6 px-4 py-6 lg:px-8">
+    <main class="flex w-full flex-1 flex-col gap-4 px-4 py-6 lg:px-8">
         <AgentHub current="inbox" />
-        <p
-            v-if="!anyPrepare"
-            class="text-sm text-muted-foreground"
-            data-test="inbox-notice"
-        >
-            AI agents suggest; you decide. Approving records your decision only:
-            nothing in stock changes. Act on an approved suggestion from the
-            Inventory screens.
-        </p>
-        <p
-            v-else
-            class="text-sm text-muted-foreground"
-            data-test="inbox-notice"
-        >
-            AI agents suggest; you decide. Approving records your decision. If
-            you choose, it also creates the stock request or purchase request
-            for you, as you. Nothing is created unless you choose that.
-        </p>
 
         <nav
             class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-full bg-muted p-1"
@@ -240,7 +219,7 @@ const pageLink = (page: number) =>
 
         <div
             v-if="proposals.length === 0"
-            class="rounded-2xl bg-card p-6 text-sm text-muted-foreground shadow-card dark:ring-1 dark:ring-white/5"
+            class="rounded-2xl bg-card p-10 text-center text-sm text-muted-foreground shadow-card dark:ring-1 dark:ring-white/5"
         >
             {{ emptyText[tab] }}
         </div>

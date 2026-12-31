@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { Ellipsis } from '@lucide/vue';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { Search } from '@lucide/vue';
 import {
     computed,
     nextTick,
@@ -19,18 +19,11 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { CompactPagination } from '@/components/ui/pagination';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
-import { EmptyState } from '@/components/ui/state';
-import { OperationalTable } from '@/components/ui/table';
+import { StatusBadge } from '@/components/ui/status';
+import { OperationalTabs } from '@/components/ui/tabs';
 
 type Option = {
     id: number;
@@ -49,7 +42,6 @@ const props = defineProps<{
 }>();
 const page = usePage();
 const search = ref(props.q);
-const searching = ref(Boolean(props.q));
 watch(
     () => props.q,
     (value) => {
@@ -71,9 +63,6 @@ const emptyTitle = computed(() =>
     props.q
         ? `No ${plural.value} match "${props.q}"`
         : `No ${plural.value} yet`,
-);
-const emptyDescription = computed(() =>
-    props.q ? 'Try another search.' : 'Add one with Add new.',
 );
 // DD-30 pattern (Daniel, CAT-5): on a phone the tab strip scrolls, so fade its right edge while more tabs are hidden
 // and bring the current or focused tab into view.
@@ -105,8 +94,6 @@ const revealTab = (tab: HTMLElement | null | undefined) => {
 
     updateTabFade();
 };
-const revealFocusedTab = (event: FocusEvent) =>
-    revealTab(event.target as HTMLElement | null);
 let tabResizeObserver: ResizeObserver | undefined;
 onMounted(() => {
     void nextTick(() => {
@@ -163,9 +150,6 @@ const resetAdd = () => {
 watch(
     () => props.type,
     () => resetAdd(),
-);
-const tabCounts = computed(
-    () => props.counts[props.type] ?? { active: 0, archived: 0 },
 );
 // Settings rebuild (22 Dec 2026): Add opens as a pop-up, like Consultation settings.
 const adding = ref(false);
@@ -255,16 +239,6 @@ const confirmArchive = () => {
         applyToggle(option);
     }
 };
-const statusChip = (option: Option) =>
-    option.active
-        ? {
-              label: 'Active',
-              tone: 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300',
-          }
-        : {
-              label: 'Archived',
-              tone: 'bg-black/[0.06] text-[#3a3a3c] dark:bg-white/10 dark:text-zinc-300',
-          };
 const inputClass =
     'mt-1.5 h-10 w-full rounded-[10px] border-0 !border-[1px] border-solid !border-[#c7c7cc] !bg-white px-3 text-[14px] font-normal shadow-none dark:!border-white/20 dark:!bg-card';
 const labelError = (index: number) =>
@@ -275,56 +249,12 @@ const labelError = (index: number) =>
     <Head title="Prescribing options" />
     <PageFrame width="default">
         <SettingsFrame current="options" />
-        <section
-            class="flex min-w-0 flex-col gap-4 rounded-[18px] bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5"
+        <Teleport defer to="#settings-actions"
+            ><Button data-testid="add-option" @click="openAdd"
+                >Add {{ title?.toLowerCase() }}</Button
+            ></Teleport
         >
-            <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <h2 class="text-[15px] font-bold">Prescribing options</h2>
-                    <p class="mt-0.5 text-[12px] text-muted-foreground">
-                        Set up your drug groups, dosage units and instructions.
-                    </p>
-                </div>
-                <Button
-                    class="min-h-11 shrink-0 lg:min-h-9"
-                    data-testid="add-option"
-                    @click="openAdd"
-                    >Add new</Button
-                >
-            </div>
-            <nav
-                ref="tabStrip"
-                aria-label="Prescribing Options tabs"
-                class="flex max-w-full [scrollbar-width:none] gap-0.5 self-start overflow-x-auto rounded-full bg-muted p-[3px]"
-                :class="
-                    moreTabsRight
-                        ? '[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)] xl:[mask-image:none]'
-                        : ''
-                "
-                data-testid="medicine-details-tabs"
-                @scroll.passive="updateTabFade"
-                @focusin="revealFocusedTab"
-            >
-                <SlidingPill />
-                <Link
-                    v-for="(label, type) in tabs"
-                    :key="type"
-                    :href="`/inventory-services-settings/medicine-details?type=${type}`"
-                    :aria-current="props.type === type ? 'page' : undefined"
-                    :class="[
-                        'flex min-h-11 shrink-0 items-center gap-3 rounded-full px-4 text-[13px] font-medium capitalize lg:min-h-8',
-                        props.type === type
-                            ? 'bg-card font-semibold text-foreground shadow-card'
-                            : 'text-muted-foreground',
-                    ]"
-                    ><span class="normal-case">{{ label }}</span
-                    ><span
-                        class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
-                        :data-testid="`tab-count-${type}`"
-                        >{{ counts[type]?.active ?? 0 }}</span
-                    ></Link
-                >
-            </nav>
+        <div class="flex min-w-0 flex-col gap-4">
             <p
                 v-if="generalError"
                 role="alert"
@@ -332,215 +262,111 @@ const labelError = (index: number) =>
             >
                 {{ generalError }}
             </p>
-            <div class="min-w-0">
-                <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                        <h3 class="text-[14px] font-semibold">{{ title }}</h3>
-                        <span
-                            class="text-[12.5px] text-muted-foreground"
-                            data-testid="tab-summary"
-                            >{{ tabCounts.active }} active ·
-                            {{ tabCounts.archived }} archived</span
+            <div class="flex flex-wrap items-center gap-3">
+                <OperationalTabs
+                    :model-value="type"
+                    :tabs="
+                        Object.entries(tabs).map(([value, label]) => ({
+                            value,
+                            label,
+                            count: counts[value]?.active ?? 0,
+                        }))
+                    "
+                    label="Prescribing options"
+                    variant="pill"
+                    class="w-fit max-w-full"
+                    data-testid="medicine-details-tabs"
+                    @update:model-value="
+                        (v) =>
+                            router.get(
+                                '/inventory-services-settings/medicine-details',
+                                { type: v },
+                            )
+                    "
+                />
+                <form
+                    class="relative w-full min-w-0 sm:ml-auto sm:w-72"
+                    role="search"
+                    @submit.prevent="go()"
+                >
+                    <Search
+                        class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    /><input
+                        id="option-search"
+                        v-model="search"
+                        type="search"
+                        maxlength="200"
+                        :aria-label="`Search ${plural}`"
+                        :placeholder="`Search ${plural}`"
+                        class="h-11 w-full rounded-[10px] border border-input bg-card pr-3 pl-9 text-[14px] outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 lg:h-10"
+                    />
+                </form>
+            </div>
+            <section
+                class="min-w-0 rounded-2xl bg-card p-3 shadow-card sm:p-4 dark:ring-1 dark:ring-white/5"
+                :aria-label="title"
+            >
+                <p
+                    v-if="!options.length"
+                    class="py-8 text-center text-[14px] text-muted-foreground"
+                >
+                    {{ emptyTitle }}
+                </p>
+                <table v-else class="w-full text-left text-[14px]">
+                    <thead>
+                        <tr
+                            class="border-b text-[13px] text-muted-foreground [&_th]:px-2 [&_th]:py-2.5 [&_th]:font-medium"
                         >
-                        <div class="ml-auto flex max-w-full items-center gap-2">
-                            <form
-                                v-if="searching"
-                                class="flex min-w-0 items-center gap-2"
-                                @submit.prevent="go()"
-                            >
-                                <label
-                                    for="option-search"
-                                    class="text-xs font-medium md:sr-only"
-                                    >Search {{ plural }}</label
-                                ><input
-                                    id="option-search"
-                                    v-model="search"
-                                    type="search"
-                                    maxlength="200"
-                                    :placeholder="`Search ${plural}`"
-                                    class="h-9 min-w-0 rounded-md border bg-background px-3 text-sm"
-                                /><Button
-                                    type="submit"
-                                    variant="ghost"
-                                    size="sm"
-                                    :aria-label="`Search ${plural}`"
-                                    class="min-h-11 min-w-11 md:min-h-8 md:min-w-8"
-                                    ><svg
-                                        viewBox="0 0 24 24"
-                                        class="size-5"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        stroke-width="2"
-                                        aria-hidden="true"
-                                    >
-                                        <circle cx="10.5" cy="10.5" r="6.5" />
-                                        <path d="m16 16 4 4" /></svg
-                                ></Button>
-                            </form>
-                            <Button
-                                v-else
-                                variant="ghost"
-                                size="sm"
-                                :aria-label="`Search ${plural}`"
-                                class="min-h-11 min-w-11 md:min-h-8 md:min-w-8"
-                                @click="searching = true"
-                                ><svg
-                                    viewBox="0 0 24 24"
-                                    class="size-5"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    aria-hidden="true"
-                                >
-                                    <circle cx="10.5" cy="10.5" r="6.5" />
-                                    <path d="m16 16 4 4" /></svg
-                            ></Button>
-                        </div>
-                    </div>
-
-                    <section
-                        class="mt-4 grid grid-cols-1 gap-3 md:hidden"
-                        aria-label="Prescribing Options options"
-                        data-testid="settings-cards"
-                    >
-                        <EmptyState
-                            v-if="options.length === 0"
-                            :title="emptyTitle"
-                            :description="emptyDescription"
-                        />
-                        <article
+                            <th>{{ title }}</th>
+                            <th>Status</th>
+                            <th><span class="sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
                             v-for="option in options"
                             :key="option.id"
-                            class="flex min-w-0 items-center gap-2 rounded-xl border bg-card py-1 pr-1 pl-4"
-                            data-testid="settings-card"
+                            class="border-b last:border-b-0 [&_td]:px-2 [&_td]:py-3"
                         >
-                            <p
-                                class="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]"
-                            >
-                                {{ option.label }}
-                            </p>
-                            <span
-                                class="rounded-full px-2 py-0.5 text-[12px] font-semibold"
-                                :class="statusChip(option).tone"
-                                data-testid="status-word"
-                                >{{ statusChip(option).label }}</span
-                            >
-                            <DropdownMenu>
-                                <DropdownMenuTrigger as-child>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        class="min-h-11 min-w-11 shrink-0"
-                                        :aria-label="`More actions for ${option.label}`"
-                                        :disabled="busy !== null"
-                                        data-action="row-menu"
-                                    >
-                                        <Ellipsis
-                                            class="size-4"
-                                            aria-hidden="true"
-                                        />
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    <DropdownMenuItem
-                                        @select="openRename(option)"
-                                        >Rename</DropdownMenuItem
-                                    >
-                                    <DropdownMenuItem
-                                        v-if="option.active"
-                                        @select="toggle(option)"
-                                        >Archive</DropdownMenuItem
-                                    ><DropdownMenuItem
-                                        v-else
-                                        @select="toggle(option)"
-                                        >Restore</DropdownMenuItem
-                                    >
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </article>
-                    </section>
-                    <div class="mt-4 hidden min-w-0 md:block">
-                        <OperationalTable
-                            label="Prescribing Options options"
-                            class="[&_table]:table-fixed"
-                            :columns="3"
-                            :empty="options.length === 0"
-                            :empty-message="`${emptyTitle}. ${emptyDescription}`"
-                            min-width="0"
-                        >
-                            <template #head>
-                                <tr>
-                                    <th>Name</th>
-                                    <th class="w-44">Status</th>
-                                    <th class="w-24 text-right">Actions</th>
-                                </tr>
-                            </template>
-                            <template #body>
-                                <tr v-for="option in options" :key="option.id">
-                                    <td
-                                        class="font-semibold [overflow-wrap:anywhere]"
-                                    >
-                                        {{ option.label }}
-                                    </td>
-                                    <td>
-                                        <span
-                                            class="inline-flex rounded-full px-2 py-0.5 text-[12px] font-semibold"
-                                            :class="statusChip(option).tone"
-                                            data-testid="status-word"
-                                            >{{
-                                                statusChip(option).label
-                                            }}</span
-                                        >
-                                    </td>
-                                    <td class="text-right">
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger as-child>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    class="size-9"
-                                                    :aria-label="`More actions for ${option.label}`"
-                                                    :disabled="busy !== null"
-                                                    data-action="row-menu"
-                                                >
-                                                    <Ellipsis
-                                                        class="size-4"
-                                                        aria-hidden="true"
-                                                    />
-                                                </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem
-                                                    @select="openRename(option)"
-                                                    >Rename</DropdownMenuItem
-                                                >
-                                                <DropdownMenuItem
-                                                    v-if="option.active"
-                                                    @select="toggle(option)"
-                                                    >Archive</DropdownMenuItem
-                                                ><DropdownMenuItem
-                                                    v-else
-                                                    @select="toggle(option)"
-                                                    >Restore</DropdownMenuItem
-                                                >
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </td>
-                                </tr>
-                            </template>
-                        </OperationalTable>
-                    </div>
-                    <CompactPagination
-                        v-if="pagination.lastPage > 1"
-                        class="mt-4"
-                        :current-page="pagination.currentPage"
-                        :last-page="pagination.lastPage"
-                        :total="pagination.total"
-                        @change="go"
-                    />
-                </div>
-            </div>
-        </section>
+                            <td class="font-semibold">{{ option.label }}</td>
+                            <td>
+                                <StatusBadge
+                                    :status="
+                                        option.active ? 'active' : 'archived'
+                                    "
+                                    :label="
+                                        option.active ? 'Active' : 'Archived'
+                                    "
+                                    :tone="
+                                        option.active ? 'success' : 'neutral'
+                                    "
+                                />
+                            </td>
+                            <td class="text-right">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    class="rounded-full"
+                                    @click="openRename(option)"
+                                    >Edit<span class="sr-only">
+                                        {{ option.label }}</span
+                                    ></Button
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <CompactPagination
+                    v-if="pagination.lastPage > 1"
+                    class="mt-3"
+                    :current-page="pagination.currentPage"
+                    :last-page="pagination.lastPage"
+                    :total="pagination.total"
+                    @change="go"
+                />
+            </section>
+        </div>
         <Dialog :open="adding" @update:open="adding = $event">
             <DialogContent
                 class="confirm-card form-card sm:max-w-[480px]"
@@ -636,7 +462,7 @@ const labelError = (index: number) =>
             class="confirm-card form-card sm:max-w-[480px]"
             data-testid="rename-option-dialog"
         >
-            <DialogTitle>Rename {{ title?.toLowerCase() }}</DialogTitle>
+            <DialogTitle>Edit {{ title?.toLowerCase() }}</DialogTitle>
             <ConfirmHero
                 :label="title"
                 :value="renamingName"
@@ -658,6 +484,18 @@ const labelError = (index: number) =>
                     ><InputError
                         :message="renameForm.errors.label"
                     /><InputError :message="generalError" />
+                    <div v-if="selected" class="form-more">
+                        <button
+                            type="button"
+                            :class="selected.active && 'text-destructive'"
+                            @click="
+                                renaming = false;
+                                toggle(selected);
+                            "
+                        >
+                            {{ selected.active ? 'Archive' : 'Restore' }}
+                        </button>
+                    </div>
                 </div>
                 <div class="confirm-actions">
                     <Button

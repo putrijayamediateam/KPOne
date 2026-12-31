@@ -28,8 +28,6 @@ test('every section names its agent as an AI agent, never as staff', () => {
     ]) {
         assert.ok(page.includes(label), label);
     }
-
-    assert.match(page, /they change\s+nothing and send no messages/);
 });
 
 test('the morning report compares with last week and the afternoon update shows no arrows', () => {
@@ -48,7 +46,7 @@ test('the morning report compares with last week and the afternoon update shows 
 test('the date picker stays inside the last 31 days and today', () => {
     assert.match(page, /:min="summary\.earliest"/);
     assert.match(page, /:max="summary\.today"/);
-    assert.match(page, /<Label for="summary-date">Summary on<\/Label>/);
+    assert.match(page, /<label[\s\S]*?<DateField\s+v-model="chosen"/);
 });
 
 test('the inbox link shows only to inbox viewers and parts hide when not sent', () => {
@@ -69,10 +67,11 @@ test('the inbox link shows only to inbox viewers and parts hide when not sent', 
 });
 
 test('touch targets are 44 px below 1024 px', () => {
-    assert.match(page, /class="w-44 max-lg:min-h-11"/);
+    assert.match(page, /class="max-lg:min-h-11"/);
+    // The chosen date shows at once.
     assert.match(
         page,
-        /<Button type="submit" class="max-lg:min-h-11">Show<\/Button>/,
+        /@update:model-value="\s*chosen && chosen !== summary\.date && show\(\)/,
     );
 });
 

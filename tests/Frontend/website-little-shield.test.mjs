@@ -37,12 +37,11 @@ test('Little Shield compiles as bounded private drafts with ordered fields and n
     }
 
     for (const text of [
-        'Nothing is public yet',
+        'Nothing is public from here',
         'child, parent or school personal data',
         'recorded consent',
-        'guarantees outcomes',
+        'guaranteed results',
         'draft intent only',
-        'No form',
         'Incomplete',
         'Move up',
         'Move down',
@@ -57,7 +56,7 @@ test('Little Shield compiles as bounded private drafts with ordered fields and n
 });
 test('Little Shield writes are permission filtered and branch switch clears all loaded drafts', () => {
     for (const text of [
-        'v-if="page.canManage"',
+        ':can-save="page.canManage"',
         '!page.canManage ||',
         'form.isDirty || form.processing',
         'lock_version:',
@@ -77,7 +76,6 @@ test('Little Shield writes are permission filtered and branch switch clears all 
         'Branch changed.',
         'Reload saved drafts',
         'preserveState: false',
-        'xl:grid-cols-[minmax(0,1fr)_340px]',
         'min-w-0',
         'flex-wrap',
         '[overflow-wrap:anywhere]',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { Ellipsis } from '@lucide/vue';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { Search } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import SettingsFrame from '@/components/settings/SettingsFrame.vue';
@@ -12,17 +12,10 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { PageFrame } from '@/components/ui/page-frame';
 import { CompactPagination } from '@/components/ui/pagination';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
-import { EmptyState } from '@/components/ui/state';
-import { OperationalTable } from '@/components/ui/table';
+import { StatusBadge } from '@/components/ui/status';
+import { OperationalTabs } from '@/components/ui/tabs';
 
 type Preset = {
     id: number;
@@ -43,71 +36,12 @@ const props = defineProps<{
 }>();
 const page = usePage();
 const search = ref(props.q);
-// On a phone the search opens from its icon; from 768 px it is always shown.
-const searching = ref(Boolean(props.q));
 watch(
     () => props.q,
     (value) => {
         search.value = value;
     },
 );
-const modules = [
-    {
-        name: 'Antenatal record (Buku Pink)',
-        description:
-            'Record pregnancy details, antenatal readings, scans and the next visit, per pregnancy.',
-    },
-    {
-        name: 'Dental chart',
-        description:
-            'Chart tooth and surface findings during a consultation, and keep a running chart per patient.',
-    },
-    {
-        name: 'NCD follow-up',
-        description:
-            'Follow up patients with diabetes, hypertension and other chronic conditions.',
-    },
-];
-
-// Rebuild page 12 (owner, 22 Dec 2026): the prototype's Clinical modules card, read-only facts about the consultation.
-const irisOn = computed(
-    () =>
-        (page.props.iris as { enabled?: boolean } | undefined)?.enabled ===
-        true,
-);
-const moduleTiles = computed(() => [
-    { k: 'Vital signs', v: 'On' },
-    { k: 'Diagnosis codes', v: 'Optional' },
-    {
-        k: 'Iris consultation helper',
-        v: irisOn.value ? 'On' : 'Off until Iris is switched on',
-    },
-    { k: 'Package suggestions', v: 'On' },
-]);
-// The status chip on each row, in the prototype's words.
-const statusChip = (preset: Preset) =>
-    !preset.active
-        ? {
-              label: 'Archived',
-              tone: 'bg-black/[0.06] text-[#3a3a3c] dark:bg-white/10 dark:text-zinc-300',
-          }
-        : preset.status === 'draft'
-          ? {
-                label: 'Waiting for doctor',
-                tone: 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300',
-            }
-          : {
-                label: 'Active',
-                tone: 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300',
-            };
-const statusTabs = computed(() =>
-    (['all', 'active', 'archived'] as const).map((tab) => ({
-        tab,
-        count: props.counts[tab],
-    })),
-);
-const cardClass =
-    'min-w-0 rounded-[18px] bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5';
 
 // The side panel shows one form: the diagnosis you clicked, or Add diagnosis. Below 1280 px Add opens from the button.
 const showAdd = ref(false);
@@ -259,369 +193,148 @@ const presetEmptyTitle = computed(() =>
         ? `No preset diagnoses match "${props.q}"`
         : 'No preset diagnoses yet',
 );
-const presetEmptyDescription = computed(() =>
-    props.q ? 'Try another search.' : 'Add one with Add diagnosis.',
-);
 </script>
 
 <template>
     <Head title="Consultation settings" />
     <PageFrame width="default">
         <SettingsFrame current="consultation" />
-        <div
-            class="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
-        >
-            <div class="flex min-w-0 flex-col gap-4">
-                <section :class="cardClass" class="space-y-4">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <h2 class="text-[15px] font-bold">
-                                Diagnosis list
-                            </h2>
-                            <p class="mt-0.5 text-[12px] text-muted-foreground">
-                                Preset diagnoses doctors pick from · search,
-                                ICD-10 code, rename
-                            </p>
-                        </div>
-                        <Button
-                            type="button"
-                            class="h-9 shrink-0 rounded-full px-4 text-[13px] font-bold"
-                            data-testid="add-diagnosis"
-                            @click="openAdd"
-                            >Add more diagnosis</Button
-                        >
-                    </div>
-                    <p
-                        v-if="generalError"
-                        role="alert"
-                        class="rounded border border-destructive p-3 text-sm text-destructive"
-                    >
-                        {{ generalError }}
-                    </p>
-                    <div
-                        class="flex flex-wrap items-center justify-between gap-3"
-                    >
-                        <nav
-                            aria-label="Diagnosis status tabs"
-                            class="inline-flex gap-0.5 rounded-full bg-muted p-[3px]"
-                        >
-                            <SlidingPill />
-                            <button
-                                v-for="{ tab, count } in statusTabs"
-                                :key="tab"
-                                type="button"
-                                class="inline-flex items-center gap-1.5"
-                                :aria-current="
-                                    status === tab ? 'page' : undefined
-                                "
-                                :class="[
-                                    'min-h-11 rounded-full px-4 text-[13px] font-medium capitalize lg:min-h-8',
-                                    status === tab
-                                        ? 'bg-card font-semibold text-foreground shadow-card'
-                                        : 'text-muted-foreground',
-                                ]"
-                                @click="go(1, tab)"
-                            >
-                                {{ tab }}
-                                <span
-                                    class="min-w-5 rounded-full bg-primary px-1.5 text-center text-xs font-semibold text-primary-foreground tabular-nums"
-                                    >{{ count }}</span
-                                >
-                            </button>
-                        </nav>
-                        <span v-if="!searching" class="md:hidden"
-                            ><Button
-                                variant="ghost"
-                                size="sm"
-                                aria-label="Search diagnoses"
-                                class="min-h-11 min-w-11 md:min-h-8 md:min-w-8"
-                                @click="searching = true"
-                                ><svg
-                                    viewBox="0 0 24 24"
-                                    class="size-5"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    aria-hidden="true"
-                                >
-                                    <circle cx="10.5" cy="10.5" r="6.5" />
-                                    <path d="m16 16 4 4" /></svg></Button
-                        ></span>
-                        <form
-                            class="min-w-0 items-center gap-2"
-                            :class="searching ? 'flex' : 'hidden md:flex'"
-                            @submit.prevent="go()"
-                        >
-                            <label
-                                for="preset-search"
-                                class="text-xs font-medium md:sr-only"
-                                >Search diagnoses</label
-                            ><input
-                                id="preset-search"
-                                v-model="search"
-                                type="search"
-                                maxlength="200"
-                                placeholder="Search diagnoses"
-                                class="h-11 w-full min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-sm md:w-56 lg:h-9"
-                            /><Button
-                                type="submit"
-                                variant="ghost"
-                                size="sm"
-                                aria-label="Search diagnoses"
-                                class="min-h-11 min-w-11 md:min-h-8 md:min-w-8"
-                                ><svg
-                                    viewBox="0 0 24 24"
-                                    class="size-5"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    aria-hidden="true"
-                                >
-                                    <circle cx="10.5" cy="10.5" r="6.5" />
-                                    <path d="m16 16 4 4" /></svg
-                            ></Button>
-                        </form>
-                    </div>
-                    <section
-                        class="mt-4 grid grid-cols-1 gap-3 md:hidden"
-                        aria-label="Preset diagnoses"
-                        data-testid="settings-cards"
-                    >
-                        <EmptyState
-                            v-if="presets.length === 0"
-                            :title="presetEmptyTitle"
-                            :description="presetEmptyDescription"
-                        />
-                        <article
-                            v-for="preset in presets"
-                            :key="preset.id"
-                            class="grid min-w-0 cursor-pointer grid-cols-1 gap-3 rounded-xl border bg-card p-4"
-                            :class="selectedId === preset.id && 'row-chosen'"
-                            data-testid="settings-card"
-                            @click="onRow($event, preset)"
-                        >
-                            <div class="flex items-start justify-between gap-2">
-                                <p
-                                    class="min-w-0 text-sm font-medium [overflow-wrap:anywhere]"
-                                >
-                                    <button
-                                        type="button"
-                                        class="min-h-11 text-left"
-                                        :class="
-                                            selectedId === preset.id &&
-                                            'font-semibold'
-                                        "
-                                        :aria-pressed="selectedId === preset.id"
-                                        @click="openRename(preset)"
-                                    >
-                                        {{ preset.name }}
-                                    </button>
-                                    <span
-                                        v-if="
-                                            preset.icd10Code ||
-                                            preset.status === 'draft'
-                                        "
-                                        class="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] font-normal text-muted-foreground"
-                                        data-testid="row-detail"
-                                        ><span v-if="preset.icd10Code"
-                                            >ICD-10 {{ preset.icd10Code }}</span
-                                        ><span
-                                            v-if="preset.status === 'draft'"
-                                            class="inline-flex items-center gap-1.5"
-                                            ><span
-                                                class="size-1.5 rounded-full bg-muted-foreground"
-                                                aria-hidden="true"
-                                            />Waiting for doctor review</span
-                                        ></span
-                                    >
-                                </p>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger as-child>
-                                        <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            class="min-h-11 min-w-11 shrink-0"
-                                            :aria-label="`More actions for ${preset.name}`"
-                                            :disabled="busy !== null"
-                                            data-action="row-menu"
-                                        >
-                                            <Ellipsis
-                                                class="size-4"
-                                                aria-hidden="true"
-                                            />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuItem
-                                            @select="openRename(preset)"
-                                            >Rename</DropdownMenuItem
-                                        >
-                                        <DropdownMenuItem
-                                            @select="toggle(preset)"
-                                            >{{
-                                                preset.active
-                                                    ? 'Archive'
-                                                    : 'Restore'
-                                            }}</DropdownMenuItem
-                                        >
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </div>
-                            <div class="flex items-center gap-3">
-                                <span
-                                    class="rounded-full px-2 py-0.5 text-[12px] font-bold whitespace-nowrap"
-                                    :class="statusChip(preset).tone"
-                                    data-testid="status-word"
-                                    >{{ statusChip(preset).label }}</span
-                                >
-                            </div>
-                        </article>
-                    </section>
-                    <div class="mt-4 hidden min-w-0 md:block">
-                        <OperationalTable
-                            label="Preset diagnoses"
-                            class="[&_table]:table-fixed"
-                            :columns="4"
-                            :empty="presets.length === 0"
-                            :empty-message="`${presetEmptyTitle}. ${presetEmptyDescription}`"
-                            min-width="0"
-                        >
-                            <template #head>
-                                <tr>
-                                    <th>Diagnosis</th>
-                                    <th class="w-32">ICD-10 code</th>
-                                    <th class="w-44">Status</th>
-                                    <th class="w-16 text-right">
-                                        <span class="sr-only">Actions</span>
-                                    </th>
-                                </tr>
-                            </template>
-                            <template #body>
-                                <tr
-                                    v-for="preset in presets"
-                                    :key="preset.id"
-                                    class="cursor-pointer"
-                                    :class="
-                                        selectedId === preset.id
-                                            ? 'row-chosen'
-                                            : 'hover:bg-muted/40'
-                                    "
-                                    @click="onRow($event, preset)"
-                                >
-                                    <td class="[overflow-wrap:anywhere]">
-                                        <button
-                                            type="button"
-                                            class="text-left font-semibold underline-offset-2 hover:underline"
-                                            :aria-pressed="
-                                                selectedId === preset.id
-                                            "
-                                            @click="openRename(preset)"
-                                        >
-                                            {{ preset.name }}
-                                        </button>
-                                    </td>
-                                    <td class="tabular-nums">
-                                        {{ preset.icd10Code ?? '·' }}
-                                    </td>
-                                    <td>
-                                        <div class="flex items-center gap-3">
-                                            <span
-                                                class="rounded-full px-2 py-0.5 text-[12px] font-bold whitespace-nowrap"
-                                                :class="statusChip(preset).tone"
-                                                data-testid="status-word"
-                                                >{{
-                                                    statusChip(preset).label
-                                                }}</span
-                                            >
-                                        </div>
-                                    </td>
-                                    <td class="text-right">
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger as-child>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    class="size-9"
-                                                    :aria-label="`More actions for ${preset.name}`"
-                                                    :disabled="busy !== null"
-                                                    data-action="row-menu"
-                                                >
-                                                    <Ellipsis
-                                                        class="size-4"
-                                                        aria-hidden="true"
-                                                    />
-                                                </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem
-                                                    @select="openRename(preset)"
-                                                    >Rename</DropdownMenuItem
-                                                >
-                                                <DropdownMenuItem
-                                                    @select="toggle(preset)"
-                                                    >{{
-                                                        preset.active
-                                                            ? 'Archive'
-                                                            : 'Restore'
-                                                    }}</DropdownMenuItem
-                                                >
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </td>
-                                </tr>
-                            </template>
-                        </OperationalTable>
-                    </div>
-                    <CompactPagination
-                        v-if="pagination.total > 0"
-                        class="mt-4"
-                        :current-page="pagination.currentPage"
-                        :last-page="pagination.lastPage"
-                        :total="pagination.total"
-                        @change="go"
+        <div class="flex min-w-0 flex-col gap-4">
+            <Teleport defer to="#settings-actions"
+                ><Button data-testid="add-diagnosis" @click="openAdd"
+                    >Add diagnosis</Button
+                ></Teleport
+            >
+            <p
+                v-if="generalError"
+                role="alert"
+                class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
+            >
+                {{ generalError }}
+            </p>
+            <div class="flex flex-wrap items-center gap-3">
+                <OperationalTabs
+                    :model-value="status"
+                    :tabs="[
+                        { value: 'all', label: 'All', count: counts.all },
+                        {
+                            value: 'active',
+                            label: 'Active',
+                            count: counts.active,
+                        },
+                        {
+                            value: 'archived',
+                            label: 'Archived',
+                            count: counts.archived,
+                        },
+                    ]"
+                    label="Status"
+                    variant="pill"
+                    class="w-fit max-w-full"
+                    @update:model-value="(v) => go(1, v)"
+                />
+                <form
+                    class="relative w-full min-w-0 sm:ml-auto sm:w-72"
+                    role="search"
+                    @submit.prevent="go()"
+                >
+                    <Search
+                        class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    /><input
+                        id="preset-search"
+                        v-model="search"
+                        type="search"
+                        maxlength="200"
+                        :aria-label="'Search diagnoses'"
+                        :placeholder="'Search diagnoses'"
+                        class="h-11 w-full rounded-[10px] border border-input bg-card pr-3 pl-9 text-[14px] outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 lg:h-10"
                     />
-                </section>
+                </form>
             </div>
             <section
-                :class="cardClass"
-                aria-labelledby="clinical-modules-heading"
+                class="min-w-0 rounded-2xl bg-card p-3 shadow-card sm:p-4 dark:ring-1 dark:ring-white/5"
+                aria-label="Diagnosis list"
             >
-                <h2 id="clinical-modules-heading" class="text-[15px] font-bold">
-                    Clinical modules
-                </h2>
-                <dl class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div
-                        v-for="tile in moduleTiles"
-                        :key="tile.k"
-                        class="min-w-0 rounded-[12px] bg-black/[0.04] px-2.5 py-2 dark:bg-white/[0.06]"
-                    >
-                        <dt
-                            class="text-[12px] text-[#6e6e73] dark:text-zinc-400"
-                        >
-                            {{ tile.k }}
-                        </dt>
-                        <dd class="mt-0.5 text-[14px] font-bold break-words">
-                            {{ tile.v }}
-                        </dd>
-                    </div>
-                </dl>
-                <p class="mt-3 text-[12px] text-muted-foreground">
-                    Not available yet:
-                    {{ modules.map((module) => module.name).join(', ') }}.
-                </p>
                 <p
-                    v-if="canCheckoutSettings"
-                    class="mt-2 text-[12px] text-muted-foreground"
+                    v-if="!presets.length"
+                    class="py-8 text-center text-[14px] text-muted-foreground"
                 >
-                    Related:
-                    <Link
-                        href="/checkout-settings"
-                        class="font-medium text-link hover:underline"
-                        >Panel Setup</Link
-                    >
+                    {{ presetEmptyTitle }}
                 </p>
+                <table v-else class="w-full text-left text-[14px]">
+                    <thead>
+                        <tr
+                            class="border-b text-[13px] text-muted-foreground [&_th]:px-2 [&_th]:py-2.5 [&_th]:font-medium"
+                        >
+                            <th>Diagnosis</th>
+                            <th class="max-md:hidden">ICD-10 code</th>
+                            <th>Status</th>
+                            <th><span class="sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="preset in presets"
+                            :key="preset.id"
+                            class="cursor-pointer border-b last:border-b-0 hover:bg-muted/60 [&_td]:px-2 [&_td]:py-3"
+                            @click="onRow($event, preset)"
+                        >
+                            <td>
+                                <span class="font-semibold">{{
+                                    preset.name
+                                }}</span
+                                ><span
+                                    v-if="preset.icd10Code"
+                                    class="block text-[13px] text-muted-foreground md:hidden"
+                                    >{{ preset.icd10Code }}</span
+                                >
+                            </td>
+                            <td class="tabular-nums max-md:hidden">
+                                {{ preset.icd10Code ?? '—' }}
+                            </td>
+                            <td>
+                                <StatusBadge
+                                    :status="preset.status"
+                                    :label="
+                                        !preset.active
+                                            ? 'Archived'
+                                            : preset.status === 'draft'
+                                              ? 'Pending review'
+                                              : 'Active'
+                                    "
+                                    :tone="
+                                        !preset.active
+                                            ? 'neutral'
+                                            : preset.status === 'draft'
+                                              ? 'warning'
+                                              : 'success'
+                                    "
+                                />
+                            </td>
+                            <td class="text-right">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    class="rounded-full"
+                                    @click="openRename(preset)"
+                                    >Edit<span class="sr-only">
+                                        {{ preset.name }}</span
+                                    ></Button
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <CompactPagination
+                    v-if="pagination.lastPage > 1"
+                    class="mt-3"
+                    :current-page="pagination.currentPage"
+                    :last-page="pagination.lastPage"
+                    :total="pagination.total"
+                    @change="go"
+                />
             </section>
-
             <Dialog
                 :open="selected !== null"
                 @update:open="(open) => !open && closeSelected()"
@@ -631,7 +344,7 @@ const presetEmptyDescription = computed(() =>
                     v-if="selected"
                     data-testid="rename-diagnosis-dialog"
                 >
-                    <DialogTitle>Selected: {{ selected.name }}</DialogTitle>
+                    <DialogTitle>Edit diagnosis</DialogTitle>
                     <ConfirmHero
                         label="Diagnosis"
                         :value="selected.name"

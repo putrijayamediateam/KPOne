@@ -3,6 +3,7 @@
 // Items sit inside their section, so a section is typed once; the order on screen is the order of the audit.
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,7 +15,7 @@ import type { AuditSettings } from './auditTypes';
 type Item = { title: string; help: string; photoRequired: boolean };
 type Section = { title: string; items: Item[] };
 
-const props = defineProps<{ audit: AuditSettings }>();
+const props = defineProps<{ audit: AuditSettings; part: string }>();
 const page = usePage();
 const errors = computed(
     () => (page.props.errors ?? {}) as Record<string, string | undefined>,
@@ -45,8 +46,6 @@ const group = (): Section[] => {
 };
 const sections = ref<Section[]>(group());
 const savingChecklist = ref(false);
-const addSection = () =>
-    sections.value.push({ title: '', items: [blankItem()] });
 const removeAt = ref<number | null>(null);
 const filled = (s: number) =>
     sections.value[s].items.filter((i) => i.title.trim() || i.help.trim());
@@ -158,6 +157,83 @@ const saveChecklist = () => {
     );
 };
 
+// ---- Short rows; a section or an item opens in the pop-up (29 Dec 2026). Nothing is saved before Save checklist. ----
+const at = ref<[number, number] | null>(null),
+    editing = ref(false);
+const sec = computed(() =>
+    at.value ? (sections.value[at.value[0]] ?? null) : null,
+);
+const item = computed(() =>
+    at.value && at.value[1] >= 0
+        ? (sec.value?.items[at.value[1]] ?? null)
+        : null,
+);
+const edit = (s: number, n: number) => {
+    at.value = [s, n];
+    editing.value = true;
+};
+const newItem = (s: number) => {
+    addItem(s);
+    edit(s, sections.value[s].items.length - 1);
+};
+const newSection = () => {
+    sections.value.push({ title: '', items: [] });
+    edit(sections.value.length - 1, -1);
+};
+const close = () => {
+    const a = at.value;
+    editing.value = false;
+
+    if (
+        a &&
+        a[1] >= 0 &&
+        item.value &&
+        !item.value.title.trim() &&
+        !item.value.help.trim()
+    ) {
+        removeItem(a[0], a[1]);
+    } else if (
+        a &&
+        a[1] < 0 &&
+        sec.value &&
+        !sec.value.title.trim() &&
+        !sec.value.items.length
+    ) {
+        sections.value.splice(a[0], 1);
+    }
+};
+const shift = (by: number) => {
+    const [s, n] = at.value!;
+
+    if (n >= 0) {
+        moveItem(s, n, by);
+        at.value = [s, n + by];
+    } else {
+        moveSection(s, by);
+        at.value = [s + by, -1];
+    }
+};
+const drop = () => {
+    const [s, n] = at.value!;
+    editing.value = false;
+
+    if (n >= 0) {
+        removeItem(s, n);
+    } else {
+        removeSection(s);
+    }
+};
+const last = computed(() =>
+    at.value
+        ? at.value[1] >= 0
+            ? (sec.value?.items.length ?? 1) - 1
+            : sections.value.length - 1
+        : 0,
+);
+const place = computed(() =>
+    at.value ? (at.value[1] >= 0 ? at.value[1] : at.value[0]) : 0,
+);
+
 const form = reactive({
     verify: props.audit.verifyDoneTasks,
     days:
@@ -187,192 +263,187 @@ const saveSettings = () => {
 </script>
 
 <template>
-    <section
-        class="flex flex-col gap-6"
-        aria-label="Audit checklist and settings"
-    >
-        <div id="audit-checklist" class="flex scroll-mt-20 flex-col gap-3">
-            <div>
-                <h2 class="text-sm font-semibold">Monthly audit checklist</h2>
-                <p class="text-sm text-muted-foreground">
-                    KPJaya ships no checklist. Type your clinic's own sections
-                    and items; they appear in this order. Each save is a new
-                    version; audits already started keep the version they began
-                    with.
-                    <template v-if="audit.version">
-                        Current version: {{ audit.version }}.</template
-                    >
-                </p>
-            </div>
-            <ErrorState v-if="errors.compliance" :message="errors.compliance" />
-            <InputError :message="errors.items" />
-            <EmptyState
-                v-if="!sections.length"
-                title="No items yet."
-                description="Add the first section, then its items."
-            />
-            <div
-                v-for="(sec, s) in sections"
-                :key="s"
-                class="grid gap-3 rounded-[14px] bg-card p-4 shadow-card"
-                data-test="checklist-section"
-            >
-                <div class="grid gap-1.5">
-                    <Label :for="`section-title-${s}`">Section *</Label>
-                    <Input
-                        :id="`section-title-${s}`"
-                        v-model="sec.title"
-                        maxlength="80"
-                        class="max-lg:h-11"
-                        :aria-invalid="
-                            duplicate(s) || !!errorAt(s, 0, 'section')
-                        "
-                    />
-                    <p
-                        v-if="duplicate(s)"
-                        class="text-xs text-destructive"
-                        role="status"
-                    >
-                        Another section has this name. Add the item to that
-                        section instead.
-                    </p>
-                    <InputError :message="errorAt(s, 0, 'section')" />
-                </div>
-                <ul class="flex flex-col gap-3">
-                    <li
-                        v-for="(item, n) in sec.items"
-                        :key="n"
-                        class="grid gap-3 rounded-md border p-3"
-                        data-test="checklist-item"
-                    >
-                        <div class="grid gap-1.5">
-                            <Label :for="`item-title-${s}-${n}`">Item *</Label>
-                            <Input
-                                :id="`item-title-${s}-${n}`"
-                                v-model="item.title"
-                                maxlength="160"
-                                class="max-lg:h-11"
-                                :aria-invalid="!!errorAt(s, n, 'title')"
-                            />
-                            <InputError :message="errorAt(s, n, 'title')" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label :for="`item-help-${s}-${n}`"
-                                >Help line (optional)</Label
-                            >
-                            <Input
-                                :id="`item-help-${s}-${n}`"
-                                v-model="item.help"
-                                maxlength="240"
-                                class="max-lg:h-11"
-                                :aria-invalid="!!errorAt(s, n, 'help')"
-                            />
-                            <InputError :message="errorAt(s, n, 'help')" />
-                        </div>
-                        <label
-                            class="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"
-                        >
-                            <input
-                                v-model="item.photoRequired"
-                                type="checkbox"
-                                class="size-4"
-                            />
-                            A photo is required when this item fails
-                        </label>
-                        <div class="flex flex-wrap gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                class="min-h-11 lg:min-h-9"
-                                :disabled="n === 0"
-                                @click="moveItem(s, n, -1)"
-                                >Move up<span class="sr-only">
-                                    {{ item.title || `item ${n + 1}` }}</span
-                                ></Button
-                            >
-                            <Button
-                                type="button"
-                                variant="outline"
-                                class="min-h-11 lg:min-h-9"
-                                :disabled="n === sec.items.length - 1"
-                                @click="moveItem(s, n, 1)"
-                                >Move down<span class="sr-only">
-                                    {{ item.title || `item ${n + 1}` }}</span
-                                ></Button
-                            >
-                            <Button
-                                type="button"
-                                variant="outline"
-                                class="min-h-11 lg:min-h-9"
-                                @click="removeItem(s, n)"
-                                >Remove item<span class="sr-only">
-                                    {{ item.title || n + 1 }}</span
-                                ></Button
-                            >
-                        </div>
-                    </li>
-                </ul>
-                <div class="flex flex-wrap gap-2">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 lg:min-h-9"
-                        @click="addItem(s)"
-                        >Add an item<span class="sr-only">
-                            to {{ sec.title || `section ${s + 1}` }}</span
-                        ></Button
-                    >
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 lg:min-h-9"
-                        :disabled="s === 0"
-                        @click="moveSection(s, -1)"
-                        >Move section up<span class="sr-only">
-                            {{ sec.title }}</span
-                        ></Button
-                    >
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 lg:min-h-9"
-                        :disabled="s === sections.length - 1"
-                        @click="moveSection(s, 1)"
-                        >Move section down<span class="sr-only">
-                            {{ sec.title }}</span
-                        ></Button
-                    >
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 lg:min-h-9"
-                        @click="removeSection(s)"
-                        >Remove section<span class="sr-only">
-                            {{ sec.title }}</span
-                        ></Button
-                    >
-                </div>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <Button
-                    type="button"
+    <section class="flex flex-col gap-4" aria-label="Audit settings">
+        <template v-if="part === 'checklist'">
+            <Teleport defer to="#settings-actions"
+                ><Button
                     variant="outline"
-                    class="min-h-11 lg:min-h-9"
                     data-test="add-checklist-section"
-                    @click="addSection"
-                    >Add a section</Button
-                >
-                <Button
-                    type="button"
-                    class="min-h-11 lg:min-h-9"
+                    @click="newSection"
+                    >Add section</Button
+                ><Button
                     :disabled="!canSave"
                     data-test="save-checklist"
                     @click="saveChecklist"
                     >Save checklist</Button
+                ></Teleport
+            >
+            <ErrorState
+                v-if="errors.compliance"
+                :message="errors.compliance"
+            /><InputError :message="errors.items" />
+            <EmptyState
+                v-if="!sections.length"
+                title="No checklist yet."
+                description="Add the first section."
+            />
+            <section
+                v-for="(x, s) in sections"
+                :key="s"
+                class="rounded-2xl bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5"
+                data-test="checklist-section"
+            >
+                <div class="mb-1 flex items-center justify-between gap-3">
+                    <h2 class="text-[17px] font-semibold">
+                        {{ x.title || 'Untitled section' }}
+                    </h2>
+                    <span class="flex gap-4"
+                        ><button
+                            type="button"
+                            class="text-[13px] font-semibold text-link hover:underline"
+                            @click="newItem(s)"
+                        >
+                            Add item</button
+                        ><button
+                            type="button"
+                            class="text-[13px] font-semibold text-link hover:underline"
+                            @click="edit(s, -1)"
+                        >
+                            Edit section
+                        </button></span
+                    >
+                </div>
+                <p
+                    v-if="!x.items.length"
+                    class="py-2 text-[14px] text-muted-foreground"
                 >
-            </div>
-        </div>
-
+                    No items yet.
+                </p>
+                <div
+                    v-for="(i, n) in x.items"
+                    :key="n"
+                    class="flex min-h-12 items-center justify-between gap-3 border-b text-[14px] last:border-b-0"
+                    data-test="checklist-item"
+                >
+                    <span class="min-w-0"
+                        ><span class="font-medium">{{
+                            i.title || 'Untitled item'
+                        }}</span
+                        ><span
+                            v-if="i.photoRequired"
+                            class="block text-[13px] text-muted-foreground"
+                            >Photo required if failed</span
+                        ><InputError
+                            :message="
+                                errorAt(s, n, 'title') ??
+                                errorAt(s, n, 'help') ??
+                                errorAt(s, n, 'section')
+                            " /></span
+                    ><Button
+                        variant="outline"
+                        size="sm"
+                        class="rounded-full"
+                        @click="edit(s, n)"
+                        >Edit<span class="sr-only"> {{ i.title }}</span></Button
+                    >
+                </div>
+            </section>
+            <HrFormDialog
+                v-if="sec && at"
+                :open="editing"
+                :title="at[1] >= 0 ? 'Checklist item' : 'Checklist section'"
+                :hero="{
+                    label: at[1] >= 0 ? sec.title || 'Section' : 'Section',
+                    value:
+                        (item ? item.title : sec.title) ||
+                        (item ? 'New item' : 'New section'),
+                    detail: item
+                        ? item.photoRequired
+                            ? 'Photo required if failed'
+                            : 'No photo required'
+                        : `${sec.items.length} items`,
+                }"
+                width="sm:max-w-[480px]"
+                @update:open="(v: boolean) => !v && close()"
+            >
+                <form
+                    id="check-form"
+                    class="grid gap-4"
+                    @submit.prevent="close"
+                >
+                    <template v-if="item"
+                        ><div class="grid gap-1.5">
+                            <Label for="item-title">Item *</Label
+                            ><Input
+                                id="item-title"
+                                v-model="item.title"
+                                maxlength="160"
+                            />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="item-help">Instructions</Label
+                            ><Input
+                                id="item-help"
+                                v-model="item.help"
+                                maxlength="240"
+                            />
+                        </div>
+                        <label
+                            class="flex min-h-11 items-center gap-2 text-[14px]"
+                            ><input
+                                v-model="item.photoRequired"
+                                type="checkbox"
+                                class="size-4"
+                            />Photo required if failed</label
+                        ></template
+                    >
+                    <div v-else class="grid gap-1.5">
+                        <Label for="section-title">Section *</Label
+                        ><Input
+                            id="section-title"
+                            v-model="sec.title"
+                            maxlength="80"
+                            :aria-invalid="duplicate(at[0])"
+                        />
+                        <p
+                            v-if="duplicate(at[0])"
+                            class="text-[13px] text-destructive"
+                            role="status"
+                        >
+                            This section name is already used.
+                        </p>
+                    </div>
+                </form>
+                <template #more
+                    ><button
+                        type="button"
+                        :disabled="place === 0"
+                        class="disabled:opacity-40"
+                        @click="shift(-1)"
+                    >
+                        Move up</button
+                    ><button
+                        type="button"
+                        :disabled="place === last"
+                        class="disabled:opacity-40"
+                        @click="shift(1)"
+                    >
+                        Move down</button
+                    ><button
+                        type="button"
+                        class="text-destructive"
+                        @click="drop"
+                    >
+                        {{ item ? 'Remove item' : 'Remove section' }}
+                    </button></template
+                >
+                <template #foot
+                    ><Button type="submit" form="check-form" class="w-full"
+                        >Done</Button
+                    ></template
+                >
+            </HrFormDialog>
+        </template>
         <OperationalConfirmDialog
             :open="removeAt !== null"
             title="Remove this section?"
@@ -389,43 +460,46 @@ const saveSettings = () => {
         />
 
         <form
+            v-if="part === 'audit'"
             id="audit-settings"
-            class="flex scroll-mt-20 flex-col gap-3"
+            class="grid max-w-3xl gap-1 rounded-2xl bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5"
             @submit.prevent="saveSettings"
         >
-            <h2 class="text-sm font-semibold">Audit settings</h2>
-            <label class="flex min-h-11 items-center gap-2 text-sm lg:min-h-9">
-                <input v-model="form.verify" type="checkbox" class="size-4" />
-                A done task must be verified by someone other than the person
-                who marked it done
-            </label>
+            <label
+                class="flex min-h-14 cursor-pointer items-center justify-between gap-4 border-b text-[14px]"
+                ><span
+                    ><span class="font-medium">Second person verification</span
+                    ><span class="block text-[13px] text-muted-foreground"
+                        >For completed supervisor tasks</span
+                    ></span
+                ><input
+                    v-model="form.verify"
+                    type="checkbox"
+                    role="switch"
+                    class="size-5"
+            /></label>
             <InputError :message="errors.verify_done_tasks" />
-            <div class="grid max-w-xs gap-1.5">
-                <Label for="retention-days"
-                    >Keep audit and task photos for (days)</Label
-                >
-                <Input
+            <div
+                class="flex min-h-16 flex-wrap items-center justify-between gap-3 text-[14px]"
+            >
+                <span
+                    ><label for="retention-days" class="font-medium"
+                        >Photo retention period (days)</label
+                    ><span class="block text-[13px] text-muted-foreground"
+                        >Minimum {{ audit.minRetentionDays }}. Leave blank to
+                        keep all photos.</span
+                    ></span
+                ><Input
                     id="retention-days"
                     v-model="form.days"
                     inputmode="numeric"
-                    class="max-lg:h-11"
+                    class="w-28"
                     :aria-invalid="!!errors.photo_retention_days"
                 />
-                <p class="text-xs text-muted-foreground">
-                    Leave empty to keep photos. From
-                    {{ audit.minRetentionDays }} days. After this time a daily
-                    clean-up deletes the photo files and keeps the record. The
-                    change applies to older photos too.
-                </p>
-                <InputError :message="errors.photo_retention_days" />
             </div>
-            <div>
-                <Button
-                    type="submit"
-                    class="min-h-11 lg:min-h-9"
-                    :disabled="form.processing"
-                    >Save audit settings</Button
-                >
+            <InputError :message="errors.photo_retention_days" />
+            <div class="mt-3 flex justify-end">
+                <Button type="submit" :disabled="form.processing">Save</Button>
             </div>
         </form>
     </section>

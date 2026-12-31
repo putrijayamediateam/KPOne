@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ArrowDown, ArrowUp, Lock, Plus, X } from '@lucide/vue';
+import { ArrowDown, ArrowUp, Plus, X } from '@lucide/vue';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { Switch } from '@/components/ui/switch';
 import OperationalTabs from '@/components/ui/tabs/OperationalTabs.vue';
+import DraftTop from '@/components/website/DraftTop.vue';
 import LittleShieldDraftPreview from '@/components/website/LittleShieldDraftPreview.vue';
 import WebsiteReleasesButton from '@/components/website/WebsiteReleasesButton.vue';
 import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
@@ -124,13 +126,9 @@ const sectionTabs = [
     { value: 'where', label: 'Where it shows' },
 ];
 const section = ref('intro');
-const showHelp = ref(true);
+const showHelp = ref(false);
+const helpTab = ref('preview');
 const languageName = { en: 'English', bm: 'Bahasa Melayu' } as const;
-const missingWord = (lang: 'en' | 'bm') => {
-    const count = page.value.drafts[lang]?.missing.length ?? 0;
-
-    return count ? `${count} missing` : 'Complete';
-};
 const summary = computed(() => {
     const missing = page.value.drafts[language.value]?.missing ?? [];
 
@@ -230,119 +228,21 @@ const iconClass =
                 >Reload saved drafts</Button
             >
         </section>
-        <div
-            v-if="!blocked"
-            class="grid min-w-0 items-start gap-4"
-            :class="showHelp ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : ''"
-            data-test="shield-columns"
-        >
+        <div class="flex min-w-0 flex-col gap-4" data-test="shield-columns">
             <div class="min-w-0 space-y-4">
-                <section
-                    class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
-                    data-test="shield-top-card"
-                >
-                    <div
-                        class="flex min-w-0 flex-wrap items-start justify-between gap-3"
-                    >
-                        <div class="min-w-0">
-                            <p
-                                class="text-[12.5px] font-medium text-muted-foreground"
-                            >
-                                Little Shield programme page
-                            </p>
-                            <h2
-                                class="text-[21px] font-semibold tracking-[-0.01em]"
-                            >
-                                {{
-                                    form.content.title ||
-                                    'Little Shield Programme'
-                                }}
-                            </h2>
-                            <details class="mt-1 text-sm text-muted-foreground">
-                                <summary
-                                    class="flex min-h-11 cursor-pointer list-none items-center gap-1.5 lg:min-h-0"
-                                >
-                                    <Lock
-                                        class="size-3.5"
-                                        aria-hidden="true"
-                                    />Private draft. Nothing is public yet.
-                                    <span
-                                        class="text-link underline-offset-4 hover:underline"
-                                        >Rules</span
-                                    >
-                                </summary>
-                                <p class="mt-2 max-w-prose">
-                                    Private manual drafts only. Do not include
-                                    child, parent or school personal data,
-                                    photos of children without recorded consent,
-                                    or any claim that guarantees outcomes. No
-                                    form, sign-up, data collection, publishing
-                                    or public URL. Include on website is draft
-                                    intent only.
-                                </p>
-                            </details>
-                        </div>
-                        <Button
-                            v-if="page.canManage"
-                            type="submit"
-                            form="website-shield-form"
-                            size="lg"
-                            class="rounded-full max-sm:w-full"
-                            :disabled="form.processing"
-                            >Save {{ language.toUpperCase() }} draft</Button
-                        >
-                    </div>
-                    <div class="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4">
-                        <div
-                            v-for="lang in ['en', 'bm'] as const"
-                            :key="lang"
-                            class="rounded-xl bg-card/70 p-3"
-                        >
-                            <p
-                                class="text-[17px] font-semibold"
-                                :class="
-                                    page.drafts[lang].missing.length
-                                        ? 'text-amber-700 dark:text-amber-300'
-                                        : 'text-emerald-700 dark:text-emerald-300'
-                                "
-                            >
-                                {{ missingWord(lang) }}
-                            </p>
-                            <p class="text-[12.5px] text-muted-foreground">
-                                {{ languageName[lang] }}
-                            </p>
-                        </div>
-                        <div class="rounded-xl bg-card/70 p-3">
-                            <p class="text-[17px] font-semibold">
-                                {{ form.content.gallery_public_ids.length }} of
-                                8
-                            </p>
-                            <p class="text-[12.5px] text-muted-foreground">
-                                Posters
-                            </p>
-                        </div>
-                        <div class="rounded-xl bg-card/70 p-3">
-                            <p class="text-[17px] font-semibold">
-                                {{
-                                    form.content.include_on_website
-                                        ? 'On'
-                                        : 'Off'
-                                }}
-                            </p>
-                            <p class="text-[12.5px] text-muted-foreground">
-                                In the next release
-                            </p>
-                        </div>
-                    </div>
-                    <p role="status" class="mt-3 text-sm">
-                        {{
-                            page.drafts[language].missing.length
-                                ? `Incomplete · ${summary}`
-                                : summary
-                        }}
-                        · revision {{ page.drafts[language].number }}
-                    </p>
-                </section>
+                <DraftTop
+                    :title="form.content.title || 'Little Shield Programme'"
+                    :drafts="page.drafts"
+                    :summary="summary"
+                    :language="language"
+                    form-id="website-shield-form"
+                    :can-save="page.canManage"
+                    :busy="form.processing"
+                    @preview="
+                        helpTab = 'preview';
+                        showHelp = true;
+                    "
+                />
                 <p
                     v-if="!page.item"
                     class="rounded-2xl bg-muted/60 p-3 text-sm"
@@ -408,18 +308,6 @@ const iconClass =
                             label="Draft sections"
                             variant="pill"
                         />
-                        <button
-                            type="button"
-                            class="hidden text-[12.5px] text-muted-foreground hover:text-foreground xl:inline"
-                            :aria-pressed="showHelp"
-                            @click="showHelp = !showHelp"
-                        >
-                            {{
-                                showHelp
-                                    ? 'Hide helpful info'
-                                    : 'Show helpful info'
-                            }}
-                        </button>
                     </div>
                     <p
                         v-if="form.isDirty"
@@ -440,10 +328,10 @@ const iconClass =
                             v-show="sectionOf[key] === section"
                             :key="key"
                             class="block text-sm"
-                            ><span class="flex justify-between gap-2"
+                            ><span class="kp-count"
                                 >{{ label(key)
                                 }}<span
-                                    class="text-xs text-muted-foreground tabular-nums"
+                                    class="ml-2 text-xs font-normal text-muted-foreground tabular-nums"
                                     >{{ (form.content[key] ?? '').length }}/{{
                                         limit
                                     }}</span
@@ -551,9 +439,9 @@ const iconClass =
                                     </span>
                                 </div>
                                 <label class="block text-sm"
-                                    ><span class="flex justify-between gap-2"
+                                    ><span class="kp-count"
                                         >Title<span
-                                            class="text-xs text-muted-foreground tabular-nums"
+                                            class="ml-2 text-xs font-normal text-muted-foreground tabular-nums"
                                             >{{ card.title.length }}/{{
                                                 limits[1]
                                             }}</span
@@ -564,9 +452,9 @@ const iconClass =
                                         :class="inputClass"
                                 /></label>
                                 <label class="block text-sm"
-                                    ><span class="flex justify-between gap-2"
+                                    ><span class="kp-count"
                                         >Description<span
-                                            class="text-xs text-muted-foreground tabular-nums"
+                                            class="ml-2 text-xs font-normal text-muted-foreground tabular-nums"
                                             >{{ card.description.length }}/{{
                                                 limits[2]
                                             }}</span
@@ -941,98 +829,122 @@ const iconClass =
                             </div>
                         </div>
                     </fieldset>
-                    <details class="text-[12.5px] text-muted-foreground">
-                        <summary class="cursor-pointer">Show details</summary>
-                        <p class="mt-2">
-                            Plain text only; no markup or hidden characters.
-                            Saving coverage branches coordinates the other
-                            language's saved references and preserves its text.
-                            Each language is saved as its own revision. No
-                            automatic translation.
-                        </p>
-                    </details>
                 </form>
             </div>
-            <!-- Helpful info: the saved preview and the history. -->
-            <aside
-                v-show="showHelp"
-                class="min-w-0 space-y-4"
-                aria-label="Helpful info"
+            <HrFormDialog
+                v-model:open="showHelp"
+                title="Preview and history"
+                :hero="{
+                    label: 'Draft',
+                    value: 'Little Shield',
+                    detail: `${languageName[preview.language as 'en' | 'bm']} · Revision ${preview.number}`,
+                }"
             >
-                <LittleShieldDraftPreview
-                    :revision="preview"
-                    :branches="page.branches"
+                <OperationalTabs
+                    v-model="helpTab"
+                    class="w-fit max-w-full"
+                    :tabs="[
+                        { value: 'preview', label: 'Preview' },
+                        { value: 'history', label: 'History' },
+                        { value: 'rules', label: 'Content rules' },
+                    ]"
+                    label="Preview and history"
+                    variant="pill"
                 />
-                <section
-                    aria-label="Revision history"
-                    :class="[cardClass, 'space-y-3']"
-                >
-                    <h2 class="text-[15px] font-semibold">
-                        Revision history · read only
-                    </h2>
-                    <p
-                        v-if="!page.history.length"
-                        class="text-sm text-muted-foreground"
+                <div v-show="helpTab === 'preview'" class="draft-preview">
+                    <LittleShieldDraftPreview
+                        :revision="preview"
+                        :branches="page.branches"
+                    />
+                </div>
+                <div v-show="helpTab === 'history'">
+                    <section
+                        aria-label="Revision history"
+                        :class="['space-y-3']"
                     >
-                        No saved revisions yet.
-                    </p>
-                    <ol
-                        v-else
-                        class="space-y-1 border-l-2 border-primary/60 pl-3"
-                    >
-                        <li
-                            v-for="revision in page.history"
-                            :key="revision.id!"
+                        <p
+                            v-if="!page.history.length"
+                            class="text-sm text-muted-foreground"
                         >
-                            <button
-                                type="button"
-                                class="block w-full rounded-xl px-2 py-1.5 text-left text-sm hover:bg-muted"
-                                :class="
-                                    selected?.id === revision.id
-                                        ? 'bg-primary/10 text-link'
-                                        : ''
-                                "
-                                @click="selected = revision"
+                            No saved revisions yet.
+                        </p>
+                        <ol
+                            v-else
+                            class="space-y-1 border-l-2 border-primary/60 pl-3"
+                        >
+                            <li
+                                v-for="revision in page.history"
+                                :key="revision.id!"
                             >
-                                {{ languageName[revision.language] }} revision
-                                {{ revision.number }}
-                                <span
-                                    class="block text-[12.5px] text-muted-foreground"
-                                    >{{
-                                        formatDateTime(revision.createdAt)
-                                    }}</span
+                                <button
+                                    type="button"
+                                    class="block w-full rounded-xl px-2 py-1.5 text-left text-sm hover:bg-muted"
+                                    :class="
+                                        selected?.id === revision.id
+                                            ? 'row-chosen pl-4 font-semibold'
+                                            : ''
+                                    "
+                                    @click="
+                                        selected = revision;
+                                        helpTab = 'preview';
+                                    "
                                 >
-                            </button>
-                        </li>
-                    </ol>
-                    <Button
-                        v-if="selected"
+                                    {{ languageName[revision.language] }}
+                                    revision
+                                    {{ revision.number }}
+                                    <span
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >{{
+                                            formatDateTime(revision.createdAt)
+                                        }}</span
+                                    >
+                                </button>
+                            </li>
+                        </ol>
+                        <Button
+                            v-if="selected"
+                            variant="outline"
+                            class="rounded-full"
+                            @click="selected = null"
+                            >Show current saved draft</Button
+                        >
+                        <nav
+                            v-if="page.historyPages > 1"
+                            class="flex flex-wrap gap-3 text-sm"
+                        >
+                            <Link
+                                v-if="page.historyPage > 1"
+                                :href="`/website/little-shield?history_page=${page.historyPage - 1}`"
+                                class="text-link"
+                                >Previous revisions</Link
+                            ><span
+                                >{{ page.historyPage }} /
+                                {{ page.historyPages }}</span
+                            ><Link
+                                v-if="page.historyPage < page.historyPages"
+                                :href="`/website/little-shield?history_page=${page.historyPage + 1}`"
+                                class="text-link"
+                                >Next revisions</Link
+                            >
+                        </nav>
+                    </section>
+                </div>
+                <p v-if="helpTab === 'rules'" class="text-[13.5px]">
+                    Do not include child, parent or school personal data, photos
+                    of children without recorded consent, or guaranteed results.
+                    Plain text only. Nothing is public from here.
+                </p>
+
+                <template #foot
+                    ><Button
+                        type="button"
                         variant="outline"
                         class="rounded-full"
-                        @click="selected = null"
-                        >Show current saved draft</Button
-                    >
-                    <nav
-                        v-if="page.historyPages > 1"
-                        class="flex flex-wrap gap-3 text-sm"
-                    >
-                        <Link
-                            v-if="page.historyPage > 1"
-                            :href="`/website/little-shield?history_page=${page.historyPage - 1}`"
-                            class="text-link"
-                            >Previous revisions</Link
-                        ><span
-                            >{{ page.historyPage }} /
-                            {{ page.historyPages }}</span
-                        ><Link
-                            v-if="page.historyPage < page.historyPages"
-                            :href="`/website/little-shield?history_page=${page.historyPage + 1}`"
-                            class="text-link"
-                            >Next revisions</Link
-                        >
-                    </nav>
-                </section>
-            </aside>
+                        @click="showHelp = false"
+                        >Close</Button
+                    ></template
+                >
+            </HrFormDialog>
         </div>
     </main>
 </template>

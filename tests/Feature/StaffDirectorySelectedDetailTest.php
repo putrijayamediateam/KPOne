@@ -70,11 +70,12 @@ class StaffDirectorySelectedDetailTest extends TestCase
 
     public function test_a_viewer_without_audit_access_gets_null_audit_so_the_card_is_hidden(): void
     {
-        $marketing = $this->createStaff('marketing', [$this->cheras]);
+        // Owner, 31 Dec 2026: Marketing no longer opens the Staff page; Store Admin reads it without audit access.
+        $storeAdmin = $this->createStaff('store_admin', [$this->cheras]);
         $subject = $this->createStaff('ca', [$this->cheras], 'aaa.target@kpone.test');
-        app(AuditRecorder::class)->record('staff.roles.synced', $subject, ['role_names' => ['ca']], $marketing, $this->cheras);
+        app(AuditRecorder::class)->record('staff.roles.synced', $subject, ['role_names' => ['ca']], $storeAdmin, $this->cheras);
 
-        $this->actingAs($marketing)->get(route('staff.index', ['selected' => $subject->id]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($storeAdmin)->get(route('staff.index', ['selected' => $subject->id]))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('selectedDetail.id', $subject->id)
             ->where('selectedDetail.recentAudit', null));
     }

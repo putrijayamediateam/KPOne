@@ -10,10 +10,10 @@ import {
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { DateField } from '@/components/ui/date-field';
-import { Label } from '@/components/ui/label';
 import { PageFrame } from '@/components/ui/page-frame';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
+import { OperationalTabs } from '@/components/ui/tabs';
 import { formatDate, formatDateTime } from '@/lib/presentation';
 import { myr } from '@/types/billing';
 
@@ -391,74 +391,45 @@ const RIZAL_SHOWN = 5;
     <PageFrame>
         <AgentHub current="summary" />
 
-        <div
-            class="grid items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px]"
-        >
-            <aside class="flex min-w-0 flex-col gap-3.5 lg:row-span-2">
-                <nav
-                    aria-label="Summary days"
-                    class="rounded-[14px] bg-card p-3 shadow-card"
-                    data-test="summary-days"
-                >
-                    <h2
-                        class="px-2 pb-1.5 text-[12.5px] font-semibold text-muted-foreground"
-                    >
-                        Summary on
-                    </h2>
-                    <ul
-                        class="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible"
-                    >
-                        <li v-for="day in days" :key="day" class="shrink-0">
-                            <button
-                                type="button"
-                                :aria-pressed="day === summary.date"
-                                class="flex min-h-11 w-full items-center justify-between gap-3 rounded-[10px] px-3 text-left text-sm whitespace-nowrap transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:row-chosen aria-pressed:font-semibold lg:min-h-10"
-                                @click="pickDay(day)"
-                            >
-                                <span>{{ formatDate(day) }}</span>
-                                <span
-                                    v-if="day === summary.today"
-                                    class="text-[12.5px] font-normal text-muted-foreground"
-                                    >Today</span
-                                >
-                            </button>
-                        </li>
-                    </ul>
-                </nav>
-                <form
-                    class="flex flex-wrap items-end gap-3 rounded-[14px] bg-card p-3 shadow-card"
-                    data-test="summary-date"
-                    @submit.prevent="show"
-                >
-                    <div class="grid gap-1.5">
-                        <Label for="summary-date">Summary on</Label>
-                        <DateField
-                            id="summary-date"
-                            v-model="chosen"
-                            class="w-44 max-lg:min-h-11"
-                            :min="summary.earliest"
-                            :max="summary.today"
-                        />
-                    </div>
-                    <Button type="submit" class="max-lg:min-h-11">Show</Button>
-                </form>
-            </aside>
+        <div class="flex min-w-0 flex-col gap-4">
+            <form
+                class="flex min-w-0 flex-wrap items-center gap-2"
+                data-test="summary-date"
+                @submit.prevent="show"
+            >
+                <OperationalTabs
+                    :model-value="summary.date"
+                    class="w-fit max-w-full"
+                    :tabs="
+                        days.map((day) => ({
+                            value: day,
+                            label:
+                                day === summary.today
+                                    ? 'Today'
+                                    : formatDate(day).replace(/ \d{4}$/, ''),
+                        }))
+                    "
+                    label="Summary days"
+                    variant="pill"
+                    @update:model-value="pickDay"
+                />
+                <label class="w-44 sm:ml-auto"
+                    ><span class="sr-only">Date</span
+                    ><DateField
+                        v-model="chosen"
+                        :min="summary.earliest"
+                        :max="summary.today"
+                        @update:model-value="
+                            chosen && chosen !== summary.date && show()
+                        "
+                /></label>
+            </form>
 
             <div class="flex min-w-0 flex-col gap-4">
-                <p
-                    class="text-sm text-muted-foreground"
-                    data-test="summary-notice"
-                >
-                    AI agents read the clinic's totals and write this page; they
-                    change nothing and send no messages. You see only the parts
-                    your role can already see elsewhere in KPJaya. Built at
-                    07:00 and updated at 14:00.
-                </p>
-
                 <section
                     v-if="summary.faris"
                     aria-labelledby="faris-heading"
-                    class="rounded-[14px] bg-card p-4 shadow-card"
+                    class="rounded-2xl bg-card p-4 shadow-card"
                     data-test="summary-faris"
                 >
                     <h2 id="faris-heading" class="text-base font-semibold">
@@ -492,7 +463,7 @@ const RIZAL_SHOWN = 5;
                     :default-open="openFirst(branch.code, index)"
                     as="section"
                     :aria-labelledby="`branch-${branch.code}`"
-                    class="rounded-[14px] bg-card shadow-card"
+                    class="rounded-2xl bg-card shadow-card"
                     data-test="summary-branch"
                 >
                     <h2
@@ -500,7 +471,7 @@ const RIZAL_SHOWN = 5;
                         class="text-lg font-semibold"
                     >
                         <CollapsibleTrigger
-                            class="flex min-h-11 w-full items-center gap-3 rounded-[14px] p-4 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            class="flex min-h-11 w-full items-center gap-3 rounded-2xl p-4 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                             data-test="summary-branch-toggle"
                         >
                             <span class="flex min-w-0 flex-1 flex-col">
@@ -564,7 +535,7 @@ const RIZAL_SHOWN = 5;
                                         (lina.doctors &&
                                             lina.doctors.length > 0)
                                     "
-                                    class="flex flex-col gap-3 rounded-[14px] bg-card p-4 shadow-card"
+                                    class="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-card"
                                     aria-label="Clinic day"
                                     data-test="summary-clinic-day"
                                 >
@@ -679,7 +650,7 @@ const RIZAL_SHOWN = 5;
 
                                 <section
                                     v-if="lina.money || lina.panel"
-                                    class="flex flex-col gap-3 rounded-[14px] bg-card p-4 shadow-card"
+                                    class="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-card"
                                     aria-label="Money day"
                                     data-test="summary-money-day"
                                 >
@@ -773,7 +744,7 @@ const RIZAL_SHOWN = 5;
 
                         <div
                             v-if="branch.hana"
-                            class="rounded-[14px] bg-card p-4 shadow-card"
+                            class="rounded-2xl bg-card p-4 shadow-card"
                             data-test="summary-hana"
                         >
                             <h3
@@ -840,7 +811,7 @@ const RIZAL_SHOWN = 5;
 
                         <div
                             v-if="branch.rizal"
-                            class="rounded-[14px] bg-card p-4 shadow-card"
+                            class="rounded-2xl bg-card p-4 shadow-card"
                             data-test="summary-rizal"
                         >
                             <h3
@@ -926,7 +897,7 @@ const RIZAL_SHOWN = 5;
 
             <aside class="flex min-w-0 flex-col gap-3.5">
                 <section
-                    class="rounded-[14px] bg-card p-4 shadow-card"
+                    class="rounded-2xl bg-card p-4 shadow-card"
                     aria-labelledby="summary-runs-heading"
                     data-test="summary-runs"
                 >

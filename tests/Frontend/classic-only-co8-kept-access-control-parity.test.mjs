@@ -26,10 +26,15 @@ runInNewContext(transpile(read('resources/js/lib/displayLabels.ts')), {
     exports: labels.exports,
     require,
 });
+const words = { exports: {} };
+runInNewContext(transpile(read('resources/js/lib/permission-words.ts')), {
+    exports: words.exports,
+    require,
+});
 // Every layout block is replaced by a stub that prints its text props and renders all of its slots.
 const stub = (extra = {}) => ({
     inheritAttrs: false,
-    props: ['label', 'value', 'title', 'description', 'hint'],
+    props: ['label', 'value', 'detail', 'title', 'description', 'hint'],
     render() {
         const slots = Object.values(this.$slots).flatMap((slot) =>
             slot({ id: 'x', describedBy: undefined }),
@@ -38,6 +43,7 @@ const stub = (extra = {}) => ({
         return h('div', [
             this.label ? h('span', this.label) : null,
             this.value ? h('span', this.value) : null,
+            this.detail ? h('span', this.detail) : null,
             this.title ? h('span', this.title) : null,
             this.description ? h('span', this.description) : null,
             ...slots,
@@ -46,12 +52,16 @@ const stub = (extra = {}) => ({
     ...extra,
 });
 const icons = new Proxy({}, { get: () => stub() });
-const compile = (path) => {
+// The page opens on its Roles tab; `tab` opens it on another one.
+const compile = (path, tab = 'roles') => {
     const module = { exports: {} };
-    const code = compileScript(parse(read(path)).descriptor, {
-        id: path,
-        inlineTemplate: true,
-    }).content;
+    const code = compileScript(
+        parse(read(path).replace("ref('roles')", `ref('${tab}')`)).descriptor,
+        {
+            id: path,
+            inlineTemplate: true,
+        },
+    ).content;
     runInNewContext(transpile(code), {
         exports: module.exports,
         require: (name) => {
@@ -67,37 +77,16 @@ const compile = (path) => {
                 return labels.exports;
             }
 
-            if (name === '@/composables/usePageCrumbs') {
-                return { usePageCrumbs: () => undefined };
+            if (name === '@/lib/permission-words') {
+                return words.exports;
             }
 
-            if (name === '@/components/ui/badge') {
-                return { Badge: stub() };
-            }
-
-            if (name === '@/components/ui/card') {
-                return Object.fromEntries(
-                    [
-                        'Card',
-                        'CardContent',
-                        'CardDescription',
-                        'CardHeader',
-                        'CardTitle',
-                    ].map((key) => [key, stub()]),
+            // Settings rebuild (owner, 31 Dec 2026): the search box, tabs and lists render as stubs; the blue card prints its lines.
+            if (name.startsWith('@/components/')) {
+                return new Proxy(
+                    { __esModule: true, default: stub() },
+                    { get: (value, key) => value[key] ?? stub() },
                 );
-            }
-
-            // Page review 144/145 (owner OK, 9 Dec 2026): the Staff & access tabs and the page header render as stubs.
-            if (name === '@/components/staff/StaffAccessTabs.vue') {
-                return { __esModule: true, default: stub() };
-            }
-
-            if (name === '@/components/ui/page-header') {
-                return { PageHeader: stub() };
-            }
-
-            if (name === '@/components/ui/page-frame') {
-                return { PageFrame: stub() };
             }
 
             return require(name);
@@ -107,6 +96,10 @@ const compile = (path) => {
     return module.exports.default;
 };
 const classic = compile('resources/js/pages/AccessControl/Index.vue');
+const compare = compile(
+    'resources/js/pages/AccessControl/Index.vue',
+    'compare',
+);
 const roles = JSON.parse(
     readFileSync(
         new URL('./fixtures/access-control-roles.json', import.meta.url),
@@ -140,36 +133,46 @@ test('the fixture is the real catalogue: the TV account is display-only and hold
     );
 });
 
-test('Classic shows the two counts for the whole catalogue', async () => {
-    const props = { roles, permissions: allPermissions };
-    const a = flat(await render(classic, props));
+test('the comparison shows every permission of the whole catalogue once, and every role', async () => {
+    const html = await render(compare, { roles, permissions: allPermissions });
 
-    for (const [label, expected] of [
-        ['Configured roles', roles.length],
-        ['Explicit permissions', allPermissions.length],
-    ]) {
-        const pick = (text) =>
-            Number(new RegExp(`${label}\\D*?(\\d+)`).exec(text)?.[1]);
+    assert.deepEqual([...names(html)].sort(), [...allPermissions].sort());
 
-        assert.equal(pick(a), expected, `Classic ${label}`);
+    for (const role of roles) {
+        assert.ok(
+            flat(html).includes(labels.exports.formatRoleLabel(role.name)),
+        );
     }
 });
 
-test('for every real role, Classic shows its label, its count and exactly its permission names', async () => {
+// Settings rebuild (owner, 31 Dec 2026): the chosen role shows plain words by menu; the exact codes are on the Compare roles tab.
+test('for every real role, the page shows its label, its count and exactly its permission names', async () => {
     for (const role of roles) {
-        const props = { roles: [role], permissions: allPermissions };
-        const a = await render(classic, props);
+        const props = { roles: [role], permissions: role.permissions };
+        const a = flat(await render(classic, props));
+        const label = labels.exports.formatRoleLabel(role.name);
+        const count = new Set(role.permissions).size;
+
+        assert.ok(a.includes(label), `${role.name}: label ${label}`);
+        assert.ok(a.includes(`${count} permissions`), `${role.name}: ${count}`);
+
+        const b = await render(compare, props);
 
         assert.deepEqual(
-            [...names(a)].sort(),
-            [...role.permissions].sort(),
-            `Classic names for ${role.name}`,
+            [...names(b)].sort(),
+            [...new Set(role.permissions)].sort(),
+            `names for ${role.name}`,
         );
+        assert.equal((b.match(/aria-label="Yes"/g) ?? []).length, count);
+    }
+});
 
-        const label = labels.exports.formatRoleLabel(role.name);
-        const count = `${role.permissions.length} ${role.permissions.length === 1 ? 'permission' : 'permissions'}`;
+test('every permission belongs to one menu group and has plain words', () => {
+    const { MODULE_ORDER, moduleOf, plain, scopeOf } = words.exports;
 
-        assert.ok(flat(a).includes(label), `${role.name}: label ${label}`);
-        assert.ok(flat(a).includes(count), `${role.name}: ${count}`);
+    for (const permission of allPermissions) {
+        assert.ok(MODULE_ORDER.includes(moduleOf(permission)), permission);
+        assert.ok(plain(permission).trim(), permission);
+        assert.ok(scopeOf(permission).trim(), permission);
     }
 });

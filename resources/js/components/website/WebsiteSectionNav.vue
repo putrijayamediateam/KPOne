@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, onMounted, useTemplateRef } from 'vue';
+import { computed, inject, onMounted, useTemplateRef } from 'vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 /**
@@ -123,10 +123,12 @@ const tone = (active: boolean) =>
     active
         ? 'bg-card text-foreground shadow-card'
         : 'text-muted-foreground hover:text-foreground';
+// The Settings top already shows the title and the tabs.
+const top = inject('settings-top', null);
 </script>
 
 <template>
-    <div class="flex min-w-0 flex-col gap-2">
+    <div v-if="!top" class="flex min-w-0 flex-col gap-2">
         <nav
             ref="sectionNav"
             aria-label="Website sections"

@@ -22,8 +22,8 @@ test('Connected apps disconnects through its own route behind a destructive conf
 test('Connected apps shows the empty state, the switched-off note, "Not asked yet" and a closed questions list', () => {
     const page = read('resources/js/pages/Agents/ConnectedApps.vue');
 
-    assert.match(page, /then allow it on the KPJaya screen that\s+opens/);
-    assert.match(page, /The connector is switched off on this server\./);
+    assert.match(page, /'No apps connected'/);
+    assert.match(page, /'Connections are switched off'/);
     assert.match(page, /Not asked yet/);
     assert.match(page, /<details class=/);
     assert.doesNotMatch(page, /<details[^>]* open/);
@@ -54,19 +54,11 @@ test('while the connector is switched off the empty state does not invite connec
 
     assert.match(
         page,
-        /Connecting is not available until the connector is switched on\./,
+        /connectorEnabled\s*\? 'No apps connected'\s*: 'Connections are switched off'/,
     );
-    assert.match(page, /v-if="connectorEnabled"/);
     assert.match(
         hub,
         /<Link[\s\S]*v-for="tab in tabs"[\s\S]*:href="tab\.href"/,
     );
     assert.match(hub, /label: 'Connected apps'/);
-});
-
-test('the Agents header button is 44 px tall below 1024 px', () => {
-    assert.match(
-        read('resources/js/pages/Agents/Index.vue'),
-        /variant="outline"\s+class="max-lg:min-h-11"/,
-    );
 });

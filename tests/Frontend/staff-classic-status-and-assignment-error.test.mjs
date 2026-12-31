@@ -5,20 +5,23 @@ import test from 'node:test';
 const read = (p) =>
     readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 
-test('StatusConfirmationDialog sends the opposite of the state the page shows NOW, on every confirm', () => {
-    const s = read(
-        'resources/js/pages/Staff/Partials/StatusConfirmationDialog.vue',
-    );
-    // The form is made once with `!props.isActive`; after a save the prop changes, so the value must be set again.
+test('The Active switch sends the opposite of the state the page shows NOW, on every confirm', () => {
+    // Settings rebuild (owner, 31 Dec 2026): the switch and its question live on the Staff page.
+    const s = read('resources/js/pages/Staff/Index.vue');
     assert.match(
         s,
-        /form\.is_active = !props\.isActive;\s+return form\.patch\(/,
+        /status\.is_active = !person\.value\?\.isActive;\s+status\.patch\(/,
     );
-    assert.match(s, /`\/staff\/\$\{props\.staffId\}\/status`/);
+    assert.match(s, /`\/staff\/\$\{person\.value\?\.id\}\/status`/);
 });
 
-test('Staff Create shows the server refusal given under the key `assignment`', () => {
-    const s = read('resources/js/pages/Staff/Create.vue');
-    assert.match(s, /<InputError\s+:message="errorFor\('assignment'\)"/);
-    assert.match(s, /<InputError\s+:message="form\.errors\.assignments"/);
+test('The staff forms show the server refusal given under the key `assignment`', () => {
+    const s = read('resources/js/components/staff/StaffForm.vue');
+    // New staff, Branch access tab.
+    assert.match(
+        s,
+        /<InputError\s+:message="err\('assignments'\) \?\? err\('assignment'\)"/,
+    );
+    // One branch's access.
+    assert.match(s, /:message="err\('assignment'\) \|\| moreError"/);
 });

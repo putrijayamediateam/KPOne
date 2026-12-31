@@ -148,7 +148,8 @@ final class FridgePageService
             'rangeMin' => $this->degrees((int) $r->range_min_tenths), 'rangeMax' => $this->degrees((int) $r->range_max_tenths), 'outOfRange' => FridgeService::outOfRange($r),
             'reason' => $r->reason_code === null ? null : (FridgeService::REASONS[$r->reason_code] ?? 'Other'), 'enteredBy' => (string) ($people[$r->entered_by_user_id] ?? 'Staff member'),
         ];
-        $recent = $readings->take(40)->map(function ($r) use ($view, $people): array {
+        // Every reading of the month: the page opens one day at a time (owner, 29 Dec 2026).
+        $recent = $readings->map(function ($r) use ($view, $people): array {
             return $view($r) + [
                 'errorReason' => $r->error_reason === null ? null : (FridgeService::CORRECTION_REASONS[$r->error_reason] ?? 'Other'),
                 'review' => $r->review_id === null ? null : ['action' => FridgeService::ACTIONS[$r->action_code] ?? 'Other', 'note' => $this->decrypt($r->note_encrypted), 'by' => (string) ($people[$r->reviewed_by_user_id] ?? 'Staff member'),

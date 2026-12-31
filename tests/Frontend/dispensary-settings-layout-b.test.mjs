@@ -22,9 +22,9 @@ test('the page uses the Settings header on the Dispensary settings tab', () => {
 test('the allergy switch sits in its own tile and still saves with the same payload', () => {
     assert.doesNotMatch(template, /data-testid="doctor-check-setting"/);
     assert.match(template, /data-testid="allergy-question-setting"/);
-    assert.match(page, /allergy_question_required: !askOn\.value/);
+    assert.match(page, /allergy_question_required: value === 'every'/);
     assert.match(page, /lock_version: props\.settings\.lockVersion/);
-    assert.match(template, /aria-labelledby="allergy-question-label"/);
+    assert.match(template, /label="Allergy check before Complete"/);
 });
 
 test('no role list and no outlined cards', () => {

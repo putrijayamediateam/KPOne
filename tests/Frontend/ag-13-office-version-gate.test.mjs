@@ -7,9 +7,7 @@ const read = (path) =>
 
 const page = read('resources/js/pages/Agents/Office.vue');
 
-test('Classic keeps the original office: no version switch, its sheet and its desktop test', () => {
+test('Classic keeps the original office: no version switch, its agent pop-up at every width', () => {
     assert.doesNotMatch(page, /useUiVersion|isV2/);
-    // Classic keeps its sheet and its desktop test.
-    assert.match(page, /<Sheet/);
-    assert.match(page, /isDesktop/);
+    assert.match(page, /<HrFormDialog/);
 });

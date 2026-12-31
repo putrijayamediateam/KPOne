@@ -35,12 +35,22 @@ const load = (path, resolve = require) => {
     return module.exports;
 };
 
+// The page's props come from a type file, which the compiler does not read here: put the types in the page.
+const withTypes = (source) =>
+    source.replace(
+        /import type [^;]*from '@\/types\/approval-limits';/,
+        read('resources/js/types/approval-limits.ts').replaceAll('export ', ''),
+    );
+
 const renderBillingLimits = (panelLimitSen) => {
     const money = load('resources/js/types/billing.ts');
     const component = { exports: {} };
     const code = compileScript(
-        parse(read('resources/js/pages/BillingApprovalLimits/Index.vue'))
-            .descriptor,
+        parse(
+            withTypes(
+                read('resources/js/pages/BillingApprovalLimits/Index.vue'),
+            ),
+        ).descriptor,
         { id: 'ui-leftovers-billing-limits', inlineTemplate: true },
     ).content;
     runInNewContext(transpile(code), {
@@ -167,26 +177,23 @@ test('invoice and receipt print headings keep visual classes and use ordered lev
 });
 
 test('the other labels listed in UI-POLISH-1 target their controls', () => {
+    // Settings rebuild (owner, 31 Dec 2026): Edit profile and Branch access are one pop-up component; Department and
+    // Type are lists that carry their own label.
     const cases = [
         [
-            'resources/js/pages/Staff/Edit.vue',
+            'resources/js/components/staff/StaffForm.vue',
             [
-                ['Full name', 'staff-edit-name'],
-                ['Work email', 'staff-edit-email'],
-                ['Staff number', 'staff-edit-number'],
-                ['Job title', 'staff-edit-job-title'],
-                ['Department', 'staff-edit-department'],
+                ['Full name', 'sf-name'],
+                ['Work email', 'sf-email'],
+                ['Staff number', 'sf-number'],
+                ['Job title', 'sf-title'],
             ],
         ],
         [
-            'resources/js/pages/Staff/Partials/BranchAssignmentDialog.vue',
+            'resources/js/components/staff/StaffForm.vue',
             [
-                ['Assignment type', 'branch-assignment-type'],
-                ['Valid from', 'branch-assignment-valid-from'],
-                [
-                    'Valid through (inclusive)',
-                    'branch-assignment-valid-through',
-                ],
+                ['Start date', 'sf-from'],
+                ['End date', 'sf-to'],
             ],
         ],
     ];
@@ -205,7 +212,9 @@ test('the other labels listed in UI-POLISH-1 target their controls', () => {
             );
             assert.match(
                 source,
-                new RegExp(`<(?:input|select|DateField)\\b[^>]*\\bid="${id}"`),
+                new RegExp(
+                    `<(?:Input|input|select|DateField)\\b[^>]*\\bid="${id}"`,
+                ),
                 `${path}: ${id} must identify its control`,
             );
         }

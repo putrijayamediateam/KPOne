@@ -8,38 +8,31 @@ import test from 'node:test';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const page = read('resources/js/pages/BusinessDetails/Index.vue');
+const cards = read('resources/js/components/settings/BranchCards.vue');
 const template = page.slice(page.indexOf('<template>'));
 const service = read(
     'app/Domain/Organisation/BusinessDetails/DocumentReadinessService.php',
 );
 
-// Rebuild page 12 (owner, 22 Dec 2026), design A (owner pick): the letterhead card on top, then one card per branch
-// with its ticks; the fields are edited in one pop-up.
-test('the branch cards sit under the letterhead card, under the one title, with their own heading', () => {
+// Settings page 2 (owner, 29 and 31 Dec 2026): the company, then one card per branch (BranchCards), and one form pop-up.
+test('the branch cards sit above the form, under the one title', () => {
     assert.match(template, /<SettingsFrame current="business" \/>/);
     assert.equal((template.match(/<h1|<PageHeader/g) ?? []).length, 0);
     const title = template.indexOf('<SettingsFrame');
-    const letterhead = template.indexOf('data-test="business-top-card"');
-    const card = template.indexOf('data-testid="document-readiness"');
-    assert.ok(letterhead > title && card > letterhead);
-    assert.ok(card < template.indexOf('<form'));
-    assert.match(
-        template,
-        /aria-labelledby="document-readiness-heading"[\s\S]*<h2\s+id="document-readiness-heading"[^>]*>\s*Document readiness/,
-    );
-    assert.match(template, /class="grid gap-3\.5 md:grid-cols-3"/);
+    const card = template.indexOf('<BranchCards');
+    assert.ok(card > title && card < template.indexOf('<form'));
+    assert.match(cards, /data-test="company"[\s\S]*data-test="branch-card"/);
 });
 
 test('"Letters blocked" names the letters, and a missing footer is a warning', () => {
+    assert.match(cards, /`Blocked: \$\{row\.blockedLetters\.join\(', '\)\}`/);
     assert.match(
-        page,
-        /`Letters blocked: \$\{row\.blockedLetters\.join\(', '\)\}`/,
+        cards,
+        /needs_footer: \{\s*label: 'Footer not set',\s*tone: 'warning'/,
     );
-    assert.match(page, /'Needs footer'/);
-    assert.match(template, /\? 'Ready to print'\s*: readinessLabel\(row\)/);
     assert.match(
-        page,
-        /\{ k: 'Receipt footer', ok: row\.hasFooter, note: '' \}/,
+        cards,
+        /letters_blocked: \{\s*label: 'Letters blocked',\s*tone: 'danger'/,
     );
     assert.match(
         service,
@@ -59,23 +52,19 @@ test('the footer is its own tick, never in the blocking list', () => {
     assert.doesNotMatch(service, /\$missing\[\] = 'print footer'/);
 });
 
-test('each missing item is named beside its tick', () => {
-    assert.match(page, /note: address\.join\(', '\)/);
-    assert.match(page, /ok: !row\.missing\.includes\('phone or email'\)/);
-    assert.match(template, /\(missing\)/);
+test('each missing item is named in the branch details', () => {
+    assert.match(cards, /`Missing: \$\{row\.missing\.join\(', '\)\}`/);
 });
 
-test('the active branch card opens the fix in the pop-up; other branches say how to switch', () => {
-    assert.match(template, /· this branch/);
-    assert.match(template, /@click="openRowFix\(\$event, row\)"/);
-    assert.match(template, /@click="openFix\(row\)"/);
+test('Edit details opens the form at what is missing, and switches to another branch first', () => {
+    assert.equal((cards.match(/>Edit details</g) ?? []).length, 1);
     assert.match(
         page,
         /section\.value = fixSection\(row\);\s+editOpen\.value = true;/,
     );
     assert.match(
-        template,
-        /Switch to \{\{ row\.name \}\} in the side menu to edit\./,
+        page,
+        /if \(branchId === props\.letterhead\.branchId\) \{\s*open\(\);\s*\} else \{\s*switching\.value = true;\s*router\.post\(\s*'\/branch-context'/,
     );
 
     for (const anchor of [
@@ -87,13 +76,8 @@ test('the active branch card opens the fix in the pop-up; other branches say how
     }
 });
 
-test('a viewer who cannot edit is sent to an editor unless only the footer is missing', () => {
-    assert.match(
-        page,
-        /const canFix = \(row: Readiness\) =>\s*props\.canEdit \|\| \(row\.detailsComplete && !logoBroken\(row\)\);/,
-    );
-    assert.match(template, /v-if="row\.isActive && canFix\(row\)"/);
-    assert.match(template, /Ask an editor to complete these details\./);
+test('a viewer who cannot edit is told so in the form', () => {
+    assert.match(template, /Only an authorised\s+editor can save changes\./);
     assert.match(
         page,
         /row\.logoState === 'retired' \|\| row\.logoState === 'unavailable'/,
@@ -101,8 +85,8 @@ test('a viewer who cannot edit is sent to an editor unless only the footer is mi
 });
 
 test('the empty state uses the shared component, and the page writes nothing new', () => {
-    assert.match(template, /title="No active branches\."/);
-    assert.match(page, /\{ readiness: \(\) => \[\] \}/);
+    assert.match(cards, /title="No active branches\."/);
+    assert.match(page, /\{ readiness: \(\) => \[\], directory: undefined \}/);
     assert.doesNotMatch(
         service,
         /->create\(|->save\(|->update\(|->delete\(|lockForUpdate|Storage::disk\('local'\)->put/,

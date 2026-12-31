@@ -18,12 +18,12 @@ test('People drafts compile with escaped saved preview and bounded accessible co
     assert.doesNotMatch(source, /v-html|fetch\(|axios|window\.open|iframe/);
 
     for (const text of [
-        'Nothing is public yet',
-        'Manual entries only',
-        'No applicant records',
-        'Revision history · read only',
+        'Nothing is public from here',
+        'typed by hand',
+        'Do not include patient data',
+        "value: 'history', label: 'History'",
         'Saved draft preview',
-        'profile consent reference',
+        "Doctor's consent reference",
         'portrait_public_id',
         'employmentTypes',
         ':maxlength="limit"',
@@ -33,11 +33,10 @@ test('People drafts compile with escaped saved preview and bounded accessible co
 });
 test('People layout wraps at mobile and permission gates every write, preserves languages and clears branch drafts', () => {
     for (const text of [
-        'xl:grid-cols-[240px_minmax(0,1fr)_320px]',
         'min-w-0',
         'flex-wrap',
         '[overflow-wrap:anywhere]',
-        'v-if="people.canManage"',
+        ':can-save="people.canManage && !people.item?.archived"',
         '!people.canManage || form.processing',
         'form.isDirty || form.processing',
         'English (EN)',

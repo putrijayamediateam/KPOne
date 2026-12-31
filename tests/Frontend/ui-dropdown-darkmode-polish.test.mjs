@@ -70,24 +70,27 @@ test('Patient custom selects retain explicit and unique accessible labels', () =
 test('Staff directory filters use the shared custom select with unchanged criteria', () => {
     assert.doesNotMatch(staffDirectory, /<select\b/);
 
-    for (const [model, id] of [
-        ['branch', 'staff-filter-branch'],
-        ['department', 'staff-filter-department'],
-        ['role', 'staff-filter-role'],
-        ['status', 'staff-filter-status'],
+    for (const [model, label] of [
+        ['branch', 'Branch'],
+        ['department', 'Department'],
+        ['role', 'Role'],
+        ['status', 'Status'],
     ]) {
         assert.match(
             staffDirectory,
             new RegExp(
-                `<OperationalSelect[\\s\\S]*?id="${id}"[\\s\\S]*?v-model="form\\.${model}"`,
+                `<OperationalSelect\\s+v-model="form\\.${model}"\\s+label="${label}"`,
             ),
         );
     }
 
-    assert.match(staffDirectory, /router\.get\('\/staff', form/);
     assert.match(
         staffDirectory,
-        /Object\.assign\(form, \{[\s\S]*branch: ''[\s\S]*department: ''[\s\S]*role: ''[\s\S]*status: ''/,
+        /router\.get\(\s*'\/staff',[\s\S]*Object\.entries\(form\)/,
+    );
+    assert.match(
+        staffDirectory,
+        /Object\.assign\(form, \{[\s\S]*role: ''[\s\S]*branch: ''[\s\S]*department: ''[\s\S]*status: ''/,
     );
 });
 

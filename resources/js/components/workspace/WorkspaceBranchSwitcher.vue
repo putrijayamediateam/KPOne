@@ -10,7 +10,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 
-defineProps<{ overlayOwner?: string }>();
+// text: the branch as a plain line under KPJaya, at the top of the side panel (owner, 29 Dec 2026).
+defineProps<{ overlayOwner?: string; text?: boolean }>();
 
 const page = usePage();
 const context = computed(() => page.props.branchContext);
@@ -35,10 +36,16 @@ const changeBranch = (value: unknown) => {
         @update:model-value="changeBranch"
     >
         <SelectTrigger
-            class="h-9 w-auto max-w-44 gap-2 border-0 bg-muted/60 px-2.5 text-xs font-normal shadow-none hover:bg-muted focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/35"
+            class="w-auto border-0 shadow-none focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/35"
+            :class="
+                text
+                    ? '-ml-1.5 !h-5 !min-h-0 max-w-full gap-1 rounded-md bg-transparent px-1.5 !py-0 text-[12.5px] font-medium text-muted-foreground hover:bg-foreground/[0.05]'
+                    : 'h-9 max-w-44 gap-2 bg-muted/60 px-2.5 text-xs font-normal hover:bg-muted'
+            "
             aria-label="Active branch"
         >
             <Building2
+                v-if="!text"
                 class="size-3.5 shrink-0 text-muted-foreground"
                 aria-hidden="true"
             />
@@ -59,6 +66,12 @@ const changeBranch = (value: unknown) => {
             </SelectItem>
         </SelectContent>
     </Select>
+    <span
+        v-else-if="context?.active && text"
+        class="block truncate text-[12.5px] font-medium text-muted-foreground"
+        aria-label="Active branch"
+        >{{ context.active.name }}</span
+    >
     <div
         v-else-if="context?.active"
         class="flex h-9 max-w-44 items-center gap-2 rounded-lg bg-muted/60 px-2.5 text-xs text-foreground"

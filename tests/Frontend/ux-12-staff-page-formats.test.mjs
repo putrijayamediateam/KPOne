@@ -6,8 +6,8 @@ import test from 'node:test';
 // column, and dates and times showed as "2026-01-01 through No end date" and "9:16 am".
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-const show = read('resources/js/pages/Staff/Show.vue');
-const index = read('resources/js/pages/Staff/Index.vue');
+// Settings rebuild (owner, 31 Dec 2026): one Staff page; the person's details are StaffBody.
+const show = read('resources/js/components/staff/StaffBody.vue');
 
 test('UX-12: staff page dates and times use the shared KPOne formats', () => {
     assert.match(
@@ -16,24 +16,16 @@ test('UX-12: staff page dates and times use the shared KPOne formats', () => {
     );
     assert.doesNotMatch(show, /Intl\.DateTimeFormat|dateStyle|timeStyle/);
     assert.doesNotMatch(show, /through/);
-    assert.match(show, /date\(assignment\.validFrom\)/);
-    assert.match(show, /date\(assignment\.validUntil\)/);
-    assert.match(show, /no end date/);
+    assert.match(show, /formatDate\(a\.validFrom\)/);
+    assert.match(show, /formatDate\(a\.validUntil\)/);
     // Daniel: a date and time never breaks between the time and "AM".
     assert.match(
         show,
-        /<span class="whitespace-nowrap">\{\{\s*date\(entry\.occurredAt\)/,
+        /whitespace-nowrap[^>]*>\s*\{\{ formatDateTime\(entry\.occurredAt\)/,
     );
 });
 
 test('UX-12: long work emails wrap inside their own column', () => {
-    assert.match(
-        show,
-        /\[overflow-wrap:anywhere\][^>]*>\s*\{\{ emailParts\.local/,
-    );
-    assert.match(show, />@<wbr \/>\{\{ emailParts\.domain \}\}/);
-    assert.match(
-        index,
-        /\[overflow-wrap:anywhere\][^>]*>\s*\{\{ selected\.email\s*\}\}/,
-    );
+    assert.match(show, /\['Work email', p\.email\]/);
+    assert.match(show, /\[overflow-wrap:anywhere\]">\{\{ value \}\}/);
 });
