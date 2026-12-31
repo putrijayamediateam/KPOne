@@ -63,6 +63,38 @@ final class AttendancePageService
         ];
     }
 
+    /**
+     * The clock-in screen's own panel (owner, 31 Dec 2026): the person's first name, the branch the press goes to and the
+     * shift it belongs to. A clock-out follows the shift its session is matched to, as Review does.
+     *
+     * @return array{firstName: string, branch: string|null, shift: array{startsAt: string, endsAt: string, onCall: bool}|null, graceMinutes: int}
+     */
+    public function pressPanel(User $actor, string $state): array
+    {
+        $branch = $this->branches->activeBranch($actor);
+        $now = CarbonImmutable::now('UTC');
+        $today = $branch === null ? $this->settings->today($actor->organisation_id) : $now->setTimezone($branch->timezone)->startOfDay();
+        $open = $state === 'in' ? ClockSession::query()->where('user_id', $actor->id)->where('status', 'open')->first() : null;
+        if ($open !== null) {
+            $branch = $open->branch;
+            $shift = $this->days->matchedShift($open);
+        } else {
+            // The shift that is on or next; an overnight one from yesterday counts until it ends. After the last one, today's last.
+            $shifts = $this->days->shifts($actor->organisation_id, [$actor->id], $today->subDay(), $today);
+            $shift = $shifts->first(fn (RosterShift $s): bool => $s->ends_at->greaterThan($now))
+                ?? $shifts->last(fn (RosterShift $s): bool => $s->starts_at->setTimezone($s->timezone)->toDateString() === $today->toDateString());
+        }
+
+        return [
+            // "Nur Aina" and "Mohd Faiz", never "Nur" or "Mohd" alone.
+            'firstName' => preg_match('/^((Nur|Nurul|Siti|Muhammad|Muhamad|Mohamad|Mohammad|Mohd|Dr\.?)\s+)?\S+/iu', trim($actor->name), $name) === 1 ? $name[0] : '',
+            'branch' => $branch?->name,
+            'shift' => $shift === null ? null : ['startsAt' => $shift->starts_at->toIso8601String(), 'endsAt' => $shift->ends_at->toIso8601String(),
+                'onCall' => RosterRules::isOnCall($shift->session_type)],
+            'graceMinutes' => $this->settings->forDate($actor->organisation_id, $today)->graceMinutes ?? 0,
+        ];
+    }
+
     /** @return array<string, mixed> */
     private function my(User $actor): array
     {

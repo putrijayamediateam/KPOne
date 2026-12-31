@@ -25,7 +25,7 @@ defineEmits<{ continue: []; cancel: [] }>();
         data-test="clock-photo-notice"
     >
         <div
-            class="flex size-14 items-center justify-center rounded-full bg-brand/10 text-brand-strong"
+            class="flex size-14 items-center justify-center rounded-full bg-link/10 text-link"
             aria-hidden="true"
         >
             <Camera class="size-7" />
@@ -57,13 +57,10 @@ defineEmits<{ continue: []; cancel: [] }>();
                 to add your time as a correction.</span
             >
         </DialogDescription>
-        <div
-            v-if="mode === 'first-use'"
-            class="mt-auto flex flex-col gap-3 sm:flex-row-reverse"
-        >
+        <div v-if="mode === 'first-use'" class="mt-auto flex flex-col gap-3">
             <button
                 type="button"
-                class="min-h-12 flex-1 rounded-full bg-primary px-6 text-base font-bold text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+                class="min-h-12 flex-auto rounded-full bg-primary px-6 text-base font-bold text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                 data-test="clock-photo-notice-continue"
                 @click="$emit('continue')"
             >
@@ -71,7 +68,7 @@ defineEmits<{ continue: []; cancel: [] }>();
             </button>
             <button
                 type="button"
-                class="min-h-12 flex-1 rounded-full border px-6 text-base font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                class="min-h-12 flex-auto rounded-full border px-6 text-base font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 @click="$emit('cancel')"
             >
                 Not now

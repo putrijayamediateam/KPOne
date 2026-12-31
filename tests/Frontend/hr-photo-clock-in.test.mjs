@@ -42,13 +42,17 @@ test('the camera is live only: no file picker, no gallery, no capture attribute'
     assert.doesNotMatch(composable, /localStorage|sessionStorage|indexedDB/);
 });
 
-test('buttons are named, 44 px, and the shutter is 84 px on phones and 72 px from 640 px', () => {
+// Owner, 31 Dec 2026 (screen B): one full-width button takes the photo and says which press it is.
+test('buttons are named, 44 px, and the full-width button takes the photo', () => {
     assert.match(dialog, /aria-label="Close"/);
     assert.match(dialog, /aria-label="Switch camera"/);
-    assert.match(dialog, /aria-label="Take photo"/);
-    assert.match(dialog, /size-\[84px\][^"]*sm:size-\[72px\]/);
+    assert.match(
+        dialog,
+        /data-test="clock-photo-shutter"[\s\S]*?@click="take"[\s\S]*?\{\{ title \}\}/,
+    );
+    assert.match(dialog, /const choice =\s*'flex min-h-12 w-full/);
     assert.match(dialog, /size-11/);
-    assert.match(dialog, /Centre your face in the oval/);
+    assert.match(dialog, /Look at the camera/);
     assert.match(dialog, />\s*Retake\s*</);
     assert.match(dialog, /'Use photo'/);
 });
@@ -66,7 +70,7 @@ test('the camera refused says what to do, and there is no clock-in without a pho
 test('the confirmation shows the time, the branch and a chip with a dot and words', () => {
     assert.match(
         dialog,
-        /state\.result\.time \}\} at \{\{ state\.result\.branch/,
+        /state\.result\.time \}\} at\s+\{\{ state\.result\.branch/,
     );
     assert.match(dialog, /rounded-full bg-current/);
     assert.match(dialog, /state\.result\.chip\.label/);
@@ -178,11 +182,11 @@ test('My attendance reopens the notice, and Review says that Show is recorded', 
 });
 
 test('Retake is outline and Use photo is filled', () => {
+    assert.match(dialog, /const outline = 'border border-input bg-card[^']*';/);
     assert.match(
         dialog,
-        /border-2 border-white\/70 bg-transparent[^"]*"\s+data-test="clock-photo-retake"/,
+        /refused\s*\? `\$\{outline\} text-muted-foreground`\s*: filled,?\s*\]"\s+data-test="clock-photo-use"/,
     );
-    assert.match(dialog, /bg-\[#6ba6ff\][^"]*"\s+data-test="clock-photo-use"/);
 });
 
 test('changing the day, branch or tab is a fresh visit, so a shown photo hides again', () => {

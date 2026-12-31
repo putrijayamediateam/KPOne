@@ -51,28 +51,39 @@ test('after any other refusal "Use photo" is off and says why, and Retake is the
     assert.match(usePhoto, /state\.error = message;\s*refused\.value = true;/);
     assert.match(usePhoto, /state\.step !== 'review' \|\| refused\.value/);
     // Daniel: aria-disabled, so a screen reader still reaches it and hears why it is off.
-    assert.match(dialog, /:aria-disabled="refused \? 'true' : undefined"/);
     assert.match(
         dialog,
-        /:aria-describedby="\s*refused \? 'clock-photo-error' : undefined\s*"/,
+        /:aria-disabled="\s*refused \? 'true' : undefined\s*"/,
     );
     assert.match(
         dialog,
-        /refused\s*\?\s*'bg-\[#6ba6ff\] text-\[#0b1a33\]'\s*:\s*'border-2 border-white\/70 bg-transparent'[\s\S]*?data-test="clock-photo-retake"/,
+        /:aria-describedby="\s*refused\s*\? 'clock-photo-error'\s*: undefined\s*"/,
+    );
+    assert.match(
+        dialog,
+        /refused \? filled : outline,?\s*\]"\s+data-test="clock-photo-retake"/,
     );
 });
 
 test('Daniel: the refusal lines are alerts in plain text, never a box that looks like a button', () => {
-    for (const id of ['clock-photo-error', 'clock-photo-camera-note']) {
+    // Owner, 31 Dec 2026: the light card of the clock-in screen, so red and amber text instead of white.
+    for (const [id, classes] of [
+        [
+            'clock-photo-error',
+            'mt-4 flex items-start gap-2 text-sm text-destructive',
+        ],
+        [
+            'clock-photo-camera-note',
+            'mt-3 flex items-start gap-2 text-sm text-warning-strong',
+        ],
+    ]) {
         assert.match(
             dialog,
             new RegExp(
-                `class="mb-3 flex items-start justify-center gap-2 text-center text-sm text-white"\\s+role="alert"\\s+data-test="${id}"`,
+                `class="${classes}"\\s+role="alert"\\s+data-test="${id}"`,
             ),
         );
     }
-
-    assert.doesNotMatch(dialog, /rounded-lg bg-white\/10/);
 });
 
 test('the preview title says which press it is', () => {

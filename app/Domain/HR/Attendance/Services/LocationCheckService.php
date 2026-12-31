@@ -11,16 +11,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HR-16a location check at clock-in (HR-PLAN 22). Off by default; a Director turns it on for one branch at a time with
+ * HR-16a location check at clock-in (HR-PLAN 22). Off by default; a Director turns it on per branch, at any number of branches, with
  * a geofence (the branch's point and a radius) and a consent text. At a press at that branch, the browser sends the
  * person's position once (`clock_position`); this service compares it with the geofence and keeps only "inside",
  * "outside" or "not available" and an accuracy band. The position itself is never stored, logged, audited or flashed,
- * and a refusal, a GPS failure or a missing consent never blocks the press. No face, no tracking, no outside service.
+ * Where it is on, Clock in needs location turned on (owner, 31 Dec 2026): refused or not found is refused with a plain
+ * reason, and the way out is a correction someone else approves. A press from outside the radius is still recorded, and
+ * HR sees "outside". Clock out is never blocked, so the hours are still recorded. No face, no tracking, no outside service.
  */
 final class LocationCheckService
 {
     /** A suggestion only; the Director enters the radius (HR-PLAN 22.1). */
-    public const SUGGESTED_RADIUS = 150;
+    public const SUGGESTED_RADIUS = 500;
 
     /** A reading less precise than this is "not available", never "outside". */
     public const MAX_ACCURACY_METRES = 1000;
@@ -29,14 +31,14 @@ final class LocationCheckService
     public const DRAFT_CONSENT_EN = 'When you press Clock in or Clock out at this branch, KPJaya asks your phone or computer for your location once. '
         .'It checks whether you are inside the branch area and keeps only the result: inside, outside or not available, with how accurate the reading was. '
         .'Your location itself is not kept, and nothing is tracked before or after the press. '
-        .'If you say no, or your device cannot find you, your clock-in is still recorded. '
-        .'HR uses the result only to ask you about a time, never to decide on its own.';
+        .'You need to turn on location to clock in. You can clock in outside the branch area too, and HR can see that you were outside and may ask you about it. '
+        .'If you say no, or your device cannot find you, ask HR to add your time as a correction. Clock out is always recorded.';
 
     public const DRAFT_CONSENT_BM = 'Apabila anda menekan Clock in atau Clock out di cawangan ini, KPJaya meminta lokasi telefon atau komputer anda sekali sahaja. '
         .'Ia menyemak sama ada anda berada di dalam kawasan cawangan dan hanya menyimpan keputusannya: di dalam, di luar atau tidak tersedia, bersama tahap ketepatan bacaan. '
         .'Lokasi anda sendiri tidak disimpan, dan tiada penjejakan sebelum atau selepas tekanan itu. '
-        .'Jika anda menolak, atau peranti anda tidak dapat mengesan lokasi, clock-in anda tetap direkodkan. '
-        .'HR hanya menggunakan keputusan ini untuk bertanya tentang sesuatu masa, bukan untuk membuat keputusan dengan sendirinya.';
+        .'Anda perlu membuka lokasi untuk clock in. Anda masih boleh clock in di luar kawasan cawangan, dan HR boleh melihat bahawa anda berada di luar serta mungkin bertanya tentangnya. '
+        .'Jika anda menolak, atau peranti anda tidak dapat mengesan lokasi, minta HR tambah masa anda sebagai pembetulan. Clock out sentiasa direkodkan.';
 
     public const RESULTS = ['inside' => 'Inside the branch area', 'outside' => 'Outside the branch area', 'unavailable' => 'Location not checked'];
 
@@ -69,6 +71,30 @@ final class LocationCheckService
     }
 
     /**
+     * Why this person cannot clock in at this branch now, or null when they can: the check is off, or they shared a
+     * location, wherever it is (a rough reading counts).
+     *
+     * @param  array<string, mixed>  $input  clock_position {latitude, longitude, accuracy}, location_unavailable, location_consent
+     */
+    public function refusal(User $actor, Branch $branch, array $input): ?string
+    {
+        $setting = $this->enabled($branch->id);
+        if ($setting === null) {
+            return null;
+        }
+        $agreed = $this->consented($actor, $setting) || ($input['location_consent'] ?? null) === true;
+        $reason = $agreed ? $this->evaluate($setting, $input)[2] : 'declined';
+
+        return in_array($reason, [null, 'imprecise'], true) ? null : 'Turn on location to clock in at '.$branch->name.'.';
+    }
+
+    /** The lock a Director's save waits for, so a press is checked against the version really in force (Suresh, m2). */
+    public function holdSetting(User $actor): void
+    {
+        DB::select('select pg_advisory_xact_lock_shared(hashtextextended(?, 0))', ['hr_location_check:'.$actor->organisation_id]);
+    }
+
+    /**
      * Inside the clock transaction, after the press is recorded: the result for that press, if the check is on at the
      * session's branch. The position in $input is read here and nowhere else.
      *
@@ -76,8 +102,7 @@ final class LocationCheckService
      */
     public function recordPress(User $actor, ClockSession $session, string $kind, array $input): void
     {
-        // A press takes turns with a Director's save, so it is checked against the version really in force (Suresh, m2).
-        DB::select('select pg_advisory_xact_lock_shared(hashtextextended(?, 0))', ['hr_location_check:'.$actor->organisation_id]);
+        $this->holdSetting($actor);
         $setting = $this->enabled((int) $session->branch_id);
         if ($setting === null) {
             return; // Off: nothing is read or kept, whatever the browser sent.
@@ -114,7 +139,7 @@ final class LocationCheckService
         $lng = is_array($position) ? filter_var($position['longitude'] ?? null, FILTER_VALIDATE_FLOAT) : false;
         $accuracy = is_array($position) ? filter_var($position['accuracy'] ?? null, FILTER_VALIDATE_FLOAT) : false;
         if ($lat === false || $lng === false || $accuracy === false || $lat < -90 || $lat > 90 || $lng < -180 || $lng > 180 || $accuracy < 0) {
-            return ['unavailable', null, 'failed']; // A bad or missing reading never blocks and is never kept.
+            return ['unavailable', null, 'failed']; // A bad or missing reading is never kept.
         }
         if ($accuracy > self::MAX_ACCURACY_METRES) {
             return ['unavailable', null, 'imprecise'];
@@ -161,18 +186,11 @@ final class LocationCheckService
             if ($branch === null) {
                 throw ValidationException::withMessages(['branch_id' => 'Choose a branch.']);
             }
-            // One branch at a time: saves take turns per organisation, then the other branches are read.
+            // Saves take turns per organisation, and a press waits for them.
             DB::select('select pg_advisory_xact_lock(hashtextextended(?, 0))', ['hr_location_check:'.$actor->organisation_id]);
             $current = $this->setting($branch->id);
             if (! $enabled && ($current === null || ! (bool) $current->enabled)) {
                 throw ValidationException::withMessages(['enabled' => 'The location check is already off at '.$branch->name.'.']);
-            }
-            if ($enabled) {
-                $other = Branch::query()->where('organisation_id', $actor->organisation_id)->where('id', '<>', $branch->id)->get()
-                    ->first(fn (Branch $b): bool => $this->enabled($b->id) !== null);
-                if ($other !== null) {
-                    throw ValidationException::withMessages(['branch_id' => 'The location check is on at '.$other->name.'. Turn it off there first: it runs at one branch at a time.']);
-                }
             }
             $id = DB::table('hr_location_check_settings')->insertGetId(['organisation_id' => $actor->organisation_id, 'branch_id' => $branch->id,
                 'enabled' => $enabled, 'geofence_centre_lat' => $values['lat'] ?? null, 'geofence_centre_lng' => $values['lng'] ?? null,

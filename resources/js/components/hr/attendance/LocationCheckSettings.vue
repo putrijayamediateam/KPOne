@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// HR-16a location check card (Director only). Off by default at every branch and on at one branch at a time. The
+// HR-16a location check card (Director only). Off by default at every branch; on at any number of them. The
 // centre is the branch's own point (pre-filled from its public location), never a person's. A change is a new version,
 // so staff read the consent text again before their next press.
 import { MapPin } from '@lucide/vue';
@@ -20,8 +20,7 @@ import type { LocationCheckCard } from './types';
 
 const props = defineProps<{ card: LocationCheckCard }>();
 
-const { errors, form, branch, fill, blockedBy, put } =
-    useLocationCheckSettings(props);
+const { errors, form, branch, fill, put } = useLocationCheckSettings(props);
 
 const open = ref(false);
 const change = (branchId: number) => {
@@ -39,7 +38,7 @@ const turnOff = () => {
 <template>
     <PolicyCard
         title="Location check at clock-in"
-        sub="One branch at a time. Nobody's location is stored, and it never stops a clock-in."
+        sub="Staff turn on location to clock in. HR sees a press from outside the radius. Nobody's location is stored."
         data-test="location-check-settings"
     >
         <PolicyTable
@@ -93,14 +92,6 @@ const turnOff = () => {
                 @submit.prevent="put(true, () => (open = false))"
             >
                 <InputError :message="errors.branch_id" />
-                <p
-                    v-if="blockedBy"
-                    class="text-sm text-muted-foreground"
-                    data-test="location-check-blocked"
-                >
-                    It is on at {{ blockedBy.name }}. Turn it off there first:
-                    it runs at one branch at a time.
-                </p>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="grid gap-2">
                         <Label for="location-check-lat">Branch latitude</Label>
@@ -198,7 +189,7 @@ const turnOff = () => {
                 <Button
                     type="submit"
                     form="location-check-form"
-                    :disabled="form.processing || !!blockedBy"
+                    :disabled="form.processing"
                     data-test="location-check-save"
                     >{{
                         form.processing
@@ -213,7 +204,7 @@ const turnOff = () => {
         <OperationalConfirmDialog
             v-model:open="form.confirmOff"
             title="Turn off the location check?"
-            description="Presses there stop keeping a location result. Earlier results stay on Review."
+            description="Staff can then clock in there without location. Earlier results stay on Review."
             :hero="{
                 label: 'Branch',
                 value: branch?.name,

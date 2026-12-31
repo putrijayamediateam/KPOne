@@ -41,12 +41,14 @@ class AttendanceController extends Controller
      * HR-PHOTO's camera dialog makes the press. The extra facts (clock-in time, shift, rostered minutes) come from the
      * same rows and the same Late rule as Review.
      */
-    public function clockState(Request $request, MeSpace $me): JsonResponse
+    public function clockState(Request $request, MeSpace $me, AttendancePageService $pages): JsonResponse
     {
         $my = $me->attendanceMine($request->user()) ?? [];
 
         return response()->json($me->ring($request->user(), $my) + [
             'label' => $my['clockedInLabel'] ?? $my['doneLabel'] ?? null,
+            'panel' => $pages->pressPanel($request->user(), (string) ($my['state'] ?? 'out')),
+            'undo' => $my['undo'] ?? null,
             // HR-PHOTO: every press takes a live photo through the camera dialog, after the one-time notice.
             'photoRequired' => true,
             'photoNotice' => ['version' => ClockPhotoService::NOTICE_VERSION, 'seen' => app(ClockPhotoService::class)->noticeSeen($request->user())],
@@ -64,10 +66,13 @@ class AttendanceController extends Controller
     }
 
     /** Undo clock-out (owner, 16 Nov 2026): the person's own clock-out, within 15 minutes; the same session reopens. */
-    public function undoClockOut(Request $request, ClockService $clock): RedirectResponse
+    public function undoClockOut(Request $request, ClockService $clock): RedirectResponse|JsonResponse
     {
-        return $this->run($request, 'my', 'Clock-out undone. You are clocked in again.',
+        $response = $this->run($request, 'my', 'Clock-out undone. You are clocked in again.',
             fn () => $clock->undoClockOut($request->user(), $request->only(['session_id', 'expected_lock_version', 'idempotency_key'])));
+
+        // The clock-out screen asks for JSON and stays on its page.
+        return $request->wantsJson() ? response()->json(['undone' => true]) : $response;
     }
 
     /**
