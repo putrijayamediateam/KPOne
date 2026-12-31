@@ -4,13 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\HR\Leave\Services\LeaveEvidenceFiles;
+use App\Domain\Organisation\Compliance\CompliancePermissions;
 use App\Domain\Organisation\Compliance\Services\AuditService;
 use App\Domain\Organisation\Compliance\Services\ChecklistService;
 use App\Domain\Organisation\Compliance\Services\CompliancePageService;
 use App\Domain\Organisation\Compliance\Services\CompliancePhotos;
+use App\Domain\Organisation\Compliance\Services\FridgePageService;
 use App\Domain\Organisation\Compliance\Services\FridgeService;
 use App\Domain\Organisation\Compliance\Services\LicenceService;
 use App\Domain\Organisation\Compliance\Services\TaskService;
+use App\Http\Controllers\Concerns\PatientDirectoryProps;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,11 +24,28 @@ use Inertia\Inertia;
 /** HR-11 clinic compliance. Thin: every rule lives in app/Domain/Organisation/Compliance. */
 class ClinicComplianceController extends Controller
 {
+    use PatientDirectoryProps;
+
     private const RECORD_FIELDS = ['type_id', 'branch_id', 'licence_id', 'reference', 'issued_on', 'expires_on', 'note', 'expected_lock_version', 'idempotency_key'];
 
-    public function index(Request $request, CompliancePageService $pages): \Inertia\Response
+    public function index(Request $request, CompliancePageService $pages): \Inertia\Response|RedirectResponse
     {
-        return Inertia::render('ClinicCompliance/Index', ['compliance' => $pages->page($request->user(), $request->only(['tab', 'month', 'audit']))]);
+        $actor = $request->user();
+        // Owner, 31 Dec 2026: the fridge log is a Front desk page; the old address, and whoever has only the fridge log here, lands on it.
+        if ($actor->canAny(CompliancePermissions::FRIDGE_LOG) && ($request->query('tab') === 'fridge' || ! $actor->canAny(CompliancePermissions::PAGE))) {
+            return redirect()->route('fridge-log.index', $request->only('month'));
+        }
+
+        return Inertia::render('ClinicCompliance/Index', ['compliance' => $pages->page($actor, $request->only(['tab', 'month', 'audit']))]);
+    }
+
+    public function fridgeLog(Request $request, FridgePageService $fridges): \Inertia\Response
+    {
+        return Inertia::render('FridgeLog/Index', [
+            'fridge' => $fridges->fridgeTab($request->user(), $request->only('month')),
+            'canManageFridges' => $request->user()->can(CompliancePermissions::FRIDGE_MANAGE),
+            'frameCounts' => fn () => $this->patientFrameCounts($request),
+        ]);
     }
 
     public function saveType(Request $request, LicenceService $licences): RedirectResponse
@@ -207,7 +227,7 @@ class ClinicComplianceController extends Controller
 
     private function run(Request $request, string $tab, string $message, callable $action): RedirectResponse
     {
-        $back = route('clinic-compliance.index', ['tab' => $tab]);
+        $back = $tab === 'fridge' ? route('fridge-log.index') : route('clinic-compliance.index', ['tab' => $tab]);
         try {
             $action();
         } catch (ValidationException $e) {

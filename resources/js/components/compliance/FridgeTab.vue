@@ -3,7 +3,7 @@
 // worked out by the server when the page opens. Alerts use the danger tone with an icon and words, never colour alone.
 import { router, usePage } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight, TriangleAlert } from '@lucide/vue';
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import { dateLabel } from '@/components/hr/records/types';
 import InputError from '@/components/InputError.vue';
@@ -49,7 +49,7 @@ const clock = (iso: string, zone: string) =>
         timeZone: zone,
     }).format(new Date(iso));
 const goMonth = (month: string) =>
-    router.get(base, { tab: 'fridge', month }, { preserveScroll: true });
+    router.get('/fridge-log', { month }, { preserveScroll: true });
 
 // ---- One line a day; View shows that day's readings (29 Dec 2026) ----
 const pickedFridge = ref(props.fridge.fridges[0]?.id ?? '');
@@ -157,6 +157,16 @@ const openReading = (fridge: FridgeCard) =>
         key: crypto.randomUUID(),
         processing: false,
     });
+// My day's Record button names the fridge, so its form opens at once.
+onMounted(() => {
+    const id = new URLSearchParams(page.url.split('?')[1]).get('record');
+    const due = props.fridge.fridges.find((x) => x.id === id);
+
+    if (due?.canRecord) {
+        pickedFridge.value = due.id;
+        openReading(due);
+    }
+});
 const sendReading = () => {
     if (!reading.fridge) {
         return;
@@ -304,7 +314,7 @@ const sendMistake = () => {
             title="No fridges yet."
             :description="
                 setUpHint
-                    ? 'Add the fridges under Settings.'
+                    ? 'Add the fridges in Settings, Compliance.'
                     : 'Ask the Director to add the fridges for your branch.'
             "
         />

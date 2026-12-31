@@ -191,7 +191,7 @@ final class MyDayList
     private function fridge(User $actor, Branch $branch): array
     {
         return array_map(fn (array $f): array => $this->row('fridge-'.$f['name'], 'fridge', 'Vaccine fridge log', $f['name'].($f['taken'] === 0 ? ', no reading today' : ', '.$f['taken'].' of '.$f['needed'].' readings today'),
-            'Record', route('clinic-compliance.index', ['tab' => 'fridge'], false), true), $this->fridges->readingsDue($actor, $branch));
+            'Record', route('fridge-log.index', ['record' => $f['id']], false), true), $this->fridges->readingsDue($actor, $branch));
     }
 
     /**

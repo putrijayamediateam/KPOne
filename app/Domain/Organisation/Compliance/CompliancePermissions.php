@@ -21,6 +21,12 @@ final class CompliancePermissions
 
     public const AUDITS_PERFORM = 'compliance.audits.perform.branch';
 
+    /** Who opens the Fridge log page, under Front desk. */
+    public const FRIDGE_LOG = [self::FRIDGE_MANAGE, self::FRIDGE_RECORD, self::FRIDGE_REVIEW];
+
+    /** Who has a tab on the Compliance page: licences, audits, or their settings (the fridge set-up is one of them). */
+    public const PAGE = [self::LICENCES_MANAGE, self::FRIDGE_MANAGE, self::CHECKLISTS_MANAGE, self::AUDITS_PERFORM];
+
     /** @return array<string, list<string>> */
     public static function grants(): array
     {

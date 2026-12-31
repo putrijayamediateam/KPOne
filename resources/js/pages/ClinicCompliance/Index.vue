@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Clinic compliance: licences (HR-11a), fridge log (HR-11b), audits and tasks (HR-11c), and Settings. Statuses come from the server, worked out
+// Clinic compliance: licences (HR-11a), audits and tasks (HR-11c), and Settings with the fridge set-up (HR-11b; the log is under Front desk). Statuses come from the server, worked out
 // when the page opens; this page only shows them. Warnings only: nothing here blocks clinical work.
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
@@ -11,11 +11,7 @@ import type {
     AuditsTabData,
 } from '@/components/compliance/auditTypes';
 import FridgeSettings from '@/components/compliance/FridgeSettings.vue';
-import FridgeTab from '@/components/compliance/FridgeTab.vue';
-import type {
-    FridgeSetting,
-    FridgeTabData,
-} from '@/components/compliance/fridgeTypes';
+import type { FridgeSetting } from '@/components/compliance/fridgeTypes';
 import {
     panelContent,
     panelGroup,
@@ -109,8 +105,6 @@ type Compliance = {
     } | null;
     audits: AuditsTabData | null;
     canManageChecklists: boolean;
-    fridge: FridgeTabData | null;
-    canManageFridges: boolean;
     navCounts: { overview: number; licences: number } | null;
 };
 
@@ -123,7 +117,6 @@ const base = '/clinic-compliance';
 const labels: Record<string, string> = {
     overview: 'Overview',
     licences: 'Licences',
-    fridge: 'Fridge log',
     audits: 'Audits',
     settings: 'Settings',
 };
@@ -702,11 +695,6 @@ const unusedSuggestions = computed(() => {
                 </section>
             </template>
         </template>
-        <FridgeTab
-            v-else-if="openTab === 'fridge' && compliance.fridge"
-            :fridge="compliance.fridge"
-            :set-up-hint="compliance.canManageFridges"
-        />
         <AuditsTab
             v-else-if="openTab === 'audits' && compliance.audits"
             :audits="compliance.audits"

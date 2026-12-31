@@ -9,6 +9,8 @@ use App\Domain\Access\ShellMenu;
 use App\Domain\Access\WorkspaceLandingService;
 use App\Domain\Agents\AgentPermissions;
 use App\Domain\DepartmentSpace\AccountMenuLinks;
+use App\Domain\Organisation\Compliance\CompliancePermissions;
+use App\Domain\Organisation\Compliance\Services\FridgePageService;
 use App\Domain\Organisation\Inventory\Services\InventoryTabCounts;
 use App\Domain\Patient\Models\PublicPatientIntake;
 use Closure;
@@ -77,6 +79,7 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user();
         $branchContext = null;
         $workspace = null;
+        $activeBranch = null;
 
         if ($user) {
             $branches = app(BranchAccessService::class);
@@ -167,6 +170,9 @@ class HandleInertiaRequests extends Middleware
             // Run-test fixes (owner, 21 Dec 2026, prototype): the blue work numbers on Inventory tabs and pills, only on Inventory pages.
             'inventoryCounts' => fn (): ?array => $user !== null && $request->is('inventory', 'inventory/*')
                 ? app(InventoryTabCounts::class)->for($user) : null,
+            // Owner, 31 Dec 2026: the Fridge log pill of the Front desk pages, with the readings still to take today.
+            'fridgeLog' => fn (): ?array => $user !== null && $request->is('registration', 'follow-ups', 'patients', 'patients/*', 'patient-merges', 'patient-merges/*', 'fridge-log') && $user->canAny(CompliancePermissions::FRIDGE_LOG)
+                ? ['due' => $activeBranch === null ? 0 : count(app(FridgePageService::class)->readingsDue($user, $activeBranch))] : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // Iris (docs/agents/AI-CHATBOX-DESIGN.md section 0.8): the app-wide panel shows only when switched on and the person may ask.
             'iris' => ['enabled' => $user !== null && (bool) config('agents.chat_enabled', false) && $user->can(AgentPermissions::CHAT_USE_OWN)],

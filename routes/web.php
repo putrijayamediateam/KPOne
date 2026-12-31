@@ -411,8 +411,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     // HR-11a clinic licences (owner, 2026-11-10: "yes, order is fine, go ahead"). Clinic data, not HR data; see HR-11-DESIGN.md.
+    // Owner, 31 Dec 2026: the vaccine fridge log is a Front desk page; its set-up stays in Compliance, Settings.
+    Route::get('fridge-log', [ClinicComplianceController::class, 'fridgeLog'])
+        ->middleware(['sensitive.no-store', 'permission:compliance.fridge.manage.organisation,compliance.fridge.record.branch,compliance.fridge.review.branch'])->name('fridge-log.index');
     Route::prefix('clinic-compliance')->controller(ClinicComplianceController::class)->middleware('sensitive.no-store')->group(function (): void {
-        Route::get('/', 'index')->middleware('permission:compliance.licences.manage.organisation,compliance.fridge.manage.organisation,compliance.fridge.record.branch,compliance.fridge.review.branch')->name('clinic-compliance.index');
+        Route::get('/', 'index')->middleware('permission:compliance.licences.manage.organisation,compliance.fridge.manage.organisation,compliance.fridge.record.branch,compliance.fridge.review.branch,compliance.checklists.manage.organisation,compliance.audits.perform.branch')->name('clinic-compliance.index');
         Route::middleware(['permission:compliance.licences.manage.organisation'])->group(function (): void {
             Route::get('files/{file}', 'openFile')->whereUuid('file')->middleware(['same-origin.open', 'throttle:30,1'])->name('clinic-compliance.files.open');
             Route::middleware('throttle:60,1')->group(function (): void {

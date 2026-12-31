@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * HR-11a page props for /clinic-compliance: Overview, Licences and Settings (licence types) for holders of
  * `compliance.licences.manage.organisation`. Read only. Statuses are worked out here, when the page opens, and never
- * stored. Later slices add the Fridge log and Audits tabs.
+ * stored. The fridge log itself is a Front desk page (/fridge-log); only its set-up is here.
  */
 final class CompliancePageService
 {
@@ -25,11 +25,10 @@ final class CompliancePageService
     {
         $canLicences = $actor->can(CompliancePermissions::LICENCES_MANAGE);
         $canFridgeManage = $actor->can(CompliancePermissions::FRIDGE_MANAGE);
-        $canFridge = $canFridgeManage || $actor->can(CompliancePermissions::FRIDGE_RECORD) || $actor->can(CompliancePermissions::FRIDGE_REVIEW);
         $canChecklists = $actor->can(CompliancePermissions::CHECKLISTS_MANAGE);
         $canAudits = $canChecklists || $actor->can(CompliancePermissions::AUDITS_PERFORM);
         $tabs = array_values(array_filter([
-            $canLicences ? 'overview' : null, $canLicences ? 'licences' : null, $canFridge ? 'fridge' : null, $canAudits ? 'audits' : null,
+            $canLicences ? 'overview' : null, $canLicences ? 'licences' : null, $canAudits ? 'audits' : null,
             ($canLicences || $canFridgeManage || $canChecklists) ? 'settings' : null,
         ]));
         $tab = in_array($query['tab'] ?? null, $tabs, true) ? (string) $query['tab'] : ($tabs[0] ?? 'overview');
@@ -58,8 +57,6 @@ final class CompliancePageService
             'settings' => $tab === 'settings' ? ['types' => $canLicences ? $types : null, 'fridges' => $canFridgeManage ? $this->fridges->settingsFridges($actor) : null, 'audit' => $canChecklists ? $this->audits->settings($actor) : null] : null,
             'audits' => $canAudits && $tab === 'audits' ? $this->audits->auditsTab($actor, $query) : null,
             'canManageChecklists' => $canChecklists,
-            'fridge' => $canFridge && $tab === 'fridge' ? $this->fridges->fridgeTab($actor, $query) : null,
-            'canManageFridges' => $canFridgeManage,
         ];
     }
 

@@ -108,6 +108,13 @@ const frameTabs = computed(() =>
             count: null,
             show: permissions.value.includes('patients.search.organisation'),
         },
+        {
+            label: 'Fridge log',
+            href: '/fridge-log',
+            active: false,
+            count: page.props.fridgeLog?.due ?? null,
+            show: !!page.props.fridgeLog,
+        },
     ].filter((tab) => tab.show),
 );
 
@@ -255,13 +262,13 @@ const BTN =
 
         <nav
             aria-label="Registration"
-            class="flex flex-wrap gap-0.5 self-start rounded-full bg-black/[0.06] p-1 dark:bg-white/10"
+            class="flex flex-wrap gap-0.5 self-start rounded-full bg-black/[0.06] p-1 max-sm:rounded-3xl dark:bg-white/10"
         >
             <Link
                 v-for="item in frameTabs"
                 :key="item.label"
                 :href="item.href"
-                class="flex items-center gap-2 rounded-full px-[18px] py-[9px] text-[14px] font-bold"
+                class="flex items-center gap-2 rounded-full px-[18px] py-[9px] text-[14px] font-bold max-sm:px-[11px] max-sm:text-[13px]"
                 :class="
                     item.active
                         ? 'bg-white text-[#1d1d1f] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-card dark:text-foreground'

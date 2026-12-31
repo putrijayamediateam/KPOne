@@ -210,7 +210,12 @@ class ShellMenuTest extends VisitTestCase
             }
         }
 
-        $this->assertSame(['Branches', 'Compliance'], array_column($menus('ca')['Clinic settings']['pills'], 'title'));
+        // Owner, 31 Dec 2026: the fridge log left Compliance for Front desk, so the CA has nothing else there.
+        $this->assertSame(['Branches'], array_keys($menus('ca')));
+        $this->assertContains('/clinic-compliance', array_column($menus('ca_supervisor')['Clinic settings']['links'], 'href'));
+        $administrator = $this->actor('administrator');
+        $this->selectBranch($administrator);
+        $this->assertSame('/fridge-log', collect(app(ShellMenu::class)->for($administrator))->firstWhere('key', 'front_desk')['href']);
         $this->assertSame(['Branches'], array_keys($menus('business_development')));
         foreach (['ca', 'medical_assistant', 'resident_doctor', 'marketing', 'business_development'] as $role) {
             $this->assertNotContains('/staff', array_merge(...array_map(static fn (array $menu): array => array_column($menu['links'], 'href'), array_values($menus($role)))), $role);
