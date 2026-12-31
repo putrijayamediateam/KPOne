@@ -30,7 +30,7 @@ final class ShellMenu
         // Settings, Clinic settings.
         'front_desk' => ['Front desk', 'clipboard', [
             // Billing and Panel build (owner, 22 Dec 2026, card A): Awaiting billing is only a Registration board tab.
-            ['Registration board', ['/registration', '/registration-review', '/follow-ups', '/patients', '/registration?tab=billing']],
+            ['Registration board', ['/registration', '/registration-review', '/follow-ups', '/patients', '/registration?tab=billing', '/fridge-log']],
         ]],
         'consultation' => ['Consultation', 'stethoscope', [
             ['Consultation queue', ['/queue']],

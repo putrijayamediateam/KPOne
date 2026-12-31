@@ -63,6 +63,8 @@ declare module '@inertiajs/core' {
                 };
                 pendingIntakes: number;
             } | null;
+            /** The Front desk pages: readings still to take today; null when the person may not open the fridge log. */
+            fridgeLog?: { due: number } | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

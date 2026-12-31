@@ -355,7 +355,7 @@ class AuditTest extends VisitTestCase
         $this->checklist();
         $this->selectBranch($this->actor('ca_supervisor'));
         $this->get(route('clinic-compliance.index', ['tab' => 'audits']))->assertInertia(fn (Assert $page) => $page
-            ->where('compliance.tabs', ['fridge', 'audits'])->where('compliance.audits.checklistReady', true)->where('compliance.audits.missedLastMonth.0.monthLabel', 'February 2027')
+            ->where('compliance.tabs', ['audits'])->where('compliance.audits.checklistReady', true)->where('compliance.audits.missedLastMonth.0.monthLabel', 'February 2027')
             ->has('compliance.audits.startable', 1)->where('compliance.settings', null));
         $this->start('previous')->assertSessionHasNoErrors();
         $audit = DB::table('compliance_audits')->first();
