@@ -27,6 +27,12 @@ test('Clock in is a button only: nothing opens the camera by itself', () => {
     assert.equal((page.match(/\bpress\(/g) ?? []).length, 1);
 });
 
+test('the hero keeps the shift line and the time worked so far', () => {
+    assert.match(page, /data-test="my-day-shift"/);
+    assert.match(page, /role="progressbar"/);
+    assert.match(page, /label: 'Duration'/);
+});
+
 test('every icon the server names is drawn', () => {
     const named = [
         ...list.matchAll(/row\((?:'[^']*'|[^,]+), '([a-z]+)', /g),

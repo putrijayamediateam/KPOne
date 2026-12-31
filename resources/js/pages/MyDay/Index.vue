@@ -52,6 +52,7 @@ const props = defineProps<{
         ring: {
             state: string;
             refusal: string | null;
+            clockedInAt: string | null;
             clockedInLabel: string | null;
             doneLabel: string | null;
             shiftLabel: string | null;
@@ -146,12 +147,59 @@ const date = computed(() => {
 
 const { press } = useClockShortcut();
 const ring = computed(() => props.today.ring);
-const late = (min: number) =>
+const hm = (min: number) =>
     min < 60
         ? `${min} min`
         : [`${Math.floor(min / 60)} h`, min % 60 ? `${min % 60} min` : '']
               .filter(Boolean)
               .join(' ');
+// The time comes from the server and moves with the live refresh.
+const nowMs = computed(() => Date.parse(props.today.time?.serverNow ?? ''));
+// How far today's shift has gone: "9:00 AM to 5:00 PM" as minutes of the day.
+const shift = computed(() => {
+    const ends = [
+        ...(ring.value?.shiftLabel ?? '').matchAll(/(\d+):(\d+) (AM|PM)/g),
+    ];
+    const time = props.today.time;
+
+    if (ends.length < 2 || !time) {
+        return null;
+    }
+
+    const minutes = (m: RegExpMatchArray) =>
+        (Number(m[1]) % 12) * 60 + Number(m[2]) + (m[3] === 'PM' ? 720 : 0);
+    const clock = new Intl.DateTimeFormat('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZone: time.timezone,
+    })
+        .format(nowMs.value)
+        .replace(/\s/g, ' ');
+    const start = minutes(ends[0]);
+    let end = minutes(ends[1]);
+    let at = minutes(clock.match(/(\d+):(\d+) (AM|PM)/)!);
+
+    // A night shift ends the next day.
+    if (end <= start) {
+        end += 1440;
+        at += at < end - 1440 ? 1440 : 0;
+    }
+
+    return {
+        from: ends[0][0],
+        to: ends[1][0],
+        percent: Math.round(
+            (Math.min(Math.max(at - start, 0), end - start) / (end - start)) *
+                100,
+        ),
+        text:
+            at < start
+                ? `Starts in ${hm(start - at)}`
+                : at < end
+                  ? `Now ${clock}, ${hm(end - at)} left`
+                  : 'Shift ended',
+    };
+});
 type Fact = { label: string; value: string; href?: string | null };
 const facts = computed<Fact[]>(() => {
     const r = ring.value;
@@ -179,11 +227,25 @@ const facts = computed<Fact[]>(() => {
                                     '',
                                 ) +
                                 (r.lateMinutes
-                                    ? `, ${late(r.lateMinutes)} late`
+                                    ? `, ${hm(r.lateMinutes)} late`
                                     : '')
                               : 'Not yet',
                   },
         );
+
+        if (r.state === 'in' && r.clockedInAt) {
+            list.push({
+                label: 'Duration',
+                value: hm(
+                    Math.max(
+                        0,
+                        Math.floor(
+                            (nowMs.value - Date.parse(r.clockedInAt)) / 60000,
+                        ),
+                    ),
+                ),
+            });
+        }
     }
 
     if (week) {
@@ -303,6 +365,31 @@ const { notice } = useLiveRefresh([
                     </dd>
                 </div>
             </dl>
+            <div v-if="shift" class="mt-4" data-test="my-day-shift">
+                <div
+                    class="h-2 overflow-hidden rounded-full bg-foreground/10"
+                    role="progressbar"
+                    aria-label="Shift progress"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    :aria-valuenow="shift.percent"
+                    :aria-valuetext="shift.text"
+                >
+                    <div
+                        class="h-full rounded-full bg-[linear-gradient(90deg,#5ac8fa,var(--primary))]"
+                        :style="{ width: `${shift.percent}%` }"
+                    />
+                </div>
+                <div
+                    class="mt-1.5 flex justify-between gap-3 text-[12.5px] text-muted-foreground tabular-nums"
+                >
+                    <span>{{ shift.from }}</span>
+                    <span class="font-semibold text-foreground">{{
+                        shift.text
+                    }}</span>
+                    <span>{{ shift.to }}</span>
+                </div>
+            </div>
             <p
                 v-if="ring?.refusal"
                 class="mt-3 text-[13px] text-muted-foreground"
