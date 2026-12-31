@@ -57,7 +57,7 @@ final class PrescribingPhraseSettingsService
                 'kinds' => collect(PrescribingPhrase::KINDS)->map(fn (string $label, string $key): array => ['value' => $key, 'label' => $label])->values()->all(),
                 'phrases' => $paginator->getCollection()->map(fn (PrescribingPhrase $phrase): array => [
                     'id' => $phrase->id, 'kind' => $phrase->kind, 'kindLabel' => PrescribingPhrase::KINDS[$phrase->kind], 'labelEn' => $phrase->label_en, 'labelMs' => $phrase->label_ms,
-                    'status' => $phrase->status, 'active' => $phrase->is_active, 'lockVersion' => $phrase->lock_version,
+                    'status' => $phrase->source === PrescribingPhrase::SOURCE_DOCTOR ? 'doctor' : $phrase->status, 'active' => $phrase->is_active, 'lockVersion' => $phrase->lock_version,
                 ])->all(), 'pagination' => ['currentPage' => $paginator->currentPage(), 'lastPage' => $paginator->lastPage(), 'total' => $paginator->total()]];
         });
     }
@@ -73,7 +73,7 @@ final class PrescribingPhraseSettingsService
             $branch = $this->branches->activeBranch($actor);
             abort_unless($branch !== null, 404);
             $actor = $this->authority->lock($actor, $branch, SuggestionPermissions::APPROVE);
-            $waiting = PrescribingPhrase::query()->where('organisation_id', $actor->organisation_id)->where('status', 'draft')->where('is_active', true);
+            $waiting = PrescribingPhrase::query()->where('organisation_id', $actor->organisation_id)->where('status', 'draft')->where('source', '<>', PrescribingPhrase::SOURCE_DOCTOR)->where('is_active', true);
             $total = (clone $waiting)->count();
             $drafts = $waiting->orderBy('kind')->orderBy('label_en')->orderBy('id')->limit(100)->get();
             $people = $drafts->map(fn (PrescribingPhrase $phrase): int => (int) ($phrase->edited_by_user_id ?? $phrase->created_by_user_id))->unique()->all();
@@ -146,8 +146,8 @@ final class PrescribingPhraseSettingsService
                 $this->unique($actor, $phrase->kind, mb_strtolower((string) $en), 'label_en', $id);
                 $phrase->forceFill(['label_en' => $en, 'label_ms' => $ms, 'normalized_en' => mb_strtolower((string) $en)]);
                 if ($phrase->isDirty(['label_en', 'label_ms'])) {
-                    // A changed wording needs the doctor's review again.
-                    $phrase->forceFill(['status' => 'draft', 'approved_by_user_id' => null, 'approved_at' => null, 'edited_by_user_id' => $actor->id, 'edited_at' => now()->utc()]);
+                    // A changed wording needs the doctor's review again; a doctor's own wording becomes the clinic's.
+                    $phrase->forceFill(['source' => 'clinic', 'status' => 'draft', 'approved_by_user_id' => null, 'approved_at' => null, 'edited_by_user_id' => $actor->id, 'edited_at' => now()->utc()]);
                 }
             } else {
                 $phrase->forceFill(['is_active' => $active]);

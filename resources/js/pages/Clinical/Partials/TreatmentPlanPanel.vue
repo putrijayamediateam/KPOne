@@ -805,8 +805,10 @@ const saveMedicineEdit = (item: MedicineFormRow) => {
         return;
     }
 
+    const words = newWords(item);
     save(() => {
         expandedOrders.value[orderKey(item)] = false;
+        void changePhrases('POST', '', { phrases: words });
     });
 };
 // Owner, 31 Dec 2026: the system's own words (Dosage, Frequency, Duration, Once daily). One tap for the common choices; each still writes the same fields the typed boxes write.
@@ -910,6 +912,10 @@ watch(
         }
     },
 );
+const pickDosage = (item: MedicineFormRow, value: string) => {
+    item.dosage_composer = parseAmountUnit(value, dosageUnits);
+    syncMedicine(item);
+};
 const pickDuration = (item: MedicineFormRow, value: string) => {
     item.duration_composer = parseAmountUnit(value, durationUnits, true);
     syncMedicine(item);
@@ -919,18 +925,20 @@ const pickDuration = (item: MedicineFormRow, value: string) => {
 type TypedField = 'dosage' | 'frequency' | 'duration' | 'instruction' | 'route';
 const typedKey = (item: MedicineFormRow, field: TypedField) =>
     `${orderKey(item)}:${field}`;
-const typing = (item: MedicineFormRow, field: TypedField): boolean => {
-    if (typed.value[typedKey(item, field)]) {
-        return true;
-    }
-
-    const value = {
-        dosage: item.dosage,
-        frequency: item.frequency,
-        duration: item.duration,
-        instruction: item.administration_instruction,
-        route: item.route,
-    }[field].trim();
+const fieldText = (
+    item: Pick<
+        MedicineFormRow,
+        | 'dosage'
+        | 'frequency'
+        | 'duration'
+        | 'administration_instruction'
+        | 'route'
+    >,
+    field: TypedField,
+) =>
+    item[field === 'instruction' ? 'administration_instruction' : field].trim();
+const ownWords = (item: MedicineFormRow, field: TypedField): boolean => {
+    const value = fieldText(item, field);
     const quick = {
         dosage: () => DOSE_CHIPS.some((chip) => isDose(item, chip.value)),
         frequency: () => FREQUENCY_CHIPS.some((chip) => chip.value === value),
@@ -948,6 +956,82 @@ const typing = (item: MedicineFormRow, field: TypedField): boolean => {
                 phrase.kind === field && [phrase.ms, phrase.en].includes(value),
         )
     );
+};
+const typing = (item: MedicineFormRow, field: TypedField): boolean =>
+    typed.value[typedKey(item, field)] || ownWords(item, field);
+// Owner, 31 Dec 2026: what the doctor typed in "Others" is kept for every doctor once the order is saved, like a Visit
+// reason. Only words changed in this pop-up, and short enough for the drug label (60 characters, the list's own limit).
+const newWords = (item: MedicineFormRow) => {
+    const before = JSON.parse(
+        editSnapshots[orderKey(item)] ?? 'null',
+    ) as MedicineFormRow | null;
+
+    return (
+        ['dosage', 'frequency', 'duration', 'instruction', 'route'] as const
+    )
+        .filter(
+            (field) =>
+                ownWords(item, field) &&
+                (!before ||
+                    fieldText(before, field) !== fieldText(item, field)),
+        )
+        .map((kind) => ({ kind, text: fieldText(item, kind) }))
+        .filter(({ text }) => text.length <= 60);
+};
+// The list is a help: if it cannot be updated, the saved order is untouched and the doctor carries on.
+const changePhrases = async (
+    method: 'POST' | 'PATCH',
+    path: string,
+    body: { phrases?: { kind: TypedField; text: string }[] } = {},
+): Promise<boolean> => {
+    if (body.phrases?.length === 0) {
+        return true;
+    }
+
+    try {
+        phrases.value = (
+            await requestJson<{ data: ClinicPhrase[] }>(
+                `/visits/${encodeURIComponent(props.visitNumber)}/encounter/treatment-plan/phrases${path}`,
+                {
+                    method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrf(),
+                    },
+                    body: JSON.stringify({
+                        expected_branch_id: props.branchId,
+                        ...body,
+                    }),
+                },
+            )
+        ).data;
+
+        return true;
+    } catch {
+        return false;
+    }
+};
+const deleting = ref<ClinicPhrase | null>(null);
+const deleteBusy = ref(false);
+const deleteError = ref('');
+const askDelete = (phrase: ClinicPhrase) => {
+    deleteError.value = '';
+    deleting.value = phrase;
+};
+const confirmDelete = async () => {
+    if (!deleting.value) {
+        return;
+    }
+
+    deleteBusy.value = true;
+    const done = await changePhrases('PATCH', `/${deleting.value.id}/archive`);
+    deleteBusy.value = false;
+
+    if (done) {
+        deleting.value = null;
+    } else {
+        deleteError.value = 'The phrase could not be deleted. Try again.';
+    }
 };
 const openTyped = (item: MedicineFormRow, field: TypedField) => {
     typed.value[typedKey(item, field)] = true;
@@ -1815,9 +1899,43 @@ defineExpose({
                                                         item.dosage_composer
                                                             .unit || item.unit
                                                     }}</span
-                                                ></template
-                                            ></OrderChoiceRow
-                                        >
+                                                ><ClinicPhraseMenu
+                                                    @delete="askDelete"
+                                                    v-model:language="
+                                                        phraseLanguage
+                                                    "
+                                                    label="Dosage"
+                                                    :phrases="
+                                                        phrasesFor('dosage')
+                                                    "
+                                                    :value="
+                                                        typing(
+                                                            item,
+                                                            'dosage',
+                                                        ) ||
+                                                        DOSE_CHIPS.some(
+                                                            (chip) =>
+                                                                isDose(
+                                                                    item,
+                                                                    chip.value,
+                                                                ),
+                                                        )
+                                                            ? ''
+                                                            : item.dosage
+                                                    "
+                                                    @pick="
+                                                        (text) =>
+                                                            pickQuick(
+                                                                item,
+                                                                'dosage',
+                                                                () =>
+                                                                    pickDosage(
+                                                                        item,
+                                                                        text,
+                                                                    ),
+                                                            )
+                                                    " /></template
+                                        ></OrderChoiceRow>
                                         <OrderChoiceRow
                                             label="Frequency"
                                             :options="FREQUENCY_OPTIONS"
@@ -1854,6 +1972,7 @@ defineExpose({
                                                     syncMedicine(item)
                                                 " /><template #phrases
                                                 ><ClinicPhraseMenu
+                                                    @delete="askDelete"
                                                     v-model:language="
                                                         phraseLanguage
                                                     "
@@ -2006,6 +2125,7 @@ defineExpose({
                                             >
                                             <template #phrases
                                                 ><ClinicPhraseMenu
+                                                    @delete="askDelete"
                                                     v-model:language="
                                                         phraseLanguage
                                                     "
@@ -2073,6 +2193,7 @@ defineExpose({
                                                     )
                                                 " /><template #phrases
                                                 ><ClinicPhraseMenu
+                                                    @delete="askDelete"
                                                     v-model:language="
                                                         phraseLanguage
                                                     "
@@ -2136,8 +2257,41 @@ defineExpose({
                                                 @focus="
                                                     openTyped(item, 'route')
                                                 "
-                                                @input="syncMedicine(item)"
-                                        /></OrderChoiceRow>
+                                                @input="
+                                                    syncMedicine(item)
+                                                " /><template #phrases
+                                                ><ClinicPhraseMenu
+                                                    @delete="askDelete"
+                                                    v-model:language="
+                                                        phraseLanguage
+                                                    "
+                                                    label="Route"
+                                                    :phrases="
+                                                        phrasesFor('route')
+                                                    "
+                                                    :value="
+                                                        typing(item, 'route') ||
+                                                        routePresets.includes(
+                                                            item.route,
+                                                        )
+                                                            ? ''
+                                                            : item.route
+                                                    "
+                                                    @pick="
+                                                        (text) =>
+                                                            pickQuick(
+                                                                item,
+                                                                'route',
+                                                                () => {
+                                                                    item.route_choice =
+                                                                        text;
+                                                                    syncMedicine(
+                                                                        item,
+                                                                    );
+                                                                },
+                                                            )
+                                                    " /></template
+                                        ></OrderChoiceRow>
                                         <div>
                                             <label
                                                 class="block w-40 text-[13px] font-semibold"
@@ -2264,6 +2418,7 @@ defineExpose({
                                                 </label>
                                                 <div class="mt-1.5">
                                                     <ClinicPhraseMenu
+                                                        @delete="askDelete"
                                                         v-model:language="
                                                             phraseLanguage
                                                         "
@@ -2535,6 +2690,23 @@ defineExpose({
                 >
             </div>
         </div>
+        <OperationalConfirmDialog
+            :open="deleting !== null"
+            title="Delete phrase?"
+            description="It leaves the list for every doctor. Medicine orders already saved keep their text."
+            :hero="{
+                label: 'Prescribing phrase',
+                value: deleting?.en ?? '',
+                detail: 'Added by a doctor',
+            }"
+            confirm-label="Delete"
+            processing-label="Deleting…"
+            destructive
+            :processing="deleteBusy"
+            :error="deleteError"
+            @update:open="(open) => !open && (deleting = null)"
+            @confirm="confirmDelete"
+        />
         <OperationalConfirmDialog
             v-model:open="sendOpen"
             title="Complete consultation?"

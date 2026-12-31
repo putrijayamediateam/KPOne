@@ -14,7 +14,14 @@ const menu = readFileSync(
 );
 
 test('each kind of clinic phrase has one menu, and it goes to the matching field', () => {
-    for (const kind of ['frequency', 'duration', 'instruction', 'precaution']) {
+    for (const kind of [
+        'dosage',
+        'frequency',
+        'duration',
+        'instruction',
+        'route',
+        'precaution',
+    ]) {
         assert.equal(
             plan.match(new RegExp(`phrasesFor\\(\\s*'${kind}'`, 'g'))?.length,
             1,
@@ -22,7 +29,7 @@ test('each kind of clinic phrase has one menu, and it goes to the matching field
         );
     }
 
-    assert.equal(plan.match(/<ClinicPhraseMenu/g)?.length, 4);
+    assert.equal(plan.match(/<ClinicPhraseMenu/g)?.length, 6);
 });
 
 test('the menu hides when the clinic has no approved phrase, starts in Bahasa Melayu and writes nothing itself', () => {
@@ -75,14 +82,14 @@ test('every order field has "Others" beside its choices, and a value that is not
     }
 
     const code = plan.slice(
-        plan.indexOf('const typing ='),
-        plan.indexOf('const openTyped ='),
+        plan.indexOf('const fieldText ='),
+        plan.indexOf('// Owner, 31 Dec 2026: what the doctor typed'),
     );
     const typing = runInNewContext(
         `const typed = { value: {} }, typedKey = () => '', isDose = (i, v) => i.dosage === v + ' tablet', isDays = (i, v) => i.duration === v + ' day';
         const DOSE_CHIPS = [{ value: 1 }], FREQUENCY_CHIPS = [{ value: 'Once daily' }], DAY_CHIPS = [{ value: 5 }], INSTRUCTION_OPTIONS = [{ value: 'After meals' }], routePresets = ['Oral'];
         const phrases = { value: [{ kind: 'instruction', en: 'After food', ms: 'Selepas makan' }] };
-        ${ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText}\ntyping`,
+        ${ts.transpileModule(code.replace(/item: Pick<[^>]*>/, 'item: any'), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText}\ntyping`,
     );
     const item = {
         dosage: '1 tablet',
@@ -108,4 +115,35 @@ test('every order field has "Others" beside its choices, and a value that is not
         true,
     );
     assert.equal(typing({ ...item, route: 'Rectal' }, 'route'), true);
+});
+
+test('only new words from "Others" are kept, after the order is saved, and deleting asks first', () => {
+    const code = plan.slice(
+        plan.indexOf('const newWords ='),
+        plan.indexOf('// The list is a help: if it cannot'),
+    );
+    const item = {
+        dosage: '1.5 tablet',
+        frequency: 'Every 6 hours',
+        duration: '10 days',
+        instruction: 'x'.repeat(61),
+        route: 'Oral',
+    };
+    const newWords = runInNewContext(
+        `const orderKey = () => 'a', editSnapshots = { a: JSON.stringify({ dosage: '1 tablet', frequency: 'Every 6 hours', duration: '', instruction: '', route: '' }) };
+        const fieldText = (i, f) => i[f], ownWords = (i, f) => i[f] !== 'Oral';
+        ${ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText}\nnewWords`,
+    );
+    // Not the unchanged frequency, the quick route, or a text too long for the drug label.
+    assert.deepEqual(JSON.parse(JSON.stringify(newWords(item))), [
+        { kind: 'dosage', text: '1.5 tablet' },
+        { kind: 'duration', text: '10 days' },
+    ]);
+    assert.match(
+        plan,
+        /save\(\(\) => \{\s*expandedOrders[^;]*;\s*void changePhrases\('POST'/,
+    );
+    assert.match(menu, /v-if="phrase\.typed"[\s\S]*?emit\('delete', phrase\)/);
+    assert.equal(plan.match(/@delete="askDelete"/g)?.length, 6);
+    assert.match(plan, /title="Delete phrase\?"[\s\S]*?destructive/);
 });

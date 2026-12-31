@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Clinical\Models\PrescribingPhrase;
 use App\Domain\Clinical\Services\PrescribingPhraseSettingsService;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -63,7 +64,7 @@ class PrescribingPhraseSettingsController extends Controller
         try {
             $data = validator($request->query(), [
                 'status' => ['sometimes', 'string', 'in:all,active,archived'],
-                'kind' => ['sometimes', 'string', 'in:all,frequency,instruction,precaution,duration'],
+                'kind' => ['sometimes', 'string', 'in:all,'.implode(',', array_keys(PrescribingPhrase::KINDS))],
                 'q' => ['sometimes', 'nullable', 'string', 'max:200'],
             ])->validate();
         } catch (ValidationException $e) {

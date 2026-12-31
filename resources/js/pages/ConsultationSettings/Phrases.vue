@@ -24,7 +24,8 @@ type Phrase = {
     kindLabel: string;
     labelEn: string;
     labelMs: string;
-    status: 'draft' | 'approved';
+    /** `doctor`: typed in "Others" on a medicine order, in use at once. */
+    status: 'draft' | 'approved' | 'doctor';
     active: boolean;
     lockVersion: number;
 };
@@ -307,7 +308,9 @@ const inputClass =
                                             ? 'Archived'
                                             : phrase.status === 'draft'
                                               ? 'Pending review'
-                                              : 'Active'
+                                              : phrase.status === 'doctor'
+                                                ? 'Added by doctor'
+                                                : 'Active'
                                     "
                                     :tone="
                                         !phrase.active

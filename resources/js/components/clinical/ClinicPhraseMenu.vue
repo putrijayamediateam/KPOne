@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // SUG-2 (owner, 31 Dec 2026): the clinic's approved prescribing phrases for one medicine field, beside its quick
 // choices. Picking one only hands the text to the row; the doctor can still change it and nothing is saved here.
-import { ChevronDown } from '@lucide/vue';
+import { ChevronDown, Trash2 } from '@lucide/vue';
 import { computed } from 'vue';
 import {
     DropdownMenu,
@@ -17,12 +17,17 @@ const props = defineProps<{
     value: string;
 }>();
 const language = defineModel<PhraseLanguage>('language', { required: true });
-const emit = defineEmits<{ pick: [text: string] }>();
+const emit = defineEmits<{
+    pick: [text: string];
+    delete: [phrase: ClinicPhrase];
+}>();
 
 const languages: { value: PhraseLanguage; label: string }[] = [
     { value: 'ms', label: 'Bahasa Melayu' },
     { value: 'en', label: 'English' },
 ];
+// Wording a doctor typed has one language only, so the switch shows when it would change something.
+const bilingual = computed(() => props.phrases.some((p) => p.ms !== p.en));
 const chosen = computed(() =>
     props.phrases.some((p) => [p.ms, p.en].includes(props.value.trim())),
 );
@@ -52,7 +57,12 @@ const chosen = computed(() =>
             align="start"
             class="max-h-72 w-72 max-w-[calc(100vw-2rem)]"
         >
-            <div class="flex gap-1 p-1" role="group" aria-label="Language">
+            <div
+                v-if="bilingual"
+                class="flex gap-1 p-1"
+                role="group"
+                aria-label="Language"
+            >
                 <DropdownMenuItem
                     v-for="option in languages"
                     :key="option.value"
@@ -68,18 +78,34 @@ const chosen = computed(() =>
                     >{{ option.label }}</DropdownMenuItem
                 >
             </div>
-            <DropdownMenuItem
+            <div
                 v-for="phrase in phrases"
                 :key="phrase.id"
-                class="flex-col items-start gap-0 rounded-lg max-lg:min-h-11"
-                data-testid="clinic-phrase"
-                @select="emit('pick', phrase[language])"
+                class="flex items-center"
             >
-                <span class="break-words">{{ phrase[language] }}</span>
-                <span class="text-xs break-words text-muted-foreground">{{
-                    phrase[language === 'ms' ? 'en' : 'ms']
-                }}</span>
-            </DropdownMenuItem>
+                <DropdownMenuItem
+                    class="min-w-0 flex-1 flex-col items-start justify-center gap-0 rounded-lg max-lg:min-h-11"
+                    data-testid="clinic-phrase"
+                    @select="emit('pick', phrase[language])"
+                >
+                    <span class="max-w-full break-words">{{
+                        phrase[language]
+                    }}</span>
+                    <span
+                        v-if="phrase.ms !== phrase.en"
+                        class="max-w-full text-xs break-words text-muted-foreground"
+                        >{{ phrase[language === 'ms' ? 'en' : 'ms'] }}</span
+                    >
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    v-if="phrase.typed"
+                    class="size-9 shrink-0 justify-center rounded-lg text-muted-foreground focus:bg-destructive/10 focus:text-destructive max-lg:size-11"
+                    :aria-label="`Delete ${phrase.en}`"
+                    data-testid="delete-phrase"
+                    @select="emit('delete', phrase)"
+                    ><Trash2 class="size-4"
+                /></DropdownMenuItem>
+            </div>
         </DropdownMenuContent>
     </DropdownMenu>
 </template>

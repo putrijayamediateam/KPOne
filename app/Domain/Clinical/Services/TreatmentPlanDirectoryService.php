@@ -101,11 +101,11 @@ class TreatmentPlanDirectoryService
     }
 
     /**
-     * SUG-2: the clinic's prescribing phrases a doctor may put into a medicine order: active and approved ones only, so a
-     * draft never reaches a prescription. Same access as the medicine search. Read only; the order keeps its own text.
+     * SUG-2: the clinic's prescribing phrases a doctor may put into a medicine order: the active ones that are
+     * approved, or that a doctor typed in "Others" (SUG-3); a draft of the clinic's own never reaches a prescription. Same access as the medicine search. Read only; the order keeps its own text.
      *
      * @param  array<string, mixed>  $attributes
-     * @return list<array{id: int, kind: string, en: string, ms: string}>
+     * @return list<array{id: int, kind: string, en: string, ms: string, typed: bool}>
      */
     public function phrases(User $actor, Visit $visit, array $attributes): array
     {
@@ -115,9 +115,10 @@ class TreatmentPlanDirectoryService
 
             // shortcut: every phrase in one answer, add a search per kind if a clinic ever keeps more than 400.
             return array_values(PrescribingPhrase::query()->where('organisation_id', $actor->organisation_id)
-                ->where('is_active', true)->where('status', 'approved')
-                ->orderBy('label_en')->orderBy('id')->limit(400)->get(['id', 'kind', 'label_en', 'label_ms'])
-                ->map(fn (PrescribingPhrase $phrase): array => ['id' => $phrase->id, 'kind' => $phrase->kind, 'en' => $phrase->label_en, 'ms' => $phrase->label_ms])->all());
+                ->where('is_active', true)->where(fn ($q) => $q->where('status', 'approved')->orWhere('source', PrescribingPhrase::SOURCE_DOCTOR))
+                ->orderBy('label_en')->orderBy('id')->limit(400)->get(['id', 'kind', 'label_en', 'label_ms', 'source'])
+                ->map(fn (PrescribingPhrase $phrase): array => ['id' => $phrase->id, 'kind' => $phrase->kind, 'en' => $phrase->label_en, 'ms' => $phrase->label_ms,
+                    'typed' => $phrase->source === PrescribingPhrase::SOURCE_DOCTOR])->all());
         });
     }
 

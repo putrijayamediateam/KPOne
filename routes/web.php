@@ -1651,6 +1651,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('visits/{visit}/encounter/treatment-plan/phrases', [TreatmentPlanCatalogueController::class, 'phrases'])
             ->middleware(['permission:treatment_plans.view.own', 'throttle:60,1'])
             ->name('encounters.treatment-plan.phrases');
+        Route::post('visits/{visit}/encounter/treatment-plan/phrases', [TreatmentPlanCatalogueController::class, 'rememberPhrases'])
+            ->middleware(['permission:treatment_plans.create.own,treatment_plans.update.own', 'throttle:60,1'])
+            ->name('encounters.treatment-plan.phrases.remember');
+        Route::patch('visits/{visit}/encounter/treatment-plan/phrases/{phrase}/archive', [TreatmentPlanCatalogueController::class, 'archivePhrase'])
+            ->middleware(['permission:treatment_plans.create.own,treatment_plans.update.own', 'throttle:60,1'])->whereNumber('phrase')
+            ->name('encounters.treatment-plan.phrases.archive');
         Route::post('visits/{visit}/encounter/treatment-plan/panel-medicine-warnings', [TreatmentPlanCatalogueController::class, 'panelMedicineWarnings'])
             ->middleware(['permission:treatment_plans.view.own', 'throttle:120,1'])
             ->name('encounters.treatment-plan.panel-medicine-warnings');

@@ -5,7 +5,12 @@ Status: approved by the owner on 25 Nov 2026 with the recommended answers; SUG-1
 Frequency, Duration, Instruction and Precaution. It lists active, approved phrases only, starts in Bahasa Melayu, and is a
 menu beside the quick choices rather than a list that opens while typing. The order keeps its own text. The same day the
 owner asked for the system's words (Dosage, Frequency, Duration, Once daily) and an "Others" choice beside the buttons
-of every field for the doctor's own wording; it replaces the "Or type it" block. Owner request 25 Nov 2026, relayed by
+of every field for the doctor's own wording; it replaces the "Or type it" block.
+**SUG-3 doctors' own wording (owner, 31 Dec 2026, "Semua doktor terus"):** what a doctor types in "Others" joins the list
+for every doctor as soon as the order is saved, with no second-doctor approval, like a Visit reason (`source = doctor`;
+Dosage and Route are new kinds; at most 60 characters). Any doctor may delete such a wording from the menu (archived,
+kept for audit; typing it again does not bring it back, Settings can restore it). The clinic's own phrases keep the
+approval rule below, and a doctor's wording edited in Settings becomes one of them. Owner request 25 Nov 2026, relayed by
 B.E.R.N.I.S.S: while the doctor types a diagnosis or a medicine, a popup offers standard wording to pick.
 The owner pointed at mims.com/malaysia as the example and chose **"Bina sendiri dulu"**: KPOne builds its own
 lists first, and a licensed feed may come later on the same foundation. MIMS content is licensed and is never
