@@ -28,13 +28,18 @@ use Illuminate\Validation\ValidationException;
  */
 final class LetterService
 {
-    public const TYPES = ['confirmation' => 'Confirmation', 'warning' => 'Warning', 'show_cause' => 'Show cause', 'other' => 'Other'];
+    public const TYPES = ['appointment' => 'Appointment', 'confirmation' => 'Confirmation', 'warning' => 'Warning', 'show_cause' => 'Show cause', 'other' => 'Other'];
 
     /** A candidate's offer letter is issued from their application (OfferLetters), so it has a template but no letter here. */
     public const TEMPLATE_TYPES = [...self::TYPES, 'offer' => 'Offer'];
 
-    /** Filled only in an offer letter. */
+    /** Filled only in an offer or appointment letter, from the terms HR types; an appointment has no reply date. */
     public const OFFER_PLACEHOLDERS = ['salary', 'probation', 'reply_by'];
+
+    /** Used until the clinic has its own appointment template; the clinic must check it before real use (owner, HR prototype). */
+    private const APPOINTMENT_SAMPLE = ['title' => 'Letter of appointment', 'title_bm' => 'Surat lantikan',
+        'body_en' => "Dear {name},\n\nWe confirm your appointment as {position} at Klinik Putrijaya, {branch}.\n\nStart date: {start_date}\nPay: {salary}\nProbation: {probation}\n\nWorking hours, leave, notice and other terms follow the clinic's terms of employment. Please sign one copy and return it to HR.",
+        'body_bm' => "Kepada {name},\n\nKami mengesahkan lantikan anda sebagai {position} di Klinik Putrijaya, {branch}.\n\nTarikh mula: {start_date}\nGaji: {salary}\nTempoh percubaan: {probation}\n\nWaktu kerja, cuti, notis dan terma lain mengikut terma pekerjaan klinik. Sila tandatangan satu salinan dan pulangkan kepada HR."];
 
     public const PLACEHOLDERS = ['name', 'position', 'branch', 'date', 'reference', 'start_date', 'details'];
 
@@ -47,9 +52,7 @@ final class LetterService
 
     public const MAX_DETAILS = 2000;
 
-    private const MONTHS_BM = [1 => 'Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
-
-    public function __construct(private RecordSupport $support, private DocumentLetterheadCapture $letterheads) {}
+    public function __construct(private RecordSupport $support, private DocumentLetterheadCapture $letterheads, private EmploymentTerms $terms) {}
 
     /** @param array<string, mixed> $input type, title, body_en, body_bm, idempotency_key */
     public function createTemplate(User $actor, array $input): string
@@ -135,30 +138,32 @@ final class LetterService
     /**
      * The filled text for the issue preview. Nothing is stored or numbered; the reference reads "HRL/<year>/……".
      *
-     * @param  array<string, mixed>  $input  worker_id, template_id, language, details, replaces
-     * @return array{title:string, body:string, language:string, templateVersion:int}
+     * @param  array<string, mixed>  $input  worker_id, template_id, language, details, replaces; for an appointment type and the terms
+     * @return array{title:string, body:string, language:string, templateVersion:int, sample:bool}
      */
     public function preview(User $actor, array $input): array
     {
         return DB::transaction(function () use ($actor, $input): array {
             $actor = $this->support->authority->lock($actor, LetterPermissions::ISSUE);
             $worker = $this->worker($actor, $input['worker_id'] ?? null, false);
-            [$version, $language, $details] = $this->issueChoices($actor, $input, false);
+            $terms = self::isAppointment($input) ? $this->terms->appointment($actor, $input) : null;
+            [$version, $language, $details] = $terms === null ? $this->issueChoices($actor, $input, false) : [$this->appointmentVersion($actor, false), $terms['language'], ''];
             $today = CarbonImmutable::now($this->zone($actor->organisation_id));
             // The preview shows the legal name from the staff file, so it is recorded as a Show, as HR-4a does (Suresh, B1).
             if ($this->legalName($worker) !== null) {
                 $this->support->audit->record('hr.records.value_shown', $worker, ['field' => 'legal_name', 'via' => 'letter_preview'], $actor, null, $actor->organisation_id);
             }
 
-            return ['title' => self::title($version, $language), 'language' => $language, 'templateVersion' => (int) $version->version,
-                'body' => $this->fill($worker, $version, $language, $details, 'HRL/'.$today->year.'/……', $today)];
+            return ['title' => self::title($version, $language), 'language' => $language, 'templateVersion' => self::shownVersion($version), 'sample' => $version->id === null,
+                'body' => $this->fill($worker, $version, $language, $details, 'HRL/'.$today->year.'/……', $today, $terms)];
         });
     }
 
     /**
      * Issues a letter, or a replacement when "replaces" names a current letter of the same staff file.
      *
-     * @param  array<string, mixed>  $input  worker_id, template_id, language, details, replaces, expected_template_version, idempotency_key
+     * @param  array<string, mixed>  $input  worker_id, template_id, language, details, replaces, expected_template_version, idempotency_key; an
+     *                                       appointment has type "appointment" and EmploymentTerms::FIELDS instead of a template and details
      */
     public function issue(User $actor, array $input): string
     {
@@ -169,7 +174,8 @@ final class LetterService
         return DB::transaction(function () use ($actor, $input, $key, $workerId, $subjectUserId): string {
             $actor = $this->support->lock($actor, LetterPermissions::ISSUE, [$subjectUserId]);
             $hash = $this->support->hash([$actor->id, 'letter_issue', $workerId, $input['template_id'] ?? null, $input['language'] ?? null,
-                $input['details'] ?? null, $input['replaces'] ?? null]);
+                $input['details'] ?? null, $input['replaces'] ?? null,
+                ...(self::isAppointment($input) ? array_map(fn (string $f): mixed => $input[$f] ?? null, ['type', ...EmploymentTerms::FIELDS]) : [])]);
             if (($replay = $this->support->replay($actor, $key, 'letter_issue', $hash)) !== null) {
                 return $replay;
             }
@@ -177,15 +183,16 @@ final class LetterService
             if ($worker->user !== null && ! $worker->user->is_active) {
                 throw ValidationException::withMessages(['worker_id' => 'This staff member\'s account is inactive. Letters go to current staff only.']);
             }
-            [$version, $language, $details] = $this->issueChoices($actor, $input, true);
-            if (filter_var($input['expected_template_version'] ?? null, FILTER_VALIDATE_INT) !== (int) $version->version) {
+            $terms = self::isAppointment($input) ? $this->terms->appointment($actor, $input) : null;
+            [$version, $language, $details] = $terms === null ? $this->issueChoices($actor, $input, true) : [$this->appointmentVersion($actor, true), $terms['language'], ''];
+            if (filter_var($input['expected_template_version'] ?? null, FILTER_VALIDATE_INT) !== self::shownVersion($version)) {
                 throw ValidationException::withMessages(['template_id' => 'This template was changed since you opened the preview. Check the preview again.']);
             }
             $replaces = $this->replaced($actor, $worker, $input['replaces'] ?? null);
             if ($replaces !== null && $replaces->type !== $version->type) {
                 throw ValidationException::withMessages(['replaces' => 'A replacement is the same kind of letter as the one it replaces.']);
             }
-            $branch = $this->branch($worker);
+            $branch = $terms['branch'] ?? $this->branch($worker);
             $letterhead = $this->letterhead($branch);
             $zone = $this->zone($actor->organisation_id);
             $now = CarbonImmutable::now($zone);
@@ -201,7 +208,7 @@ final class LetterService
                 'templateVersion' => (int) $version->version,
                 'recipient' => $this->recipientName($worker),
                 'date' => $this->date($now, $language),
-                'body' => $this->fill($worker, $version, $language, $details, $reference, $now),
+                'body' => $this->fill($worker, $version, $language, $details, $reference, $now, $terms),
                 'letterhead' => $letterhead,
                 'replaces' => $replaces?->reference,
             ];
@@ -221,7 +228,7 @@ final class LetterService
             // No worker or letter type in the audit (Suresh, HR-10c): a show-cause or warning letter to a named file would reveal a
             // discipline case to audit viewers. The letter id is enough evidence; only its managers can resolve it.
             $this->support->audit->record($replaces === null ? 'hr.letters.issued' : 'hr.letters.replaced', null, ['letter_id' => $letterId,
-                'template_version_id' => (int) $version->id, 'replaces_letter_id' => $replaces?->id], $actor, null, $actor->organisation_id);
+                'template_version_id' => $version->id, 'replaces_letter_id' => $replaces?->id], $actor, null, $actor->organisation_id);
 
             return $publicId;
         }, 3);
@@ -370,7 +377,11 @@ final class LetterService
             }
             $titles[] = $title;
         }
-        $allowed = $type === 'offer' ? array_values(array_diff([...self::PLACEHOLDERS, ...self::OFFER_PLACEHOLDERS], ['details'])) : self::PLACEHOLDERS;
+        $allowed = match ($type) {
+            'offer' => array_values(array_diff([...self::PLACEHOLDERS, ...self::OFFER_PLACEHOLDERS], ['details'])),
+            'appointment' => array_values(array_diff([...self::PLACEHOLDERS, ...self::OFFER_PLACEHOLDERS], ['details', 'reply_by'])),
+            default => self::PLACEHOLDERS,
+        };
         $bodies = [];
         foreach (['body_en' => 'English', 'body_bm' => 'Malay'] as $field => $label) {
             $body = is_string($input[$field] ?? null) ? str_replace("\r\n", "\n", trim($input[$field])) : '';
@@ -418,6 +429,9 @@ final class LetterService
         if ($template->type === 'offer') {
             throw ValidationException::withMessages(['template_id' => 'An offer letter is issued from Job applications.']);
         }
+        if ($template->type === 'appointment') {
+            throw ValidationException::withMessages(['template_id' => 'An appointment letter has its own form: choose Appointment letter.']);
+        }
         $version = DB::table('hr_letter_template_versions')->where('template_id', $template->id)->where('version', $template->current_version)->first();
         abort_if(! $version instanceof \stdClass, 404);
         $version->type = $template->type;
@@ -441,8 +455,12 @@ final class LetterService
         return [$version, $language, $details];
     }
 
-    private function fill(Worker $worker, \stdClass $version, string $language, string $details, string $reference, CarbonImmutable $today): string
+    /** @param ?array{position:string, branch:Branch, start:CarbonImmutable, pay:string, unit:string, probation:string, reply_by:?CarbonImmutable, language:string} $terms */
+    private function fill(Worker $worker, \stdClass $version, string $language, string $details, string $reference, CarbonImmutable $today, ?array $terms = null): string
     {
+        if ($terms !== null) {
+            return $this->terms->fill($language === 'en' ? (string) $version->body_en : (string) $version->body_bm, $this->recipientName($worker), $terms, $reference, $today);
+        }
         $position = DB::table('hr_positions')->where('worker_id', $worker->id)->where('from_date', '<=', $today->toDateString())->orderByDesc('from_date')->value('title');
         $start = DB::table('hr_employment_periods')->where('worker_id', $worker->id)->where('starts_on', '<=', $today->toDateString())->orderByDesc('starts_on')->value('starts_on');
         $branch = $this->branch($worker);
@@ -462,7 +480,7 @@ final class LetterService
 
     public function date(CarbonImmutable $day, string $language): string
     {
-        return $language === 'en' ? $day->format('j F Y') : $day->day.' '.self::MONTHS_BM[(int) $day->month].' '.$day->year;
+        return EmploymentTerms::date($day, $language);
     }
 
     private function recipientName(Worker $worker): string
@@ -535,6 +553,44 @@ final class LetterService
         DB::table('hr_letter_counters')->where('id', $counter->id)->update(['last_number' => $next]);
 
         return $next;
+    }
+
+    /** @param array<string, mixed> $input */
+    private static function isAppointment(array $input): bool
+    {
+        return ($input['type'] ?? null) === 'appointment';
+    }
+
+    /** The clinic's newest appointment template in use, else the sample (no id). Issuing holds the template row, as issueChoices does. */
+    private function appointmentVersion(User $actor, bool $lock): \stdClass
+    {
+        $template = DB::table('hr_letter_templates')->where('organisation_id', $actor->organisation_id)->where('type', 'appointment')->whereNull('retired_at')
+            ->orderByDesc('id')->when($lock, fn ($q) => $q->sharedLock())->first();
+        $version = $template === null ? null : DB::table('hr_letter_template_versions')->where('template_id', $template->id)->where('version', $template->current_version)->first();
+        $version ??= (object) ['id' => null, 'version' => 0, ...self::APPOINTMENT_SAMPLE];
+        $version->type = 'appointment';
+
+        return $version;
+    }
+
+    /** @return array{title:string, titleBm:string, bodyEn:string, bodyBm:string, sample:bool} the wording an appointment letter uses now, for the live preview */
+    public function appointmentWording(User $actor): array
+    {
+        $v = $this->appointmentVersion($actor, false);
+
+        return ['title' => (string) $v->title, 'titleBm' => (string) $v->title_bm, 'bodyEn' => (string) $v->body_en, 'bodyBm' => (string) $v->body_bm, 'sample' => $v->id === null];
+    }
+
+    /** What the preview was made from: the template's version, or for an appointment the version's id, as its template is not chosen (0: the sample). */
+    private static function shownVersion(\stdClass $version): int
+    {
+        return (int) ($version->type === 'appointment' ? $version->id : $version->version);
+    }
+
+    /** A letter without a template version is the appointment sample. */
+    public static function sampleTitle(string $language): string
+    {
+        return self::APPOINTMENT_SAMPLE[$language === 'bm' ? 'title_bm' : 'title'];
     }
 
     private function template(User $actor, mixed $templateId, bool|string $lock): \stdClass
@@ -614,8 +670,6 @@ final class LetterService
 
     public function zone(int $organisationId): string
     {
-        $zone = DB::table('branches')->where('organisation_id', $organisationId)->where('is_active', true)->orderBy('id')->value('timezone');
-
-        return is_string($zone) ? $zone : 'UTC';
+        return EmploymentTerms::zone($organisationId);
     }
 }

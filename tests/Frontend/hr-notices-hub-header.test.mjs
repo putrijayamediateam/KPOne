@@ -10,6 +10,7 @@ const read = (p) =>
 for (const [name, current, title] of [
     ['Memos', 'memos', 'Memos'],
     ['Sops', 'sops', 'SOPs'],
+    ['Letters', 'letters', 'Letters'],
 ]) {
     const page = read(`resources/js/pages/HR/${name}.vue`).replace(/\s+/g, ' ');
     const composable = read(`resources/js/composables/hr/use${name}Page.ts`);
@@ -42,17 +43,11 @@ test('memo text follows the theme in dark mode', () => {
     );
 });
 
-test('Letters and Messages: below 1024 px the hub tabs come before the section pills', () => {
-    for (const name of ['Letters', 'Messages']) {
-        const page = read(`resources/js/pages/HR/${name}.vue`).replace(
-            /\s+/g,
-            ' ',
-        );
-        assert.match(page, /max-lg:\[&>header>\.kp-control-group\]:order-2/);
-        assert.match(page, /class="max-lg:contents"/);
-        assert.match(
-            page,
-            /<\/PageHeader> <div class="max-lg:order-1"> <HrHubTabs hub="notices"/,
-        );
-    }
+test('Messages sits in the same Notices hub header', () => {
+    const page = read('resources/js/pages/HR/Messages.vue');
+    assert.match(
+        page,
+        /<ConductHead title="Messages" hub="notices" current="messages">/,
+    );
+    assert.match(page, /<ConductHero v-bind="summary" \/>/);
 });

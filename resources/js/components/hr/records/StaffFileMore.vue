@@ -51,7 +51,7 @@ const cards = computed<
         title: string;
         rows: Row[];
         none: string;
-        link?: { href: string; label: string };
+        links?: { href: string; label: string }[];
     }[]
 >(() => {
     const m = props.more;
@@ -62,7 +62,7 @@ const cards = computed<
                 {
                     title: 'Leave',
                     none: 'No leave requests yet.',
-                    link: { href: '/hr/leave', label: 'Open Leave' },
+                    links: [{ href: '/hr/leave', label: 'Open Leave' }],
                     rows: (m.rows ?? []).map((r) => ({
                         key: r.id ?? '',
                         title: r.dates ?? '',
@@ -80,10 +80,12 @@ const cards = computed<
                 {
                     title: 'Credentials',
                     none: 'None needed for this role.',
-                    link: {
-                        href: '/hr/credentials?tab=register',
-                        label: 'Open Credentials',
-                    },
+                    links: [
+                        {
+                            href: '/hr/credentials?tab=register',
+                            label: 'Open Credentials',
+                        },
+                    ],
                     rows: (m.rows ?? []).map((r) => ({
                         key: r.name ?? '',
                         title: r.name ?? '',
@@ -101,7 +103,7 @@ const cards = computed<
                 {
                     title: 'Training',
                     none: 'No training yet.',
-                    link: { href: '/hr/training', label: 'Open Training' },
+                    links: [{ href: '/hr/training', label: 'Open Training' }],
                     rows: (m.rows ?? []).map((r) => ({
                         key: r.id ?? '',
                         title: r.title ?? '',
@@ -125,10 +127,16 @@ const cards = computed<
                 {
                     title: 'Letters',
                     none: 'No letters issued yet.',
-                    link: {
-                        href: `/hr/letters?worker=${props.workerId}`,
-                        label: 'Write a letter',
-                    },
+                    links: [
+                        {
+                            href: `/hr/letters?worker=${props.workerId}`,
+                            label: 'Write a letter',
+                        },
+                        {
+                            href: `/hr/letters?worker=${props.workerId}&type=appointment`,
+                            label: 'Appointment letter',
+                        },
+                    ],
                     rows: (m.rows ?? []).map((r) => ({
                         key: r.id ?? '',
                         title: r.title ?? '',
@@ -164,7 +172,7 @@ const cards = computed<
                 {
                     title: 'Claims',
                     none: 'No claims yet.',
-                    link: { href: '/hr/claims', label: 'Open Claims' },
+                    links: [{ href: '/hr/claims', label: 'Open Claims' }],
                     rows: (m.claims ?? []).map((c) => ({
                         key: c.id,
                         title: `${c.category} · ${c.amount}`,
@@ -255,9 +263,16 @@ const PAD = 'flex min-w-0 flex-col gap-3 p-[18px]';
     >
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 :class="HR_H2">{{ card.title }}</h2>
-            <Button v-if="card.link" as-child variant="outline">
-                <Link :href="card.link.href">{{ card.link.label }}</Link>
-            </Button>
+            <div v-if="card.links" class="flex flex-wrap gap-2">
+                <Button
+                    v-for="link in card.links"
+                    :key="link.href"
+                    as-child
+                    variant="outline"
+                >
+                    <Link :href="link.href">{{ link.label }}</Link>
+                </Button>
+            </div>
         </div>
         <p v-if="!card.rows.length" class="text-[13px] text-muted-foreground">
             {{ card.none }}

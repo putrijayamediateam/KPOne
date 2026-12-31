@@ -25,17 +25,16 @@ test('Classic Messages takes its requests from useMessagesPage', () => {
 test('Classic Messages renders its own markup and no V2 part', () => {
     assert.match(
         classic,
-        /<PageHeader\s+eyebrow="Human Capital"\s+title="Messages"/,
+        /<ConductHead title="Messages" hub="notices" current="messages">/,
     );
     assert.doesNotMatch(classic, /V2WorkLayout|V2Chip/);
 });
 
 test('Classic Messages keeps its opt-in and delivery wording', () => {
     for (const phrase of [
-        'Choose how KPJaya tells you about your own leave, roster, payslip and claims. Messages never carry an amount, a reason or anything about patients.',
-        'You always see these in KPJaya. Choose a channel to also get them there. Nothing is on unless you turn it on.',
+        'About your own leave, roster, payslip and claims. Messages never carry an amount, a reason or anything about patients.',
+        'Nothing is on unless you turn it on.',
         'HR has not switched this channel on yet, so nothing is sent for now.',
-        'One row per message. The text itself is never kept.',
         'A channel sends only when it is connected, switched on here and under its monthly cap.',
         "The price is the clinic's own figure, used to show this month's cost; KPJaya ships no number.",
     ]) {

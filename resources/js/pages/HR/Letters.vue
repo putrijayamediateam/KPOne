@@ -1,39 +1,46 @@
 <script setup lang="ts">
-// HR-10a /hr/letters: your own letters (everyone with a staff file) and issued letters and templates (Director, HR
+// HR-10a /hr/letters (look of the HR prototype, 31 Dec 2026): your own letters (everyone with a staff file) and issued letters and templates (Director, HR
 // Manager). Letters are printed and signed by hand; nothing is sent by email or message.
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
-import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
+import ConductHead from '@/components/hr/conduct/ConductHead.vue';
+import ConductHero from '@/components/hr/conduct/ConductHero.vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
-import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import HrPolicies from '@/components/hr/HrPolicies.vue';
+import LetterForm from '@/components/hr/notices/LetterForm.vue';
 import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
 import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
-import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
+import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
+import StepLine from '@/components/hr/StepLine.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
-
+import { OperationalTable } from '@/components/ui/table';
 import { useLettersPage } from '@/composables/hr/useLettersPage';
-import type { LettersPageProps } from '@/composables/hr/useLettersPage';
+import type {
+    LetterRow,
+    LettersPageProps,
+} from '@/composables/hr/useLettersPage';
 import { openRow } from '@/composables/useRowLink';
-import { HR_LINK, HR_ROW } from '@/lib/hr-ui';
+import {
+    dots,
+    HR_CARD,
+    HR_CHIP,
+    HR_H2,
+    HR_LINK,
+    HR_NOTE,
+    HR_ROW,
+    HR_TABLE,
+} from '@/lib/hr-ui';
 
 const props = defineProps<LettersPageProps>();
+const page = useLettersPage(props);
 
 const {
     errors,
@@ -47,16 +54,8 @@ const {
     option,
     fields,
     activeTemplates,
-    workerOptions,
     issue,
-    chosenTemplate,
-    templateOptions,
     startIssue,
-    preview,
-    loadPreview,
-    confirmIssue,
-    workerName,
-    sendIssue,
     voiding,
     voidReason,
     voidBusy,
@@ -76,81 +75,96 @@ const {
     askRetire,
     sendRetire,
     textareaClass,
-} = useLettersPage(props);
+} = page;
 
-// Layout B (owner, 9 Dec 2026): the issued list with status pills on the left, the chosen letter in a blue card on the
-// right, and issuing (form, server preview, Issue letter) in a sheet. Selection is browser-only; Open, Record given,
-// Replace and Void use the same routes and dialogs. When the chosen letter is not in the list, the first one shows.
-type IssuedFilter = '' | 'waiting' | 'given' | 'closed';
-const issuedFilter = ref<IssuedFilter>('');
-const inFilter = (
-    l: { status: string; givenOn: string | null },
-    f: IssuedFilter,
-) =>
-    f === 'waiting'
-        ? l.status === 'current' && !l.givenOn
-        : f === 'given'
-          ? l.status === 'current' && !!l.givenOn
-          : f === 'closed'
-            ? l.status !== 'current'
-            : true;
-const issuedPills = computed(() =>
-    (
+const mine = computed(() => shownTab.value === 'mine');
+type Status = 'waiting' | 'given' | 'closed';
+const statusOf = (l: LetterRow): Status =>
+    l.status !== 'current' ? 'closed' : l.givenOn ? 'given' : 'waiting';
+const withStatus = (s: string) =>
+    props.letters.issued.filter((l) => statusOf(l) === s);
+const count = (n: number) => `${n} letter${n === 1 ? '' : 's'}`;
+const summary = computed(() =>
+    mine.value
+        ? {
+              label: 'Your letters',
+              headline: props.letters.mine.length
+                  ? count(props.letters.mine.length)
+                  : 'No letters yet',
+              tiles: [],
+          }
+        : {
+              label: 'Letters to staff',
+              headline: !props.letters.issued.length
+                  ? 'No letters yet'
+                  : withStatus('waiting').length
+                    ? `${count(withStatus('waiting').length)} not given yet`
+                    : 'All letters given',
+              tiles: [
+                  { label: 'Given', value: withStatus('given').length },
+                  {
+                      label: 'Void or replaced',
+                      value: withStatus('closed').length,
+                  },
+              ],
+          },
+);
+const filter = ref('all');
+const filters = computed(() => [
+    { value: 'all', label: 'All', count: props.letters.issued.length },
+    ...(
         [
-            ['', 'All'],
-            ['waiting', 'Waiting'],
+            ['waiting', 'Not given yet'],
             ['given', 'Given'],
-            ['closed', 'Void'],
-        ] as [IssuedFilter, string][]
+            ['closed', 'Void or replaced'],
+        ] as const
     ).map(([value, label]) => ({
         value,
         label,
-        count: props.letters.issued.filter((l) => inFilter(l, value)).length,
+        count: withStatus(value).length,
+        due: value === 'waiting' && withStatus(value).length > 0,
     })),
+]);
+const shown = computed(() =>
+    filter.value === 'all' ? props.letters.issued : withStatus(filter.value),
 );
-const shownIssued = computed(() =>
-    props.letters.issued.filter((l) => inFilter(l, issuedFilter.value)),
-);
-const selectedIssuedId = ref<string | number | null>(null);
-const selectedIssuedList = computed(() => {
-    const rows = shownIssued.value;
-    const chosen = rows.find((m) => m.id === selectedIssuedId.value) ?? rows[0];
+const chip = (l: LetterRow) =>
+    l.status === 'current'
+        ? l.givenOn
+            ? { text: 'Given', look: HR_CHIP.green }
+            : { text: 'Not given yet', look: HR_CHIP.amber }
+        : { text: statusLabel[l.status], look: HR_CHIP.grey };
 
-    return chosen ? [chosen] : [];
-});
-const pillBadge =
-    'rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold tabular-nums text-primary-foreground';
-const blueCard =
-    'rounded-[26px] bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]';
+// One letter at a time, in a pop-up; a letter just issued opens by itself, ready to print.
+const chosen = ref('');
+watch(
+    issuedLetter,
+    (id) => {
+        if (id) {
+            chosen.value = id;
+        }
+    },
+    { immediate: true },
+);
+const current = computed(() =>
+    mine.value
+        ? undefined
+        : props.letters.issued.find((l) => l.id === chosen.value),
+);
+// The letter steps aside for the form or the question it opens.
+const aside = computed(
+    () => issue.open || voiding.value !== null || giving.value !== null,
+);
+const close = (open: boolean) => {
+    if (!open && !aside.value) {
+        chosen.value = '';
+    }
+};
+const ON_BLUE =
+    'mt-2 inline-flex w-fit rounded-full bg-white/20 px-2.5 py-0.5 text-[12.5px] font-semibold';
 const editingTemplate = computed(() =>
     props.letters.templates.find((t) => t.id === tpl.id),
 );
-const chip =
-    'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-xs font-semibold';
-const TONE = {
-    ok: 'bg-success-wash text-success',
-    warn: 'bg-warning-wash text-warning',
-    info: 'bg-info-wash text-info',
-    mute: 'bg-background text-muted-foreground',
-} as const;
-const issuedChip = (l: { status: string; givenOn: string | null }) =>
-    l.status === 'current'
-        ? l.givenOn
-            ? { text: 'Given', tone: TONE.ok }
-            : { text: 'Waiting to be given', tone: TONE.warn }
-        : {
-              text: statusLabel[l.status as keyof typeof statusLabel],
-              tone: l.status === 'replaced' ? TONE.info : TONE.mute,
-          };
-// Owner, 9 Dec 2026 (option 2): the chosen row uses row-chosen and a semibold name.
-const rowClass = (on: boolean) =>
-    `flex min-h-[52px] w-full cursor-pointer items-center gap-2.5 rounded-[14px] px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${on ? 'row-chosen' : 'hover:bg-muted/60'}`;
-const card = 'rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]';
-const pill =
-    'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8';
-const ghost =
-    'inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full bg-[#f0f0f3] dark:bg-muted px-3.5 text-[13px] font-semibold text-foreground hover:bg-accent disabled:opacity-50 max-lg:min-h-11';
-const templateRow = (t: { id: string }) => issue.template === t.id;
 // Owner, 10 Dec 2026 (template panel, B): English and Malay are tabs over one group; both stay mounted.
 const tplLang = ref<'en' | 'bm'>('en');
 watch(
@@ -230,9 +244,7 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                             {{ template.version }}
                         </td>
                         <td>
-                            <span
-                                v-if="template.retired"
-                                :class="[chip, TONE.mute]"
+                            <span v-if="template.retired" :class="HR_CHIP.grey"
                                 >Retired</span
                             >
                             <Button
@@ -467,693 +479,340 @@ const tplLangHasError = (l: 'en' | 'bm') =>
             @confirm="sendRetire"
         />
     </template>
-    <div
-        v-else
-        class="flex min-w-0 flex-1 flex-col gap-4 pt-4 pb-5 text-[14px] leading-[1.45]"
-        data-test="hr-letters"
-    >
-        <!-- Notices hub (owner, 9 Dec 2026): the same page header as Memos, SOPs and Messages. -->
-        <!-- Owner, 9 Dec 2026: on every width the order is title, branch line, hub tabs, then this page's section pills.
-             Below 1024 px the header lets its parts join this column so the hub tabs can sit before the section pills. -->
-        <div
-            class="mx-5 flex flex-col gap-4 max-lg:gap-3 max-lg:[&>header>.kp-control-group]:order-2"
-        >
-            <PageHeader
-                eyebrow="Human Capital"
-                title="Letters"
-                class="max-lg:contents"
-            >
-                <template v-if="tabs.length > 1" #actions>
-                    <nav
-                        aria-label="Letter sections"
-                        class="relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-1 lg:flex-wrap"
+    <template v-else>
+        <ConductHead title="Letters" hub="notices" current="letters">
+            Printed, signed by hand and given in person. Nothing is sent.
+            <template v-if="letters.canIssue" #actions>
+                <div class="flex flex-wrap gap-2">
+                    <Button
+                        variant="outline"
+                        class="min-h-11 rounded-full sm:min-h-9"
+                        data-test="appointment-letter-open"
+                        @click="startIssue(null, true)"
+                        >Appointment letter</Button
                     >
-                        <SlidingPill remember="hr-letters-tabs" />
-                        <button
-                            v-for="t in tabs"
-                            :key="t.value"
-                            type="button"
-                            :aria-pressed="shownTab === t.value"
-                            :class="[
-                                pill,
-                                'shrink-0',
-                                shownTab === t.value
-                                    ? 'font-semibold text-foreground'
-                                    : '',
-                            ]"
-                            @click="selectTab(t.value)"
-                        >
-                            {{ t.label }}
-                        </button>
-                    </nav>
-                </template>
-            </PageHeader>
-            <div class="max-lg:order-1">
-                <HrHubTabs hub="notices" current="letters" />
-            </div>
-        </div>
-        <div class="mx-5 -mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p class="text-[13px] text-muted-foreground">
-                Printed, signed by hand and given in person. Nothing is sent.
-            </p>
-            <SyntheticNote />
-        </div>
-
-        <ErrorState
-            v-if="failure && !voiding && !giving && !issue.open"
-            class="mx-5"
-            :message="failure"
-        />
-
-        <div
-            v-if="issuedLetter"
-            :class="[
-                card,
-                'mx-5 flex flex-wrap items-center justify-between gap-3 p-4',
-            ]"
-            role="status"
-            data-test="letter-issued"
-        >
-            <p class="text-sm">
-                The letter is issued. Open it to print, then sign it and give it
-                by hand.
-            </p>
-            <Link :href="letterUrl(issuedLetter)" :class="ghost"
-                >Open to print</Link
-            >
-        </div>
-
-        <!-- My letters -->
-        <section
-            v-if="shownTab === 'mine'"
-            aria-labelledby="my-letters-title"
-            class="mx-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]"
-            data-test="my-letters"
-        >
-            <div :class="[card, 'flex min-w-0 flex-col gap-0.5 p-4']">
-                <h2
-                    id="my-letters-title"
-                    class="px-1.5 pb-2 text-[17px] font-semibold tracking-[-0.01em]"
-                >
-                    My letters
-                </h2>
-                <EmptyState
-                    v-if="!letters.mine.length"
-                    title="No letters for you."
-                    description="When HR issues a letter to you, it appears here."
-                />
-                <ul v-else class="flex flex-col gap-0.5">
-                    <li
-                        v-for="letter in letters.mine"
-                        :key="letter.id"
-                        class="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-muted/60"
-                        data-test="my-letter"
-                        @click="openRow($event, letterUrl(letter.id))"
+                    <Button
+                        class="min-h-11 rounded-full sm:min-h-9"
+                        :disabled="!activeTemplates.length"
+                        :aria-describedby="
+                            activeTemplates.length ? undefined : 'no-templates'
+                        "
+                        data-test="letter-issue-open"
+                        @click="startIssue()"
+                        >Issue a letter</Button
                     >
-                        <div class="min-w-0">
-                            <p class="font-medium break-words">
-                                {{ letter.title }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                {{ letter.reference }} · issued
-                                {{ letter.issuedOn }}
-                                <template v-if="letter.givenOn">
-                                    · given {{ letter.givenOn }}</template
-                                ><template v-if="letter.replacedBy">
-                                    · replaced by
-                                    {{ letter.replacedBy }}</template
-                                >
-                            </p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span
-                                v-if="letter.status !== 'current'"
-                                :class="[chip, issuedChip(letter).tone]"
-                                >{{ statusLabel[letter.status] }}</span
-                            >
-                            <Link
-                                :href="letterUrl(letter.id)"
-                                :class="ghost"
-                                :aria-label="`Open ${letter.title}, ${letter.reference}`"
-                                >Open</Link
-                            >
-                        </div>
-                    </li>
-                </ul>
-            </div>
-            <HelpfulInfo
-                about="Letters HR gives you, printed, signed by hand and given in person."
-                :tips="[
-                    'A replaced letter shows the number of the one that took its place.',
-                ]"
-            />
-        </section>
-
-        <!-- Issued letters (Director, HR Manager) -->
-        <div
-            v-if="shownTab === 'issued'"
-            class="mx-5 flex min-w-0 flex-col gap-4"
-            data-test="issued-letters"
-        >
-            <div class="flex flex-wrap items-center gap-3">
-                <div
-                    v-if="letters.issued.length"
-                    class="relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-1"
-                    role="group"
-                    aria-label="Show letters"
-                    data-test="issued-filter"
-                >
-                    <SlidingPill />
-                    <button
-                        v-for="f in issuedPills"
-                        :key="f.value"
-                        type="button"
-                        :class="[
-                            pill,
-                            'shrink-0 max-sm:px-2.5',
-                            issuedFilter === f.value
-                                ? 'font-semibold text-foreground'
-                                : '',
-                        ]"
-                        :aria-pressed="issuedFilter === f.value"
-                        @click="issuedFilter = f.value"
-                    >
-                        {{ f.label }}
-                        <span :class="pillBadge">{{ f.count }}</span>
-                    </button>
                 </div>
-                <Button
-                    v-if="letters.canIssue"
-                    class="ml-auto max-lg:min-h-11"
-                    :disabled="!activeTemplates.length"
-                    data-test="letter-issue-open"
-                    @click="startIssue()"
-                >
-                    Issue a letter
-                </Button>
-            </div>
-
-            <div
-                class="grid min-w-0 items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]"
+            </template>
+        </ConductHead>
+        <div
+            class="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5 lg:px-7"
+            data-test="hr-letters"
+        >
+            <ErrorState
+                v-if="failure && !aside && !chosen"
+                :message="failure"
+            />
+            <ConductHero v-bind="summary" />
+            <p
+                v-if="letters.canIssue && !activeTemplates.length"
+                id="no-templates"
+                :class="HR_NOTE"
             >
-                <div class="flex min-w-0 flex-col gap-4">
-                    <section
-                        aria-labelledby="h-issued"
-                        :class="[card, 'flex flex-col gap-1 p-3']"
-                    >
-                        <div
-                            class="flex items-center justify-between px-2 pb-1"
-                        >
-                            <h2
-                                id="h-issued"
-                                class="text-[17px] font-semibold tracking-[-0.01em]"
-                            >
-                                Issued
-                            </h2>
-                            <span class="text-[12.5px] text-muted-foreground"
-                                >newest first</span
-                            >
-                        </div>
-                        <EmptyState
-                            v-if="!letters.issued.length"
-                            title="No letters issued yet."
-                            description="Add a template, then issue a letter to a staff file."
-                        />
-                        <p
-                            v-else-if="!shownIssued.length"
-                            class="px-2 pb-2 text-sm text-muted-foreground"
-                        >
-                            No letters here.
-                        </p>
-                        <ul
-                            v-else
-                            class="flex flex-col gap-0.5"
-                            data-test="issued-list"
-                            aria-label="Issued letters"
-                        >
-                            <li v-for="m in shownIssued" :key="m.id">
-                                <button
-                                    type="button"
-                                    :class="[
-                                        'flex min-h-[52px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                                        selectedIssuedList[0]?.id === m.id
-                                            ? 'row-chosen'
-                                            : 'hover:bg-muted/60',
-                                    ]"
-                                    :aria-pressed="
-                                        selectedIssuedList[0]?.id === m.id
-                                    "
-                                    @click="selectedIssuedId = m.id"
-                                >
-                                    <span class="min-w-0 flex-1 text-left"
-                                        ><span
-                                            class="block tabular-nums"
-                                            :class="
-                                                selectedIssuedList[0]?.id ===
-                                                m.id
-                                                    ? 'font-semibold'
-                                                    : 'font-medium'
-                                            "
-                                            >{{ m.reference }}</span
-                                        ><span
-                                            class="text-xs text-muted-foreground"
-                                            >{{ m.recipient }} ·
-                                            {{ m.title }}</span
-                                        ></span
-                                    >
-                                    <span :class="[chip, issuedChip(m).tone]">{{
-                                        issuedChip(m).text
-                                    }}</span>
-                                </button>
-                            </li>
-                        </ul>
-                    </section>
-                    <HelpfulInfo
-                        class="max-lg:hidden"
-                        about="Letters are printed, signed by hand and given in person. KPJaya sends nothing."
-                        :tips="[
-                            'Replace gives a new number and voids the old one as replaced. Void needs a reason. Both are kept.',
-                            'The issued copy keeps the letterhead and template version as they were.',
-                            'Have the clinic\'s adviser approve each template before real use.',
-                        ]"
+                No letter templates yet.
+                <Link
+                    href="/hr/letters?tab=templates"
+                    class="font-semibold text-primary hover:underline"
+                    >Add a template in HR Policies</Link
+                >
+            </p>
+            <section
+                :class="[HR_CARD, 'flex min-w-0 flex-col gap-3 p-[18px]']"
+                aria-labelledby="letters-title"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 id="letters-title" :class="HR_H2">
+                        {{ mine ? 'My letters' : 'Issued letters' }}
+                    </h2>
+                    <PolicyTabs
+                        v-if="tabs.length > 1"
+                        :model-value="shownTab"
+                        :options="tabs"
+                        label="Letter sections"
+                        remember="hr-letters-tabs"
+                        data-test="letter-tabs"
+                        @update:model-value="selectTab"
                     />
                 </div>
 
-                <section
-                    v-for="letter in selectedIssuedList"
-                    :key="letter.id"
-                    :class="[blueCard, 'flex min-w-0 flex-col gap-4 p-5']"
-                    aria-label="Chosen letter"
-                    data-test="issued-letter"
-                >
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                        <div class="min-w-0 flex-1">
-                            <p class="text-xs text-muted-foreground">
-                                {{ letter.typeLabel }}
-                            </p>
-                            <h2
-                                class="text-lg font-semibold break-words tabular-nums"
-                            >
-                                {{ letter.reference }}
-                            </h2>
-                        </div>
-                        <span
-                            :class="[chip, issuedChip(letter).tone]"
-                            data-test="letter-given-state"
-                            >{{ issuedChip(letter).text }}</span
-                        >
-                    </div>
-                    <dl class="grid gap-3 text-sm sm:grid-cols-2">
-                        <div>
-                            <dt class="text-muted-foreground">Staff</dt>
-                            <dd class="font-medium break-words">
-                                {{ letter.recipient }}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-muted-foreground">Letter</dt>
-                            <dd class="break-words">
-                                {{ letter.title }} · {{ letter.language }}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-muted-foreground">Issued</dt>
-                            <dd>
-                                {{ letter.issuedOn }} by {{ letter.issuedBy }}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-muted-foreground">Given</dt>
-                            <dd>{{ letter.givenOn ?? 'Not yet' }}</dd>
-                        </div>
-                        <div v-if="letter.voidReason" class="sm:col-span-2">
-                            <dt class="text-muted-foreground">Void</dt>
-                            <dd>{{ letter.voidReason }}</dd>
-                        </div>
-                        <div v-if="letter.replacedBy" class="sm:col-span-2">
-                            <dt class="text-muted-foreground">Replaced by</dt>
-                            <dd class="tabular-nums">
-                                {{ letter.replacedBy }}
-                            </dd>
-                        </div>
-                    </dl>
-                    <p
-                        v-if="letter.refusal"
-                        class="rounded-xl bg-background/60 p-3 text-sm text-muted-foreground"
+                <!-- My letters -->
+                <template v-if="mine">
+                    <EmptyState
+                        v-if="!letters.mine.length"
+                        title="No letters for you."
+                        description="When HR issues a letter to you, it appears here."
+                    />
+                    <OperationalTable
+                        v-else
+                        label="My letters"
+                        :columns="4"
+                        fit
+                        min-width="560px"
+                        :class="HR_TABLE"
+                        data-test="my-letters"
                     >
-                        {{ letter.refusal }}
-                    </p>
-                    <div v-else class="flex flex-wrap items-center gap-2">
-                        <Link
-                            :href="letterUrl(letter.id)"
-                            class="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground hover:bg-primary/90 max-lg:min-h-11"
-                            :aria-label="`Open ${letter.reference}`"
-                            >Open to print</Link
-                        >
-                        <template v-if="letter.status === 'current'">
-                            <button
-                                v-if="!letter.givenOn"
-                                type="button"
-                                :class="ghost"
-                                :aria-label="`Record when ${letter.reference} was given`"
-                                data-test="letter-given"
-                                @click="askGiven(letter)"
-                            >
-                                Record given
-                            </button>
-                            <button
-                                type="button"
-                                :class="ghost"
-                                :disabled="!activeTemplates.length"
-                                :aria-label="`Replace ${letter.reference}`"
-                                data-test="letter-replace"
-                                @click="startIssue(letter)"
-                            >
-                                Replace
-                            </button>
-                            <button
-                                type="button"
-                                :class="[ghost, 'text-destructive']"
-                                :aria-label="`Void ${letter.reference}`"
-                                data-test="letter-void"
-                                @click="askVoid(letter)"
-                            >
-                                Void…
-                            </button>
+                        <template #head>
+                            <tr>
+                                <th scope="col">Letter</th>
+                                <th scope="col">Issued</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">
+                                    <span class="sr-only">Action</span>
+                                </th>
+                            </tr>
                         </template>
-                    </div>
-                </section>
-                <HelpfulInfo
-                    class="lg:hidden"
-                    about="Letters are printed, signed by hand and given in person. KPJaya sends nothing."
-                    :tips="[
-                        'Replace gives a new number and voids the old one as replaced. Void needs a reason. Both are kept.',
-                        'The issued copy keeps the letterhead and template version as they were.',
-                        'Have the clinic\'s adviser approve each template before real use.',
-                    ]"
-                />
-            </div>
+                        <template #body>
+                            <tr
+                                v-for="letter in letters.mine"
+                                :key="letter.id"
+                                class="cursor-pointer"
+                                data-test="my-letter"
+                                @click="openRow($event, letterUrl(letter.id))"
+                            >
+                                <td>
+                                    <span class="font-semibold break-words">{{
+                                        letter.title
+                                    }}</span>
+                                    <span
+                                        class="block text-[12.5px] text-muted-foreground tabular-nums"
+                                        >{{
+                                            dots(
+                                                letter.reference,
+                                                letter.replacedBy &&
+                                                    `replaced by ${letter.replacedBy}`,
+                                            )
+                                        }}</span
+                                    >
+                                </td>
+                                <td>{{ letter.issuedOn }}</td>
+                                <td>
+                                    <span :class="chip(letter).look">{{
+                                        chip(letter).text
+                                    }}</span>
+                                    <span
+                                        v-if="letter.givenOn"
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >{{ letter.givenOn }}</span
+                                    >
+                                </td>
+                                <td class="text-right">
+                                    <Button
+                                        as-child
+                                        variant="outline"
+                                        :class="HR_ROW"
+                                    >
+                                        <Link
+                                            :href="letterUrl(letter.id)"
+                                            :aria-label="`Open ${letter.title}, ${letter.reference}`"
+                                            >Open</Link
+                                        >
+                                    </Button>
+                                </td>
+                            </tr>
+                        </template>
+                    </OperationalTable>
+                </template>
+
+                <!-- Issued letters (Director, HR Manager) -->
+                <template v-else>
+                    <PolicyTabs
+                        v-if="letters.issued.length"
+                        v-model="filter"
+                        :options="filters"
+                        label="Letter status"
+                        remember="hr-letters-status"
+                        data-test="issued-filter"
+                    />
+                    <EmptyState
+                        v-if="!letters.issued.length"
+                        title="No letters issued yet."
+                        description="Issue a letter and it appears here."
+                    />
+                    <p
+                        v-else-if="!shown.length"
+                        class="py-3 text-[13px] text-muted-foreground"
+                    >
+                        No letters with this status.
+                    </p>
+                    <OperationalTable
+                        v-else
+                        label="Issued letters"
+                        :columns="5"
+                        fit
+                        min-width="680px"
+                        :class="HR_TABLE"
+                        data-test="issued-letters"
+                    >
+                        <template #head>
+                            <tr>
+                                <th scope="col">Staff</th>
+                                <th scope="col">Reference</th>
+                                <th scope="col">Issued</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">
+                                    <span class="sr-only">Action</span>
+                                </th>
+                            </tr>
+                        </template>
+                        <template #body>
+                            <tr
+                                v-for="letter in shown"
+                                :key="letter.id"
+                                class="cursor-pointer"
+                                :class="letter.id === chosen && 'row-chosen'"
+                                data-test="issued-letter"
+                                @click="chosen = letter.id"
+                            >
+                                <td>
+                                    <span class="font-semibold break-words">{{
+                                        letter.recipient
+                                    }}</span>
+                                    <span
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >{{ letter.title }}</span
+                                    >
+                                </td>
+                                <td class="tabular-nums">
+                                    {{ letter.reference }}
+                                </td>
+                                <td>
+                                    {{ letter.issuedOn }}
+                                    <span
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >by {{ letter.issuedBy }}</span
+                                    >
+                                </td>
+                                <td>
+                                    <span :class="chip(letter).look">{{
+                                        chip(letter).text
+                                    }}</span>
+                                </td>
+                                <td class="text-right">
+                                    <Button
+                                        variant="outline"
+                                        :class="HR_ROW"
+                                        :aria-label="`View ${letter.reference}`"
+                                        @click.stop="chosen = letter.id"
+                                        >View</Button
+                                    >
+                                </td>
+                            </tr>
+                        </template>
+                    </OperationalTable>
+                </template>
+            </section>
         </div>
 
-        <!-- Issue a letter: form, server preview and Issue letter in one sheet. -->
-        <Sheet v-model:open="issue.open">
-            <SheetContent
-                class="w-full gap-0 overflow-y-auto sm:max-w-2xl"
-                data-test="issue-letter-sheet"
+        <!-- An issued letter -->
+        <template v-for="letter in current ? [current] : []" :key="letter.id">
+            <HrFormDialog
+                :open="!aside"
+                title="Letter"
+                :hero="{
+                    label: dots(letter.reference, letter.recipient),
+                    value: letter.title,
+                    detail: dots(
+                        letter.language,
+                        `issued ${letter.issuedOn} by ${letter.issuedBy}`,
+                    ),
+                }"
+                data-test="letter-card"
+                @update:open="close"
             >
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle id="issued-title">{{
-                        issue.replaces
-                            ? `Replace ${issue.replacesReference}`
-                            : 'Issue a letter'
-                    }}</SheetTitle>
-                    <SheetDescription class="sr-only">{{
-                        issue.replaces
-                            ? 'The new letter gets the next number, and the old one becomes void as replaced. Both are kept.'
-                            : 'Check the preview, then issue. The letter gets the next number and cannot be edited.'
-                    }}</SheetDescription>
-                </SheetHeader>
-                <form
-                    id="letter-form"
-                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
-                    data-test="issue-sheet"
-                    @submit.prevent="confirmIssue = true"
+                <template #hero
+                    ><span :class="ON_BLUE" data-test="letter-given-state">{{
+                        chip(letter).text
+                    }}</span></template
                 >
+                <template v-if="failure || letter.status === 'current'" #top>
                     <ErrorState v-if="failure" :message="failure" />
-                    <!-- Owner, 10 Dec 2026 (side panels, A): the letter as it will be issued; it follows the form. -->
-                    <div
-                        class="flex flex-col gap-0.5 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                        aria-live="polite"
-                        data-test="issue-letter-band"
-                    >
-                        <p class="truncate text-base font-semibold">
-                            {{ workerName || 'Choose a staff file' }}
-                            <template v-if="chosenTemplate">
-                                · {{ chosenTemplate.title }}</template
-                            >
-                        </p>
-                        <p class="truncate text-[12.5px] text-white/85">
-                            {{
-                                chosenTemplate
-                                    ? `Version ${chosenTemplate.version} · next number on issue`
-                                    : 'Choose a template'
-                            }}
-                        </p>
-                        <p class="mt-1 flex flex-wrap gap-1.5">
-                            <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >{{
-                                    issue.language === 'bm'
-                                        ? 'Bahasa Melayu'
-                                        : 'English'
-                                }}</span
-                            >
-                            <span
-                                v-if="issue.replaces"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >Replaces {{ issue.replacesReference }}</span
-                            >
-                            <span
-                                v-if="chosenTemplate?.hasDetails"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >Takes a paragraph</span
-                            >
-                        </p>
-                    </div>
-                    <section
-                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <div class="grid gap-1.5">
-                            <Label id="issue-worker-label">Staff file *</Label>
-                            <OperationalSelect
-                                :model-value="issue.worker"
-                                :options="workerOptions"
-                                label="Staff file"
-                                labelledby="issue-worker-label"
-                                placeholder="Choose a staff file"
-                                :disabled="!!issue.replaces"
-                                trigger-class="max-lg:min-h-11"
-                                @update:model-value="
-                                    (v) => (issue.worker = String(v))
-                                "
-                            />
-                            <span class="text-xs text-muted-foreground"
-                                >Nobody issues a letter to themselves. A letter
-                                to the Director or the HR Manager is issued only
-                                by a Director.</span
-                            >
-                            <InputError :message="errors.worker_id" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <span
-                                id="issue-template-label"
-                                class="text-[13px] font-medium"
-                                >Template *</span
-                            >
-                            <p
-                                v-if="!activeTemplates.length"
-                                id="issue-hint"
-                                class="text-sm text-muted-foreground"
-                            >
-                                Add a template first.
-                            </p>
-                            <div class="grid gap-1">
-                                <button
-                                    v-for="t in activeTemplates.filter((x) =>
-                                        templateOptions.some(
-                                            (o) => o.value === x.id,
-                                        ),
-                                    )"
-                                    :key="t.id"
-                                    type="button"
-                                    :class="rowClass(templateRow(t))"
-                                    :aria-pressed="templateRow(t)"
-                                    @click="issue.template = t.id"
-                                >
-                                    <span class="min-w-0 flex-1 text-left"
-                                        ><span
-                                            class="block"
-                                            :class="
-                                                templateRow(t)
-                                                    ? 'font-semibold'
-                                                    : 'font-medium'
-                                            "
-                                            >{{ t.title }}</span
-                                        ><span
-                                            class="text-xs text-muted-foreground"
-                                            >Version {{ t.version
-                                            }}<template v-if="t.hasDetails">
-                                                · takes a paragraph</template
-                                            ></span
-                                        ></span
-                                    >
-                                    <span :class="[chip, TONE.mute]">{{
-                                        t.typeLabel
-                                    }}</span>
-                                </button>
-                            </div>
-                            <InputError :message="errors.template_id" />
-                        </div>
-                    </section>
-                    <section
-                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <div
-                            v-if="chosenTemplate?.hasDetails"
-                            class="grid gap-1.5"
-                        >
-                            <Label for="issue-details"
-                                >Paragraph for this letter *</Label
-                            >
-                            <textarea
-                                id="issue-details"
-                                v-model="issue.details"
-                                rows="4"
-                                maxlength="2000"
-                                class="min-h-[72px] w-full rounded-[14px] border-0 bg-muted px-3.5 py-3 text-[13px] text-[#3a3a3c] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none dark:text-foreground"
-                                aria-describedby="issue-details-help"
-                                :aria-invalid="
-                                    errors.details ? 'true' : undefined
-                                "
-                            ></textarea>
-                            <p
-                                id="issue-details-help"
-                                class="text-xs text-muted-foreground"
-                            >
-                                It fills {details} in the template. Plain text,
-                                {{ issue.details.length }} of 2,000 characters.
-                            </p>
-                            <InputError :message="errors.details" />
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <div
-                                role="group"
-                                aria-label="Language"
-                                class="relative inline-flex max-w-full items-center gap-0.5 rounded-full bg-muted p-1"
-                            >
-                                <SlidingPill />
-                                <button
-                                    v-for="l in [
-                                        { value: 'en', label: 'English' },
-                                        { value: 'bm', label: 'Bahasa Melayu' },
-                                    ]"
-                                    :key="l.value"
-                                    type="button"
-                                    :aria-pressed="issue.language === l.value"
-                                    :class="[
-                                        pill,
-                                        'shrink-0',
-                                        issue.language === l.value
-                                            ? 'text-foreground'
-                                            : '',
-                                    ]"
-                                    @click="issue.language = l.value"
-                                >
-                                    {{ l.label }}
-                                </button>
-                            </div>
-                            <button
-                                type="button"
-                                :class="[ghost, 'ml-auto']"
-                                :disabled="
-                                    !issue.worker ||
-                                    !issue.template ||
-                                    preview.busy
-                                "
-                                data-test="letter-preview"
-                                @click="loadPreview"
-                            >
-                                {{ preview.busy ? 'Checking…' : 'Preview' }}
-                            </button>
-                        </div>
-                        <InputError :message="errors.language" />
-                    </section>
-                    <p
-                        v-if="preview.error"
-                        class="text-sm text-destructive"
-                        role="alert"
-                    >
-                        {{ preview.error }}
-                    </p>
-                    <article
-                        v-if="preview.text !== null"
-                        aria-label="Letter preview"
-                        class="relative flex w-full flex-col gap-3 rounded-md bg-card p-[40px_44px] text-[12.5px] text-[#1b1b1f] shadow-[0_12px_32px_rgba(0,0,0,0.12)] ring-1 ring-foreground/[0.06] max-sm:p-6 dark:text-foreground"
-                        data-test="letter-preview-text"
-                    >
-                        <span
-                            aria-hidden="true"
-                            class="pointer-events-none absolute inset-x-0 top-[44%] -rotate-[24deg] text-center text-5xl font-bold tracking-[0.08em] text-brand/10"
-                            >PREVIEW</span
-                        >
-                        <div class="font-bold underline">
-                            {{ preview.title }}
-                        </div>
-                        <p
-                            class="leading-[1.55] break-words whitespace-pre-wrap"
-                        >
-                            {{ preview.text }}
-                        </p>
-                        <span class="text-xs text-muted-foreground"
-                            >The number replaces "……" when you issue.</span
-                        >
-                    </article>
-                    <p
-                        v-else
-                        id="issue-needs-preview"
-                        class="w-full rounded-md bg-muted px-6 py-10 text-center text-[13px] text-muted-foreground"
-                    >
-                        Preview the letter first.
-                    </p>
-                </form>
-                <div
-                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
-                    data-test="issue-letter-foot"
+                    <StepLine
+                        v-if="letter.status === 'current'"
+                        :steps="[
+                            { name: 'Issued', when: letter.issuedOn },
+                            { name: 'Given to staff', when: letter.givenOn },
+                        ]"
+                        :at="letter.givenOn ? 2 : 1"
+                    />
+                </template>
+                <p v-if="letter.replacedBy" :class="HR_NOTE">
+                    Replaced by {{ letter.replacedBy }}.
+                </p>
+                <p v-else-if="letter.voidReason" :class="HR_NOTE">
+                    Void: {{ letter.voidReason }}
+                </p>
+                <p v-if="letter.refusal" :class="HR_NOTE">
+                    {{ letter.refusal }}
+                </p>
+                <p
+                    v-else-if="letter.status === 'current'"
+                    class="text-[13px] text-muted-foreground"
                 >
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1"
-                        @click="issue.open = false"
-                        >Cancel</Button
-                    >
-                    <Button
-                        type="submit"
-                        form="letter-form"
-                        class="min-h-11 flex-[2]"
-                        :disabled="preview.text === null || issue.processing"
-                        :aria-describedby="
-                            preview.text === null
-                                ? 'issue-needs-preview'
-                                : undefined
+                    {{
+                        letter.givenOn
+                            ? 'This letter was given to the staff member.'
+                            : 'Print the letter, sign it and give it by hand, then record the date.'
+                    }}
+                </p>
+                <template
+                    v-if="!letter.refusal && letter.status === 'current'"
+                    #more
+                >
+                    <button
+                        v-if="
+                            letter.type === 'appointment' ||
+                            activeTemplates.length
                         "
-                        data-test="letter-issue-save"
+                        type="button"
+                        :class="HR_LINK.blue"
+                        data-test="letter-replace"
+                        @click="startIssue(letter)"
                     >
-                        {{ issue.processing ? 'Issuing…' : 'Issue letter' }}
-                    </Button>
-                </div>
-            </SheetContent>
-        </Sheet>
+                        Replace
+                    </button>
+                    <button
+                        type="button"
+                        :class="HR_LINK.red"
+                        data-test="letter-void"
+                        @click="askVoid(letter)"
+                    >
+                        Void
+                    </button>
+                </template>
+                <template #foot>
+                    <Button variant="outline" @click="close(false)"
+                        >Close</Button
+                    >
+                    <template v-if="!letter.refusal">
+                        <Button
+                            v-if="
+                                letter.status === 'current' && !letter.givenOn
+                            "
+                            variant="outline"
+                            data-test="letter-given"
+                            @click="askGiven(letter)"
+                            >Record given</Button
+                        >
+                        <Button as-child>
+                            <Link :href="letterUrl(letter.id)"
+                                >Open to print</Link
+                            >
+                        </Button>
+                    </template>
+                </template>
+            </HrFormDialog>
+        </template>
 
-        <OperationalConfirmDialog
-            :open="confirmIssue"
-            :title="
-                issue.replaces ? 'Issue the replacement?' : 'Issue this letter?'
-            "
-            :description="`It gets the next number and cannot be edited.${issue.replaces ? ` ${issue.replacesReference} becomes void as replaced.` : ''}`"
-            :hero="{
-                label: 'Letter',
-                value: preview.title,
-                detail: `For ${workerName}`,
-            }"
-            :confirm-label="
-                issue.replaces ? 'Issue replacement' : 'Issue letter'
-            "
-            processing-label="Issuing…"
-            :processing="issue.processing"
-            @update:open="(v: boolean) => (confirmIssue = v)"
-            @confirm="sendIssue"
-        />
+        <LetterForm v-if="letters.canIssue" :letters="letters" :page="page" />
 
         <OperationalConfirmDialog
             :open="voiding !== null"
@@ -1173,13 +832,13 @@ const tplLangHasError = (l: 'en' | 'bm') =>
             @confirm="sendVoid"
         >
             <div v-if="voiding" class="grid gap-1.5 px-1 pt-2">
-                <Label id="void-reason-label">Why *</Label>
+                <Label id="void-reason-label">Reason *</Label>
                 <OperationalSelect
                     :model-value="voidReason"
                     :options="option(letters.voidReasons)"
-                    label="Why"
+                    label="Reason"
                     labelledby="void-reason-label"
-                    placeholder="Choose a reason"
+                    placeholder="Select a reason"
                     trigger-class="max-lg:min-h-11"
                     @update:model-value="(v) => (voidReason = String(v))"
                 />
@@ -1214,5 +873,5 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                 <InputError :message="errors.given_on" />
             </div>
         </OperationalConfirmDialog>
-    </div>
+    </template>
 </template>

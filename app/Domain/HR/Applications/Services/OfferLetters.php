@@ -3,9 +3,9 @@
 namespace App\Domain\HR\Applications\Services;
 
 use App\Domain\HR\Applications\ApplicationPermissions;
+use App\Domain\HR\Letters\Services\EmploymentTerms;
 use App\Domain\HR\Letters\Services\LetterService;
 use App\Domain\HR\Records\Services\RecordSupport;
-use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -22,16 +22,12 @@ use Illuminate\Validation\ValidationException;
  */
 final class OfferLetters
 {
-    public const PROBATION = ['3' => ['3 months', '3 bulan'], '6' => ['6 months', '6 bulan'], 'none' => ['None', 'Tiada']];
-
-    public const PAY_UNITS = ['month' => ['a month', 'sebulan'], 'hour' => ['an hour', 'sejam']];
-
     private const SAMPLE = [
         'en' => ['Offer of employment', "Dear {name},\n\nWe are pleased to offer you the position of {position} at Klinik Putrijaya, {branch}.\n\nStart date: {start_date}\nPay: {salary}\nProbation: {probation}\n\nPlease sign and return this letter by {reply_by} to accept."],
         'bm' => ['Tawaran pekerjaan', "Kepada {name},\n\nKami dengan sukacitanya menawarkan anda jawatan {position} di Klinik Putrijaya, {branch}.\n\nTarikh mula: {start_date}\nGaji: {salary}\nTempoh percubaan: {probation}\n\nSila tandatangan dan pulangkan surat ini sebelum atau pada {reply_by} untuk menerima."],
     ];
 
-    public function __construct(private RecordSupport $support, private LetterService $letters) {}
+    public function __construct(private RecordSupport $support, private LetterService $letters, private EmploymentTerms $terms) {}
 
     /**
      * The filled letter before it is issued. Nothing is stored or numbered.
@@ -44,11 +40,11 @@ final class OfferLetters
         return DB::transaction(function () use ($actor, $applicationId, $input): array {
             $actor = $this->support->authority->lock($actor, ApplicationPermissions::MANAGE);
             $application = $this->application($actor, $applicationId, false);
-            $terms = $this->terms($actor, $input);
+            $terms = $this->terms->offer($actor, $input);
             $template = $this->template($actor, $terms['language']);
             $today = CarbonImmutable::now($this->letters->zone((int) $actor->organisation_id));
 
-            return ['title' => $template['title'], 'body' => $this->fill($template['body'], $this->name($application), $terms, 'HRL/'.$today->year.'/……', $today),
+            return ['title' => $template['title'], 'body' => $this->terms->fill($template['body'], $this->name($application), $terms, 'HRL/'.$today->year.'/……', $today),
                 'templateVersionId' => $template['id'], 'sample' => $template['id'] === 0];
         });
     }
@@ -70,7 +66,7 @@ final class OfferLetters
                 return $replay;
             }
             $application = $this->application($actor, $applicationId, true);
-            $terms = $this->terms($actor, $input);
+            $terms = $this->terms->offer($actor, $input);
             $template = $this->template($actor, $terms['language'], true);
             if (filter_var($input['expected_template_version_id'] ?? null, FILTER_VALIDATE_INT) !== $template['id']) {
                 throw ValidationException::withMessages(['offer' => 'The letter template was changed since you opened the preview. Check the preview again.']);
@@ -90,7 +86,7 @@ final class OfferLetters
             $replaces = $last !== null && $last->reply === null ? $last : null;
             $json = json_encode(['version' => 1, 'reference' => $reference, 'type' => 'offer', 'language' => $terms['language'], 'title' => $template['title'],
                 'recipient' => $this->name($application), 'date' => $this->letters->date($now, $terms['language']),
-                'body' => $this->fill($template['body'], $this->name($application), $terms, $reference, $now),
+                'body' => $this->terms->fill($template['body'], $this->name($application), $terms, $reference, $now),
                 'letterhead' => $letterhead, 'replaces' => $replaces?->reference], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
             if ($replaces !== null) {
                 DB::table('hr_job_offers')->where('id', $replaces->id)->update(['replaced_at' => $utc, 'lock_version' => (int) $replaces->lock_version + 1, 'updated_at' => $utc]);
@@ -98,7 +94,7 @@ final class OfferLetters
             $publicId = (string) Str::uuid();
             $id = DB::table('hr_job_offers')->insertGetId(['public_id' => $publicId, 'organisation_id' => $actor->organisation_id, 'application_id' => $application->id,
                 'template_version_id' => $template['id'] ?: null, 'language' => $terms['language'], 'year' => (int) $now->year, 'number' => $number, 'reference' => $reference,
-                'snapshot_encrypted' => Crypt::encryptString($json), 'snapshot_hash' => hash('sha256', $json), 'reply_by' => $terms['reply_by']->toDateString(),
+                'snapshot_encrypted' => Crypt::encryptString($json), 'snapshot_hash' => hash('sha256', $json), 'reply_by' => $terms['reply_by']?->toDateString(),
                 'issued_by_user_id' => $actor->id, 'issued_at' => $utc, 'lock_version' => 1, 'created_at' => $utc, 'updated_at' => $utc]);
             $this->support->remember($actor, $key, 'job_offer_issue', $hash, $publicId);
             $this->support->audit->record('hr.applications.offer_issued', null, ['application_id' => (int) $application->id, 'offer_id' => $id,
@@ -190,56 +186,6 @@ final class OfferLetters
                 'repliedOn' => $o->replied_at === null ? null : $day($o->replied_at), 'lockVersion' => (int) $o->lock_version]])->all();
     }
 
-    /**
-     * @param  array<string, mixed>  $input
-     * @return array{position:string, branch:Branch, start:CarbonImmutable, pay:string, unit:string, probation:string, reply_by:CarbonImmutable, language:string}
-     */
-    private function terms(User $actor, array $input): array
-    {
-        $errors = [];
-        $text = fn (string $field): string => is_string($input[$field] ?? null) ? trim($input[$field]) : '';
-        $position = (string) preg_replace('/\s+/u', ' ', $text('job_title'));
-        if (mb_strlen($position) < 3 || mb_strlen($position) > 80 || preg_match('/[<>{}]/', $position) === 1) {
-            $errors['job_title'] = 'Enter the position: 3 to 80 characters, without < > { }.';
-        }
-        $branch = ctype_digit((string) ($input['branch_id'] ?? '')) ? Branch::query()->where('organisation_id', $actor->organisation_id)->where('is_active', true)
-            ->whereKey((int) $input['branch_id'])->first() : null;
-        if ($branch === null) {
-            $errors['branch_id'] = 'Choose the branch.';
-        }
-        // Whole ringgit or two decimals, with or without thousands commas; kept in sen.
-        $pay = preg_match('/\A(?:\d{1,6}|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?\z/', $text('pay')) === 1 ? (int) round((float) str_replace(',', '', $text('pay')) * 100) : 0;
-        if ($pay < 1 || $pay > 99_999_999) {
-            $errors['pay'] = 'Enter the pay in RM, for example 2,500.00.';
-        }
-        foreach (['pay_unit' => self::PAY_UNITS, 'probation' => self::PROBATION, 'language' => self::SAMPLE] as $field => $choices) {
-            if (! isset($choices[$text($field)])) {
-                $errors[$field] = 'Choose one.';
-            }
-        }
-        $zone = $this->letters->zone((int) $actor->organisation_id);
-        $today = CarbonImmutable::now($zone)->startOfDay();
-        $date = function (string $value) use ($zone): ?CarbonImmutable {
-            $day = preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $value) === 1 ? CarbonImmutable::createFromFormat('!Y-m-d', $value, $zone) : null;
-
-            return $day instanceof CarbonImmutable && $day->format('Y-m-d') === $value ? $day : null;
-        };
-        $start = $date($text('start_date'));
-        $replyBy = $date($text('reply_by'));
-        if ($start === null || $start->lt($today) || $start->gt($today->addYear())) {
-            $errors['start_date'] = 'Enter a start date from today, within a year.';
-        }
-        if ($replyBy === null || $replyBy->lt($today) || ($start !== null && $replyBy->gt($start))) {
-            $errors['reply_by'] = 'Enter a date from today, no later than the start date.';
-        }
-        if ($errors !== [] || $branch === null || $start === null || $replyBy === null) {
-            throw ValidationException::withMessages($errors);
-        }
-
-        return ['position' => $position, 'branch' => $branch, 'start' => $start, 'pay' => 'RM '.number_format(intdiv($pay, 100)).'.'.str_pad((string) ($pay % 100), 2, '0', STR_PAD_LEFT),
-            'unit' => $text('pay_unit'), 'probation' => $text('probation'), 'reply_by' => $replyBy, 'language' => $text('language')];
-    }
-
     /** @return array{id:int, title:string, body:string} the clinic's own offer template, else the sample (id 0) */
     private function template(User $actor, string $language, bool $lock = false): array
     {
@@ -250,18 +196,6 @@ final class OfferLetters
         return $version === null
             ? ['id' => 0, 'title' => self::SAMPLE[$language][0], 'body' => self::SAMPLE[$language][1]]
             : ['id' => (int) $version->id, 'title' => LetterService::title($version, $language), 'body' => (string) ($language === 'bm' ? $version->body_bm : $version->body_en)];
-    }
-
-    /** @param array{position:string, branch:Branch, start:CarbonImmutable, pay:string, unit:string, probation:string, reply_by:CarbonImmutable, language:string} $terms */
-    private function fill(string $body, string $name, array $terms, string $reference, CarbonImmutable $today): string
-    {
-        $language = $terms['language'];
-        $word = $language === 'bm' ? 1 : 0;
-
-        return strtr($body, ['{name}' => $name, '{position}' => $terms['position'], '{branch}' => (string) $terms['branch']->name,
-            '{date}' => $this->letters->date($today, $language), '{reference}' => $reference, '{start_date}' => $this->letters->date($terms['start'], $language),
-            '{salary}' => $terms['pay'].' '.self::PAY_UNITS[$terms['unit']][$word], '{probation}' => self::PROBATION[$terms['probation']][$word],
-            '{reply_by}' => $this->letters->date($terms['reply_by'], $language)]);
     }
 
     private function application(User $actor, string $applicationId, bool $lock): \stdClass
