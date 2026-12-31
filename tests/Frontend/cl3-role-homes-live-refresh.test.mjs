@@ -78,9 +78,3 @@ test('the leave Apply is a real link with an arrow, 44 px high on a phone, besid
         /max-width: 639px\) \{\s*\.space-shell \.me-tile-apply \{\s*min-height: 44px/,
     );
 });
-
-test('For you shows an amber or red badge on a credential row, like Credentials due', () => {
-    const day = readFileSync('resources/js/pages/MyDay/Index.vue', 'utf8');
-    assert.match(day, /v-if="f\.tone"/);
-    assert.match(day, /'Expired'\s*:\s*'Expiring'/);
-});

@@ -455,7 +455,7 @@ final class SupplierInvoiceService
      *
      * @return list<array<string, mixed>>
      */
-    private function invoiceableOrders(User $actor, Branch $branch): array
+    public function invoiceableOrders(User $actor, Branch $branch): array
     {
         $orders = DB::table('inventory_purchase_orders as po')->join('inventory_locations as loc', 'loc.id', '=', 'po.destination_location_id')->join('inventory_suppliers as s', 's.id', '=', 'po.supplier_id')
             ->where('po.organisation_id', $actor->organisation_id)->where('loc.branch_id', $branch->id)->whereIn('po.status', self::INVOICEABLE)

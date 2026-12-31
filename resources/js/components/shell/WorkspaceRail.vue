@@ -491,7 +491,7 @@ const closeDrawer = () => {
                                 </AvatarFallback>
                             </Avatar>
                             <span
-                                v-if="approvalCount > 0"
+                                v-if="collapsed && approvalCount > 0"
                                 data-test="approvals-pill"
                                 class="absolute -top-1 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs leading-none font-semibold text-destructive-foreground ring-2 ring-card"
                                 aria-hidden="true"
@@ -534,7 +534,7 @@ const closeDrawer = () => {
                                     </AvatarFallback>
                                 </Avatar>
                                 <span
-                                    v-if="approvalCount > 0"
+                                    v-if="collapsed && approvalCount > 0"
                                     data-test="approvals-pill"
                                     class="absolute -top-1 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs leading-none font-semibold text-destructive-foreground ring-2 ring-card"
                                     aria-hidden="true"

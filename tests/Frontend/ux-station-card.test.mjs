@@ -11,11 +11,8 @@ test('the compact Today card shows the station and links only when the server ga
     assert.match(home, /v-if="stationHref"/);
     assert.match(home, /station\.now \? 'Station now' : 'Station today'/);
 });
-test('My day passes the station to both Today cards', () => {
-    assert.equal(
-        (page.match(/:station-href="today\.stationHref"/g) ?? []).length,
-        2,
-    );
+test('My day links the station from the link the server gave', () => {
+    assert.match(page, /href: props\.today\.stationHref/);
 });
 test('station links are resolved on the server behind a permission', () => {
     assert.match(link, /\$actor->can\(/);

@@ -22,7 +22,7 @@ final class RoleHomeTotals
     public function __construct(private BranchAccessService $branches) {}
 
     /**
-     * @return array{month: string, total: string, branches: list<array{name: string, text: string}>, href: string}|null
+     * @return array{month: string, total: string, branches: list<array{name: string, text: string, sen: int}>, href: string}|null
      */
     public function for(User $actor): ?array
     {
@@ -37,7 +37,7 @@ final class RoleHomeTotals
             $now = CarbonImmutable::now($branch->timezone);
             $net = InvoiceSalesProjection::netSales($actor->organisation_id, [$branch->id => ['start' => $now->startOfMonth()->utc(), 'end' => $now->utc()]])['netSen'];
             $sum += $net;
-            $rows[] = ['name' => $branch->name, 'text' => SpaceDisplay::rm($net)];
+            $rows[] = ['name' => $branch->name, 'text' => SpaceDisplay::rm($net), 'sen' => $net];
         }
 
         return [

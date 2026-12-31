@@ -60,18 +60,9 @@ export type DirectorHome = {
 
 const props = defineProps<{
     home: DirectorHome;
-    name: string;
     timezone: string | null;
 }>();
 
-const firstName = computed(
-    () =>
-        props.name
-            .split(' ')
-            .find(
-                (w) => !/^(dr|dr\.|dato'?|datin|tan|sri|encik|puan)$/i.test(w),
-            ) ?? props.name,
-);
 const now = ref(new Date());
 let timer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
@@ -79,22 +70,6 @@ onMounted(() => {
 });
 onBeforeUnmount(() => timer && clearInterval(timer));
 const zone = computed(() => props.timezone ?? 'Asia/Kuala_Lumpur');
-const hour = computed(() =>
-    Number(
-        new Intl.DateTimeFormat('en-GB', {
-            hour: 'numeric',
-            hour12: false,
-            timeZone: zone.value,
-        }).format(now.value),
-    ),
-);
-const greeting = computed(() =>
-    hour.value < 12
-        ? 'Good morning'
-        : hour.value < 18
-          ? 'Good afternoon'
-          : 'Good evening',
-);
 const fmt = (o: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat('en-GB', { timeZone: zone.value, ...o }).format(
         now.value,
@@ -219,9 +194,7 @@ const shownCards = computed(() =>
         <section class="dov-sec" aria-labelledby="dov-h">
             <div class="dov-row">
                 <div class="dov-grow">
-                    <h1 id="dov-h" class="dov-h1">
-                        {{ greeting }}, {{ firstName }}
-                    </h1>
+                    <h2 id="dov-h" class="dov-h1">Money and patients</h2>
                     <p class="dov-stamp" data-test="director-date">
                         <span aria-hidden="true" class="dov-live"></span
                         >{{ stamp }}
@@ -950,9 +923,9 @@ const shownCards = computed(() =>
 }
 .dov-h1 {
     margin: 0;
-    font-size: 28px;
+    font-size: 17px;
     font-weight: 600;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.01em;
 }
 .dov-stamp {
     margin: 3px 0 0;
@@ -1050,9 +1023,6 @@ const shownCards = computed(() =>
     }
     .dov-s2 {
         grid-column: auto;
-    }
-    .dov-h1 {
-        font-size: 24px;
     }
 }
 .dov-card {

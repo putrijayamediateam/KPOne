@@ -44,6 +44,7 @@ final class MyDayPage
         private RoleHomeSupplierBills $billsHome,
         private RoleHomeFrontDesk $frontDeskHome,
         private CentralStoreService $store,
+        private MyDayList $list,
     ) {}
 
     /** @return array<string, mixed> */
@@ -64,14 +65,15 @@ final class MyDayPage
         // CL3 (owner, 29 Nov 2026): the Clinic Assistant's My day follows the demo's CA home exactly. Layout choice only; every block
         // below keeps its own permission and branch checks.
         $ca = $actor->hasRole('ca');
+        $flow = $this->frontDeskHome->for($actor);
 
-        return [
+        $page = [
             'layout' => $ca ? 'ca' : 'default',
-            'caNow' => $ca ? $this->frontDeskHome->for($actor) : null,
+            'caNow' => $ca ? $flow : null,
             'leave' => $ca ? $this->me->leaveLeft($actor) : null,
             'header' => ['date' => $date, 'branchName' => $branch?->name],
             'today' => [
-                'ring' => $me['ring'], 'station' => $me['station'], 'stationHref' => $me['stationHref'], 'week' => $me['week'], 'tiles' => $me['tiles'], 'time' => $me['time'],
+                'ring' => $me['ring'], 'sevenDays' => $me['sevenDays'], 'station' => $me['station'], 'stationHref' => $me['stationHref'], 'week' => $me['week'], 'tiles' => $me['tiles'], 'time' => $me['time'],
                 'credentials' => $me['credentials'], 'branchName' => $me['branchName'], 'asOf' => $me['asOf'],
             ],
             'waiting' => $this->waiting($actor),
@@ -102,6 +104,9 @@ final class MyDayPage
             'storeReminder' => $this->store->reminderFor($actor),
             'shortcuts' => $shortcuts,
         ];
+
+        // Owner, 31 Dec 2026 (design A): the page draws these two; the blocks above are what they are made from.
+        return [...$page, ...$this->list->for($actor, $page, $flow)];
     }
 
     /**

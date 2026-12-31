@@ -21,7 +21,7 @@ final class RoleHomePanel
     ) {}
 
     /**
-     * @return array{branchName: string, work: array{toClaim: array{count: int, href: string}, overdue: array{count: int, href: string}, followUp: array{count: int, href: string}|null}|null, figures: array{rows: list<array{key: string, label: string, text: string, over90: string|null, href: string}>, href: string}|null}|null
+     * @return array{branchName: string, work: array{toClaim: array{count: int, href: string}, overdue: array{count: int, href: string}, followUp: array{count: int, href: string}|null}|null, figures: array{rows: list<array{key: string, label: string, text: string, sen: int, over90: string|null, href: string}>, href: string}|null}|null
      */
     public function for(User $actor): ?array
     {
@@ -62,7 +62,7 @@ final class RoleHomePanel
      * What the Panel summary report adds up for this branch to date: money waiting for a Panel's decision, accepted but not yet paid, and
      * not yet claimed, each with the part older than 90 days.
      *
-     * @return array{rows: list<array{key: string, label: string, text: string, over90: string|null, href: string}>, href: string}|null
+     * @return array{rows: list<array{key: string, label: string, text: string, sen: int, over90: string|null, href: string}>, href: string}|null
      */
     private function figures(User $actor): ?array
     {
@@ -73,7 +73,7 @@ final class RoleHomePanel
         $t = $this->summary->totals($actor->organisation_id, $branch);
         $href = route('reports.panel-summary.index', absolute: false);
         $row = static fn (string $key, string $label, int $sen, int $over90): array => [
-            'key' => $key, 'label' => $label, 'text' => SpaceDisplay::rm($sen),
+            'key' => $key, 'label' => $label, 'text' => SpaceDisplay::rm($sen), 'sen' => $sen,
             'over90' => $over90 > 0 ? SpaceDisplay::rm($over90).' over 90 days' : null, 'href' => $href,
         ];
 
