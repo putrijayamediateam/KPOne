@@ -90,6 +90,9 @@ final class ShellMenu
         ],
     ];
 
+    /** Pills whose addresses are one page (owner, 31 Dec 2026), so they show no small tabs. */
+    private const STACKED_PILLS = ['Business and branches'];
+
     /** The pill's name for a person who may open only this page of it. */
     private const ONE_PAGE_PILLS = ['/branches' => 'Branches', '/public-checkin-links' => 'Check-in QR links'];
 
@@ -138,7 +141,7 @@ final class ShellMenu
     public function __construct(private ClinicManagementNavigation $management, private BranchAccessService $branches) {}
 
     /**
-     * @return list<array{key: string, title: string, icon: string, href: string, sections: list<array{title: string, href: string, match: list<string>, links: list<array{title: string, href: string}>, pills?: list<array{title: string, href: string, tabs: list<array{title: string, href: string}>}>}>}>
+     * @return list<array{key: string, title: string, icon: string, href: string, sections: list<array{title: string, href: string, match: list<string>, links: list<array{title: string, href: string}>, pills?: list<array{title: string, href: string, tabs: list<array{title: string, href: string}>, stacked: bool}>}>}>
      */
     public function for(User $actor): array
     {
@@ -251,7 +254,7 @@ final class ShellMenu
      * "Clinic settings" to find only Branches. Every website address (a draft, the output plans) lights its menu. A page no pill names keeps its own row after them.
      *
      * @param  array<string, array{title: string, href: string}>  $links  by address
-     * @return list<array{title: string, href: string, match: list<string>, links: list<array{title: string, href: string}>, pills: list<array{title: string, href: string, tabs: list<array{title: string, href: string}>}>}>
+     * @return list<array{title: string, href: string, match: list<string>, links: list<array{title: string, href: string}>, pills: list<array{title: string, href: string, tabs: list<array{title: string, href: string}>, stacked: bool}>}>
      */
     private function settingsMenus(array $links): array
     {
@@ -276,8 +279,9 @@ final class ShellMenu
                     $tabs = array_slice($tabs, 0, 1);
                 }
                 if ($tabs !== []) {
+                    $stacked = in_array($title, self::STACKED_PILLS, true);
                     $title = count($tabs) === 1 ? (self::ONE_PAGE_PILLS[$tabs[0]['href']] ?? $title) : $title;
-                    $shown[] = ['title' => $title, 'href' => $tabs[0]['href'], 'tabs' => $tabs];
+                    $shown[] = ['title' => $title, 'href' => $tabs[0]['href'], 'tabs' => $tabs, 'stacked' => $stacked];
                 }
             }
             if ($shown !== []) {

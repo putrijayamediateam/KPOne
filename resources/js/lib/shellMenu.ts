@@ -3,6 +3,8 @@ export type ShellPill = {
     title: string;
     href: string;
     tabs: Array<{ title: string; href: string }>;
+    // One page answers all of its addresses, so it shows no small tabs.
+    stacked?: boolean;
 };
 
 export type ShellHub = {

@@ -193,6 +193,7 @@ class ShellMenuTest extends VisitTestCase
         $this->assertSame(['Clinic settings', 'Staff and access', 'Website and AI'], array_keys($director));
         $this->assertSame(['Business and branches', 'Registration', 'Consultation', 'Documents', 'TV display', 'Payments', 'Compliance'], array_column($director['Clinic settings']['pills'], 'title'));
         $this->assertSame(['Staff', 'User access', 'HR Policies', 'Audit logs'], array_column($director['Staff and access']['pills'], 'title'));
+        $this->assertSame(['Business and branches'], array_column(array_filter($director['Clinic settings']['pills'], fn (array $pill): bool => $pill['stacked']), 'title'));
         $this->assertContains('/consultation-settings/phrases', array_column($director['Clinic settings']['pills'][2]['tabs'], 'href'));
         // The TV itself opens from the button on Display settings, so it is not a second tab.
         $this->assertSame(['/queue-display-settings'], array_column($director['Clinic settings']['pills'][4]['tabs'], 'href'));

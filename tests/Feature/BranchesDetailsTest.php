@@ -84,6 +84,27 @@ class BranchesDetailsTest extends TestCase
         });
     }
 
+    /** Settings page 2 (owner, 31 Dec 2026): Business details carries the same cards; the company is for its viewers only. */
+    public function test_business_details_carries_the_branch_cards_and_the_company_stays_with_its_viewers(): void
+    {
+        $director = $this->staff('director', [$this->cheras]);
+        BranchBusinessProfile::query()->forceCreate([
+            'organisation_id' => $this->organisation->id, 'branch_id' => $this->puchong->id, 'clinic_name' => 'Klinik Test Puchong',
+            'address_line_1' => '2 Test Street', 'postcode' => '47100', 'city' => 'Puchong', 'state' => 'Selangor', 'country' => 'Malaysia',
+            'phone' => '+60312345678', 'phone_secondary' => '+60312345679', 'lock_version' => 1,
+        ]);
+
+        $this->actingAs($director)->get(route('business-details.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('directory.branches', 3)
+            ->where('directory.company.name', $this->organisation->name)->where('directory.company.logoUrl', null)
+            ->where('directory.details.'.$this->puchong->id.'.contact.clinicName', 'Klinik Test Puchong')
+            ->where('directory.details.'.$this->puchong->id.'.contact.phoneSecondary', '+60312345679')
+            ->where('directory.details.'.$this->puchong->id.'.contact.footer', null));
+
+        $this->actingAs($this->staff('ca', [$this->cheras]))->get(route('branches.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('company', null));
+    }
+
     public function test_staff_counts_ignore_ended_future_and_inactive_assignments(): void
     {
         $director = $this->staff('director', [$this->cheras]);

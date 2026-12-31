@@ -67,7 +67,7 @@ watch(
             >
         </nav>
         <nav
-            v-if="pill.tabs.length > 1"
+            v-if="pill.tabs.length > 1 && !pill.stacked"
             :aria-label="`${pill.title} pages`"
             class="relative flex max-w-full min-w-0 [scrollbar-width:none] gap-x-[22px] overflow-x-auto border-b"
             data-test="settings-tabs"

@@ -57,3 +57,14 @@ test('a page below a tab, an HR page and other modules keep their own header', (
 
     assert.equal(settingsTopFor('/staff', []), null);
 });
+
+test('a pill whose addresses are one page shows no small tabs', () => {
+    const top = readFileSync(
+        new URL(
+            '../../resources/js/components/settings/SettingsTop.vue',
+            import.meta.url,
+        ),
+        'utf8',
+    );
+    assert.match(top, /v-if="pill\.tabs\.length > 1 && !pill\.stacked"/);
+});
