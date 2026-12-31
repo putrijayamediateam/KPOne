@@ -10,7 +10,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** HR reports. Thin and read-only: the rules live in app/Domain/HR/Reports. */
+/** Staff reports. Thin and read-only: the rules live in app/Domain/HR/Reports. */
 final class HrReportController extends Controller
 {
     public function index(Request $request, HrReportService $reports): Response

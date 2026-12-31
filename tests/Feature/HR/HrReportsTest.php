@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Feature\Visit\VisitTestCase;
 
-/** HR reports (owner, 28 Dec 2026, HR prototype idea 28): totals for a period and an audited CSV. Synthetic data only. */
+/** Staff reports (owner, 28 Dec 2026, HR prototype idea 28): totals for a period and an audited CSV. Synthetic data only. */
 class HrReportsTest extends VisitTestCase
 {
     private User $hr;
@@ -43,16 +43,19 @@ class HrReportsTest extends VisitTestCase
         $this->training($worker, '2026-11-04', '4', 'absent');
         $this->selectBranch($this->hr);
 
-        $this->assertSame([[$this->ca->name, '1', '10 h 30 min', '0', '0', '0']], $this->rows('attendance'));
-        $this->assertSame([[$this->ca->name, '2', '2 h', '1 h', '1']], $this->rows('overtime'));
-        $this->assertSame([[$this->ca->name, '1.5', '1', '1', '3.5']], $this->rows('leave'));
-        $this->assertSame([[$this->ca->name, '1', '2.5 h', '–']], $this->rows('training'));
-        $this->assertSame([[$this->ca->name, '1', '–', '–', '1']], $this->rows('leave', '2026-10-01', '2026-10-31'));
+        $this->assertSame([[$this->ca->name, 630, '10 h 30 min', '1 day', ['No shift planned']]], $this->rows('attendance'));
+        $this->assertSame([[$this->ca->name, 120, '1 h', 'of 2 h', ['1 waiting']]], $this->rows('overtime'));
+        $this->assertSame([[$this->ca->name, 3.5, '3.5 days', null, ['1.5 annual', '1 sick', '1 other']]], $this->rows('leave'));
+        $this->assertSame([[$this->ca->name, 2.5, '2.5 h', '1 course', ['No certificate']]], $this->rows('training'));
+        $this->assertSame([[$this->ca->name, 1, '1 day', null, ['1 annual']]], $this->rows('leave', '2026-10-01', '2026-10-31'));
+
+        // Requested 2 h: 1 h approved, 30 min waiting, and 30 min of the first request not approved.
+        $this->assertSame([['Requested', '2 h'], ['Waiting', '30 min'], ['Not approved', '30 min']], $this->report('overtime')['hero']['tiles']);
 
         $csv = $this->get(route('hr.reports.csv', ['report' => 'overtime', 'from' => '2026-11-01', 'to' => '2026-11-30']))->assertOk();
         $this->assertStringContainsString('no-store', (string) $csv->headers->get('Cache-Control'));
         $this->assertStringContainsString('kpjaya-hr-overtime-2026-11-01-to-2026-11-30.csv', (string) $csv->headers->get('Content-Disposition'));
-        $this->assertStringContainsString("Person,Requests,\"Asked (hours)\",\"Approved (hours)\",Waiting\r\n", $csv->streamedContent());
+        $this->assertStringContainsString("Person,Requests,\"Asked (hours)\",\"Approved (hours)\",Waiting\r\n\"{$this->ca->name}\",2,2.00,1.00,1\r\n", $csv->streamedContent());
         $audit = DB::table('audit_logs')->where('event', 'hr.report.downloaded')->sole();
         $this->assertStringContainsString('overtime', json_encode($audit));
         $this->assertStringNotContainsString($this->ca->name, json_encode($audit));
@@ -65,9 +68,10 @@ class HrReportsTest extends VisitTestCase
         $this->claim($category, 3000, 'approved');
         $this->claim($category, 9900, 'rejected');
         $this->selectBranch($this->hr);
-        $this->assertSame([['Parking', '2', 'RM 12.50', 'RM 30.00', '–', 'RM 42.50']], $this->rows('claims'));
+        $this->assertSame([['Parking', 4250, 'RM 42.50', '2 claims', []]], $this->rows('claims'));
         $this->selectBranch($this->actor('finance_officer'));
-        $this->assertSame([['Parking', '1', 'RM 30.00', '–', 'RM 30.00']], $this->rows('claims'));
+        $this->assertSame([['Parking', 3000, 'RM 30.00', '1 claim', []]], $this->rows('claims'));
+        $this->assertStringNotContainsString('Waiting', json_encode($this->report('claims')));
         $this->get(route('hr.reports.csv', ['report' => 'labour-cost', 'month' => '2026-11']))->assertOk();
         foreach (['attendance', 'overtime', 'leave', 'training'] as $report) {
             $this->get(route('hr.reports.index', ['report' => $report]))->assertForbidden();
@@ -91,10 +95,16 @@ class HrReportsTest extends VisitTestCase
         $this->assertDatabaseMissing('audit_logs', ['event' => 'hr.report.downloaded']);
     }
 
-    /** @return list<list<string>> */
+    /** @return list<array{string, int|float, string, ?string, list<string>}> name, bar length, figure, line under it and chips */
     private function rows(string $report, string $from = '2026-11-01', string $to = '2026-11-30'): array
     {
-        return $this->get(route('hr.reports.index', ['report' => $report, 'from' => $from, 'to' => $to]))->assertOk()->viewData('page')['props']['hrReport']['rows'];
+        return array_map(fn (array $r): array => [$r['name'], $r['size'], $r['value'], $r['sub'], array_column($r['chips'], 1)], $this->report($report, $from, $to)['rows']);
+    }
+
+    /** @return array<string, mixed> */
+    private function report(string $report, string $from = '2026-11-01', string $to = '2026-11-30'): array
+    {
+        return $this->get(route('hr.reports.index', ['report' => $report, 'from' => $from, 'to' => $to]))->assertOk()->viewData('page')['props']['hrReport'];
     }
 
     private function clocked(string $date, string $in, string $out): ClockSession

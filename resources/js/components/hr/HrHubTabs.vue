@@ -116,7 +116,7 @@ const HUBS: Record<Hub, { label: string; tabs: Tab[] }> = {
             },
             {
                 key: 'labour-cost',
-                label: 'HR reports',
+                label: 'Staff reports',
                 href: '/hr/labour-cost',
                 any: ['hr.labour_cost.view.organisation'],
             },
@@ -340,7 +340,7 @@ const locumPayTabs = computed<Tab[]>(() => [
     part('rates', 'Rates', `${LOCUM}rates`, PAY_LOCUMS, props.waiting),
 ]);
 const TRAINER = ['hr.records.manage.organisation'];
-// HR reports: Labour cost and one tab for each report the person may open; the chosen dates stay on while they switch.
+// Staff reports: Labour cost and one tab for each report the person may open; the chosen dates stay on while they switch.
 const reportTabs = computed<Tab[]>(() => {
     const [path, query] = usePage().url.split('?');
     const chosen = new URLSearchParams(path === '/hr/reports' ? query : '');

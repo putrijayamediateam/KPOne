@@ -10,7 +10,7 @@ import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
-import { HR_CARD, HR_H2, HR_TABLE } from '@/lib/hr-ui';
+import { HR_CARD, HR_H2, HR_HERO, HR_HERO_TILE, HR_TABLE } from '@/lib/hr-ui';
 
 // A null amount is withheld so no one person's pay can be worked out (every shown figure covers 0 or at least 3 people).
 type Amounts = {
@@ -60,10 +60,7 @@ const hiddenText: Record<string, string> = {
     none: 'No pay recorded',
 };
 
-const HERO =
-    'flex flex-wrap items-center gap-x-6 gap-y-4 rounded-[24px] bg-[linear-gradient(135deg,#072a66,#0b4fb8_60%,#1b72ec)] px-5 py-5 text-white sm:px-6';
-const HERO_TILE =
-    'flex w-full items-baseline justify-between gap-3 rounded-[16px] bg-white/12 px-4 py-2.5 sm:block sm:w-auto sm:min-w-44 sm:flex-1';
+const HERO_TILE = `${HR_HERO_TILE} sm:min-w-44`;
 const ARROW =
     'inline-flex min-h-11 cursor-pointer items-center px-3 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:opacity-35 lg:min-h-9';
 const monthValues = computed(() =>
@@ -168,7 +165,7 @@ const figures = (row: Line) => [row.pay, row.employer, row.locum, row.total];
         />
         <section
             v-else
-            :class="HERO"
+            :class="HR_HERO"
             aria-label="The month at a glance"
             data-test="labour-cost-hero"
         >

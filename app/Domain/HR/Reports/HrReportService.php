@@ -4,7 +4,6 @@ namespace App\Domain\HR\Reports;
 
 use App\Domain\HR\Attendance\ClockPermissions;
 use App\Domain\HR\Attendance\Models\ClockSession;
-use App\Domain\HR\Attendance\Services\AttendanceSupport;
 use App\Domain\HR\Attendance\Services\AttendanceTotals;
 use App\Domain\HR\Claims\ClaimPermissions;
 use App\Domain\HR\LabourCost\LabourCostPermissions;
@@ -13,6 +12,7 @@ use App\Domain\HR\Leave\LeavePermissions;
 use App\Domain\HR\Records\Models\Worker;
 use App\Domain\HR\Records\RecordPermissions;
 use App\Domain\HR\Records\Services\RecordSupport;
+use App\Domain\HR\Roster\Services\RosterRules;
 use App\Domain\HR\Training\TrainingService;
 use App\Domain\Shared\Services\ReportCsv;
 use App\Models\User;
@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HR reports (owner, 28 Dec 2026, HR prototype idea 28): plain totals for a period, worked out when the page opens and
+ * Staff reports (owner, 28 Dec 2026, HR prototype idea 28): plain totals for a period, worked out when the page opens and
  * never stored, each behind the permission of the page its figures come from. Never a reason, a note or a person's pay.
  * A CSV is audited with no names or values before its bytes leave. Labour cost keeps its own page and its privacy rules.
  */
@@ -61,8 +61,7 @@ final class HrReportService
 
         return [
             'report' => $report, 'title' => self::REPORTS[$report][0], 'from' => $from->toDateString(), 'to' => $to->toDateString(), 'note' => $note,
-            'columns' => array_keys($columns),
-            'rows' => array_map(fn (array $row): array => array_map(self::shown(...), array_values($columns), $row), $rows),
+            ...HrReportView::make($report, $rows, isset($columns['Waiting']), $report === 'claims' ? [] : $this->roles(array_keys($rows))),
         ];
     }
 
@@ -87,7 +86,7 @@ final class HrReportService
                 $period = ['from' => $from->toDateString(), 'to' => $to->toDateString()];
                 [$columns, $raw, $note] = $this->table($actor, $report, $from, $to);
                 $headings = array_map(fn (string $label, string $kind): string => $label.(self::CSV_UNITS[$kind] ?? ''), array_keys($columns), $columns);
-                $rows = array_map(fn (array $row): array => array_map(self::plain(...), array_values($columns), $row), $raw);
+                $rows = array_values(array_map(fn (array $row): array => array_map(self::plain(...), array_values($columns), array_slice($row, 0, count($columns))), $raw));
                 $about = [['From', $period['from']], ['To', $period['to']], ['Branches', 'All'], ...($note === null ? [] : [['Note', $note]])];
             }
             $csv = ReportCsv::encode($headings, $rows, [['Report', $title], ...$about]);
@@ -131,7 +130,7 @@ final class HrReportService
         return [$from, $to];
     }
 
-    /** @return array{array<string, string>, list<list<int|float|string>>, ?string} columns with their kind, rows and a note */
+    /** @return array{array<string, string>, array<int, list<int|float|string>>, ?string} columns with their kind; rows by user id, figures the page alone needs after the columns; a note */
     private function table(User $actor, string $report, CarbonImmutable $from, CarbonImmutable $to): array
     {
         $organisationId = (int) $actor->organisation_id;
@@ -140,17 +139,17 @@ final class HrReportService
         return match ($report) {
             'attendance' => [['Person' => 'text', 'Days' => 'number', 'Worked' => 'minutes', 'Late' => 'number', 'Left early' => 'number', 'No clock-out' => 'number'],
                 $this->attendance($organisationId, $from, $to), null],
-            'overtime' => [['Person' => 'text', 'Requests' => 'number', 'Asked' => 'minutes', 'Approved' => 'minutes', 'Waiting' => 'dash'],
+            'overtime' => [['Person' => 'text', 'Requests' => 'number', 'Asked' => 'minutes', 'Approved' => 'minutes', 'Waiting' => 'number'],
                 $this->overtime($organisationId, $between), 'Time only, never pay.'],
-            'leave' => [['Person' => 'text', 'Annual leave' => 'dash', 'Sick leave' => 'dash', 'Other' => 'dash', 'Days' => 'number'],
+            'leave' => [['Person' => 'text', 'Annual leave' => 'number', 'Sick leave' => 'number', 'Other' => 'number', 'Days' => 'number'],
                 $this->leave($organisationId, $between), 'Approved leave, counted by its first day.'],
-            'training' => [['Person' => 'text', 'Courses' => 'number', 'Hours' => 'hours', 'Certificates' => 'dash'],
+            'training' => [['Person' => 'text', 'Courses' => 'number', 'Hours' => 'number', 'Certificates' => 'number'],
                 $this->training($organisationId, $between), null],
             default => $this->claims($organisationId, $between, $this->held($actor, [ClaimPermissions::APPROVE, ClaimPermissions::MANAGE]) !== null),
         };
     }
 
-    /** @return list<list<int|float|string>> everyone who clocked in, with the figures of the Attendance page */
+    /** @return array<int, list<int|float|string>> everyone who clocked in, with the figures of the Attendance page */
     private function attendance(int $organisationId, CarbonImmutable $from, CarbonImmutable $to): array
     {
         $days = ClockSession::query()->where('organisation_id', $organisationId)->whereDate('local_date', '>=', $from->toDateString())->whereDate('local_date', '<=', $to->toDateString())
@@ -158,26 +157,28 @@ final class HrReportService
         $ids = array_values(array_map('intval', $days->keys()->all()));
         $names = $this->names($ids);
 
-        return $this->byName(array_map(fn (int $id, array $t): array => [$names[$id], (int) $days[$id], $t['worked'], $t['late'], $t['leftEarly'], $t['noClockOut']],
-            $ids, array_values($this->totals->summary($organisationId, $ids, $from, $to))));
+        $totals = $this->totals->summary($organisationId, $ids, $from, $to);
+
+        return $this->byName(array_combine($ids, array_map(fn (int $id): array => [$names[$id], (int) $days[$id], $totals[$id]['worked'], $totals[$id]['late'],
+            $totals[$id]['leftEarly'], $totals[$id]['noClockOut'], $totals[$id]['rostered']], $ids)));
     }
 
     /**
      * @param  array{string, string}  $between
-     * @return list<list<int|float|string>>
+     * @return array<int, list<int|float|string>>
      */
     private function overtime(int $organisationId, array $between): array
     {
         $rows = DB::table('hr_overtime_requests')->where('organisation_id', $organisationId)->whereBetween('local_date', $between)->where('status', '<>', 'withdrawn')
-            ->groupBy('user_id')->selectRaw("user_id, count(*) as requests, sum(minutes_requested) as asked, coalesce(sum(minutes_approved) filter (where status = 'approved'), 0) as approved, count(*) filter (where status = 'pending') as waiting")->get();
+            ->groupBy('user_id')->selectRaw("user_id, count(*) as requests, sum(minutes_requested) as asked, coalesce(sum(minutes_approved) filter (where status = 'approved'), 0) as approved, count(*) filter (where status = 'pending') as waiting, coalesce(sum(minutes_requested) filter (where status = 'pending'), 0) as waiting_minutes")->get();
         $names = $this->names($rows->pluck('user_id')->all());
 
-        return $this->byName($rows->map(fn (\stdClass $r): array => [$names[$r->user_id], (int) $r->requests, (int) $r->asked, (int) $r->approved, (int) $r->waiting])->all());
+        return $this->byName($rows->mapWithKeys(fn (\stdClass $r): array => [(int) $r->user_id => [$names[$r->user_id], (int) $r->requests, (int) $r->asked, (int) $r->approved, (int) $r->waiting, (int) $r->waiting_minutes]])->all());
     }
 
     /**
      * @param  array{string, string}  $between
-     * @return list<list<int|float|string>>
+     * @return array<int, list<int|float|string>>
      */
     private function leave(int $organisationId, array $between): array
     {
@@ -186,28 +187,29 @@ final class HrReportService
             ->selectRaw("r.user_id, coalesce(sum(r.halves) filter (where t.code = 'ANNUAL'), 0) as annual, coalesce(sum(r.halves) filter (where t.code = 'SICK'), 0) as sick, sum(r.halves) as days")->get();
         $names = $this->names($rows->pluck('user_id')->all());
 
-        return $this->byName($rows->map(fn (\stdClass $r): array => [$names[$r->user_id], $r->annual / 2, $r->sick / 2, ($r->days - $r->annual - $r->sick) / 2, $r->days / 2])->all());
+        return $this->byName($rows->mapWithKeys(fn (\stdClass $r): array => [(int) $r->user_id => [$names[$r->user_id], $r->annual / 2, $r->sick / 2, ($r->days - $r->annual - $r->sick) / 2, $r->days / 2]])->all());
     }
 
     /**
      * @param  array{string, string}  $between
-     * @return list<list<int|float|string>> attended courses only
+     * @return array<int, list<int|float|string>> attended courses only
      */
     private function training(int $organisationId, array $between): array
     {
         $rows = DB::table('hr_training_participants as p')->join('hr_trainings as t', 't.id', '=', 'p.training_id')->where('p.organisation_id', $organisationId)
             ->where('p.status', 'attended')->whereNull('t.cancelled_at')->whereBetween('t.held_on', $between)->groupBy('p.worker_id')
             ->selectRaw('p.worker_id, count(*) as courses, sum(t.hours) as hours, count(p.document_id) as certificates')->get();
-        $names = Worker::query()->whereIn('id', $rows->pluck('worker_id'))->with('user')->get()->mapWithKeys(fn (Worker $w): array => [$w->id => $w->name()]);
+        $workers = Worker::query()->whereIn('id', $rows->pluck('worker_id'))->with('user')->get()->keyBy('id');
 
-        return $this->byName($rows->map(fn (\stdClass $r): array => [$names[$r->worker_id], (int) $r->courses, (float) $r->hours, (int) $r->certificates])->all());
+        // A locum without an account has no user id: a negative key keeps the row apart from every account.
+        return $this->byName($rows->mapWithKeys(fn (\stdClass $r): array => [(int) ($workers[$r->worker_id]->user_id ?? -$r->worker_id) => [$workers[$r->worker_id]->name(), (int) $r->courses, (float) $r->hours, (int) $r->certificates]])->all());
     }
 
     /**
      * By the date the money was spent. Someone who only pays claims does not see the ones still waiting for approval.
      *
      * @param  array{string, string}  $between
-     * @return array{array<string, string>, list<list<int|float|string>>, null}
+     * @return array{array<string, string>, array<int, list<int|float|string>>, null}
      */
     private function claims(int $organisationId, array $between, bool $waiting): array
     {
@@ -237,6 +239,15 @@ final class HrReportService
     }
 
     /**
+     * @param  list<int>  $ids
+     * @return array<int, string> the job shown under a name
+     */
+    private function roles(array $ids): array
+    {
+        return User::query()->with('roles:id,name')->whereIn('id', $ids)->get()->mapWithKeys(fn (User $u): array => [$u->id => collect(RosterRules::ROLE_LABELS)->only($u->roles->pluck('name')->all())->first() ?? ($u->hasRole('locum') ? 'Locum' : '')])->all();
+    }
+
+    /**
      * @param  array<int, int>  $ids
      * @return Collection<int, string>
      */
@@ -247,24 +258,13 @@ final class HrReportService
 
     /**
      * @param  array<int, list<int|float|string>>  $rows
-     * @return list<list<int|float|string>>
+     * @return array<int, list<int|float|string>>
      */
     private function byName(array $rows): array
     {
-        usort($rows, fn (array $a, array $b): int => mb_strtolower((string) $a[0]) <=> mb_strtolower((string) $b[0]));
+        uasort($rows, fn (array $a, array $b): int => mb_strtolower((string) $a[0]) <=> mb_strtolower((string) $b[0]));
 
         return $rows;
-    }
-
-    private static function shown(string $kind, int|float|string $value): string
-    {
-        return match (true) {
-            $kind === 'minutes' => $value === 0 ? '–' : AttendanceSupport::duration((int) $value),
-            $kind === 'money' => $value === 0 ? '–' : 'RM '.number_format((int) $value / 100, 2),
-            $kind === 'hours' => $value.' h',
-            $kind === 'dash' && $value == 0 => '–',
-            default => (string) $value,
-        };
     }
 
     private static function plain(string $kind, int|float|string $value): string

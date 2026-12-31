@@ -60,6 +60,11 @@ export const toneChip = (
         warning: HR_CHIP.amber,
         neutral: HR_CHIP.grey,
     })[tone];
+/** The dark blue card with the main figure, and the tiles on it. */
+export const HR_HERO =
+    'flex flex-wrap items-center gap-x-6 gap-y-4 rounded-[24px] bg-[linear-gradient(135deg,#072a66,#0b4fb8_60%,#1b72ec)] px-5 py-5 text-white sm:px-6';
+export const HR_HERO_TILE =
+    'flex w-full items-baseline justify-between gap-3 rounded-[16px] bg-white/12 px-4 py-2.5 sm:block sm:w-auto sm:flex-1';
 /** The heading of a card. */
 export const HR_H2 = 'text-[17px] font-semibold tracking-[-0.01em]';
 
