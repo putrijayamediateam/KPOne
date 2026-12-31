@@ -1,7 +1,6 @@
 import { createInertiaApp, router } from '@inertiajs/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
 import AdminLayout from '@/layouts/AdminLayout.vue';
-import AuthSimpleLayout from '@/layouts/auth/AuthSimpleLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import ClinicLayout from '@/layouts/ClinicLayout.vue';
 import IssuedCopyLayout from '@/layouts/IssuedCopyLayout.vue';
@@ -46,11 +45,8 @@ if (authenticationHistory.ready) {
                 case name.startsWith('PublicCheckIn/'):
                 case name.startsWith('Careers/'):
                     return PublicCheckInLayout;
-                // Demo port: the sign-in page keeps the split brand panel; the password pages are one centred card.
-                case name === 'auth/Login':
-                    return AuthLayout;
                 case name.startsWith('auth/'):
-                    return AuthSimpleLayout;
+                    return AuthLayout;
                 // Dispensary settings is a tab of Settings > Clinic settings > Consultation.
                 case name === 'Dispensary/Settings':
                     return [AdminLayout, SettingsLayout];

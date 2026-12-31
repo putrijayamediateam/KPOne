@@ -103,7 +103,10 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
 
-            return Limit::perMinute(5)->by($throttleKey);
+            // The sign-in page shows the wait beside the email; any other caller keeps the plain 429.
+            return Limit::perMinute(5)->by($throttleKey)->response(fn (Request $request, array $headers) => $request->header('X-Inertia')
+                ? back()->withErrors(['email' => "Too many attempts. Try again in {$headers['Retry-After']} seconds."])
+                : response('Too Many Attempts.', 429, $headers));
         });
 
     }

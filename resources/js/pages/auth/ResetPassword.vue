@@ -11,8 +11,7 @@ import { update } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Reset password',
-        description: 'Choose a new password.',
+        title: 'New password',
     },
 });
 
@@ -26,7 +25,7 @@ const inputEmail = ref(props.email);
 </script>
 
 <template>
-    <Head title="Reset password" />
+    <Head title="New password" />
 
     <Form
         v-bind="update.form()"
@@ -34,28 +33,30 @@ const inputEmail = ref(props.email);
         :reset-on-success="['password', 'password_confirmation']"
         v-slot="{ errors, processing }"
     >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
+        <div class="grid gap-4">
+            <div class="grid gap-1.5">
                 <Label for="email">Email address</Label>
                 <Input
                     id="email"
                     type="email"
                     name="email"
+                    :aria-invalid="Boolean(errors.email)"
                     autocomplete="email"
                     v-model="inputEmail"
-                    class="mt-1 block w-full"
+                    class="h-12"
                     readonly
                 />
-                <InputError :message="errors.email" class="mt-2" />
+                <InputError :message="errors.email" />
             </div>
 
-            <div class="grid gap-2">
+            <div class="grid gap-1.5">
                 <Label for="password">New password</Label>
                 <PasswordInput
                     id="password"
                     name="password"
+                    :aria-invalid="Boolean(errors.password)"
                     autocomplete="new-password"
-                    class="mt-1 block w-full"
+                    class="h-12"
                     autofocus
                     placeholder="New password"
                     :passwordrules="passwordRules"
@@ -63,13 +64,14 @@ const inputEmail = ref(props.email);
                 <InputError :message="errors.password" />
             </div>
 
-            <div class="grid gap-2">
+            <div class="grid gap-1.5">
                 <Label for="password_confirmation">Confirm password</Label>
                 <PasswordInput
                     id="password_confirmation"
                     name="password_confirmation"
+                    :aria-invalid="Boolean(errors.password_confirmation)"
                     autocomplete="new-password"
-                    class="mt-1 block w-full"
+                    class="h-12"
                     placeholder="Confirm password"
                     :passwordrules="passwordRules"
                 />
@@ -78,12 +80,12 @@ const inputEmail = ref(props.email);
 
             <Button
                 type="submit"
-                class="mt-4 w-full"
+                class="h-12 w-full text-base font-semibold"
                 :disabled="processing"
                 data-test="reset-password-button"
             >
                 <Spinner v-if="processing" />
-                Reset password
+                Save password
             </Button>
         </div>
     </Form>

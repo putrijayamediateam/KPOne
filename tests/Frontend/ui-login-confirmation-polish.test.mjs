@@ -140,6 +140,8 @@ test('Login mounts the existing authentication contract with mature internal-onl
             Head: passthrough(),
             usePage: () => ({ props: { errors: {} } }),
         },
+        '@lucide/vue': { ArrowRight: passthrough('svg') },
+        '@/components/GoogleMark.vue': { default: passthrough('svg') },
         '@/components/InputError.vue': { default: passthrough('p') },
         '@/components/PasswordInput.vue': { default: passthrough('input') },
         '@/components/TextLink.vue': { default: passthrough('a') },
@@ -180,45 +182,34 @@ test('Login mounts the existing authentication contract with mature internal-onl
         links.some((link) => link.props.href === '/auth/google/redirect'),
     );
     assert.match(output, /Remember me/);
-    assert.match(output, /authorised Klinik Putrijaya staff/);
+    assert.match(output, /No account\? Ask your administrator\./);
     assert.doesNotMatch(output, /Create account|Sign up|Register/);
 });
 
-test('Login split layout mounts one responsive form region with restrained KPOne branding', async () => {
-    const Layout = compileComponent(
-        'resources/js/layouts/auth/AuthSplitLayout.vue',
-        {
-            '@inertiajs/vue3': {
-                Link: passthrough('a'),
-                usePage: () => ({ props: { name: 'KPOne' } }),
-            },
-            '@lucide/vue': {
-                Building2: passthrough('svg'),
-                ShieldCheck: passthrough('svg'),
-            },
-            '@/components/AppLogoIcon.vue': { default: passthrough('svg') },
+test('Sign-in layout shows the clinic time and one card', async () => {
+    const Layout = compileComponent('resources/js/layouts/AuthLayout.vue', {
+        '@inertiajs/vue3': {
+            usePage: () => ({ props: { name: 'KPJaya' } }),
         },
-    );
+        '@/components/PillClock.vue': { default: passthrough('canvas') },
+        '@/lib/clinic-time': {
+            CLINIC_TIME_ZONE: 'Asia/Kuala_Lumpur',
+            formatClinicHourMinute: () => '08:24',
+        },
+    });
     const mounted = createMountedRenderer();
-    mounted.renderer
-        .createApp(Layout, {
-            title: 'Welcome to KPOne',
-            description: 'Sign in to continue.',
-        })
-        .mount(mounted.root);
+    const app = mounted.renderer.createApp(Layout, { title: 'Sign in' });
+    app.mount(mounted.root);
     await nextTick();
 
     const root = descendants(mounted.root, 'div')[0];
     const output = renderedText(mounted.root);
     assert.match(root.props.class, /min-h-svh/);
-    assert.match(root.props.class, /lg:grid-cols/);
     assert.equal(descendants(mounted.root, 'main').length, 1);
-    // Demo port: the brand panel headline follows the demo.
-    assert.match(
-        output,
-        /Klinik Putrijaya&#39;s workspace|Klinik Putrijaya's workspace/,
-    );
-    assert.match(output, /Welcome to KPOne/);
+    app.unmount();
+    assert.match(output, /KPJaya/);
+    assert.match(output, /08:24/);
+    assert.match(output, /Sign in/);
 });
 
 test('Password reveal remains keyboard focusable and accessibly named', async () => {

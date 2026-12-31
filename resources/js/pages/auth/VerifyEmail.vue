@@ -14,9 +14,8 @@ const handleLogout = () => {
 
 defineOptions({
     layout: {
-        title: 'Email verification',
-        description:
-            'Open the link we emailed you to confirm your email address.',
+        title: 'Confirm your email',
+        description: 'Open the link we sent to your work email.',
     },
 });
 
@@ -26,7 +25,7 @@ defineProps<{
 </script>
 
 <template>
-    <Head title="Email verification" />
+    <Head title="Confirm your email" />
 
     <div
         v-if="status === 'verification-link-sent'"
@@ -38,18 +37,21 @@ defineProps<{
 
     <Form
         v-bind="send.form()"
-        class="space-y-6 text-center"
+        class="grid gap-2 text-center"
         v-slot="{ processing }"
     >
-        <Button :disabled="processing" variant="secondary">
+        <Button
+            :disabled="processing"
+            class="h-12 w-full text-base font-semibold"
+        >
             <Spinner v-if="processing" />
-            Resend verification email
+            Send the email again
         </Button>
 
         <TextLink
             :href="logout()"
             as="button"
-            class="mx-auto -my-3 flex min-h-11 items-center text-sm sm:my-0 sm:block sm:min-h-0"
+            class="mx-auto flex min-h-11 items-center text-[15px] font-medium text-link! no-underline! hover:underline!"
             @start="handleLogout"
         >
             Sign out
