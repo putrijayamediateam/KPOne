@@ -10,14 +10,13 @@ use App\Domain\HR\Records\Services\RecordSupport;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Facades\DB;
 
 /** A credential entered for a member of staff waits to be checked by someone who may manage their file. */
 final class CredentialCheckSource extends DecidableRowsSource
 {
     public function key(): string
     {
-        return 'hr_credential';
+        return 'credential_check';
     }
 
     public function label(): string
@@ -59,10 +58,7 @@ final class CredentialCheckSource extends DecidableRowsSource
 
     protected function waiting(User $actor, ?Branch $branch): Builder
     {
-        return DB::table('hr_credential_records as r')->join('hr_workers as w', 'w.id', '=', 'r.worker_id')->join('hr_credential_types as t', 't.id', '=', 'r.type_id')
-            ->where('r.organisation_id', $actor->organisation_id)->where('r.status', 'waiting')->where('t.is_active', true)
-            ->unless($actor->hasRole('hr_manager'), fn (Builder $q) => $q->where('r.entered_by_user_id', '<>', $actor->id))
-            ->select(['r.public_id', 'r.created_at', 'w.user_id']);
+        return app(CredentialsPageService::class)->waitingToCheck($actor);
     }
 
     protected function mayDecide(User $actor, \stdClass $row): bool
@@ -76,7 +72,7 @@ final class CredentialCheckSource extends DecidableRowsSource
             return [];
         }
         $register = app(CredentialsPageService::class)->page($actor, ['tab' => 'register'])['register'] ?? [];
-        $branches = collect($register['rows'] ?? [])->pluck('branch', 'id');
+        $branches = collect((array) ($register['rows'] ?? []))->pluck('branch', 'id');
 
         return array_values(array_map(function (array $r) use ($branches): ApprovalRequest {
             // A health item is named only on its own page.

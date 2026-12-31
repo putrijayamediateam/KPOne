@@ -12,6 +12,7 @@ use App\Domain\HR\Roster\Services\RosterRules;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -23,6 +24,15 @@ use Illuminate\Support\Facades\DB;
 final class CredentialsPageService
 {
     public function __construct(private RecordSupport $support, private CredentialService $credentials) {}
+
+    /** Credentials waiting to be checked, for the Approvals page; only this module reads the register. */
+    public function waitingToCheck(User $actor): QueryBuilder
+    {
+        return DB::table('hr_credential_records as r')->join('hr_workers as w', 'w.id', '=', 'r.worker_id')->join('hr_credential_types as t', 't.id', '=', 'r.type_id')
+            ->where('r.organisation_id', $actor->organisation_id)->where('r.status', 'waiting')->where('t.is_active', true)
+            ->unless($actor->hasRole('hr_manager'), fn (QueryBuilder $q) => $q->where('r.entered_by_user_id', '<>', $actor->id))
+            ->select(['r.public_id', 'r.created_at', 'w.user_id']);
+    }
 
     /**
      * @param  array<string, mixed>  $query

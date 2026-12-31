@@ -87,11 +87,11 @@ final class LeaveRequestSource implements ListsRequests
     {
         $rows = app(LeavePageService::class)->page($actor, ['tab' => 'approvals'])['approvals']['pending'] ?? [];
 
-        return array_map(function (array $r): ApprovalRequest {
-            $day = collect($r['rosterOn'])->where('rostered', '>', 0)->sortBy('rostered')->first();
+        return array_values(array_map(function (array $r): ApprovalRequest {
+            $day = collect((array) $r['rosterOn'])->where('rostered', '>', 0)->sortBy('rostered')->first();
             $locked = $r['lockedMonth'];
             $body = ['expected_lock_version' => $r['lockVersion']];
-            $checks = array_map(fn (string $w): string => Str::before($w, '. '), $r['warnings']);
+            $checks = array_values(array_map(fn (string $w): string => Str::before($w, '. '), $r['warnings']));
             if ($locked !== null) {
                 $checks[] = "{$locked}'s payroll is locked, add it on an adjustment run";
             }
@@ -108,6 +108,6 @@ final class LeaveRequestSource implements ListsRequests
                     ? [['name' => 'evidence_seen', 'label' => 'Evidence seen', 'type' => 'check', 'required' => true]] : []),
                 self::send('Reject', route('hr.leave.requests.reject', $r['publicId'], false), $body, [self::choice(LeaveRequestService::REJECT_REASONS)]),
                 $checks, ! $r['evidenceNeeded'] && $locked === null);
-        }, $rows);
+        }, $rows));
     }
 }

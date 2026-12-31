@@ -81,7 +81,7 @@ final class RoleHomeFrontDesk
                     .strtolower(TreatmentStepService::STEPS[$first->step_code] ?? 'treatment')
                     .' since '.$first->started_at->setTimezone($branch->timezone)->format('H:i'));
             }
-            $inTreatment = ['count' => $steps->pluck('queue_entry_id')->unique()->count(), 'first' => $firstText, 'rows' => $steps->map(function (TreatmentStep $step) use ($entries): array {
+            $inTreatment = ['count' => $steps->pluck('queue_entry_id')->unique()->count(), 'first' => $firstText, 'rows' => array_values($steps->map(function (TreatmentStep $step) use ($entries): array {
                 $entry = $entries->firstWhere('id', $step->queue_entry_id);
 
                 return [
@@ -91,14 +91,14 @@ final class RoleHomeFrontDesk
                     'minutes' => (int) $step->started_at->diffInMinutes(now(), true),
                     'href' => $entry?->visit === null ? null : route('visits.show', $entry->visit, absolute: false),
                 ];
-            })->values()->all()];
+            })->all())];
         }
 
         $dispense = $this->pharmacy->toDispense($actor);
         $dispensary = $dispense === null ? null : [
             'count' => (int) $dispense['total'],
             'inProgress' => (int) ($dispense['inProgress'] ?? 0),
-            'rows' => $dispense['rows'],
+            'rows' => array_values((array) $dispense['rows']),
         ];
 
         $billing = $this->frontDesk->awaitingBilling($actor);

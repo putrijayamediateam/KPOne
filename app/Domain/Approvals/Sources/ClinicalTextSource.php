@@ -50,11 +50,11 @@ final class ClinicalTextSource extends WaitingRowsSource
 
     protected function waiting(User $actor, ?Branch $branch): Builder
     {
-        $part = fn (string $table, string $columns): Builder => DB::table($table)->where('organisation_id', $actor->organisation_id)->where('status', 'draft')->where('is_active', true)
+        $part = fn (string $table): Builder => DB::table($table)->where('organisation_id', $actor->organisation_id)->where('status', 'draft')->where('is_active', true)
             ->whereRaw('coalesce(created_by_user_id, 0) <> ? and coalesce(edited_by_user_id, 0) <> ?', [$actor->id, $actor->id])
-            ->selectRaw($columns.', id, lock_version, edited_by_user_id is not null as changed, coalesce(edited_by_user_id, created_by_user_id) as by_user_id, coalesce(edited_at, created_at) as since');
+            ->selectRaw('id, lock_version, edited_by_user_id is not null as changed, coalesce(edited_by_user_id, created_by_user_id) as by_user_id, coalesce(edited_at, created_at) as since');
 
-        return DB::query()->fromSub($part('diagnosis_presets', "'diagnosis' as kind, name as label, icd10_code as extra")->unionAll($part('prescribing_phrases', 'kind, label_en as label, label_ms as extra')), 'd');
+        return DB::query()->fromSub($part('diagnosis_presets')->selectRaw("'diagnosis' as kind, name as label, icd10_code as extra")->unionAll($part('prescribing_phrases')->selectRaw('kind, label_en as label, label_ms as extra')), 'd');
     }
 
     public function requests(User $actor, ?Branch $branch): array

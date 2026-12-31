@@ -82,7 +82,7 @@ final class RoleHomeClinic
                 'withDoctor' => array_sum(array_column($rows, 'withDoctor')),
                 'averageWait' => $poolCount < QueueWaitStatsService::MIN_SAMPLES ? null : (int) round($poolMinutes / $poolCount),
                 'staffOnShift' => $roster ? array_sum(array_column($rows, 'staffOnShift')) : null,
-                'longestWait' => $waitingNow > 0 ? max($longest) : null,
+                'longestWait' => $waitingNow > 0 ? max(0, ...$longest) : null,
             ],
             'queueHref' => $actor->can('queue.view.branch') ? route('queue.index', absolute: false) : null,
             'rosterHref' => $roster ? route('hr.roster.index', absolute: false) : null,

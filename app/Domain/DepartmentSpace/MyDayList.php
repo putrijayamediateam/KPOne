@@ -393,7 +393,7 @@ final class MyDayList
         $href = $money['salesToday']['href'];
 
         return $this->card('Sales', $money['salesToday']['text'], 'sales today', null,
-            array_map(fn (array $b): array => $this->part($b['name'], $b['todaySen'], $href, $b['todayText'], $b['monthText'].' this month'), $home['branches']),
+            array_values(array_map(fn (array $b): array => $this->part($b['name'], $b['todaySen'], $href, $b['todayText'], $b['monthText'].' this month'), $home['branches'])),
             [
                 $this->fact('Sales this month', $money['salesMonth']['text'], $href),
                 ...($home['target'] === null ? [] : [$this->fact('Of this month’s target', $home['target']['percent'].'%', $href)]),
@@ -409,7 +409,7 @@ final class MyDayList
     {
         $t = $p['totalsHome'];
 
-        return $t === null ? null : $this->card('Sales', $t['total'], 'sales this month', null, array_map(fn (array $b): array => $this->part($b['name'], $b['sen'], $t['href'], $b['text']), $t['branches']));
+        return $t === null ? null : $this->card('Sales', $t['total'], 'sales this month', null, array_values(array_map(fn (array $b): array => $this->part($b['name'], $b['sen'], $t['href'], $b['text']), $t['branches'])));
     }
 
     /**
@@ -440,7 +440,7 @@ final class MyDayList
         $any = $flow['waiting']['anyDoctor'] ?? null;
         $target = $p['next']['sales']['percent'] ?? null;
 
-        return $this->card($branch->name.' now', (string) ($own['waitingTotal'] + (int) $any), $this->patientWord($own['waitingTotal'] + (int) $any).' waiting', $this->longest($own['waiting'] === [] ? null : max(array_column($own['waiting'], 'minutes'))), [
+        return $this->card($branch->name.' now', (string) ($own['waitingTotal'] + (int) $any), $this->patientWord($own['waitingTotal'] + (int) $any).' waiting', $this->longest($own['waiting'] === [] ? null : max(0, ...array_column($own['waiting'], 'minutes'))), [
             $this->part('My patients', $own['waitingTotal'], $queue), ...($any === null ? [] : [$this->part('Any doctor', $any, $queue)]),
         ], [
             ...$this->visits($p),
@@ -463,7 +463,7 @@ final class MyDayList
         // A patient in the treatment room is still "serving" on the board: count each person once.
         $parts = [
             $this->part('Waiting', $flow['waiting']['count'], $board),
-            $this->part('With a doctor', max(0, $flow['withDoctor']['count'] - (int) $treat), $board),
+            $this->part('With a doctor', max(0, (int) $flow['withDoctor']['count'] - (int) $treat), $board),
             ...($treat === null ? [] : [$this->part('In treatment', $treat, $board)]),
             ...($flow['dispensary'] === null ? [] : [$this->part('Dispensary', $flow['dispensary']['count'], route('dispensary.index', absolute: false))]),
             ...($flow['toPay'] === null ? [] : [$this->part('To pay', $flow['toPay']['count'], $board)]),
@@ -471,7 +471,7 @@ final class MyDayList
         $facts = [];
         if ($actor->hasRole('branch_manager')) {
             $wait = $p['branchToday']['averageWait']['minutes'] ?? null;
-            $sales = collect($p['financeHome']['branches'] ?? [])->firstWhere('active', true);
+            $sales = collect((array) ($p['financeHome']['branches'] ?? []))->firstWhere('active', true);
             $facts = [...$this->visits($p), ...($wait === null ? [] : [$this->fact('Average wait', $wait.' min', route('queue.index', absolute: false))]),
                 ...($sales === null ? [] : [$this->fact('Sales this month', $sales['monthText'], $p['financeHome']['money']['salesMonth']['href'])])];
         }

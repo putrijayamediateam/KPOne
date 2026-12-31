@@ -91,9 +91,9 @@ final class OvertimeRequestSource implements ListsRequests
             $locked = $r['lockedMonth'] ?? null;
 
             return new ApprovalRequest('overtime-'.$r['publicId'], 'Overtime', 'HR', $r['person'], $r['requestedLabel'].', '.$r['dayLabel'], $r['branch'] ?: null, self::at($r['sentAt']),
-                $r['requestedLabel'], array_values(array_filter([
-                    ['Date', $r['dayLabel']], ['Day', $r['dayTypeLabel']], ['Reason', $r['reason']], $r['note'] ? ['Note', $r['note']] : null,
-                ])), ['label' => 'Attendance', 'href' => $this->href()],
+                $r['requestedLabel'], [
+                    ['Date', $r['dayLabel']], ['Day', $r['dayTypeLabel']], ['Reason', $r['reason']], ...($r['note'] ? [['Note', $r['note']]] : []),
+                ], ['label' => 'Attendance', 'href' => $this->href()],
                 self::send('Approve', route('hr.attendance.overtime.decide', [$r['publicId'], 'approve'], false), $body),
                 self::send('Reject', route('hr.attendance.overtime.decide', [$r['publicId'], 'reject'], false), $body, [self::choice(OvertimeService::REJECT_REASONS)]),
                 $locked === null ? [] : ["{$locked}'s payroll is locked, add it on an adjustment run"], $locked === null);
