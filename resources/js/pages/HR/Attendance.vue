@@ -548,9 +548,9 @@ const clockFacts = computed(() => {
                         </button>
                     </p>
                     <p v-if="attendance.my.location" data-test="location-note">
-                        This branch checks your location when you press. Only
-                        inside, outside or not available is kept, never where
-                        you are.
+                        This branch checks your location when you press, so turn
+                        on location to clock in. Only inside, outside or not
+                        available is kept, never where you are.
                     </p>
                     <p
                         v-if="attendance.my.location?.lastResult"

@@ -44,7 +44,7 @@ test('open() starts with consent when it is still needed, else with one location
     assert.match(photo, /state\.extra = \{\};\s*state\.location = null;/);
 });
 
-test('the location is read once, at the press, never cached, and every outcome still records the press', () => {
+test('the location is read once, at the press, never cached, and a clock-in without it stops before the camera', () => {
     assert.equal(photo.match(/getCurrentPosition/g)?.length, 1);
     assert.match(photo, /maximumAge: 0/);
     assert.match(photo, /consent\s*\? \{ location_consent: true \}/);
@@ -54,6 +54,14 @@ test('the location is read once, at the press, never cached, and every outcome s
         photo,
         /WITHOUT_LOCATION = \{ location_unavailable: 'declined' \}/,
     );
+    // Owner, 31 Dec 2026: clock in needs location turned on; clock out is never stopped.
+    assert.match(
+        dialog,
+        /if \(state\.kind === 'in' && extra\.location_unavailable\) \{[\s\S]*?state\.step = 'blocked';\s*return;/,
+    );
+    assert.match(dialog, /data-test="clock-location-blocked"/);
+    assert.match(dialog, /data-test="clock-location-again"/);
+    assert.match(dialog, /How to turn on location/);
     // Nothing about the reading is kept in the browser.
     assert.doesNotMatch(photo, /localStorage|sessionStorage/);
 });
@@ -76,8 +84,9 @@ test('the dialog runs consent, then the read, then the camera, and ignores a rea
     assert.match(dialog, /void checkLocation\(false\)/);
 });
 
-test('consent: the branch wording word for word, in English and Malay, with two equal outline choices', () => {
+test('consent: the branch wording word for word, in English and Malay, with outline choices', () => {
     assert.match(consent, /Location check at this branch/);
+    assert.match(consent, /Read this once\. Location must be on to clock in\./);
     assert.match(
         consent,
         /Read this once\. You can clock \{\{ word \}\} without it\./,

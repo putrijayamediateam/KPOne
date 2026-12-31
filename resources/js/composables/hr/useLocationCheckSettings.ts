@@ -40,12 +40,6 @@ export function useLocationCheckSettings(props: { card: LocationCheckCard }) {
     fill();
     watch(() => [form.branchId, props.card], fill);
 
-    const blockedBy = computed(() =>
-        onAt.value && String(onAt.value.id) !== form.branchId
-            ? onAt.value
-            : null,
-    );
-
     const put = (enabled: boolean, done?: () => void) => {
         form.processing = true;
         router.put(
@@ -79,7 +73,6 @@ export function useLocationCheckSettings(props: { card: LocationCheckCard }) {
         form,
         branch,
         fill,
-        blockedBy,
         put,
     };
 }

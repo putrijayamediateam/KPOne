@@ -4,12 +4,28 @@ import type { ClockLocation } from '@/composables/useClockPhoto';
 import { clockPhotoState, useClockPhoto } from '@/composables/useClockPhoto';
 import { requestJson } from '@/lib/json-client';
 
+export type ClockPanel = {
+    firstName: string;
+    branch: string | null;
+    shift: { startsAt: string; endsAt: string; onCall: boolean } | null;
+    graceMinutes: number;
+};
+
+export type ClockUndo = {
+    sessionId: string;
+    lockVersion: number;
+    until: string;
+};
+
 type ClockState = {
     state: 'in' | 'out' | 'done';
     label: string | null;
     canPress: boolean;
     refusal: string | null;
     location: ClockLocation | null;
+    serverNow: string;
+    panel: ClockPanel;
+    undo: ClockUndo | null;
 };
 
 const ATTENDANCE = '/hr/attendance';
@@ -20,6 +36,10 @@ const clock = reactive({
     state: 'out' as ClockState['state'],
     canPress: false,
     location: null as ClockLocation | null,
+    // What the camera screen shows beside the camera; `offset` is the server's clock minus this device's.
+    offset: 0,
+    panel: null as ClockPanel | null,
+    undo: null as ClockUndo | null,
 });
 
 /**
@@ -39,6 +59,9 @@ export function useClockShortcut() {
             clock.state = data.state;
             clock.canPress = data.canPress;
             clock.location = data.location ?? null;
+            clock.offset = Date.parse(data.serverNow) - Date.now() || 0;
+            clock.panel = data.panel ?? null;
+            clock.undo = data.undo ?? null;
             clock.loaded = true;
         } catch {
             clock.loaded = false;
