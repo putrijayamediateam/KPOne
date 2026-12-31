@@ -35,7 +35,7 @@ test('the pages that had their own back variants now use BackLink', () => {
         'Billing/Invoice',
         'Billing/Review',
         'Visits/History',
-        'Staff/Show',
+        // Staff/Show left (Settings rebuild (owner, 31 Dec 2026)): the person opens beside the list.
         // Patient/Show left (owner, 22 Dec 2026, rebuild page 7): the prototype's Patients tabs, no back button.
         'RegistrationReview/Index',
         // Page review B4 (4 Dec 2026): the clinical document pages.
@@ -71,19 +71,17 @@ test('every Inventory page that links back to its parent uses BackLink, never a 
     }
 });
 
+// Settings rebuild (owner, 31 Dec 2026): Staff/Show, the only page that had it, is now part of the Staff page.
 test("the back button is never placed in a page header's actions", () => {
-    for (const page of ['Staff/Show']) {
-        const source = read(`resources/js/pages/${page}.vue`);
-        const header = source.slice(
-            source.indexOf('<PageHeader'),
-            source.indexOf('</PageHeader>'),
-        );
-        // Page review (owner, 7 Dec 2026), design C: in the header's back slot on the title line, never in its actions.
-        assert.match(header, /<template #back>\s*<BackLink\b/, page);
-        assert.doesNotMatch(
-            header.slice(header.indexOf('<template #actions>')),
-            /<BackLink\b/,
-            page,
-        );
+    for (const name of readdirSync('resources/js/pages', {
+        recursive: true,
+    }).filter((n) => n.endsWith('.vue'))) {
+        const source = read(`resources/js/pages/${name}`);
+
+        for (const [, actions] of source.matchAll(
+            /<template #actions>([\s\S]*?)<\/template>/g,
+        )) {
+            assert.doesNotMatch(actions, /<BackLink\b/, name);
+        }
     }
 });

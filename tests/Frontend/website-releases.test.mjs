@@ -32,7 +32,7 @@ test('Private release components compile with exact hash confirmation and respon
     }
 
     assert.match(page, /Nothing is public/);
-    assert.match(page, /not future edits/);
+    assert.match(page, /not future\s+edits/);
     assert.match(page, /form.confirmation !== page.detail.number/);
     assert.match(page, /v-if="page.canApprove"/);
     assert.match(page, /page.detail.state === 'prepared'/);

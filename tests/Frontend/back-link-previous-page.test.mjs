@@ -73,10 +73,6 @@ test('the shared button uses the trail, keeps its own parent as the fallback, an
         readFileSync('resources/js/app.ts', 'utf8'),
         /installBackTrail\(router, initialPage\.url, appName\)/,
     );
-    assert.match(
-        readFileSync('resources/js/pages/PublicCheckInLinks/Index.vue', 'utf8'),
-        /<BackLink href="\/clinic-management" label="Clinic Management" \/>/,
-    );
 });
 
 test('Back names the page by its tab title without the app name', () => {

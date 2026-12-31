@@ -137,7 +137,6 @@ test('settings expose rooms, content and posters, and the doctor chooses a room 
     for (const expected of [
         "'/queue-display-settings'",
         'Add room',
-        'Save screen content',
         'Upload poster',
         'forceFormData: true',
         'lock_version',

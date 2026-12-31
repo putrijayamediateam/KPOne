@@ -36,10 +36,7 @@ test('every agent carries a visible AI agent label and is never presented as sta
     assert.match(figure, /'AI agent'/);
     assert.match(figure, /'AI agent · Off'/);
     assert.match(page, /label="AI agent"/);
-    assert.match(
-        page,
-        /Everyone in this office is an AI agent, not a member of\s+staff\./,
-    );
+    assert.match(page, /label: 'AI agent'/);
 });
 
 test('lights follow the contract colours and labels', () => {

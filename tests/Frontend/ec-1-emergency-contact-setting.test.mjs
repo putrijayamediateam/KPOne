@@ -16,10 +16,8 @@ test('Registration settings: an Emergency contact switch saved with the other re
         page,
         /require_emergency_contact: props\.requirements\.requireEmergencyContact,/,
     );
-    assert.match(
-        page,
-        /form\.require_emergency_contact !==\s+props\.requirements\.requireEmergencyContact/,
-    );
+    // A refused save is said on the page.
+    assert.match(page, /form\.errors\.require_emergency_contact/);
     assert.match(
         read('resources/js/types/registration-settings.ts'),
         /requireEmergencyContact: boolean;/,

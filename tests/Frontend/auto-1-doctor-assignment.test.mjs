@@ -83,20 +83,15 @@ test('AUTO-1: only the Director section on Registration settings switches it, pe
     assert.match(page, /v-if="autoAssign\?\.canManage"/);
     assert.match(page, /'\/registration-settings\/auto-assign'/);
     assert.match(page, /lock_version: props\.autoAssign\?\.lockVersion \?\? 0/);
-    assert.match(page, /It is off by default\./);
-    // Each form is its own card with its own Save; an unsaved change shows a cue and leaving asks first.
+    // The switch saves at once; leaving asks first when a save was refused.
     assert.doesNotMatch(page, /fixed inset-x-0 bottom-0/);
-    assert.match(page, /Unsaved change\. Press Save to keep it\./);
     assert.match(
         page,
         /useHeldVisit\( \(\) => autoDirty\.value && !autoForm\.processing/,
     );
     assert.match(page, /beforeunload/);
     // Rebuild page 12 (owner, 22 Dec 2026): the prototype's Turn on / Turn off button saves the same field at once.
-    assert.match(
-        page,
-        /autoForm\.enabled = !\(props\.autoAssign\?\.enabled \?\? false\); saveAuto\(\);/,
-    );
+    assert.match(page, /autoForm\.enabled = !autoForm\.enabled; saveAuto\(\);/);
 });
 
 test('AUTO-1: the visit option type carries free and waiting only', () => {

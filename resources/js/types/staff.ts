@@ -24,6 +24,7 @@ export type StaffSummary = {
     department: string | null;
     departmentId: number | null;
     isActive: boolean;
+    deactivatedAt?: string | null;
     roles: string[];
     primaryBranch: StaffBranch | null;
     currentAssignments: StaffAssignment[];
@@ -35,13 +36,14 @@ export type StaffDetail = StaffSummary & {
         'password' | 'google_awaiting_first_sign_in' | 'google_linked';
     createdAt: string | null;
     assignments: StaffAssignment[];
+    /** null: this viewer may not read the audit logs. */
     recentAudit: Array<{
         id: number;
         event: string;
         roleNames: string[];
         actor: string | null;
         occurredAt: string;
-    }>;
+    }> | null;
     can: {
         update: boolean;
         manageAccess: boolean;

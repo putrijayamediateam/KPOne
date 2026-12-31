@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
+import { inject } from 'vue';
 
 // Page review (owner, 8 Dec 2026): releases leave the content tabs and open from this header button, shown only to an
 // account that may prepare releases (the route checks the same permission).
 const page = usePage();
+// The Settings top already shows Releases as a tab.
+const top = inject('settings-top', null);
 </script>
 
 <template>
     <Link
         v-if="
+            !top &&
             page.props.auth.permissions.includes(
                 'website.releases.prepare.organisation',
             )

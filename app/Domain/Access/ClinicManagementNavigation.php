@@ -8,7 +8,7 @@ use App\Models\User;
 /** Read-only destinations; their existing controllers remain the authority for access and scope. */
 final class ClinicManagementNavigation
 {
-    public function __construct(private BranchAccessService $branches, private BillingWorkAccess $billing, private ApprovalSources $approvals) {}
+    public function __construct(private BranchAccessService $branches, private BillingWorkAccess $billing, private ApprovalSources $approvals, private StaffAccessService $staff) {}
 
     /**
      * The hub's exact rows (ClinicManagementController).
@@ -171,7 +171,7 @@ final class ClinicManagementNavigation
             [$actor->can('hr.payroll.prepare.organisation'), 'EA forms', 'Yearly income statement for each staff member, from the locked payroll runs.', 'hr.ea-forms.index'],
             [$actor->can('hr.applications.manage.organisation'), 'Job applications', 'Open positions and the applications sent from the public form.', 'hr.applications.index'],
             [$actor->can('hr.messages.receive.own') || $actor->can('hr.messages.manage.organisation'), 'Messages', 'Choose how KPJaya tells you about your leave, roster, payslip and claims; channel settings for HR.', 'hr.messages.index'],
-            [$actor->can('staff.view.own') || $actor->can('staff.view.branch') || $actor->can('staff.view.organisation'), 'Staff', 'Review staff within your existing access.', 'staff.index'],
+            [$this->staff->opensDirectory($actor) && ($actor->can('staff.view.own') || $actor->can('staff.view.branch') || $actor->can('staff.view.organisation')), 'Staff', 'Review staff within your existing access.', 'staff.index'],
             [$actor->can('branches.view.branch') || $actor->can('branches.view.organisation'), 'Branches', 'Review the clinic locations you may access.', 'branches.index'],
             [$actor->can('access.view.organisation'), 'User Access Management', 'Review existing roles and permissions.', 'access-control.index'],
             [$actor->can('audit.view.organisation'), 'Audit logs', 'Review authorized administrative and security activity.', 'audit-logs.index'],

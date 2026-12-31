@@ -66,12 +66,10 @@ test('fixed EN and BM previews are escaped, patient-free and explicitly non-issu
     assert.match(templates, /value: 'en'/);
     assert.match(templates, /value: 'bm'/);
     assert.match(templates, /selected.wording/);
-    assert.match(templates, /Not production-approved/);
-    assert.match(
-        templates.replace(/\s+/g, ' '),
-        /No patient data, numbering, issuance or printing/,
-    );
-    assert.match(templates, /Diagnosis is not a merge field/);
+    // Settings rebuild (owner, 31 Dec 2026): a Draft or Approved badge replaces the sentences; still nothing to issue, number or print here.
+    assert.match(templates, /row\.approved \? 'Approved' : 'Draft'/);
+    assert.match(templates, /Not an issued Medical\s+Certificate/);
+    assert.doesNotMatch(templates, /window\.print|\/print/);
     assert.match(templates, /bg-white.*text-black/);
     assert.doesNotMatch(
         templates,

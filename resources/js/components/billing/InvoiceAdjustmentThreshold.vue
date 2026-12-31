@@ -19,6 +19,7 @@ const props = defineProps<{
         limitSen: number | null;
         lockVersion: number;
     };
+    onPayments?: boolean;
 }>();
 const amount = ref(
     props.threshold.limitSen === null
@@ -68,6 +69,7 @@ const save = () => {
             lock_version: props.threshold.lockVersion,
             limit_sen: sen,
             idempotency_key: key.value,
+            on_payments: props.onPayments,
         },
         {
             preserveScroll: true,

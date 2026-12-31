@@ -52,8 +52,9 @@ class StaffDirectoryTest extends TestCase
                 ->where('staff.data.0.deactivatedAt', fn ($v) => str_starts_with((string) $v, '2026-11-05')));
         }
 
-        $marketing = $this->createStaff('marketing', $this->clinical, [$this->cheras]);
-        $this->actingAs($marketing)->get(route('staff.index', ['status' => 'inactive']))->assertOk()->assertInertia(fn (Assert $page) => $page
+        // Owner, 31 Dec 2026: Marketing no longer opens the Staff page; Store Admin still reads it without managing staff.
+        $storeAdmin = $this->createStaff('store_admin', $this->clinical, [$this->cheras]);
+        $this->actingAs($storeAdmin)->get(route('staff.index', ['status' => 'inactive']))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('staff.data.0.id', $subject->id)
             ->where('staff.data.0.deactivatedAt', null));
     }
@@ -80,7 +81,7 @@ class StaffDirectoryTest extends TestCase
 
     public function test_branch_scoped_directory_only_returns_visible_staff_and_visible_assignment_data(): void
     {
-        $viewer = $this->createStaff('ca', $this->clinical, [$this->cheras]);
+        $viewer = $this->createStaff('store_admin', $this->clinical, [$this->cheras]);
         $subject = $this->createStaff('finance_officer', $this->finance, [$this->cheras, $this->puchong], 'shared.staff@kpone.test');
 
         $this->actingAs($viewer)->get(route('staff.index', ['search' => $subject->email]))
@@ -94,7 +95,7 @@ class StaffDirectoryTest extends TestCase
 
     public function test_branch_scoped_filter_cannot_probe_an_unassigned_branch(): void
     {
-        $viewer = $this->createStaff('ca', $this->clinical, [$this->cheras]);
+        $viewer = $this->createStaff('branch_manager', $this->clinical, [$this->cheras]);
         $this->createStaff('finance_officer', $this->finance, [$this->cheras, $this->puchong], 'multi.branch@kpone.test');
 
         $this->actingAs($viewer)->get(route('staff.index', ['branch' => $this->puchong->id]))
@@ -104,7 +105,7 @@ class StaffDirectoryTest extends TestCase
 
     public function test_branch_scoped_user_cannot_open_staff_detail_outside_their_scope(): void
     {
-        $viewer = $this->createStaff('ca', $this->clinical, [$this->cheras]);
+        $viewer = $this->createStaff('store_admin', $this->clinical, [$this->cheras]);
         $subject = $this->createStaff('finance_officer', $this->finance, [$this->puchong]);
 
         $this->actingAs($viewer)->get(route('staff.show', $subject))->assertForbidden();
@@ -124,13 +125,51 @@ class StaffDirectoryTest extends TestCase
         $this->actingAs($viewer)->get(route('staff.show', $subject))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Staff/Show')
-                ->where('staff.isActive', true)
-                ->where('staff.department', 'Finance & Accounts')
-                ->where('staff.primaryBranch.code', 'CHERAS')
-                ->where('staff.roles.0', 'finance_officer')
-                ->has('staff.assignments', 2)
-                ->where('staff.assignments.1.state', 'future'));
+                // Owner, 31 Dec 2026: the list, the person and every staff form are one page.
+                ->component('Staff/Index')
+                ->where('open', 'view')
+                ->where('selectedDetail.isActive', true)
+                ->where('selectedDetail.department', 'Finance & Accounts')
+                ->where('selectedDetail.primaryBranch.code', 'CHERAS')
+                ->where('selectedDetail.roles.0', 'finance_officer')
+                ->has('selectedDetail.assignments', 2)
+                ->where('selectedDetail.assignments.1.state', 'future'));
+    }
+
+    public function test_the_staff_page_is_closed_to_the_five_roles_that_could_only_look_at_it(): void
+    {
+        $subject = $this->createStaff('ca', $this->clinical, [$this->cheras]);
+
+        foreach (['ca', 'medical_assistant', 'resident_doctor', 'marketing', 'business_development'] as $role) {
+            $viewer = $this->createStaff($role, $this->clinical, [$this->cheras]);
+            $this->actingAs($viewer)->get(route('staff.index'))->assertForbidden();
+            $this->actingAs($viewer)->get(route('staff.show', $subject))->assertForbidden();
+        }
+
+        // A second role that opens it still does.
+        $viewer->assignRole('store_admin');
+        $this->actingAs($viewer->refresh())->get(route('staff.index'))->assertOk();
+    }
+
+    public function test_new_staff_and_edit_open_on_the_staff_page_at_that_form(): void
+    {
+        $viewer = $this->createStaff('director', $this->clinical, []);
+        // More than one page of people, so the person's own page of the list has to be found.
+        foreach (range(1, 30) as $ignored) {
+            $this->createStaff('ca', $this->clinical, [$this->cheras]);
+        }
+        $subject = $this->createStaff('ca', $this->clinical, [$this->cheras]);
+        $subject->forceFill(['name' => 'Zz Synthetic Last'])->save();
+
+        $this->actingAs($viewer)->get(route('staff.create'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Staff/Index')
+            ->where('open', 'create')
+            ->has('options.roles'));
+        $this->actingAs($viewer)->get(route('staff.edit', $subject))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Staff/Index')
+            ->where('open', 'edit')
+            ->where('selectedDetail.id', $subject->id)
+            ->where('staff.data', fn ($rows) => collect($rows)->contains('id', $subject->id)));
     }
 
     public function test_staff_detail_projects_safe_sign_in_configuration_states(): void

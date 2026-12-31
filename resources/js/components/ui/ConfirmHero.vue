@@ -5,9 +5,10 @@ export type ConfirmHeroFacts = {
     label: string;
     value: string | null | undefined;
     detail?: string | null;
+    destructive?: boolean;
 };
 
-defineProps<ConfirmHeroFacts & { destructive?: boolean }>();
+defineProps<ConfirmHeroFacts>();
 </script>
 
 <template>

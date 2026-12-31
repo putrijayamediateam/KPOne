@@ -19,13 +19,12 @@ test('a locum file asks for a sign-in by email and HR creates no account', () =>
 });
 
 test('the Staff page links a locum account, only for whoever may create staff accounts', () => {
-    assert.match(
-        staff,
-        /v-if="locumSignIns && locumSignIns\.requests\.length"/,
-    );
+    // Settings rebuild (owner, 31 Dec 2026): HR's requests are one tab of the Staff page.
+    assert.match(staff, /props\.locumSignIns\?\.requests \?\? \[\]/);
     assert.match(staff, /`\/staff\/locum-sign-ins\/\$\{request\.id\}\/link`/);
-    assert.match(staff, /with\s+the Locum role only/);
-    assert.match(staff, /role="alert"[\s\S]{0,120}staff-locum-link-error/);
-    assert.match(staff, /v-if="request\.account"[\s\S]{0,300}staff-locum-link/);
-    assert.match(staff, /using this email and the Locum role\s+only\./);
+    assert.match(staff, /: 'Role: Locum'/);
+    // Link shows only once the account exists; a refusal is said in the pop-up.
+    assert.match(staff, /v-if="r\.kind === 'account' \|\| r\.account"/);
+    assert.match(staff, /user_id: request\.account\.id/);
+    assert.match(staff, /:error="settleError"/);
 });

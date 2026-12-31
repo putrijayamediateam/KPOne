@@ -66,36 +66,21 @@ const disconnect = () => {
 
 <template>
     <Head title="Connected apps" />
-    <main class="flex w-full flex-1 flex-col gap-6 px-4 py-6 lg:px-8">
-        <div ref="heading" tabindex="-1" class="outline-none">
+    <main class="flex w-full flex-1 flex-col gap-4 px-4 py-6 lg:px-8">
+        <div ref="heading" tabindex="-1" class="sr-only outline-none">
             <AgentHub current="apps" />
         </div>
 
-        <p class="text-sm text-muted-foreground">
-            Apps you have allowed to ask KPJaya questions.
-        </p>
-
-        <p
-            v-if="!connectorEnabled"
-            class="text-sm text-muted-foreground"
-            data-test="connector-off-note"
-        >
-            The connector is switched off on this server.
-        </p>
-
         <div
             v-if="apps.length === 0"
-            class="rounded-2xl bg-card p-5 text-sm text-muted-foreground shadow-card dark:ring-1 dark:ring-white/5"
+            class="rounded-2xl bg-card p-10 text-center text-sm text-muted-foreground shadow-card dark:ring-1 dark:ring-white/5"
             data-test="connected-apps-empty"
         >
-            <template v-if="connectorEnabled">
-                No apps are connected. To connect Claude, start from its
-                Connectors settings, then allow it on the KPJaya screen that
-                opens.
-            </template>
-            <template v-else>
-                Connecting is not available until the connector is switched on.
-            </template>
+            {{
+                connectorEnabled
+                    ? 'No apps connected'
+                    : 'Connections are switched off'
+            }}
         </div>
 
         <ul v-else class="flex flex-col gap-4">

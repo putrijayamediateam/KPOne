@@ -34,9 +34,9 @@ test('a result is a labelled radio group, a failed item needs a note and photos 
     assert.match(src.tab, /Submitting\s+is\s+final/);
 });
 
-test('"last month not audited" shows only as words with an icon and nothing is sent', () => {
-    assert.match(src.tab, /No submitted audit for last month/);
-    assert.match(src.tab, /TriangleAlert/);
+test('"last month not audited" shows as its own row in words and nothing is sent', () => {
+    assert.match(src.tab, /v-for="m in audits\.missedLastMonth"/);
+    assert.match(src.tab, /label="Not submitted"/);
     assert.doesNotMatch(src.tab, /sendBeacon|notification/i);
 });
 
@@ -46,9 +46,9 @@ test('every field has a visible label, errors show through InputError and target
     }
 
     for (const id of [
-        'section-title-',
-        'item-title-',
-        'item-help-',
+        'section-title',
+        'item-title',
+        'item-help',
         'retention-days',
     ]) {
         assert.match(src.settings, new RegExp(id), id);
@@ -68,34 +68,33 @@ test('saves carry an idempotency key and the lock version, and the page offers t
     assert.match(src.tab, /expected_lock_version/);
     assert.match(src.page, /audits: 'Audits'/);
     assert.match(src.page, /AuditSettings/);
-    assert.match(src.settings, /KPJaya ships no checklist/);
+    assert.match(src.settings, /No checklist yet\./);
 });
 
 const flat = Object.fromEntries(
     Object.entries(src).map(([k, v]) => [k, v.replace(/\s+/g, ' ')]),
 );
 
-test('Daniel changes: photo button only on a fail or a required item, a reason beside a disabled Start, sections hold their items, a counted submit message and a radiogroup named by the item', () => {
+test('Daniel changes: photo button only on a fail or a required item, a branch asked before Start, sections hold their items, a counted submit message and a radiogroup named by the item', () => {
     assert.match(
         src.tab,
         /draft\[i\.id\]\?\.result === 'fail' \|\| i\.photoRequired/,
     );
-    assert.match(flat.tab, /Choose a branch to start\./);
+    assert.match(flat.tab, /start\.processing \|\| !start\.branch/);
     assert.match(flat.tab, /missedLastMonth\.length \? 'previous' : 'current'/);
     assert.match(
         src.tab,
-        /Start \{\{ m\.branchName \}\}, \{\{ m\.monthLabel \}\}/,
+        />Start<span class="sr-only">\s*\{\{ m\.branchName \}\}, \{\{ m\.monthLabel \}\}/,
     );
     assert.match(flat.tab, /will become/);
     assert.match(flat.tab, /:aria-labelledby="`item-title-\$\{i\.id\}`"/);
     assert.match(flat.settings, /Move up/);
-    assert.match(flat.settings, /Another section has this name/);
-    assert.match(flat.page, /settings-anchors/);
+    assert.match(flat.settings, /This section name is already used/);
 });
 
-test('Daniel notes: a reason beside a disabled Submit, and removing a section with items asks first', () => {
-    assert.match(flat.tab, /Answer every item to submit/);
-    assert.match(flat.tab, /aria-describedby/);
+test('Daniel notes: the count of answers beside a disabled Submit, and removing a section with items asks first', () => {
+    assert.match(flat.tab, /`\$\{answered\} of \$\{items\.length\} answered`/);
+    assert.match(flat.tab, /answered < items\.length/);
     assert.match(flat.settings, /Remove this section\?/);
     assert.match(
         flat.settings,

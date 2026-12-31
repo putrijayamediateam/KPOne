@@ -590,6 +590,11 @@ main:focus,
     }
 }
 
+/* Settings (SettingsTop.vue): the shared top already carries the page's top space. */
+[data-test='settings-top'] + :is(div, main) {
+    padding-top: 0;
+}
+
 /* Owner, 9 Dec 2026 ("option 2"): one look for the chosen row in every list: a faint blue tint and a short rounded blue
    pill just inside the left edge. Put `row-chosen` on the chosen row and font-semibold on its name. */
 @utility row-chosen {
@@ -1441,6 +1446,9 @@ body:has(#main-content[data-board-dialog])
     padding-top: 0.625rem;
 }
 .form-more > :is(button, a) {
+    /* A link's words sit on the same line as the buttons beside it. */
+    display: inline-flex;
+    align-items: center;
     height: auto;
     min-height: 1.75rem;
     border: 0;

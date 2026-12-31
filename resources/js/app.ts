@@ -51,7 +51,8 @@ if (authenticationHistory.ready) {
                     return AuthLayout;
                 case name.startsWith('auth/'):
                     return AuthSimpleLayout;
-                case name.startsWith('settings/'):
+                // Dispensary settings is a tab of Settings > Clinic settings > Consultation.
+                case name === 'Dispensary/Settings':
                     return [AdminLayout, SettingsLayout];
                 case name.startsWith('Registration/'):
                 case name.startsWith('Queue/'):
@@ -64,7 +65,7 @@ if (authenticationHistory.ready) {
                 case name.startsWith('Spaces/'):
                     return ClinicLayout;
                 default:
-                    return AdminLayout;
+                    return [AdminLayout, SettingsLayout];
             }
         },
         progress: {

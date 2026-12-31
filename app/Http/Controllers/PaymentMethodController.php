@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Access\BranchAccessService;
 use App\Domain\Visit\Billing\Models\PaymentMethod;
+use App\Domain\Visit\Billing\Services\BillingApprovalLimitAdministrationService;
 use App\Domain\Visit\Billing\Services\PaymentMethodAdministrationService;
 use App\Domain\Visit\Billing\Services\PaymentMethodClassificationService;
 use Illuminate\Http\RedirectResponse;
@@ -14,8 +16,11 @@ use Inertia\Response;
 
 class PaymentMethodController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, BranchAccessService $branchAccess, BillingApprovalLimitAdministrationService $limits): Response
     {
+        $user = $request->user();
+        $branch = $user->can('billing.approval_limits.manage.organisation') ? $branchAccess->activeBranch($user) : null;
+
         return Inertia::render('PaymentMethods/Index', [
             'methods' => PaymentMethod::query()
                 ->where('organisation_id', $request->user()->organisation_id)
@@ -34,6 +39,8 @@ class PaymentMethodController extends Controller
                     'lockVersion' => $method->lock_version,
                 ])
                 ->values(),
+            // Settings > Payments is one page; the same permission as the Approval limits page.
+            'approvalLimits' => $branch === null ? null : $limits->page($user, $branch),
         ]);
     }
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 
 const props = defineProps<{
     title: string;
@@ -29,10 +29,15 @@ const showBranchLine = computed(
             props.description?.includes(branchName.value)
         ),
 );
+// The Settings top already shows the title and the tabs.
+const top = inject('settings-top', null);
 </script>
 
 <template>
-    <header class="flex flex-wrap items-start justify-between gap-4">
+    <Teleport v-if="top" defer to="#settings-actions"
+        ><slot name="actions"
+    /></Teleport>
+    <header v-else class="flex flex-wrap items-start justify-between gap-4">
         <!-- Page review (owner, 7 Dec 2026), back button design C: the round back button sits on the title line. -->
         <div class="flex min-w-0 items-start gap-3">
             <slot name="back" />

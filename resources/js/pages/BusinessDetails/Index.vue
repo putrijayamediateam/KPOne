@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { useForm } from '@inertiajs/vue3';
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
 import InputError from '@/components/InputError.vue';
+import BranchCards from '@/components/settings/BranchCards.vue';
 import SettingsFrame from '@/components/settings/SettingsFrame.vue';
 import { Button } from '@/components/ui/button';
 import ConfirmHero from '@/components/ui/ConfirmHero.vue';
@@ -17,9 +18,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PageFrame } from '@/components/ui/page-frame';
 import { OperationalSelect } from '@/components/ui/select';
-import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { Textarea } from '@/components/ui/textarea';
+import type { BranchDirectory } from '@/types/branches';
 import type { PrintLetterhead } from '@/types/letterhead';
 
 // CAT-13: the same details shape the prints use, including the optional second phone.
@@ -58,20 +59,12 @@ const props = withDefaults(
         letterhead: Letterhead;
         canEdit: boolean;
         readiness?: Readiness[];
+        directory?: BranchDirectory;
     }>(),
-    { readiness: () => [] },
+    { readiness: () => [], directory: undefined },
 );
-const readinessLabel = (row: Readiness) =>
-    row.status === 'letters_blocked'
-        ? `Letters blocked: ${row.blockedLetters.join(', ')}`
-        : row.status === 'needs_footer'
-          ? 'Needs footer'
-          : 'Ready';
 const logoBroken = (row: Readiness) =>
     row.logoState === 'retired' || row.logoState === 'unavailable';
-// A viewer without edit rights can fix only the footer; the rest needs an editor.
-const canFix = (row: Readiness) =>
-    props.canEdit || (row.detailsComplete && !logoBroken(row));
 // Where the fix lives in the form (active branch only).
 const fixTarget = (row: Readiness) =>
     row.detailsComplete && !logoBroken(row)
@@ -361,9 +354,6 @@ watch(
 );
 // The printing lines show what the fields already decide; they are status lines, not switches.
 const editOpen = ref(false);
-const openEdit = () => {
-    editOpen.value = true;
-};
 // Closing keeps what was typed (like the old page); Cancel in the pop-up drops it.
 const closeEdit = (open: boolean) => {
     if (open || form.processing || footerForm.processing) {
@@ -402,86 +392,7 @@ const saveAll = () => {
         footerThenClose();
     }
 };
-// Design A (owner pick, 22 Dec 2026): the letterhead preview and the summary tiles beside it.
-const summaryTiles = computed(() => [
-    { k: 'Clinic name', v: props.letterhead.details.clinic_name || 'Not set' },
-    {
-        k: 'Phone',
-        v: props.letterhead.details.phone
-            ? `Tel: ${[props.letterhead.details.phone, props.letterhead.details.phone_secondary].filter(Boolean).join(' / ')}`
-            : 'Not set',
-    },
-    {
-        k: 'Address',
-        v:
-            [
-                props.letterhead.details.address_line_1,
-                props.letterhead.details.address_line_2,
-                [
-                    props.letterhead.details.postcode,
-                    props.letterhead.details.city,
-                ]
-                    .filter(Boolean)
-                    .join(' '),
-                props.letterhead.details.state,
-            ]
-                .filter(Boolean)
-                .join(', ') || 'Not set',
-        wide: true,
-    },
-    {
-        k: 'Receipt footer',
-        v: props.letterhead.footerText || 'Not set',
-        wide: true,
-    },
-]);
-const previewAddress = computed(() =>
-    [
-        form.address_line_1,
-        form.address_line_2,
-        [form.postcode, form.city].filter(Boolean).join(' '),
-        form.state,
-    ]
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .join(', '),
-);
-const previewPhone = computed(() =>
-    [form.phone, form.phone_secondary]
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .join(' / '),
-);
-// Each branch card: what the readiness check found, grouped as the card's ticks.
-const branchChecks = (row: Readiness) => {
-    const address = row.missing.filter(
-        (item) => item !== 'phone or email' && !item.startsWith('logo'),
-    );
-    const checks = [
-        {
-            k: 'Name and address',
-            ok: address.length === 0,
-            note: address.join(', '),
-        },
-        {
-            k: 'Phone or email',
-            ok: !row.missing.includes('phone or email'),
-            note: '',
-        },
-        { k: 'Receipt footer', ok: row.hasFooter, note: '' },
-    ];
-
-    return logoBroken(row)
-        ? [...checks, { k: 'Logo', ok: false, note: 'needs replacing' }]
-        : checks;
-};
-const openLogo = async () => {
-    section.value = 'logo';
-    editOpen.value = true;
-    await nextTick();
-    document.querySelector<HTMLElement>('#logo')?.focus();
-};
-// "Fix" in the readiness list opens the section that holds the field, then moves there.
+// Edit details opens the form at the field that keeps a branch's documents from being ready.
 const fixSection = (row: Readiness): Section => {
     const target = fixTarget(row);
 
@@ -499,23 +410,42 @@ const openFix = async (row: Readiness) => {
     target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     target?.focus({ preventScroll: true });
 };
-// Owner, 9 Dec 2026: a row with a fix opens it from anywhere in the row. The fix is a section of this page, not
-// another page, so this opens the section instead of using useRowLink's openRow (which visits an address).
-const rowFixable = (row: Readiness) =>
-    row.isActive && canFix(row) && (row.missing.length > 0 || !row.hasFooter);
-const openRowFix = (event: MouseEvent, row: Readiness) => {
-    const target = event.target as HTMLElement | null;
+// While this page itself switches the branch, the "branch changed" warning stays quiet.
+const switching = ref(false);
+// The form edits the branch in use, so another branch is switched to first.
+const editBranch = (branchId: number) => {
+    const open = () => {
+        const row = props.readiness.find((item) => item.branchId === branchId);
 
-    if (
-        !rowFixable(row) ||
-        target?.closest('a, button, summary') ||
-        window.getSelection?.()?.toString()
-    ) {
-        return;
+        if (row && row.status !== 'ready') {
+            void openFix(row);
+        } else {
+            editOpen.value = true;
+        }
+    };
+
+    if (branchId === props.letterhead.branchId) {
+        open();
+    } else {
+        switching.value = true;
+        router.post(
+            '/branch-context',
+            { branch_id: branchId, return_to: '/business-details' },
+            {
+                preserveScroll: true,
+                onSuccess: open,
+                onFinish: () => (switching.value = false),
+            },
+        );
     }
-
-    void openFix(row);
 };
+// Edit details on the Branches address lands here with the form asked for.
+onMounted(() => {
+    if (new URLSearchParams(window.location.search).has('edit')) {
+        editBranch(props.letterhead.branchId);
+        router.replace({ url: '/business-details', preserveState: true });
+    }
+});
 const reload = () =>
     router.get('/business-details', {}, { preserveState: false });
 </script>
@@ -525,7 +455,7 @@ const reload = () =>
     <PageFrame width="default">
         <SettingsFrame current="business" />
         <p
-            v-if="generalError || blocked"
+            v-if="generalError || (blocked && !switching)"
             role="alert"
             class="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
         >
@@ -543,258 +473,17 @@ const reload = () =>
             >
             <span class="ml-2 text-xs">Reload discards unsaved changes.</span>
         </p>
-        <section
-            class="grid min-w-0 gap-7 rounded-[18px] bg-card p-5 shadow-card sm:p-[26px] lg:grid-cols-[1.1fr_1fr] dark:ring-1 dark:ring-white/5"
-            aria-labelledby="letterhead-heading"
-            data-test="business-top-card"
-        >
-            <div class="min-w-0" data-test="business-print-preview">
-                <p class="text-[12px] text-[#6e6e73] dark:text-zinc-400">
-                    How every print starts
-                </p>
-                <h2
-                    id="letterhead-heading"
-                    class="mt-0.5 mb-3.5 text-[20px] font-bold"
-                >
-                    Your letterhead
-                </h2>
-                <div
-                    class="rounded-[10px] border border-black/5 bg-white px-6 py-[22px] text-[12px] leading-snug text-neutral-700 shadow-[0_4px_18px_rgba(0,0,0,0.12)]"
-                    aria-hidden="true"
-                >
-                    <div
-                        class="flex items-center gap-3.5 border-b-2 border-neutral-900 pb-3"
-                    >
-                        <img
-                            v-if="logoUrl"
-                            :src="logoUrl"
-                            alt=""
-                            class="h-[54px] w-[54px] flex-none object-contain"
-                        />
-                        <div class="min-w-0">
-                            <p
-                                class="text-[16px] font-bold break-words text-neutral-900"
-                            >
-                                {{ form.clinic_name || 'Clinic name' }}
-                            </p>
-                            <p class="break-words">
-                                {{ previewAddress || 'Address' }}
-                            </p>
-                            <p
-                                v-if="previewPhone || form.email"
-                                class="break-words"
-                            >
-                                <template v-if="previewPhone"
-                                    >Tel: {{ previewPhone }}</template
-                                ><template v-if="previewPhone && form.email">
-                                    · </template
-                                >{{ form.email }}
-                            </p>
-                        </div>
-                    </div>
-                    <p
-                        class="mt-3 mb-2 text-center font-bold tracking-wider text-neutral-900"
-                    >
-                        OFFICIAL RECEIPT
-                    </p>
-                    <div
-                        class="h-[70px] bg-[repeating-linear-gradient(#f3f3f3_0_12px,#fff_12px_22px)]"
-                    />
-                    <p
-                        class="mt-2.5 border-t border-dashed border-neutral-300 pt-2 break-words text-neutral-500"
-                    >
-                        {{ form.legal_name || 'Legal name'
-                        }}<template v-if="form.registration_number">
-                            · {{ form.registration_type }}
-                            {{ form.registration_number }}</template
-                        ><br />{{ footerForm.footer_text || 'No footer' }}
-                    </p>
-                </div>
-                <p class="mt-2.5 text-[12px] text-[#6e6e73] dark:text-zinc-400">
-                    Live preview · {{ letterhead.branchName }} · changes show
-                    here before you save
-                </p>
-            </div>
-            <div class="min-w-0">
-                <div class="flex items-center gap-3.5">
-                    <span
-                        class="flex size-[72px] flex-none items-center justify-center overflow-hidden rounded-[18px] bg-white text-[20px] font-bold text-primary shadow-[0_2px_8px_rgba(0,0,0,0.1)] dark:bg-card"
-                        aria-hidden="true"
-                    >
-                        <img
-                            v-if="logoUrl"
-                            :src="logoUrl"
-                            alt=""
-                            class="max-h-full max-w-full object-contain"
-                        />
-                        <template v-else>{{
-                            form.legal_name.slice(0, 2).toUpperCase() || 'KP'
-                        }}</template>
-                    </span>
-                    <div class="min-w-0">
-                        <p class="text-[20px] font-bold break-words">
-                            {{ letterhead.organisation.legal_name }}
-                        </p>
-                        <p
-                            class="text-[13px] text-[#6e6e73] dark:text-zinc-400"
-                        >
-                            <template
-                                v-if="
-                                    letterhead.organisation.registration_number
-                                "
-                                >{{ letterhead.organisation.registration_type }}
-                                {{
-                                    letterhead.organisation.registration_number
-                                }}
-                                · </template
-                            >{{
-                                letterhead.logo
-                                    ? 'one logo for all branches'
-                                    : 'no logo yet'
-                            }}
-                        </p>
-                    </div>
-                    <StatusBadge
-                        v-if="!canEdit"
-                        class="ml-auto"
-                        status="view_only"
-                        label="View only"
-                        tone="neutral"
-                    />
-                </div>
-                <dl class="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div
-                        v-for="tile in summaryTiles"
-                        :key="tile.k"
-                        class="min-w-0 rounded-[12px] bg-[#f5f5f7] px-3 py-2.5 dark:bg-white/[0.06]"
-                        :class="tile.wide && 'sm:col-span-2'"
-                    >
-                        <dt
-                            class="text-[12px] text-[#6e6e73] dark:text-zinc-400"
-                        >
-                            {{ tile.k }}
-                        </dt>
-                        <dd class="mt-0.5 text-[14px] font-bold break-words">
-                            {{ tile.v }}
-                        </dd>
-                    </div>
-                </dl>
-                <div class="mt-5 flex flex-wrap gap-2">
-                    <Button
-                        type="button"
-                        class="h-9 rounded-full px-4 text-[13px] font-bold"
-                        data-testid="edit-details"
-                        @click="openEdit()"
-                        >Edit details</Button
-                    >
-                    <Button
-                        v-if="canEdit"
-                        type="button"
-                        variant="outline"
-                        class="h-9 rounded-full px-4 text-[13px] font-bold"
-                        data-testid="change-logo"
-                        @click="openLogo"
-                        >Change logo</Button
-                    >
-                </div>
-            </div>
-        </section>
-        <section
-            aria-labelledby="document-readiness-heading"
-            data-testid="document-readiness"
-        >
-            <h2 id="document-readiness-heading" class="sr-only">
-                Document readiness
-            </h2>
-            <EmptyState
-                v-if="readiness.length === 0"
-                title="No active branches."
-                description="Add or switch on a branch in Branches first."
-            />
-            <ul
-                v-else
-                class="grid gap-3.5 md:grid-cols-3"
-                aria-label="Branches"
-            >
-                <li
-                    v-for="row in readiness"
-                    :key="row.branchId"
-                    class="min-w-0 rounded-[18px] bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5"
-                    data-testid="readiness-row"
-                    :class="rowFixable(row) && 'cursor-pointer'"
-                    @click="openRowFix($event, row)"
-                >
-                    <div class="flex items-start justify-between gap-2">
-                        <p class="min-w-0 text-[15px] font-bold break-words">
-                            {{ row.name
-                            }}<span v-if="row.isActive" class="font-bold">
-                                · this branch</span
-                            >
-                        </p>
-                        <span
-                            class="shrink-0 rounded-full px-2 py-0.5 text-[12px] font-bold"
-                            :class="
-                                row.status === 'ready'
-                                    ? 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300'
-                                    : row.status === 'needs_footer'
-                                      ? 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300'
-                                      : 'bg-[#ffe5e5] text-[#c7141f] dark:bg-red-500/15 dark:text-red-300'
-                            "
-                            >{{
-                                row.status === 'ready'
-                                    ? 'Ready to print'
-                                    : readinessLabel(row)
-                            }}</span
-                        >
-                    </div>
-                    <ul class="mt-3 grid gap-[7px] text-[13px]">
-                        <li
-                            v-for="check in branchChecks(row)"
-                            :key="check.k"
-                            class="flex gap-1.5"
-                        >
-                            <span
-                                aria-hidden="true"
-                                class="w-3 font-bold"
-                                :class="
-                                    check.ok
-                                        ? 'text-[#1d7a3a] dark:text-emerald-300'
-                                        : 'text-[#8a5a00] dark:text-amber-300'
-                                "
-                                >{{ check.ok ? '✓' : '!' }}</span
-                            ><span class="min-w-0 break-words"
-                                >{{ check.k
-                                }}<span v-if="!check.ok" class="sr-only">
-                                    (missing)</span
-                                ><template v-if="check.note">
-                                    · {{ check.note }}</template
-                                ></span
-                            >
-                        </li>
-                    </ul>
-                    <div class="mt-3.5">
-                        <Button
-                            v-if="row.isActive && canFix(row)"
-                            type="button"
-                            variant="outline"
-                            class="h-9 rounded-full px-4 text-[13px] font-bold"
-                            :aria-label="`Edit ${row.name}`"
-                            @click="openFix(row)"
-                            >Edit</Button
-                        >
-                        <p
-                            v-else-if="row.isActive"
-                            class="text-[12px] text-muted-foreground"
-                        >
-                            Ask an editor to complete these details.
-                        </p>
-                        <p v-else class="text-[12px] text-muted-foreground">
-                            Switch to {{ row.name }} in the side menu to edit.
-                        </p>
-                    </div>
-                </li>
-            </ul>
-        </section>
+        <BranchCards v-if="directory" v-bind="directory" @edit="editBranch">
+            <template #company>
+                <StatusBadge
+                    v-if="!canEdit"
+                    class="ml-auto"
+                    status="view_only"
+                    label="View only"
+                    tone="neutral"
+                />
+            </template>
+        </BranchCards>
         <Dialog :open="editOpen" @update:open="closeEdit">
             <DialogContent
                 class="confirm-card form-card sm:max-w-[640px]"

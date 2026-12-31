@@ -13,20 +13,25 @@ const settings = readFileSync(
     'utf8',
 );
 
-test('the Activate and Deactivate button in a room row is an outline button, not solid red or solid pink', () => {
-    const button = settings.match(
-        /<Button\s+size="sm"\s+variant="outline"\s+@click="toggleRoom\(room\)"\s*>/,
+// Settings rebuild (owner, 31 Dec 2026): one outlined button per row; Deactivate is small text in the room's pop-up.
+test('a room row has one outline button, and Deactivate or Activate sits in the pop-up', () => {
+    assert.match(
+        settings,
+        /<Button\s+size="sm"\s+variant="outline"[^>]*@click="beginEdit\(room\)"/,
     );
-    assert.ok(button, 'the toggle button is an outline button');
+    assert.match(
+        settings,
+        /class="form-more"[\s\S]*?toggleRoom\(editingRoom\)/,
+    );
     assert.doesNotMatch(
         settings,
         /:variant="\s*room\.isActive\s*\?\s*'destructive'/,
     );
 });
 
-test('removing a poster is red text in its table row (rebuild page 12, prototype), 44 px on phones', () => {
+test('removing a poster is red text under its picture, 44 px on phones', () => {
     assert.match(
         settings,
-        /class="cursor-pointer text-\[14px\] font-semibold text-\[#c7141f\] hover:underline max-lg:min-h-11 dark:text-red-400"\s+@click="removePoster\(poster\.id\)"/,
+        /class="[^"]*text-destructive[^"]*max-lg:min-h-11[^"]*"\s+@click="removePoster\(poster\.id\)"/,
     );
 });

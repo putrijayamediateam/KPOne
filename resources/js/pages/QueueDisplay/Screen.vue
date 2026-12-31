@@ -157,6 +157,10 @@ const callColumns = computed(() =>
         ? 'grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]'
         : 'grid-cols-[5.5rem_minmax(0,1fr)_auto] lg:grid-cols-[minmax(11rem,auto)_minmax(0,1fr)_auto]',
 );
+// Her pick, 31 Dec: the poster sits under Previous calls and the video gets the wide space.
+const under = computed(
+    () => posters.value.length > 0 && Boolean(videoUrl.value),
+);
 const poster = computed(
     () => posters.value[posterIndex.value % Math.max(posters.value.length, 1)],
 );
@@ -683,9 +687,11 @@ onBeforeUnmount(() => {
                         v-if="videoUrl"
                         class="order-2 min-h-0 overflow-hidden rounded-[28px] bg-black"
                         :class="
-                            posters.length === 0
-                                ? 'flex-1'
-                                : 'aspect-video w-1/2 shrink-0 self-start'
+                            under
+                                ? 'mx-auto aspect-video h-full max-w-full'
+                                : posters.length === 0
+                                  ? 'flex-1'
+                                  : 'aspect-video w-1/2 shrink-0 self-start'
                         "
                     >
                         <iframe
@@ -702,7 +708,7 @@ onBeforeUnmount(() => {
                         />
                     </div>
                     <div
-                        v-if="poster"
+                        v-if="poster && !under"
                         class="order-1 flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[28px]"
                         :class="
                             theme === 'dark'
@@ -829,6 +835,17 @@ onBeforeUnmount(() => {
                             >
                         </li>
                     </ol>
+                </div>
+                <div
+                    v-if="under && poster"
+                    class="aspect-video w-full shrink-0 overflow-hidden rounded-[28px] bg-white shadow-card max-lg:hidden dark:bg-white/5"
+                >
+                    <img
+                        :key="poster.id"
+                        :src="poster.url"
+                        alt="Clinic poster"
+                        class="h-full w-full object-contain"
+                    />
                 </div>
             </section>
         </main>

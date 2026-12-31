@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { Building2, Clock, LogOut, Settings, ShieldCheck } from '@lucide/vue';
+import { Clock, LogOut, Settings } from '@lucide/vue';
 import { computed, onMounted } from 'vue';
 import {
     DropdownMenuGroup,
@@ -73,30 +73,11 @@ onMounted(() => {
         </DropdownMenuItem>
         <DropdownMenuSeparator />
     </template>
-    <template v-if="page.props.workspace?.navigation.clinicManagement">
-        <DropdownMenuGroup>
-            <DropdownMenuItem :as-child="true" class="max-lg:min-h-11">
-                <Link
-                    class="block w-full cursor-pointer"
-                    href="/clinic-management"
-                >
-                    <Building2 class="mr-2 h-4 w-4" />Clinic Management
-                </Link>
-            </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-    </template>
     <DropdownMenuGroup>
         <DropdownMenuItem :as-child="true" class="max-lg:min-h-11">
             <Link class="block w-full cursor-pointer" :href="edit()" prefetch>
                 <Settings class="mr-2 h-4 w-4" />
                 My profile
-            </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem :as-child="true" class="max-lg:min-h-11">
-            <Link class="block w-full cursor-pointer" href="/settings/security">
-                <ShieldCheck class="mr-2 h-4 w-4" />
-                Security
             </Link>
         </DropdownMenuItem>
     </DropdownMenuGroup>

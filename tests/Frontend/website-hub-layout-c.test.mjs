@@ -50,13 +50,13 @@ test('the Website hub is one sliding-pill page-tabs bar with seven tabs and no R
     }
 });
 
-test('page 130 (layout C): blue top card, rules folded away, no duplicate back link or internal slug', () => {
+test('page 130: the shared draft top, rules in Preview and history, no duplicate back link or internal slug', () => {
     const page = read('resources/js/pages/Website/Editorial.vue');
-    assert.match(page, /data-test="editorial-top-card"/);
-    assert.match(page, /linear-gradient\(160deg,rgba\(0,122,255,0\.16\)/);
-    assert.match(page, /<summary[\s\S]*?>Rules<\/span\s*>/);
+    // Settings rebuild (owner, 31 Dec 2026): one shared top and list for every website draft.
+    assert.match(page, /<DraftTop/);
+    assert.match(page, /<DraftList/);
+    assert.match(page, /label: 'Content rules'/);
     assert.match(page, /variant="pill"/);
-    assert.match(page, /Hide helpful info/);
     assert.doesNotMatch(page, /Back to list/);
     assert.doesNotMatch(page, /Internal slug/);
     assert.doesNotMatch(page, /Apply filters/);
@@ -68,7 +68,7 @@ test('page 130 (layout C): blue top card, rules folded away, no duplicate back l
 
 test('page 131 (layout C): the same frame as page 130, search-engine fields in their own section', () => {
     const page = read('resources/js/pages/Website/Services.vue');
-    assert.match(page, /data-test="services-top-card"/);
+    assert.match(page, /<DraftTop/);
     assert.match(page, /label: 'Search engines'/);
     assert.match(page, /Choose a category/);
     assert.doesNotMatch(page, /Not selected · incomplete draft/);
@@ -85,7 +85,7 @@ test('page 131 (layout C): the same frame as page 130, search-engine fields in t
 
 test('page 132 (layout C): branch profile grouped into sections, full day names and readable times in the preview', () => {
     const page = read('resources/js/pages/Website/Profiles.vue');
-    assert.match(page, /data-test="profile-top-card"/);
+    assert.match(page, /<DraftTop/);
     assert.match(page, /label: 'Getting there'/);
     assert.match(page, /on-word="Open"/);
     assert.match(page, /First copy from branch details, not checked yet/);
@@ -97,7 +97,7 @@ test('page 132 (layout C): branch profile grouped into sections, full day names 
 
 test('page 133 (layout C): doctors and careers share the page 130 frame with plain field names and a card preview', () => {
     const page = read('resources/js/pages/Website/People.vue');
-    assert.match(page, /data-test="people-top-card"/);
+    assert.match(page, /<DraftTop/);
     assert.match(page, /label: 'Registration and consent'/);
     assert.match(page, /label: 'How to apply'/);
     assert.match(page, /Application link \(HTTPS\)/);
@@ -110,7 +110,7 @@ test('page 133 (layout C): doctors and careers share the page 130 frame with pla
 
 test('page 134 (layout C): Little Shield grouped into sections with small order buttons and a tidy preview', () => {
     const page = read('resources/js/pages/Website/LittleShield.vue');
-    assert.match(page, /data-test="shield-top-card"/);
+    assert.match(page, /<DraftTop/);
     assert.match(page, /label: 'Programme'/);
     assert.match(page, /<span class="sr-only"\s*>Move up<\/span/);
     assert.doesNotMatch(page, /\(max \{\{/);
@@ -120,9 +120,9 @@ test('page 134 (layout C): Little Shield grouped into sections with small order 
     assert.doesNotMatch(preview, /—/);
 });
 
-test('page 135 (layout C): media asks before retiring, blue count badges, upload panel beside the pictures', () => {
+test('page 135 (layout C): media asks before retiring, blue count badges, upload in a pop-up', () => {
     const page = read('resources/js/pages/Website/Media.vue');
-    assert.match(page, /data-test="media-top-card"/);
+    assert.match(page, /<HrFormDialog[\s\S]*title="Upload image"/);
     assert.match(page, /<OperationalConfirmDialog/);
     assert.match(page, /title="Retire this image\?"/);
     assert.match(page, /@click="retireTarget = asset"/);
@@ -131,10 +131,12 @@ test('page 135 (layout C): media asks before retiring, blue count badges, upload
     assert.doesNotMatch(page, /\(required, max 200\)/);
 });
 
-test('page 136 (layout C): releases list rail, plain change names, one fold per item, decision beside', () => {
+test('page 136 (layout C): a releases table, plain change names, one fold per item, the decision in a pop-up', () => {
     const page = read('resources/js/pages/Website/Releases.vue');
-    assert.match(page, /data-test="releases-top-card"/);
-    assert.match(page, /xl:grid-cols-\[240px_minmax\(0,1fr\)_320px\]/);
+    assert.match(page, /aria-label="Saved releases"/);
+    assert.match(page, /'Review release'/);
+    // The evidence hash stays readable.
+    assert.match(page, /Manifest SHA-256: \{\{ page\.detail\.hash \}\}/);
     assert.match(page, /mediaAdded: 'Pictures added'/);
     assert.match(page, /v-for="group in groups"/);
     assert.match(page, /\{\{ form\.reason\.length \}\}\/300/);
@@ -142,13 +144,13 @@ test('page 136 (layout C): releases list rail, plain change names, one fold per 
     assert.doesNotMatch(page, /<strong>\{\{ category \}\}:/);
 });
 
-test('page 137 (layout C): output plans rail, section pills, a ready checklist and plain frozen settings', () => {
+test('page 137 (layout C): an output plans table, section pills, a ready checklist and plain frozen settings', () => {
     const page = read('resources/js/pages/Website/OutputPlans.vue');
     assert.match(page, /data-test="output-plan-top-card"/);
-    assert.match(page, /xl:grid-cols-\[240px_minmax\(0,1fr\)_320px\]/);
+    assert.match(page, /aria-label="Saved output plans"/);
     assert.match(page, /label="Plan sections"/);
     assert.match(page, /variant="pill"/);
-    assert.match(page, /Ready to prepare\?/);
+    assert.match(page, /v-for="item in checklist"/);
     assert.match(page, /Fill empty ones from names/);
     assert.match(page, /\{\{ form\.reason\.length \}\}\/300/);
     assert.doesNotMatch(page, /\{\{ key \}\}: \{\{ error \}\}/);

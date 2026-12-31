@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, defineAsyncComponent, ref } from 'vue';
 import MoneySetupTabs from '@/components/billing/MoneySetupTabs.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.v
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { Switch } from '@/components/ui/switch';
+import type { ApprovalLimitsPage } from '@/types/approval-limits';
 
 type PaymentMethodRow = {
     id: number;
@@ -29,7 +30,15 @@ type PaymentMethodRow = {
     lockVersion: number;
 };
 
-const props = defineProps<{ methods: PaymentMethodRow[] }>();
+// Settings > Payments is one page (owner, 31 Dec 2026): the approval limits follow the payment methods.
+const ApprovalLimits = defineAsyncComponent(
+    () => import('@/pages/BillingApprovalLimits/Index.vue'),
+);
+
+const props = defineProps<{
+    methods: PaymentMethodRow[];
+    approvalLimits?: ApprovalLimitsPage | null;
+}>();
 
 const box =
     'h-11 w-full rounded-[10px] border-0 !border-[1px] border-[#d2d2d7] bg-card px-3 text-[15px] font-normal outline-none focus-visible:border-primary dark:border-white/15';
@@ -316,6 +325,11 @@ const confirmDeactivate = () => {
                 </tbody>
             </table>
         </section>
+        <ApprovalLimits
+            v-if="approvalLimits"
+            v-bind="approvalLimits"
+            embedded
+        />
 
         <Dialog :open="showAdd" @update:open="!$event && (showAdd = false)">
             <DialogContent class="confirm-card form-card sm:max-w-[480px]">

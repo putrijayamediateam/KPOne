@@ -7,17 +7,17 @@ import test from 'node:test';
 const read = (p) =>
     readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 
-test('Classic Staff/Create sends the staff fields (v2-staff-create)', () => {
-    const classic = read('resources/js/pages/Staff/Create.vue');
+// Settings rebuild (owner, 31 Dec 2026): the four staff pages are one page with one form component.
+const page = read('resources/js/pages/Staff/Index.vue');
+const form = read('resources/js/components/staff/StaffForm.vue');
+const sends = (mode) =>
+    form.match(new RegExp(`\\n    ${mode}: (\\[[^\\]]*\\]|PROFILE)`))[1];
+const PROFILE = ['name', 'email', 'staff_number', 'job_title', 'department_id'];
 
-    assert.match(classic, /form\.post\('\/staff'/);
+test('New staff sends the staff fields (v2-staff-create)', () => {
+    assert.match(form, /form\.post\('\/staff'/);
 
     for (const key of [
-        'name',
-        'email',
-        'staff_number',
-        'job_title',
-        'department_id',
         'credential_strategy',
         'password',
         'password_confirmation',
@@ -25,72 +25,56 @@ test('Classic Staff/Create sends the staff fields (v2-staff-create)', () => {
         'roles',
         'assignments',
     ]) {
-        assert.ok(new RegExp(`\\b${key}:`).test(classic), `classic ${key}`);
+        assert.ok(sends('create').includes(`'${key}'`), key);
     }
+
+    assert.match(sends('create'), /\.\.\.PROFILE/);
 });
 
-test('Classic staff directory keeps its routes and actions (v2-staff-directory)', () => {
-    const classic = read('resources/js/pages/Staff/Index.vue');
-
+test('the staff list keeps its routes and actions (v2-staff-directory)', () => {
     for (const s of [
         "'/staff'",
-        '/staff/create',
-        '`/staff/${member.id}`',
+        'selected: id',
         '/staff/account-requests/${request.id}/done',
         '/staff/locum-sign-ins/${request.id}/link',
         'expected_lock_version',
         'idempotency_key',
     ]) {
-        assert.ok(classic.includes(s), `classic has ${s}`);
+        assert.ok(page.includes(s), `page has ${s}`);
     }
 });
 
-test('Classic Staff/Edit sends the profile fields with PATCH /staff/{id} (v2-staff-edit)', () => {
-    const classic = read('resources/js/pages/Staff/Edit.vue');
-
-    assert.match(classic, /form\.patch\(`\/staff\/\$\{props\.staff\.id\}`\)/);
-
-    for (const key of [
-        'name',
-        'email',
-        'staff_number',
-        'job_title',
-        'department_id',
-    ]) {
-        assert.ok(new RegExp(`\\b${key}:`).test(classic), `classic ${key}`);
-    }
+test('Edit profile sends only the profile fields with PATCH /staff/{id} (v2-staff-edit)', () => {
+    assert.match(form, /form\.patch\(`\/staff\/\$\{p\?\.id\}`, done\)/);
+    assert.equal(sends('edit'), 'PROFILE');
+    const profile = form.match(/const PROFILE: Field\[\] = \[([^\]]*)\]/)[1];
+    assert.deepEqual(
+        [...profile.matchAll(/'(\w+)'/g)].map((m) => m[1]),
+        PROFILE,
+    );
 });
 
-test('Classic Staff/Show keeps every permission check and its requests (v2-staff-show)', () => {
-    const page = read('resources/js/pages/Staff/Show.vue');
-    const partial = (name) =>
-        read(`resources/js/pages/Staff/Partials/${name}.vue`);
+test('one staff member keeps every permission check and its requests (v2-staff-show)', () => {
+    const body = read('resources/js/components/staff/StaffBody.vue');
 
-    for (const can of [
-        'can.update',
-        'can.manageRoles',
-        'can.manageStatus',
-        'can.manageAccess',
+    for (const can of ['update', 'manageRoles', 'manageStatus']) {
+        assert.ok(page.includes(`person.can.${can}`), can);
+    }
+
+    assert.equal(body.match(/v-if="person\.can\.manageAccess"/g)?.length, 2);
+
+    for (const request of [
+        '`/staff/${p?.id}/roles`',
+        '`/staff/${p?.id}/branch-assignments`',
+        '`/staff/${p?.id}/branch-assignments/${a.id}`',
+        '`/staff/${p?.id}/branch-assignments/${a?.id}/primary`',
+        '`/staff/${p?.id}/branch-assignments/${a?.id}/end`',
     ]) {
-        assert.ok(page.includes(`staff.${can}`), can);
+        assert.ok(form.includes(request), request);
     }
 
     assert.match(
         page,
-        /\/staff\/\$\{props\.staff\.id\}\/branch-assignments\/\$\{assignmentId\}\/primary/,
+        /status\.patch\(`\/staff\/\$\{person\.value\?\.id\}\/status`/,
     );
-    assert.match(
-        partial('RoleManagementDialog'),
-        /form\.put\(`\/staff\/\$\{props\.staffId\}\/roles`/,
-    );
-    assert.match(
-        partial('StatusConfirmationDialog'),
-        /form\.patch\(`\/staff\/\$\{props\.staffId\}\/status`/,
-    );
-
-    const assign = partial('BranchAssignmentDialog');
-
-    assert.match(assign, /branch-assignments`, options/);
-    assert.match(assign, /branch-assignments\/\$\{props\.assignment\.id\}`/);
-    assert.match(assign, /\/end`/);
 });

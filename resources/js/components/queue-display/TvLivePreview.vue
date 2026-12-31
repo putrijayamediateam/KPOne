@@ -84,7 +84,7 @@ const calls = computed(() => {
 <template>
     <!-- Rebuild page 12 (owner, 23 Dec 2026): the prototype's large dark TV preview at the top of Display settings. -->
     <div
-        class="relative grid gap-5 overflow-hidden rounded-[18px] p-6 text-white lg:grid-cols-[minmax(0,1fr)_400px]"
+        class="relative grid gap-5 overflow-hidden rounded-[18px] p-6 text-white lg:grid-cols-2"
         :style="{ background: look.background }"
         role="img"
         :aria-label="`Preview of the waiting-room TV at ${branchName}: now calling ${calls[0].label}, ${calls[0].room}`"
@@ -99,10 +99,10 @@ const calls = computed(() => {
             >
             <span
                 class="mt-1 truncate leading-none font-black tracking-[-0.02em]"
-                :class="mode === 'name' ? 'text-[52px]' : 'text-[88px]'"
+                :class="mode === 'name' ? 'text-[36px]' : 'text-[68px]'"
                 >{{ mode === 'name' ? calls[0].full : calls[0].number }}</span
             >
-            <span class="mt-4 truncate text-[26px] font-bold"
+            <span class="mt-3 truncate text-[21px] font-bold"
                 >{{ calls[0].room
                 }}<template v-if="mode === 'short_name'">
                     · {{ calls[0].short }}</template
@@ -121,7 +121,7 @@ const calls = computed(() => {
                     <span class="truncate">{{
                         posterUrl
                             ? 'Poster: shown between calls'
-                            : 'Poster: none uploaded yet'
+                            : 'No poster uploaded'
                     }}</span>
                 </div>
                 <p
@@ -161,7 +161,7 @@ const calls = computed(() => {
                         >{{ call.label }}</span
                     >
                     <span
-                        class="min-w-0 truncate text-right text-[16px] font-semibold"
+                        class="min-w-0 truncate text-right text-[14px] font-semibold"
                         :style="{ color: look.accent }"
                         >{{ call.room }}</span
                     >

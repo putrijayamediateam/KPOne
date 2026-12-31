@@ -49,7 +49,8 @@ test('SET-04 checkbox screen compiles with five configurable requirements and fi
     assert.match(source, /crypto.randomUUID\(\)/);
     assert.match(source, /form.lock_version = props.requirements.lockVersion/);
     assert.match(source, /Reload latest settings/);
-    assert.match(source, /role="status"/);
+    // Each switch saves at once and shows the saved value.
+    assert.match(source, /@update:model-value="toggle\(choice\.key\)"/);
     // EC-1 (owner approved, 14 Dec 2026): Emergency contact is now a configurable requirement on this page.
     assert.doesNotMatch(
         source,

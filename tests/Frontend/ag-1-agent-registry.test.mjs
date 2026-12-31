@@ -9,9 +9,9 @@ const page = read('resources/js/pages/Agents/Index.vue');
 const routes = read('routes/web.php');
 
 test('every agent on the registry page carries a visible AI agent label', () => {
-    assert.match(page, /label="AI agent"/);
-    assert.match(page, /These are AI agents, not staff\./);
-    assert.match(page, /KPJaya sends nothing to any AI service\./);
+    assert.match(page, /label: 'AI agent'/);
+    // Settings rebuild (owner, 31 Dec 2026): the page is called AI agents and nothing on it says staff.
+    assert.match(page, /<Head title="AI agents" \/>/);
 });
 
 test('enable and disable send the lock version and need confirmation', () => {

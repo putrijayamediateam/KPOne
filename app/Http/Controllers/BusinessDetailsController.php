@@ -10,6 +10,7 @@ use App\Domain\Organisation\BusinessDetails\BusinessDetailsAccess;
 use App\Domain\Organisation\BusinessDetails\BusinessDetailsService;
 use App\Domain\Organisation\BusinessDetails\DocumentReadinessService;
 use App\Domain\Organisation\BusinessDetails\OrganisationBusinessProfile;
+use App\Domain\Organisation\Services\BranchDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,12 +22,15 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 final class BusinessDetailsController extends Controller
 {
-    public function index(Request $request, BranchLetterheadService $letterheads, DocumentReadinessService $readiness): Response
+    public function index(Request $request, BranchLetterheadService $letterheads, DocumentReadinessService $readiness, BranchDirectory $directory): Response
     {
+        // CAT-4: read-only check of every active branch.
+        $rows = $readiness->branches($request->user());
+
         return Inertia::render('BusinessDetails/Index', ['letterhead' => $letterheads->forActiveBranch($request->user())->toArray(),
             'canEdit' => $request->user()->can(BusinessDetailsAccess::MANAGE),
-            // CAT-4: read-only check of every active branch.
-            'readiness' => $readiness->branches($request->user())]);
+            'readiness' => $rows,
+            'directory' => $directory->for($request->user(), $rows)]);
     }
 
     public function store(Request $request, BusinessDetailsService $service): RedirectResponse

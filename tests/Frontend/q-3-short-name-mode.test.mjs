@@ -101,31 +101,33 @@ test('the TV keeps the number whole: one line with the name in the current call,
     assert.match(screen, /callLabel\(call\)/);
 });
 
-test('settings offer the three modes in privacy order with help text tied to the select', () => {
+test('settings offer the three modes in privacy order, each with its privacy line', () => {
     const settings = read('resources/js/pages/QueueDisplay/Settings.vue');
-    const order = ['value="number"', 'value="short_name"', 'value="name"'].map(
-        (value) => settings.indexOf(value),
-    );
+    const order = [
+        "value: 'number'",
+        "value: 'short_name'",
+        "value: 'name'",
+    ].map((value) => settings.indexOf(value));
     assert.ok(order.every((index) => index > 0));
     assert.deepEqual(
         [...order].sort((a, b) => a - b),
         order,
     );
-    // Daniel: the option stays short so it fits a closed 390 px select; the example lives in the help text.
     assert.match(
         settings,
-        /value="short_name"[\s\S]*?Number and short name\s*<\/span\s*>/,
+        /value: 'short_name',\s*label: 'Number and short name'/,
     );
-    assert.match(settings, /For example A-012 · Ahmad Ismail\./);
-    assert.match(settings, /aria-describedby="call-display-mode-help"/);
-    assert.match(settings, /id="call-display-mode-help"/);
+    // Settings rebuild (owner, 31 Dec 2026): the live preview shows the example; the line says who sees what.
+    assert.match(settings, /MODE_PRIVACY\[settingsForm\.call_display_mode\]/);
     assert.match(settings, /No patient name is shown or spoken\./);
     assert.match(
         settings,
         /Everyone in the waiting room sees and hears part of the name\./,
     );
-    assert.match(settings, /This is the least private choice\./);
-    assert.match(settings, /\(only the first word if both are long\)/);
+    assert.match(
+        settings,
+        /Everyone in the waiting room sees and hears the full name\./,
+    );
 });
 
 test('Q-3b: on a TV the current call keeps the number and short name on one line, shrinking only to fit', () => {

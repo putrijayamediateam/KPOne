@@ -21,8 +21,11 @@ test('Website forms and escaped saved preview compile without HTML or outbound a
             source,
             /v-html|fetch\(|axios|window\.open|https:\/\/|iframe|markdown|publish\(/,
         );
-        assert.match(source, /Nothing is public yet/);
     }
+
+    // Settings rebuild (owner, 31 Dec 2026): the draft rules are a tab of Preview and history.
+    assert.match(profile.replace(/\s+/g, ' '), /Nothing is public from here/);
+    assert.match(media, /stays private/);
 
     assert.match(preview, /revision\.content\[key\]/);
     assert.match(preview, /Saved draft preview/);
@@ -51,16 +54,15 @@ test('Editor has separate EN/BM saved revisions, completeness, readonly history 
     assert.match(profile, /English \(EN\)/);
     assert.match(profile, /Bahasa Melayu \(BM\)/);
     assert.match(profile, /missing.length/);
-    assert.match(profile, /Revision history · read only/);
+    assert.match(profile, /value: 'history', label: 'History'/);
     assert.match(profile, /:maxlength="profile.limits\[key\]"/);
     assert.match(profile, /form.isDirty \|\| form.processing/);
     assert.match(profile, /crypto.randomUUID/);
     assert.match(profile, /lock_version: props.profile.lockVersion/);
-    assert.match(profile, /xl:grid-cols-\[minmax\(0,1fr\)_340px\]/);
     assert.match(preview, /overflow-wrap:anywhere/);
     assert.match(media, /md:grid-cols-2 xl:grid-cols-3/);
     assert.match(media, /Retired · cannot be attached/);
-    assert.match(media, /original is not kept/);
+    assert.match(media, /original is\s+not\s+kept/);
     assert.match(media, /required for an identifiable\s+person/);
 });
 test('Website hub icon and destinations remain permission-filtered without publishing or unauthorised modules', () => {
