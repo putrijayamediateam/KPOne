@@ -53,19 +53,21 @@ final class HrReportView
      */
     private static function line(string $report, array $row, bool $waiting): array
     {
+        /** @var array<int, int|float> $n every column after the name is a figure */
+        $n = array_slice($row, 1, null, true);
         [$size, $parts, $value, $sub, $chips] = match ($report) {
-            'attendance' => [$row[2], [['dark', $row[2], '']], $row[2] === 0 ? '–' : AttendanceSupport::duration((int) $row[2]), self::count($row[1], 'day', 'days'),
-                self::filled([['amber', $row[3], $row[3].' late'], ['amber', $row[4], $row[4].' left early'], ['red', $row[5], $row[5].' no clock-out']])
-                    ?: [$row[6] === 0 ? ['grey', 'No shift planned'] : ['green', 'On time']]],
-            'overtime' => [$row[2], [['dark', $row[3], AttendanceSupport::duration((int) $row[3])], ['blue', $row[5], AttendanceSupport::duration((int) $row[5])],
-                ['grey', $row[2] - $row[3] - $row[5], AttendanceSupport::duration((int) ($row[2] - $row[3] - $row[5]))]],
-                $row[3] === 0 ? '–' : AttendanceSupport::duration((int) $row[3]), 'of '.AttendanceSupport::duration((int) $row[2]), [$row[4] > 0 ? ['blue', $row[4].' waiting'] : ['green', 'Decided']]],
-            'leave' => [$row[4], [['annual', $row[1], ''], ['sick', $row[2], ''], ['other', $row[3], '']], self::count($row[4], 'day', 'days'), null,
-                self::filled([['grey', $row[1], $row[1].' annual'], ['grey', $row[2], $row[2].' sick'], ['grey', $row[3], $row[3].' other']])],
-            'training' => [$row[2], [['dark', $row[2], '']], $row[2].' h', self::count($row[1], 'course', 'courses'),
-                [$row[3] > 0 ? ['green', self::count($row[3], 'certificate', 'certificates')] : ['grey', 'No certificate']]],
-            default => [$row[$waiting ? 5 : 4], [['dark', $row[$waiting ? 4 : 3], self::rm($row[$waiting ? 4 : 3])], ['blue', $row[$waiting ? 3 : 2], self::rm($row[$waiting ? 3 : 2])],
-                ...($waiting ? [['grey', $row[2], self::rm($row[2])]] : [])], self::rm($row[$waiting ? 5 : 4]), self::count($row[1], 'claim', 'claims'), []],
+            'attendance' => [$n[2], [['dark', $n[2], '']], $n[2] === 0 ? '–' : AttendanceSupport::duration((int) $n[2]), self::count($n[1], 'day', 'days'),
+                self::filled([['amber', $n[3], $n[3].' late'], ['amber', $n[4], $n[4].' left early'], ['red', $n[5], $n[5].' no clock-out']])
+                    ?: [$n[6] === 0 ? ['grey', 'No shift planned'] : ['green', 'On time']]],
+            'overtime' => [$n[2], [['dark', $n[3], AttendanceSupport::duration((int) $n[3])], ['blue', $n[5], AttendanceSupport::duration((int) $n[5])],
+                ['grey', $n[2] - $n[3] - $n[5], AttendanceSupport::duration((int) ($n[2] - $n[3] - $n[5]))]],
+                $n[3] === 0 ? '–' : AttendanceSupport::duration((int) $n[3]), 'of '.AttendanceSupport::duration((int) $n[2]), [$n[4] > 0 ? ['blue', $n[4].' waiting'] : ['green', 'Decided']]],
+            'leave' => [$n[4], [['annual', $n[1], ''], ['sick', $n[2], ''], ['other', $n[3], '']], self::count($n[4], 'day', 'days'), null,
+                self::filled([['grey', $n[1], $n[1].' annual'], ['grey', $n[2], $n[2].' sick'], ['grey', $n[3], $n[3].' other']])],
+            'training' => [$n[2], [['dark', $n[2], '']], $n[2].' h', self::count($n[1], 'course', 'courses'),
+                [$n[3] > 0 ? ['green', self::count($n[3], 'certificate', 'certificates')] : ['grey', 'No certificate']]],
+            default => [$n[$waiting ? 5 : 4], [['dark', $n[$waiting ? 4 : 3], self::rm($n[$waiting ? 4 : 3])], ['blue', $n[$waiting ? 3 : 2], self::rm($n[$waiting ? 3 : 2])],
+                ...($waiting ? [['grey', $n[2], self::rm($n[2])]] : [])], self::rm($n[$waiting ? 5 : 4]), self::count($n[1], 'claim', 'claims'), []],
         };
 
         return ['size' => $size, 'parts' => array_values(array_filter($parts, fn (array $p): bool => $p[1] > 0)), 'value' => $value, 'sub' => $sub, 'chips' => $chips];

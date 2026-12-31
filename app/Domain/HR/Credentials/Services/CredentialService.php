@@ -477,8 +477,8 @@ final class CredentialService
                 }
             }
         }
-        $held = DB::table('hr_credential_records as r')->join('hr_workers as w', 'w.id', '=', 'r.worker_id')->whereIn('w.user_id', $ids)->where('r.status', 'accepted')
-            ->distinct()->pluck('w.user_id')->mapWithKeys(fn ($id): array => [(int) $id => true])->all();
+        $held = array_fill_keys(DB::table('hr_credential_records as r')->join('hr_workers as w', 'w.id', '=', 'r.worker_id')->whereIn('w.user_id', $ids)->where('r.status', 'accepted')
+            ->distinct()->pluck('w.user_id')->map(fn ($id): int => (int) $id)->all(), true);
 
         return ['due' => $due, 'held' => $held];
     }

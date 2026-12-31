@@ -77,7 +77,7 @@ final class InboxFeed
         // A credential that will expire has no day it was sent: it stays on top of the list until it is renewed.
         $soon = array_filter($credentials, fn (array $l): bool => $l['icon'] !== 'expired');
 
-        return ['needs' => array_values($needs), 'earlier' => array_slice([...array_values($soon), ...$earlier], 0, self::EARLIER_LIMIT),
+        return ['needs' => $needs, 'earlier' => array_slice([...array_values($soon), ...$earlier], 0, self::EARLIER_LIMIT),
             'shift' => $shift === null ? null : ['id' => (string) $shift->public_id, 'title' => $this->shiftTitle($shift, $now), 'detail' => $this->shiftHours($shift)]];
     }
 
@@ -163,8 +163,8 @@ final class InboxFeed
             ->where('a.created_at', '>=', $since)->orderByDesc('a.created_at')->limit(self::EARLIER_LIMIT)->get(['v.public_id', 'v.title', 'a.created_at']);
 
         return [
-            ...array_map(fn (\stdClass $m): array => $this->line('memo-'.$m->public_id, 'memo', (string) $m->title, 'Memo, read', $m->created_at, $this->to('/hr/memos?tab=my')), $memos->all()),
-            ...array_map(fn (\stdClass $v): array => $this->line('sop-'.$v->public_id, 'sop', (string) $v->title, 'SOP, read', $v->created_at, $this->to('/hr/sops?tab=my')), $sops->all()),
+            ...array_map(fn (\stdClass $m): array => $this->line('memo-'.$m->public_id, 'memo', (string) $m->title, 'Memo, read', $m->created_at, $this->to('/hr/memos?tab=my')), array_values($memos->all())),
+            ...array_map(fn (\stdClass $v): array => $this->line('sop-'.$v->public_id, 'sop', (string) $v->title, 'SOP, read', $v->created_at, $this->to('/hr/sops?tab=my')), array_values($sops->all())),
         ];
     }
 

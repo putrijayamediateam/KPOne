@@ -92,8 +92,8 @@ final class TrainingPageService
     /** @return list<array{id: string, name: string, role: string, branch: string|null, status: string}> everyone with a staff file, by name */
     private function people(User $actor): array
     {
-        return array_map(fn (array $r): array => ['id' => $r['id'], 'name' => $r['name'], 'role' => $r['role'], 'branch' => $r['branch'], 'status' => $r['status']],
-            $this->records->fileList($actor)['rows']);
+        return array_values(array_map(fn (array $r): array => ['id' => $r['id'], 'name' => $r['name'], 'role' => $r['role'], 'branch' => $r['branch'], 'status' => $r['status']],
+            $this->records->fileList($actor)['rows']));
     }
 
     /** @return list<int> newest first */

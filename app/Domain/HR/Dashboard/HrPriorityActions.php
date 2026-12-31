@@ -139,10 +139,11 @@ final class HrPriorityActions
     {
         $next = ['draft' => 'Next: send it for approval', 'sent' => 'Next: the HR Manager or the Director approves it', 'approved' => 'Next: lock the run'];
 
-        return array_values(DB::table('hr_payroll_runs')->where('organisation_id', $actor->organisation_id)->where('status', '<>', 'locked')->orderBy('month')->orderBy('id')
-            ->get(['public_id', 'month', 'kind', 'status', 'group_name'])
-            ->map(fn (\stdClass $r): array => $this->line('week', ($r->kind === 'adjustment' ? 'Payroll adjustment for ' : 'Payroll for ').CarbonImmutable::parse((string) $r->month)->format('F Y'),
-                $next[$r->status].' · '.$r->group_name, 'Open Payroll', '/hr/payroll/runs/'.$r->public_id))->all());
+        $runs = DB::table('hr_payroll_runs')->where('organisation_id', $actor->organisation_id)->where('status', '<>', 'locked')->orderBy('month')->orderBy('id')
+            ->get(['public_id', 'month', 'kind', 'status', 'group_name'])->all();
+
+        return array_values(array_map(fn (\stdClass $r): array => $this->line('week', ($r->kind === 'adjustment' ? 'Payroll adjustment for ' : 'Payroll for ').CarbonImmutable::parse((string) $r->month)->format('F Y'),
+            $next[$r->status].' · '.$r->group_name, 'Open Payroll', '/hr/payroll/runs/'.$r->public_id), $runs));
     }
 
     /** @return list<Line> */
@@ -216,22 +217,24 @@ final class HrPriorityActions
     /** @return list<Line> courses in the next month, and past ones whose attendance is not recorded */
     private function training(User $actor, CarbonImmutable $day): array
     {
-        return array_values(DB::table('hr_trainings as t')->join('hr_training_participants as p', 'p.training_id', '=', 't.id')->where('t.organisation_id', $actor->organisation_id)
+        $courses = DB::table('hr_trainings as t')->join('hr_training_participants as p', 'p.training_id', '=', 't.id')->where('t.organisation_id', $actor->organisation_id)
             ->whereNull('t.cancelled_at')->where('p.status', 'registered')->where('t.held_on', '<=', $day->addDays(30)->toDateString())->groupBy('t.id', 't.title', 't.held_on')->orderBy('t.held_on')
-            ->selectRaw('t.title, t.held_on, count(*) as n')->get()
-            ->map(fn (\stdClass $t): array => (string) $t->held_on > $day->toDateString()
+            ->selectRaw('t.title, t.held_on, count(*) as n')->get()->all();
+
+        return array_values(array_map(fn (\stdClass $t): array => (string) $t->held_on > $day->toDateString()
                 ? $this->line('soon', (string) $t->title, $this->date((string) $t->held_on).' · '.$t->n.' registered', 'Open', '/hr/training')
-                : $this->line('week', 'Record attendance: '.$t->title, $this->date((string) $t->held_on).' · '.$t->n.' to record', 'Open', '/hr/training'))->all());
+                : $this->line('week', 'Record attendance: '.$t->title, $this->date((string) $t->held_on).' · '.$t->n.' to record', 'Open', '/hr/training'), $courses));
     }
 
     /** @return list<Line> */
     private function appraisals(User $actor): array
     {
-        return array_values(DB::table('hr_appraisals as a')->join('hr_appraisal_cycles as c', 'c.id', '=', 'a.cycle_id')->where('a.organisation_id', $actor->organisation_id)
+        $cycles = DB::table('hr_appraisals as a')->join('hr_appraisal_cycles as c', 'c.id', '=', 'a.cycle_id')->where('a.organisation_id', $actor->organisation_id)
             ->where('c.status', 'open')->where('a.status', 'draft')->groupBy('c.public_id', 'c.name', 'c.period_end')->orderBy('c.period_end')
-            ->selectRaw('c.public_id, c.name, count(*) as n')->get()
-            ->map(fn (\stdClass $c): array => $this->line('soon', $c->n.((int) $c->n === 1 ? ' appraisal not sent yet' : ' appraisals not sent yet'), (string) $c->name,
-                'Open', '/hr/appraisals?tab=cycles&cycle='.$c->public_id))->all());
+            ->selectRaw('c.public_id, c.name, count(*) as n')->get()->all();
+
+        return array_values(array_map(fn (\stdClass $c): array => $this->line('soon', $c->n.((int) $c->n === 1 ? ' appraisal not sent yet' : ' appraisals not sent yet'), (string) $c->name,
+            'Open', '/hr/appraisals?tab=cycles&cycle='.$c->public_id), $cycles));
     }
 
     /**

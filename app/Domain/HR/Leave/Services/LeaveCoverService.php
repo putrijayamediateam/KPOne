@@ -69,8 +69,8 @@ final class LeaveCoverService
         $out = [];
         foreach ($missed->groupBy('roster_version_id') as $versionId => $shifts) {
             $version = $versions->firstWhere('id', $versionId);
-            $gaps = $shifts->map(fn (RosterShift $s): array => ['date' => $s->starts_at->setTimezone($branch->timezone)->toDateString(), 'session' => $s->session_type, 'role' => $role,
-                'count' => 0, 'minimum' => 1, 'shift' => $s])->values()->all();
+            $gaps = array_values($shifts->map(fn (RosterShift $s): array => ['date' => $s->starts_at->setTimezone($branch->timezone)->toDateString(), 'session' => $s->session_type, 'role' => $role,
+                'count' => 0, 'minimum' => 1, 'shift' => $s])->all());
             array_push($out, ...$this->suggestions->forWeek($actor, $branch, $this->rules->weekStart($branch, $version->week->week_start->toDateString()), $version, $gaps, collect(), collect()));
         }
 
