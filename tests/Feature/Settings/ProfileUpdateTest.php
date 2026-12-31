@@ -4,6 +4,7 @@ namespace Tests\Feature\Settings;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
@@ -67,5 +68,16 @@ class ProfileUpdateTest extends TestCase
 
         $this->actingAs($user)->delete('/settings/profile')->assertMethodNotAllowed();
         $this->assertNotNull($user->fresh());
+    }
+
+    /** Owner, 29 Dec 2026: My profile is one page; the old Security and Appearance addresses open it too. */
+    public function test_password_and_appearance_are_on_the_profile_page(): void
+    {
+        $user = $this->grantPermissions(User::factory()->create(), 'profile.view.own');
+
+        foreach (['profile.edit', 'security.edit', 'appearance.edit'] as $name) {
+            $this->actingAs($user)->get(route($name))->assertInertia(fn (Assert $page) => $page
+                ->component('settings/Profile')->has('passwordRules')->has('roles'));
+        }
     }
 }

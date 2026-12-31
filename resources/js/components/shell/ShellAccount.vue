@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { Building2, Clock, LogOut, Settings, ShieldCheck } from '@lucide/vue';
+import { Clock, LogOut, Settings } from '@lucide/vue';
 import { computed, onMounted } from 'vue';
 import { useClockShortcut } from '@/composables/useClockShortcut';
 import { retireAuthenticationHistoryForLogout } from '@/lib/inertia-auth-history-boundary';
@@ -8,8 +8,8 @@ import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
 
 // NAV-3 option C (owner, 15 Dec 2026): the account rows open inside the side panel, above the name, with the same slide
-// as the departments. Same rows as the account menu (UserMenuContent): Clock in, Clinic Management, My profile, Security
-// and Sign out; the own pages are in the panel itself.
+// as the departments. Same rows as the account menu (UserMenuContent): Clock in, My profile and Sign out (owner, 29 Dec
+// 2026: every Clinic Management page is in the side panel, and Security is part of My profile).
 const props = defineProps<{ open: boolean; anchor?: HTMLElement | null }>();
 const emit = defineEmits<{ picked: [] }>();
 
@@ -73,36 +73,12 @@ const row =
                         />{{ clockLabel }}
                     </button>
                 </li>
-                <li v-if="page.props.workspace?.navigation.clinicManagement">
-                    <Link
-                        href="/clinic-management"
-                        :class="row"
-                        @click="emit('picked')"
-                    >
-                        <Building2
-                            class="size-4 text-muted-foreground"
-                            aria-hidden="true"
-                        />Clinic Management
-                    </Link>
-                </li>
                 <li>
                     <Link :href="edit()" :class="row" @click="emit('picked')">
                         <Settings
                             class="size-4 text-muted-foreground"
                             aria-hidden="true"
                         />My profile
-                    </Link>
-                </li>
-                <li>
-                    <Link
-                        href="/settings/security"
-                        :class="row"
-                        @click="emit('picked')"
-                    >
-                        <ShieldCheck
-                            class="size-4 text-muted-foreground"
-                            aria-hidden="true"
-                        />Security
                     </Link>
                 </li>
                 <li>

@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import {
+    computed,
+    inject,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+} from 'vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 /**
@@ -87,11 +94,13 @@ onBeforeUnmount(() => {
     nav.value?.removeEventListener?.('scroll', updateFade);
     resizeObserver?.disconnect();
 });
+// The Settings top already shows the title and the tabs.
+const top = inject('settings-top', null);
 </script>
 
 <template>
     <nav
-        v-if="tabs.length > 1"
+        v-if="!top && tabs.length > 1"
         ref="nav"
         aria-label="Staff and access"
         class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"

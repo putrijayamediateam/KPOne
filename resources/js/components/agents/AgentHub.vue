@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import {
+    computed,
+    inject,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+} from 'vue';
 import { PageHeader } from '@/components/ui/page-header';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
@@ -92,10 +99,12 @@ onBeforeUnmount(() => {
     nav.value?.removeEventListener?.('scroll', updateFade);
     resizeObserver?.disconnect();
 });
+// The Settings top already shows the title and the tabs.
+const top = inject('settings-top', null);
 </script>
 
 <template>
-    <div class="flex min-w-0 flex-col gap-4">
+    <div class="flex min-w-0 flex-col gap-4" :class="top && 'hidden'">
         <PageHeader
             title="AI agents"
             description="AI agents suggest; people decide. They never change clinic data."
@@ -105,7 +114,7 @@ onBeforeUnmount(() => {
             </template>
         </PageHeader>
         <nav
-            v-if="tabs.length > 1"
+            v-if="!top && tabs.length > 1"
             ref="nav"
             aria-label="AI agents"
             class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"

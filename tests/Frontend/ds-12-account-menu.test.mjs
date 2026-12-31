@@ -9,13 +9,13 @@ const css = read('resources/css/space-shell-layout.css');
 const clock = read('resources/js/composables/useClockShortcut.ts');
 
 // NAV-3 (owner, 15 Dec 2026, option A): the own pages are in the side panel, so the menu no longer lists them; it keeps
-// Clock in, Clinic Management, My profile, Security and Sign out. The server list still feeds the approvals count.
-test('DS-12 and NAV-3: the account menu keeps Clock in, then My profile, Security and Sign out, and lists no own pages', () => {
+// Clock in, My profile and Sign out (owner, 29 Dec 2026: Security is part of My profile). The server list still feeds the approvals count.
+test('DS-12 and NAV-3: the account menu keeps Clock in, then My profile and Sign out, and lists no own pages', () => {
     assert.match(menu, /page\.props\.workspace\?\.accountMenu/);
     assert.doesNotMatch(menu, /v-for="link in accountMenu\?\.links/);
     assert.match(menu, /data-test="clock-shortcut-row"/);
     assert.match(menu, /My profile/);
-    assert.match(menu, /href="\/settings\/security"/);
+    assert.doesNotMatch(menu, /settings\/security|clinic-management/);
     assert.match(menu, /data-test="logout-button"/);
     assert.match(menu, /max-lg:min-h-11/);
 });
@@ -64,12 +64,12 @@ test('NAV-3 option C: in the open side panel the account rows slide open above t
 
     for (const row of [
         /data-test="clock-shortcut-row"/,
-        /href="\/clinic-management"/,
         /:href="edit\(\)"/,
-        /href="\/settings\/security"/,
         /data-test="logout-button"/,
         /retireAuthenticationHistoryForLogout\(router\)/,
     ]) {
         assert.match(account, row);
     }
+
+    assert.doesNotMatch(account, /settings\/security|clinic-management/);
 });

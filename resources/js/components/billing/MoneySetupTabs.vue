@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 /**
@@ -30,11 +30,13 @@ const tabs = computed(() =>
         },
     ].filter((tab) => permissions.value.includes(tab.permission)),
 );
+// The Settings top already shows the title and the tabs.
+const top = inject('settings-top', null);
 </script>
 
 <template>
     <nav
-        v-if="tabs.length > 1"
+        v-if="!top && tabs.length > 1"
         aria-label="Money setup"
         class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"
         data-testid="money-setup-tabs"

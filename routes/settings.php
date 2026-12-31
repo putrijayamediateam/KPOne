@@ -12,11 +12,11 @@ Route::middleware(['auth', 'permission:profile.view.own'])->group(function () {
 });
 
 Route::middleware(['auth', 'verified', 'permission:profile.view.own'])->group(function () {
-    Route::get('settings/security', [SecurityController::class, 'edit'])->name('security.edit');
+    Route::get('settings/security', [ProfileController::class, 'edit'])->name('security.edit');
 
     Route::put('settings/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')
         ->name('user-password.update');
 
-    Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
+    Route::get('settings/appearance', [ProfileController::class, 'edit'])->name('appearance.edit');
 });

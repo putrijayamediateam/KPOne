@@ -16,7 +16,7 @@ const { mainMenuGroups, headerDestinations } = runInNewContext(
     `${js.replaceAll('export ', '')}\n({ mainMenuGroups, headerDestinations })`,
 );
 
-test('Clinic Management is permission-filtered in Main Menu and account menu, keeping personal Settings', () => {
+test('Clinic Management is permission-filtered in Main Menu; the account menu keeps My profile only (owner, 29 Dec 2026)', () => {
     const links = (caps) =>
         Array.from(mainMenuGroups(caps)).flatMap((g) =>
             Array.from(g.destinations),
@@ -38,11 +38,7 @@ test('Clinic Management is permission-filtered in Main Menu and account menu, ke
         ['/clinic-management'],
     );
     const account = read('resources/js/components/UserMenuContent.vue');
-    assert.match(
-        account,
-        /v-if="page.props.workspace\?\.navigation.clinicManagement"/,
-    );
-    assert.match(account, /href="\/clinic-management"/);
+    assert.doesNotMatch(account, /clinic-management|clinicManagement/);
     assert.match(account, /:href="edit\(\)"/);
 });
 
