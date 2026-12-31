@@ -354,3 +354,20 @@ export type ClinicalPackageMedicine = {
     defaultPrecaution?: string | null;
     defaultIndication?: string | null;
 };
+
+/** SUG-2: one approved phrase of the clinic, for a medicine order field. */
+export type ClinicPhrase = {
+    id: number;
+    kind:
+        | 'dosage'
+        | 'frequency'
+        | 'duration'
+        | 'instruction'
+        | 'route'
+        | 'precaution';
+    en: string;
+    ms: string;
+    /** Typed by a doctor in "Others": any doctor may delete it from the list. */
+    typed: boolean;
+};
+export type PhraseLanguage = 'en' | 'ms';

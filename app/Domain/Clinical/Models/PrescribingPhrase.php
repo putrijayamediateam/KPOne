@@ -10,7 +10,10 @@ use LogicException;
 #[Guarded(['*'])]
 class PrescribingPhrase extends Model
 {
-    public const KINDS = ['frequency' => 'Frequency', 'instruction' => 'Instruction', 'precaution' => 'Precaution', 'duration' => 'Duration'];
+    public const KINDS = ['frequency' => 'Frequency', 'instruction' => 'Instruction', 'precaution' => 'Precaution', 'duration' => 'Duration', 'dosage' => 'Dosage', 'route' => 'Route'];
+
+    /** SUG-3: typed by a doctor in "Others"; offered at once, without the second-doctor approval. */
+    public const SOURCE_DOCTOR = 'doctor';
 
     protected function casts(): array
     {
