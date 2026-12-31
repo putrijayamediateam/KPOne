@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
-import { AlertCircle, Camera, Check, RefreshCcw, X } from '@lucide/vue';
+import {
+    AlertCircle,
+    Camera,
+    Check,
+    MapPinOff,
+    RefreshCcw,
+    X,
+} from '@lucide/vue';
 import {
     DialogContent,
     DialogDescription,
@@ -56,7 +63,9 @@ let stream: MediaStream | null = null;
 const open = computed(() => state.step !== 'idle');
 const title = computed(() => (state.kind === 'in' ? 'Clock in' : 'Clock out'));
 const capturing = computed(() =>
-    ['starting', 'camera', 'review', 'sending', 'failed'].includes(state.step),
+    ['blocked', 'starting', 'camera', 'review', 'sending', 'failed'].includes(
+        state.step,
+    ),
 );
 const notice = computed(() => state.step === 'notice');
 // HR-16a on the Me press: the consent step and the one location read come before the camera, on a light sheet.
@@ -69,7 +78,7 @@ const { clock, load, press } = useClockShortcut();
 const canPickBranch = computed(
     () =>
         state.kind === 'in' &&
-        ['camera', 'failed'].includes(state.step) &&
+        ['blocked', 'camera', 'failed'].includes(state.step) &&
         page.props.branchContext?.canSwitch === true,
 );
 // The location read for this press, as a chip; a branch that checks nothing shows none.
@@ -169,6 +178,18 @@ const checkLocation = async (agreed: boolean) => {
     }
 
     state.extra = { ...state.extra, ...extra };
+
+    // Clock in needs location turned on (owner, 31 Dec 2026); clock out is never stopped.
+    if (state.kind === 'in' && extra.location_unavailable) {
+        state.error =
+            extra.location_unavailable === 'denied'
+                ? 'Turn on location to clock in. Allow it for KPJaya in the browser settings, then check again.'
+                : 'Your location could not be found. Turn on location and Wi-Fi, then check again.';
+        state.step = 'blocked';
+
+        return;
+    }
+
     // Daniel: a read that fails or is refused says so in words on the camera screen; the press still goes ahead.
     cameraNote.value =
         extra.location_unavailable === 'denied'
@@ -179,6 +200,33 @@ const checkLocation = async (agreed: boolean) => {
     state.step = 'starting';
     await begin();
 };
+
+// The new read replaces the first, so an earlier refusal never rides along.
+const checkAgain = () => {
+    const agreed = state.extra.location_consent === true;
+    state.extra = {};
+    void checkLocation(agreed);
+};
+
+// "How to turn on location": a web page cannot open the device's settings, so these are the steps for this device.
+const showLocationSteps = ref(false);
+const locationSteps = /iPhone|iPad/.test(navigator.userAgent)
+    ? [
+          'Open Settings > Privacy & Security > Location Services and turn it on.',
+          'In the same list, tap your browser, such as Safari or Chrome, and choose While Using the App.',
+          'Come back here and tap Check again.',
+      ]
+    : /Android/.test(navigator.userAgent)
+      ? [
+            'Swipe down from the top of the screen and turn on Location.',
+            'In Chrome, tap More (three dots) > Site controls and allow Location.',
+            'Come back here and tap Check again.',
+        ]
+      : [
+            'Select the icon on the left of the web address, then Site settings, and allow Location.',
+            "Turn on location in this computer's privacy settings.",
+            'Come back here and select Check again.',
+        ];
 
 const withoutLocation = async () => {
     state.extra = { ...state.extra, ...WITHOUT_LOCATION };
@@ -418,6 +466,7 @@ const close = () => {
     clearPreview();
     refused.value = false;
     cameraNote.value = '';
+    showLocationSteps.value = false;
     resetClockPhoto();
 
     if (wasDone) {
@@ -551,7 +600,11 @@ onBeforeUnmount(() => {
                     </div>
 
                     <div v-else class="m-auto w-full max-w-[360px] py-2">
+                        <!-- The steps take the ring's place, so they fit without scrolling. -->
                         <ClockPanel
+                            v-show="
+                                !(showLocationSteps && state.step === 'blocked')
+                            "
                             :kind="state.kind"
                             :panel="clock.panel"
                             :offset="clock.offset"
@@ -620,6 +673,11 @@ onBeforeUnmount(() => {
                                 >
                                     Camera not available
                                 </p>
+                                <MapPinOff
+                                    v-else-if="state.step === 'blocked'"
+                                    class="size-14 text-destructive"
+                                    aria-hidden="true"
+                                />
                             </template>
                             <template #corner>
                                 <button
@@ -715,6 +773,48 @@ onBeforeUnmount(() => {
                                 >
                                     Try again
                                 </button>
+                            </div>
+                            <!-- Location is off: no clock-in -->
+                            <div
+                                v-else-if="state.step === 'blocked'"
+                                class="mt-4 flex flex-col gap-4"
+                                role="alert"
+                                data-test="clock-location-blocked"
+                            >
+                                <p
+                                    class="text-center text-[15px] text-destructive"
+                                >
+                                    {{ state.error }}
+                                </p>
+                                <button
+                                    type="button"
+                                    :class="[choice, filled]"
+                                    data-test="clock-location-again"
+                                    @click="checkAgain"
+                                >
+                                    Check again
+                                </button>
+                                <button
+                                    type="button"
+                                    class="-mt-2"
+                                    :class="link"
+                                    :aria-expanded="showLocationSteps"
+                                    data-test="clock-location-how"
+                                    @click="
+                                        showLocationSteps = !showLocationSteps
+                                    "
+                                >
+                                    How to turn on location
+                                </button>
+                                <ol
+                                    v-if="showLocationSteps"
+                                    class="-mt-2 flex list-decimal flex-col gap-1.5 rounded-2xl bg-muted py-3 pr-4 pl-8 text-sm text-foreground"
+                                    data-test="clock-location-steps"
+                                >
+                                    <li v-for="s in locationSteps" :key="s">
+                                        {{ s }}
+                                    </li>
+                                </ol>
                             </div>
                             <button
                                 v-else-if="state.step === 'camera'"

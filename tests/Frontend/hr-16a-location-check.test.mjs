@@ -30,7 +30,7 @@ test('the location is read once, at the press, and never tracked or kept in the 
         /const readLocation = [\s\S]{0,1200}getCurrentPosition[\s\S]{0,400}clock_position: \{\s*latitude: position\.coords\.latitude,\s*longitude: position\.coords\.longitude,\s*accuracy: position\.coords\.accuracy,/,
     );
     assert.match(flow, /maximumAge: 0/);
-    // A refusal or a failure still sends the press.
+    // A refusal or a failure is sent as words; the server decides (clock in needs location turned on).
     assert.match(
         flow,
         /location_unavailable:\s*error\.code === 1 \? 'denied' : 'failed'/,
@@ -43,7 +43,7 @@ test('the location is read once, at the press, and never tracked or kept in the 
     );
 });
 
-test('consent is shown once, in English and Bahasa Melayu, and clocking in without location is always offered', () => {
+test('consent is shown once, in English and Bahasa Melayu, and only a clock-out is offered without location', () => {
     assert.match(flow, /data-test="clock-location-consent"/);
     // The text stays marked as a draft on screen until the PDPA review (B.E.R.N.I.S.S).
     assert.match(
@@ -51,7 +51,10 @@ test('consent is shown once, in English and Bahasa Melayu, and clocking in witho
         /data-test="clock-location-draft"[\s\S]{0,80}Draft wording until the clinic's PDPA review\./,
     );
     assert.match(flow, /consentEn[\s\S]{0,400}lang="ms"[\s\S]{0,300}consentBm/);
-    assert.match(flow, /data-test="clock-location-without"/);
+    assert.match(
+        flow,
+        /v-if="kind === 'out'"\s+type="button"\s+:class="choice"\s+data-test="clock-location-without"/,
+    );
     assert.match(
         flow,
         /WITHOUT_LOCATION = \{ location_unavailable: 'declined' \}/,
@@ -83,10 +86,10 @@ test('Review shows the result in plain muted words, never a warning tone', () =>
     );
 });
 
-test('the Director turns it on at one branch with a consent text, and turning it off asks first', () => {
+test('the Director turns it on at any branch with a consent text, and turning it off asks first', () => {
     assert.match(card, /'\/hr\/attendance\/location-check'/);
-    assert.match(card, /data-test="location-check-blocked"/);
-    assert.match(card, /:disabled="form\.processing \|\| !!blockedBy"/);
+    assert.doesNotMatch(card, /blockedBy|one branch at a time/i);
+    assert.match(card, /Staff turn on location to clock in\./);
     assert.match(card, /Synthetic data only until the PDPA review\./);
     assert.match(card, /OperationalConfirmDialog[\s\S]{0,200}form\.confirmOff/);
     assert.match(

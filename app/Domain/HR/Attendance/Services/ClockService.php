@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  * or device data is stored (TEAM.md decision 6). HR-PHOTO (owner, 2026-11-12, superseding decision 6 for photos only):
  * every press carries a live photo taken with a fresh capture token, stored encrypted in the same transaction; a press
  * without one is refused, here and by PostgreSQL. HR-16a: where a Director has turned the location check on for the
- * branch, the press also keeps a result (inside, outside or not available), never the position itself. One open session per person (service and PostgreSQL). A press
+ * branch, the press also keeps a result (inside, outside or not available), never the position itself, and a clock-in needs location turned on. One open session per person (service and PostgreSQL). A press
  * within a minute of the last one is a double tap and is refused. A clock-in older than 16 hours, or one whose shift
  * ended more than the forgotten window ago when the person's next shift that day is about to start (a split shift), is
  * not closed by the button: the next clock-in marks it "missing its clock-out", fixed by a correction someone else approves.
@@ -63,6 +63,11 @@ final class ClockService
             $last = ClockSession::query()->where('user_id', $actor->id)->where('status', 'closed')->orderByDesc('clock_out_at')->first();
             if ($last !== null && $last->clock_out_at !== null && $last->clock_out_at->greaterThan($now->subSeconds(AttendanceSupport::DOUBLE_TAP_SECONDS))) {
                 throw ValidationException::withMessages(['clock' => 'You clocked out less than a minute ago.']);
+            }
+            // HR-16a: where the check is on, a clock-in needs location turned on, wherever it is (owner, 31 Dec 2026).
+            $this->location->holdSetting($actor);
+            if (($refusal = $this->location->refusal($actor, $branch, $input)) !== null) {
+                throw ValidationException::withMessages(['location' => $refusal]);
             }
             $session = new ClockSession;
             $session->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $actor->organisation_id, 'user_id' => $actor->id,

@@ -21,8 +21,8 @@ use Tests\Feature\Visit\VisitTestCase;
 use Tests\Support\ClockPhotoFixture;
 
 /**
- * HR-16a location check at clock-in (HR-PLAN 22; B.E.R.N.I.S.S for the owner, 2026-11-10). Off by default, one branch
- * at a time, a refusal never blocks, and a person's position is never stored, logged, audited or flashed. Synthetic
+ * HR-16a location check at clock-in (HR-PLAN 22; B.E.R.N.I.S.S for the owner, 2026-11-10). Off by default, on at
+ * any number of branches, a clock-in needs location turned on (owner, 31 Dec 2026), a clock-out is never blocked, and a person's position is never stored, logged, audited or flashed. Synthetic
  * positions only. The clock is frozen in Kuala Lumpur.
  */
 class LocationCheckTest extends VisitTestCase
@@ -61,14 +61,14 @@ class LocationCheckTest extends VisitTestCase
         $this->assertSame(0, DB::table('hr_clock_location_checks')->count() + DB::table('hr_location_consents')->count());
         $this->selectBranch($this->director);
         $this->get(route('hr.attendance.index', ['tab' => 'settings']))->assertInertia(fn (Assert $page) => $page
-            ->where('attendance.settings.location.suggestedRadius', 150)
+            ->where('attendance.settings.location.suggestedRadius', 500)
             ->where('attendance.settings.location.branches', fn ($branches) => collect($branches)->every(fn ($b) => $b['enabled'] === false)));
         $hr = $this->actor('hr_manager');
         $this->selectBranch($hr);
         $this->get(route('hr.attendance.index', ['tab' => 'settings']))->assertInertia(fn (Assert $page) => $page->where('attendance.settings.location', null));
     }
 
-    public function test_consent_once_then_inside_or_outside_and_a_refusal_never_blocks(): void
+    public function test_consent_once_then_clock_in_needs_location_and_clock_out_is_never_blocked(): void
     {
         $this->turnOn($this->director)->assertSessionHasNoErrors();
         $ca = $this->actor('ca');
@@ -76,21 +76,29 @@ class LocationCheckTest extends VisitTestCase
         $this->get(route('hr.attendance.index'))->assertInertia(fn (Assert $page) => $page->where('attendance.my.location.consentNeeded', true)
             ->where('attendance.my.location.consentEn', LocationCheckService::DRAFT_CONSENT_EN)->where('attendance.my.location.consentBm', LocationCheckService::DRAFT_CONSENT_BM));
 
-        // Clock in without location: the press is recorded, the result is "not checked".
-        $this->clock($ca, 'in', ['location_unavailable' => 'declined'])->assertSessionHasNoErrors();
+        // No clock-in without location or consent, and nothing of the refused press is kept.
+        $refusal = "Turn on location to clock in at {$this->branch->name}.";
+        $this->clock($ca, 'in', ['location_unavailable' => 'declined'])->assertSessionHasErrors(['location' => $refusal]);
+        $this->clock($ca, 'in', ['clock_position' => self::NEAR])->assertSessionHasErrors(['location' => $refusal]);
+        $this->clock($ca, 'in', ['location_consent' => true])->assertSessionHasErrors(['location' => $refusal]);
+        foreach (['hr_clock_sessions', 'hr_clock_events', 'hr_clock_photos', 'hr_clock_location_checks', 'hr_location_consents'] as $table) {
+            $this->assertSame(0, DB::table($table)->count(), $table);
+        }
+
+        // Inside: clocked in.
+        $this->clock($ca, 'in', ['clock_position' => self::NEAR, 'location_consent' => true])->assertSessionHasNoErrors();
         $session = ClockSession::query()->sole();
         $this->assertSame('open', $session->status);
-        $this->assertSame(['unavailable', null, 'declined'], $this->checkOf($session, 'in'));
-        $this->assertSame(0, DB::table('hr_location_consents')->count());
+        $this->assertSame(['inside', 'good', null], $this->checkOf($session, 'in'));
 
-        // A position without consent is never checked.
+        // A clock-out without location is still recorded.
         $this->travelTo(CarbonImmutable::parse('2027-03-08 12:00', $this->branch->timezone));
-        $this->clock($ca, 'out', ['clock_position' => self::NEAR])->assertSessionHasNoErrors();
+        $this->clock($ca, 'out', ['location_unavailable' => 'declined'])->assertSessionHasNoErrors();
         $this->assertSame(['unavailable', null, 'declined'], $this->checkOf($session, 'out'));
 
-        // Consent once, then the next press is checked; the consent is not asked again.
+        // Consent once; it is not asked again.
         $this->travelTo(CarbonImmutable::parse('2027-03-08 13:00', $this->branch->timezone));
-        $this->clock($ca, 'in', ['clock_position' => self::NEAR, 'location_consent' => true])->assertSessionHasNoErrors();
+        $this->clock($ca, 'in', ['clock_position' => self::NEAR])->assertSessionHasNoErrors();
         $second = ClockSession::query()->where('status', 'open')->sole();
         $this->assertSame(['inside', 'good', null], $this->checkOf($second, 'in'));
         $this->assertSame(1, DB::table('hr_location_consents')->where('user_id', $ca->id)->count());
@@ -142,7 +150,7 @@ class LocationCheckTest extends VisitTestCase
             ->missing('me.ring.location.lastResult')->missing('me.ring.needsAttendancePage'));
     }
 
-    public function test_denied_failed_and_rough_readings_are_not_available(): void
+    public function test_denied_and_failed_readings_refuse_a_clock_in_and_a_rough_one_does_not(): void
     {
         $this->turnOn($this->director)->assertSessionHasNoErrors();
         $cases = [
@@ -153,10 +161,18 @@ class LocationCheckTest extends VisitTestCase
             [['clock_position' => [...self::NEAR, 'accuracy' => 5000], 'location_consent' => true], 'imprecise'],
         ];
         foreach ($cases as [$payload, $reason]) {
+            $this->travelTo(CarbonImmutable::parse('2027-03-08 07:00', $this->branch->timezone));
             $person = $this->actor('ca');
-            $this->clock($person, 'in', $payload)->assertSessionHasNoErrors();
+            if ($reason === 'imprecise') {
+                $this->clock($person, 'in', $payload)->assertSessionHasNoErrors();
+            } else {
+                $this->clock($person, 'in', $payload)->assertSessionHasErrors('location');
+                $this->clock($person, 'in', ['clock_position' => self::NEAR, 'location_consent' => true])->assertSessionHasNoErrors();
+            }
+            $this->travelTo(CarbonImmutable::parse('2027-03-08 12:00', $this->branch->timezone));
+            $this->clock($person, 'out', $payload)->assertSessionHasNoErrors();
             $session = ClockSession::query()->where('user_id', $person->id)->sole();
-            $this->assertSame(['unavailable', null, $reason], $this->checkOf($session, 'in'), $reason);
+            $this->assertSame(['unavailable', null, $reason], $this->checkOf($session, 'out'), $reason);
         }
     }
 
@@ -182,17 +198,20 @@ class LocationCheckTest extends VisitTestCase
         $this->assertContains('clock_position', (new \ReflectionProperty(Handler::class, 'dontFlash'))->getValue(app(ExceptionHandler::class)));
     }
 
-    public function test_one_branch_at_a_time_and_the_settings_are_checked(): void
+    public function test_every_branch_can_have_it_on_and_the_settings_are_checked(): void
     {
         $this->turnOn($this->director, ['radius_metres' => 10, 'consent_bm' => ''])->assertSessionHasErrors(['radius_metres', 'consent_bm']);
         $this->turnOn($this->director)->assertSessionHasNoErrors();
         $other = Branch::query()->where('organisation_id', $this->organisation->id)->where('id', '<>', $this->branch->id)->where('is_active', true)->firstOrFail();
-        $this->turnOn($this->director, ['branch_id' => $other->id])
-            ->assertSessionHasErrors(['branch_id' => "The location check is on at {$this->branch->name}. Turn it off there first: it runs at one branch at a time."]);
+        $this->turnOn($this->director, ['branch_id' => $other->id])->assertSessionHasNoErrors();
+        $location = app(LocationCheckService::class);
+        $this->assertNotNull($location->enabled($this->branch->id));
+        $this->assertNotNull($location->enabled($other->id));
         $this->selectBranch($this->director);
         $this->put(route('hr.attendance.location-check'), ['branch_id' => $this->branch->id, 'enabled' => false, 'idempotency_key' => (string) Str::uuid()])->assertSessionHasNoErrors();
-        $this->turnOn($this->director, ['branch_id' => $other->id])->assertSessionHasNoErrors();
-        $this->assertSame(['hr.attendance.location_check_on', 'hr.attendance.location_check_off', 'hr.attendance.location_check_on'],
+        $this->assertNull($location->enabled($this->branch->id));
+        $this->assertNotNull($location->enabled($other->id));
+        $this->assertSame(['hr.attendance.location_check_on', 'hr.attendance.location_check_on', 'hr.attendance.location_check_off'],
             DB::table('audit_logs')->where('event', 'like', 'hr.attendance.location_check_%')->orderBy('id')->pluck('event')->all());
     }
 
@@ -203,15 +222,17 @@ class LocationCheckTest extends VisitTestCase
         $other = Branch::query()->where('organisation_id', $this->organisation->id)->where('id', '<>', $this->branch->id)->firstOrFail();
         $row = ['organisation_id' => $this->organisation->id, 'enabled' => true, 'geofence_centre_lat' => 3.1, 'geofence_centre_lng' => 101.7,
             'radius_metres' => 150, 'consent_en' => 'x', 'consent_bm' => 'x', 'created_at' => now()];
-        $this->refused('23514', fn () => DB::table('hr_location_check_settings')->insert([...$row, 'branch_id' => $other->id, 'created_by_user_id' => $this->director->id])); // one branch
+        DB::table('hr_location_check_settings')->insert([...$row, 'branch_id' => $other->id, 'created_by_user_id' => $this->director->id]); // on at two branches
         $this->refused('23514', fn () => DB::table('hr_location_check_settings')->insert([...$row, 'branch_id' => $this->branch->id, 'created_by_user_id' => $this->actor('hr_manager')->id]));
         $this->refused('23514', fn () => DB::table('hr_location_check_settings')->insert([...$row, 'branch_id' => $this->branch->id, 'radius_metres' => null,
             'created_by_user_id' => $this->director->id])); // on needs a radius
         $this->refused('P0001', fn () => DB::table('hr_location_check_settings')->where('id', $setting->id)->update(['radius_metres' => 300]));
 
         $ca = $this->actor('ca');
-        $this->clock($ca, 'in', ['location_unavailable' => 'declined'])->assertSessionHasNoErrors();
+        $this->clock($ca, 'in', ['clock_position' => self::NEAR, 'location_consent' => true])->assertSessionHasNoErrors();
         $session = ClockSession::query()->sole();
+        $this->turnOn($this->director, ['radius_metres' => 180])->assertSessionHasNoErrors(); // a new version, not yet acknowledged
+        $setting = DB::table('hr_location_check_settings')->where('branch_id', $this->branch->id)->orderByDesc('id')->first();
         $check = ['organisation_id' => $this->organisation->id, 'clock_session_id' => $session->id, 'kind' => 'out', 'setting_id' => $setting->id, 'created_at' => now()];
         $this->refused('23514', fn () => DB::table('hr_clock_location_checks')->insert([...$check, 'result' => 'inside', 'accuracy_band' => 'good'])); // no consent
         $this->refused('23514', fn () => DB::table('hr_clock_location_checks')->insert([...$check, 'result' => 'inside', 'accuracy_band' => null])); // shape

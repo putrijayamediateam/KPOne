@@ -7,7 +7,7 @@ import type { ClockKind, ClockLocation } from '@/composables/useClockPhoto';
 /**
  * HR-16a consent, inside the camera dialog (one Clock in, owner 18 Nov 2026): the Me press asks here instead of sending
  * people to the Attendance page. Once per consent version, before the first press at a branch that checks location.
- * Two equal outline choices, neither preselected; closing records nothing and gives no consent. The wording is the
+ * Clock out offers two equal outline choices, neither preselected; clock in needs the check. Closing records nothing and gives no consent. The wording is the
  * branch's own EN and BM text, word for word.
  */
 const props = defineProps<{ kind: ClockKind; location: ClockLocation }>();
@@ -54,7 +54,12 @@ const choice =
             >Location check at this branch</DialogTitle
         >
         <DialogDescription class="flex flex-col gap-1 text-base">
-            <span>Read this once. You can clock {{ word }} without it.</span>
+            <span v-if="kind === 'in'"
+                >Read this once. Location must be on to clock in.</span
+            >
+            <span v-else
+                >Read this once. You can clock {{ word }} without it.</span
+            >
             <span
                 class="text-sm text-muted-foreground"
                 data-test="clock-location-close-note"
@@ -85,6 +90,7 @@ const choice =
                 I understand, check my location
             </button>
             <button
+                v-if="kind === 'out'"
                 type="button"
                 :class="choice"
                 data-test="clock-location-without"

@@ -503,7 +503,7 @@ class AttendanceTest extends VisitTestCase
         DB::table('hr_location_consents')->insert(['organisation_id' => $this->organisation->id, 'user_id' => $ca->id, 'setting_id' => $setting,
             'acknowledged_at' => $real->subYears(7)->subDays(30)]);
         $this->travelBack();
-        $this->clock($ca, 'in')->assertSessionHasNoErrors(); // today's session
+        $this->clock($ca, 'in', null, ['clock_position' => ['latitude' => 3.1, 'longitude' => 101.7, 'accuracy' => 20]])->assertSessionHasNoErrors(); // today's session
         $recent = ClockSession::query()->where('status', 'open')->sole();
 
         $this->artisan('hr-attendance:purge')->expectsOutputToContain('Deleted 1 clock sessions, 0 corrections and 1 location consents.')->assertSuccessful();
@@ -750,11 +750,12 @@ class AttendanceTest extends VisitTestCase
         $this->travelTo(CarbonImmutable::parse($time, $this->branch->timezone));
     }
 
-    private function clock(User $actor, string $kind, ?string $key = null): TestResponse
+    /** @param array<string, mixed> $extra */
+    private function clock(User $actor, string $kind, ?string $key = null, array $extra = []): TestResponse
     {
         $this->selectBranch($actor);
 
-        return $this->post(route($kind === 'in' ? 'hr.attendance.clock-in' : 'hr.attendance.clock-out'), ['idempotency_key' => $key ?? (string) Str::uuid(), ...ClockPhotoFixture::press($this, $kind)]);
+        return $this->post(route($kind === 'in' ? 'hr.attendance.clock-in' : 'hr.attendance.clock-out'), ['idempotency_key' => $key ?? (string) Str::uuid(), ...ClockPhotoFixture::press($this, $kind), ...$extra]);
     }
 
     /** @param array<string, mixed> $input */
