@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import CheckInLinks from '@/components/settings/CheckInLinks.vue';
 import type { CheckInLink } from '@/components/settings/CheckInLinks.vue';
@@ -35,7 +35,6 @@ const props = defineProps<{
         branches: Array<{ id: number; name: string }>;
     } | null;
 }>();
-const saved = ref(false);
 const autoForm = useForm({
     expected_branch_id: props.branchId,
     enabled: props.autoAssign?.enabled ?? false,
@@ -92,7 +91,6 @@ const reloadLatest = () =>
                 props.requirements.requireEmergencyContact;
             form.idempotency_key = crypto.randomUUID();
             form.clearErrors();
-            saved.value = false;
         },
     });
 const choices = [
@@ -125,13 +123,11 @@ const choices = [
 ];
 const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
 const submit = () => {
-    saved.value = false;
     form.post('/registration-settings', {
         preserveScroll: true,
         onSuccess: () => {
             form.lock_version = props.requirements.lockVersion;
             form.idempotency_key = crypto.randomUUID();
-            saved.value = true;
         },
     });
 };
@@ -232,7 +228,8 @@ const toggleAuto = () => {
                     form.errors.require_date_of_birth ||
                     form.errors.require_nationality ||
                     form.errors.require_email ||
-                    form.errors.require_address
+                    form.errors.require_address ||
+                    form.errors.require_emergency_contact
                 "
             />
             <Button

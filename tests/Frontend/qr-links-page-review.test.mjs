@@ -2,46 +2,45 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-// Page review (owner, 7 Dec 2026): Check-in QR Links layout B with the time-left bar from C.
+// Settings rebuild (owner, 31 Dec 2026): one card per branch with its QR and days left; View holds the actions.
 const page = readFileSync(
-    'resources/js/pages/PublicCheckInLinks/Index.vue',
+    'resources/js/components/settings/CheckInLinks.vue',
     'utf8',
 );
 const flat = page.replace(/\s+/g, ' ');
 
-test('three columns: branches, the chosen QR with its history, then what to do with it', () => {
-    assert.match(flat, /xl:grid-cols-\[220px_minmax\(0,1fr\)_300px\]/);
-    assert.match(flat, /<nav v-if="byBranch\.length" aria-label="Branches"/);
-    assert.match(flat, /aria-label="Use and change"/);
-    // The counts are plain text, not a blue button look-alike.
-    assert.doesNotMatch(page, /from-\[#007aff\]/);
+test('one card per branch, also a branch without a link', () => {
+    assert.match(flat, /v-for="x in groups"/);
+    assert.match(page, /props\.branches\.map\(\(b\) => b\.name\)/);
+    assert.match(flat, /Patients cannot check in by QR at this branch\./);
 });
 
 test('the active QR shows days left with a bar, and the link with its code mostly hidden', () => {
-    assert.match(flat, /data-testid="qr-time-left"/);
+    assert.match(flat, /Days remaining/);
     assert.match(flat, /role="progressbar"/);
-    assert.match(page, /days === 1 \? '1 day left' : `\$\{days\} days left`/);
-    assert.match(
-        page,
-        /link\.status === 'active' && \(daysLeft\(link\) \?\? Infinity\) <= 14/,
-    );
-    assert.match(page, /`\$\{base\}#••••••••\$\{code\.slice\(-4\)\}`/);
-    assert.doesNotMatch(page, /never\s+reaches server logs/);
+    assert.match(page, /l\.status === 'active' && left\(l\) <= 14/);
+    assert.match(page, /`••••••••\$\{l\.activeQr\.url\.slice\(-4\)\}`/);
+    // The full link is never written on the page.
+    assert.doesNotMatch(page, /\{\{[^}]*activeQr\.url/);
 });
 
-test('Download names the real file type, the patient form opens in a new tab, Create shows only when needed', () => {
+test('View holds every action; the patient form opens in a new tab; Create shows only without a link', () => {
+    for (const action of [
+        'Download',
+        'Copy link',
+        'Rotate link',
+        'Revoke link',
+        'Print poster',
+    ]) {
+        assert.ok(page.includes(action), action);
+    }
+
     assert.match(
         flat,
-        />Download<\/span ><span :class="rowNoteClass">SVG ›<\/span>/,
+        /:href="g\.now\.activeQr\.url" target="_blank" rel="noreferrer"/,
     );
     assert.match(
         flat,
-        /:href="current\.activeQr\.url" target="_blank" rel="noreferrer"/,
+        /<Button v-if="x\.now"[\s\S]*?>View<\/Button[\s\S]*?<div v-else[\s\S]*?>Create link<\/Button/,
     );
-    // Right side option C: settings-style rows with dividers, not stacked pills.
-    assert.match(flat, /data-testid="qr-use-list"/);
-    assert.match(flat, /data-testid="qr-change-list"/);
-    assert.equal(flat.match(/class="divide-y divide-border\/70"/g)?.length, 2);
-    assert.match(flat, /<Card v-if="branchesWithoutLink\.length">/);
-    assert.match(page, /branchesWithoutLink\.value\.map/);
 });

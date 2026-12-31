@@ -329,7 +329,8 @@ const inputClass =
                             <span class="text-[12px]"
                                 >JPG, PNG or still WebP · up to 5 MB,
                                 {{ library.limits.dimension }} pixels per side
-                                and 12 million pixels</span
+                                and 12 million pixels. It stays private; the
+                                original is not kept.</span
                             >
                             <input
                                 ref="fileInput"

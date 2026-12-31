@@ -19,7 +19,7 @@ test('the inbox has Pending, Approved and Rejected tabs', () => {
 test('agents are labelled as AI and approval is explained as recording only', () => {
     assert.match(page, /label="AI agent"/);
     assert.match(page, /Approving records your decision only/);
-    assert.match(page, /nothing in stock changes/);
+    assert.match(page, /Nothing in stock changes/);
 });
 
 test('decisions send the lock version, need confirmation and a reason to reject', () => {

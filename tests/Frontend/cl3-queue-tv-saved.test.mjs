@@ -15,7 +15,7 @@ test('the TV panel shows when and by whom the screen settings were last saved, o
         /settingsSaved\?: \{ savedAt: string \| null; savedBy: string \| null \} \| null/,
     );
     assert.match(page, /Last saved/);
-    assert.match(page, /by \{\{ settingsSaved\.savedBy \}\}/);
+    assert.match(page, /, \{\{ settingsSaved\.savedBy \}\}/);
     assert.match(page, /Not saved yet/);
 });
 

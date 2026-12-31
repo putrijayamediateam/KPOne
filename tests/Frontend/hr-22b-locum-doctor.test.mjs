@@ -21,11 +21,9 @@ test('HR chooses Locum or Locum doctor when asking for a sign-in', () => {
 });
 
 test('the Staff page says which roles to create for each request', () => {
-    assert.match(staff, /data-test="staff-locum-role"/);
-    assert.match(staff, /\{\{ request\.roleLabel \}\} · asked on/);
-    assert.match(staff, /both the Locum and Resident Doctor roles\./);
     assert.match(
         staff,
-        /A locum doctor also gets the Resident Doctor\s+role\./,
+        /r\.role === 'locum_doctor'\s*\? 'Roles: Locum, Resident Doctor'\s*: 'Role: Locum'/,
     );
+    assert.match(staff, /\{\{ r\.line \}\}/);
 });

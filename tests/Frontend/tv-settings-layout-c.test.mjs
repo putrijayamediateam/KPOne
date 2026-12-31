@@ -26,15 +26,11 @@ test('the preview uses fictional sample calls only, never feed or patient data',
     assert.match(preview, /fictional sample calls only/);
 });
 
-test('the TV preview keeps a Show/Hide switch and the page has no outlined cards', () => {
-    assert.match(settings, /@click="showSide = !showSide"/);
-    assert.match(settings, /<aside\s+v-if="showSide"/);
+test('the TV preview always shows beside the settings and the page has no outlined cards', () => {
+    // Settings rebuild (owner, 31 Dec 2026): Screen, Posters and Rooms on one page.
+    assert.match(settings, /<aside\s[^>]*data-testid="tv-panel"/);
     assert.doesNotMatch(settings, /rounded-\[14px\] border/);
     assert.doesNotMatch(settings, /border-dashed/);
-    assert.match(
-        settings,
-        /has-\[:checked\]:bg-primary\/10 has-\[:checked\]:ring-\[1\.5px\]/,
-    );
     assert.doesNotMatch(settings, /has-\[:checked\]:border-primary/);
 });
 
@@ -46,11 +42,15 @@ test('the room type uses the app dropdown, not a native select whose arrow clips
     );
 });
 
-test('rebuild page 12 (owner pick C): one What the TV shows card with one Save, Posters and Rooms side by side, rooms in pop-ups', () => {
+test('rebuild page 12 (owner pick C): one screen card with one Save, Posters and Rooms side by side, rooms in pop-ups', () => {
     assert.match(settings, /<SettingsFrame\s+current="display"/);
 
-    for (const title of ['What the TV shows', 'Posters', 'Rooms']) {
-        assert.match(settings, new RegExp(`font-bold">${title}</h2>`), title);
+    for (const title of ['Posters', 'Rooms']) {
+        assert.match(
+            settings,
+            new RegExp(`font-semibold">${title}</h2>`),
+            title,
+        );
     }
 
     assert.match(settings, /data-testid="tv-today-line"/);

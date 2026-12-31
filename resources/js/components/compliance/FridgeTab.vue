@@ -59,6 +59,8 @@ const f = computed(
         props.fridge.fridges[0] ??
         null,
 );
+// A reading marked as a mistake is never the current temperature.
+const latest = computed(() => f.value?.recent.find((r) => !r.errorReason));
 const only = ref('all'),
     all = ref(false);
 const matches = computed(() =>
@@ -332,15 +334,11 @@ const sendMistake = () => {
                     <p
                         class="text-[29px] leading-tight font-bold tracking-tight tabular-nums"
                     >
-                        {{
-                            f.recent[0]
-                                ? `${f.recent[0].temp} °C`
-                                : 'No reading'
-                        }}
+                        {{ latest ? `${latest.temp} °C` : 'No reading' }}
                     </p>
-                    <p v-if="f.recent[0]" class="mt-0.5 text-[13px]">
+                    <p v-if="latest" class="mt-0.5 text-[13px]">
                         Latest reading:
-                        {{ when(f.recent[0].takenAt, f.timezone) }}
+                        {{ when(latest.takenAt, f.timezone) }}
                     </p>
                 </div>
                 <dl class="flex gap-8 text-[13px]">

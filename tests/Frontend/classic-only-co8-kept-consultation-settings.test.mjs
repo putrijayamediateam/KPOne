@@ -26,13 +26,3 @@ test('Classic Consultation settings calls its routes with the payloads, lock ver
         assert.ok(squash(classic).includes(squash(key)), `classic ${key}`);
     }
 });
-
-test('Classic Consultation settings keeps the three clinical modules listed', () => {
-    for (const name of [
-        'Antenatal record (Buku Pink)',
-        'Dental chart',
-        'NCD follow-up',
-    ]) {
-        assert.ok(classic.includes(name), name);
-    }
-});

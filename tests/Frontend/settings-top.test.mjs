@@ -47,7 +47,7 @@ test('the Settings top shows on a menu page, with its menu and pill', () => {
 
 test('a page below a tab, an HR page and other modules keep their own header', () => {
     for (const url of [
-        '/staff/33',
+        '/hr/leave/33',
         '/hr/leave?tab=settings',
         '/hr/leave',
         '/my-day',
@@ -67,4 +67,9 @@ test('a pill whose addresses are one page shows no small tabs', () => {
         'utf8',
     );
     assert.match(top, /v-if="pill\.tabs\.length > 1 && !pill\.stacked"/);
+});
+
+test('one staff member and a website draft keep the Settings top of their page', () => {
+    assert.equal(settingsTopFor('/staff/33', areas).at, '/staff');
+    assert.equal(settingsTopFor('/staffing', areas), null);
 });

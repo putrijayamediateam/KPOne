@@ -19,7 +19,6 @@ test('Classic Registration settings posts its route and payload with the lock ve
         'require_email: props.requirements.requireEmail',
         'require_address: props.requirements.requireAddress',
         'router.reload(',
-        'Registration settings saved.',
         'Reload latest settings',
         'Requires line 1, city, state, postcode and country. Line 2 stays optional.',
         'Public QR always requires date of birth for the minor and guardian check.',

@@ -64,7 +64,7 @@ test('Classic TV settings states the privacy level of each call mode', () => {
     for (const text of [
         'No patient name is shown or spoken',
         'Everyone in the waiting room sees and hears part of the name',
-        'least private choice',
+        'Everyone in the waiting room sees and hears the full name',
     ]) {
         assert.ok(classic.includes(text), text);
     }

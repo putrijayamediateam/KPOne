@@ -504,6 +504,9 @@ onUnmounted(remove);
                         >
                     </li>
                 </ol>
+                <p class="font-mono text-xs break-all text-muted-foreground">
+                    Manifest SHA-256: {{ page.detail.hash }}
+                </p>
             </section>
             <WebsiteBuilds
                 v-if="props.builds && tab === 'plans'"
@@ -539,7 +542,11 @@ onUnmounted(remove);
                         }}
                     </p>
                     <template v-if="page.detail.state === 'prepared'"
-                        ><label class="block text-sm"
+                        ><p class="text-sm">
+                            Approval covers these exact contents, not future
+                            edits. Nothing is public.
+                        </p>
+                        <label class="block text-sm"
                             ><span
                                 >Type {{ page.detail.number }} to approve</span
                             ><input

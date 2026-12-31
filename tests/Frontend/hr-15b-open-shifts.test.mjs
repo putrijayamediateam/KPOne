@@ -55,6 +55,6 @@ test('the Staff page says only the Director creates a Locum account', () => {
     );
     assert.match(
         staff,
-        /data-test="locum-director-only"[\s\S]{0,80}Only the Director can create a Locum account\./,
+        /r\.canCreate\s*\? 'Account not created yet'\s*: 'Director creates this account'/,
     );
 });

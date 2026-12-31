@@ -7,7 +7,7 @@ const read = (path) =>
 const publicForm = read('resources/js/pages/PublicCheckIn/Show.vue');
 const status = read('resources/js/pages/PublicCheckIn/Status.vue');
 const review = read('resources/js/pages/RegistrationReview/Show.vue');
-const links = read('resources/js/pages/PublicCheckInLinks/Index.vue');
+const links = read('resources/js/components/settings/CheckInLinks.vue');
 const appBootstrap = read('resources/js/app.ts');
 const documentShell = read('resources/views/app.blade.php');
 
@@ -208,8 +208,12 @@ test('QR coverage stays patient-reported until the CA separately confirms it', (
 });
 
 test('branch link management renders QR locally and reports expiry', () => {
-    assert.ok(links.includes('issuedLink.qrDataUri'));
-    assert.ok(links.includes('Generated locally'));
+    assert.ok(links.includes('activeQr.qrDataUri'));
+    // The poster holds the clinic's own QR image and fonts; nothing is fetched from outside.
+    assert.doesNotMatch(
+        read('resources/js/lib/check-in-poster.ts'),
+        /https?:\/\/(?!www\.w3\.org)/,
+    );
     assert.ok(links.includes('expiresAt'));
     assert.ok(
         !links.includes(

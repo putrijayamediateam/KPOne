@@ -19,8 +19,8 @@ test('Output plans are private bounded site inputs, never a website renderer', (
     );
 
     for (const value of [
-        'Nothing is public',
-        'This does not build a website',
+        'a separately authorised build is still needed',
+        'the plan and its release must both be approved',
         'noindex,nofollow',
         'maxlength="100"',
         'maxlength="60"',

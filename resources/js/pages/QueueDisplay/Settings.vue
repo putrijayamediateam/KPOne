@@ -219,14 +219,18 @@ const previewRooms = computed(() =>
 );
 const boxInput =
     'border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] text-foreground shadow-none dark:!border-white/20 dark:!bg-card';
-const closeClass =
-    'grid size-[34px] shrink-0 cursor-pointer place-items-center rounded-full bg-black/[0.06] text-[18px] dark:bg-white/10';
 const removePoster = (posterId: string) => {
     router.post(
         `/queue-display-settings/branches/${props.branch.id}/posters/${posterId}/remove`,
         { lock_version: props.settings.lockVersion },
         { preserveScroll: true },
     );
+};
+// Privacy of each call mode, least to most revealing.
+const MODE_PRIVACY: Record<string, string> = {
+    number: 'No patient name is shown or spoken.',
+    short_name: 'Everyone in the waiting room sees and hears part of the name.',
+    name: 'Everyone in the waiting room sees and hears the full name.',
 };
 </script>
 
@@ -281,10 +285,16 @@ const removePoster = (posterId: string) => {
                         "
                     />
                     <p
-                        v-if="settingsForm.call_display_mode !== 'number'"
-                        class="text-[13px] text-warning-strong"
+                        class="text-[13px]"
+                        :class="
+                            settingsForm.call_display_mode === 'number'
+                                ? 'text-muted-foreground'
+                                : 'text-warning-strong'
+                        "
+                        role="status"
+                        data-testid="call-mode-privacy"
                     >
-                        Everyone in the waiting room sees and hears the name.
+                        {{ MODE_PRIVACY[settingsForm.call_display_mode] }}
                     </p>
                     <InputError
                         :message="settingsForm.errors.call_display_mode"
@@ -427,7 +437,7 @@ const removePoster = (posterId: string) => {
                                 >Poster {{ index + 1 }}</span
                             ><button
                                 type="button"
-                                class="text-[13px] font-medium text-destructive hover:underline"
+                                class="text-[13px] font-medium text-destructive hover:underline max-lg:min-h-11"
                                 @click="removePoster(poster.id)"
                             >
                                 Remove
@@ -680,52 +690,38 @@ const removePoster = (posterId: string) => {
             @update:open="(open) => !open && setPoster(null)"
         >
             <DialogContent
-                class="p-5 sm:max-w-[480px]"
-                :show-close-button="false"
+                class="confirm-card form-card sm:max-w-[480px]"
                 data-testid="tv-poster-dialog"
             >
-                <form class="grid gap-3" @submit.prevent="uploadPoster">
-                    <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                            <DialogTitle as="h2" class="text-[19px] font-bold"
-                                >Upload poster</DialogTitle
-                            >
-                            <DialogDescription
-                                class="truncate text-[12px] text-muted-foreground"
-                                >{{
-                                    posterForm.poster?.name
-                                }}</DialogDescription
-                            >
-                        </div>
-                        <button
-                            type="button"
-                            :class="closeClass"
-                            aria-label="Close"
-                            @click="setPoster(null)"
+                <DialogTitle>Upload poster</DialogTitle>
+                <ConfirmHero
+                    label="Poster"
+                    :value="posterForm.poster?.name ?? ''"
+                    :detail="branch.name"
+                />
+                <form @submit.prevent="uploadPoster">
+                    <div class="form-panel">
+                        <img
+                            v-if="posterPreview"
+                            :src="posterPreview"
+                            alt="The chosen poster, not uploaded yet"
+                            class="max-h-[40dvh] w-full rounded-[12px] bg-muted object-contain"
+                        />
+                        <DialogDescription
+                            >Do not upload anything that identifies a
+                            patient.</DialogDescription
                         >
-                            ×
-                        </button>
+                        <InputError :message="posterForm.errors.poster" />
                     </div>
-                    <img
-                        v-if="posterPreview"
-                        :src="posterPreview"
-                        alt="The chosen poster, not uploaded yet"
-                        class="max-h-[50dvh] w-full rounded-[12px] bg-muted object-contain"
-                    />
-                    <InputError :message="posterForm.errors.poster" />
-                    <div class="flex justify-end gap-2">
+                    <div class="confirm-actions">
                         <Button
                             type="button"
                             variant="outline"
-                            class="rounded-full"
                             :disabled="posterForm.processing"
                             @click="setPoster(null)"
                             >Cancel</Button
                         >
-                        <Button
-                            type="submit"
-                            class="rounded-full"
-                            :disabled="posterForm.processing"
+                        <Button type="submit" :disabled="posterForm.processing"
                             >Upload poster</Button
                         >
                     </div>
@@ -734,46 +730,3 @@ const removePoster = (posterId: string) => {
         </Dialog>
     </PageFrame>
 </template>
-
-<style scoped>
-/* Table rule: in a card narrower than 560 px the rooms table is one card of label/value lines per room. */
-.room-table {
-    container-type: inline-size;
-}
-@container (max-width: 560px) {
-    .room-table table,
-    .room-table tbody,
-    .room-table tr,
-    .room-table td {
-        display: block;
-    }
-    .room-table thead {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-    }
-    .room-table tbody > tr {
-        padding: 0.5rem 0;
-    }
-    .room-table td {
-        padding: 0.125rem 0;
-    }
-    .room-table td[data-label] {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.25rem 0.75rem;
-        text-align: right;
-    }
-    .room-table td[data-label]::before {
-        content: attr(data-label);
-        flex: none;
-        font-size: 0.75rem;
-        font-weight: 500;
-        color: var(--muted-foreground);
-    }
-}
-</style>

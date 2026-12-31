@@ -137,7 +137,7 @@ const period = (a: StaffAssignment) =>
                     entry.actor ?? 'System'
                 }}</span></span
             ><span
-                class="text-right text-[13px] text-muted-foreground tabular-nums"
+                class="text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums"
                 >{{ formatDateTime(entry.occurredAt) }}</span
             >
         </div>
