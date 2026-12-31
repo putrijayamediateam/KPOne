@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Form, Head, usePage } from '@inertiajs/vue3';
+import { ArrowRight } from '@lucide/vue';
 import { computed } from 'vue';
 import GoogleMark from '@/components/GoogleMark.vue';
 import InputError from '@/components/InputError.vue';
@@ -108,12 +109,18 @@ const googleError = computed(
 
             <Button
                 type="submit"
-                class="h-12 w-full text-base font-semibold"
+                class="group h-12 w-full gap-0 text-base font-semibold"
                 :disabled="processing"
                 data-test="login-button"
             >
-                <Spinner v-if="processing" />
-                Sign in
+                <Spinner v-if="processing" class="size-5" />
+                <template v-else>
+                    Sign in
+                    <ArrowRight
+                        aria-hidden="true"
+                        class="ml-0 w-0 opacity-0 transition-all group-hover:ml-2 group-hover:w-5 group-hover:opacity-100 motion-reduce:transition-none"
+                    />
+                </template>
             </Button>
         </div>
     </Form>

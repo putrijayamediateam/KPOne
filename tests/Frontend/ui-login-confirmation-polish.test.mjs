@@ -140,6 +140,7 @@ test('Login mounts the existing authentication contract with mature internal-onl
             Head: passthrough(),
             usePage: () => ({ props: { errors: {} } }),
         },
+        '@lucide/vue': { ArrowRight: passthrough('svg') },
         '@/components/GoogleMark.vue': { default: passthrough('svg') },
         '@/components/InputError.vue': { default: passthrough('p') },
         '@/components/PasswordInput.vue': { default: passthrough('input') },
@@ -185,11 +186,12 @@ test('Login mounts the existing authentication contract with mature internal-onl
     assert.doesNotMatch(output, /Create account|Sign up|Register/);
 });
 
-test('Sign-in layout shows the clinic clock above one card', async () => {
+test('Sign-in layout shows the clinic time and one card', async () => {
     const Layout = compileComponent('resources/js/layouts/AuthLayout.vue', {
         '@inertiajs/vue3': {
             usePage: () => ({ props: { name: 'KPJaya' } }),
         },
+        '@/components/PillClock.vue': { default: passthrough('canvas') },
         '@/lib/clinic-time': {
             CLINIC_TIME_ZONE: 'Asia/Kuala_Lumpur',
             formatClinicHourMinute: () => '08:24',
