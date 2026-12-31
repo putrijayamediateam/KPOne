@@ -109,7 +109,7 @@ const card =
                 <div
                     v-for="[name, value] in label"
                     :key="name"
-                    class="grid min-h-10 grid-cols-[minmax(110px,200px)_1fr] items-center gap-3 border-b py-1.5 text-[14px] last:border-b-0"
+                    class="grid min-h-10 grid-cols-[2fr_3fr] items-center gap-3 border-b py-1.5 text-[14px] last:border-b-0 sm:grid-cols-[200px_1fr]"
                 >
                     <dt class="text-muted-foreground">{{ name }}</dt>
                     <dd class="font-medium">{{ value }}</dd>

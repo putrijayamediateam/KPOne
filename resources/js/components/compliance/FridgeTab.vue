@@ -518,9 +518,10 @@ const sendMistake = () => {
                             <b class="text-[17px] tabular-nums"
                                 >{{ r.temp }} °C</b
                             >
-                            <span class="text-muted-foreground tabular-nums">{{
-                                clock(r.takenAt, f.timezone)
-                            }}</span>
+                            <span
+                                class="ml-2 text-muted-foreground tabular-nums"
+                                >{{ clock(r.takenAt, f.timezone) }}</span
+                            >
                         </p>
                         <StatusBadge
                             status="reading"

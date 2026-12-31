@@ -112,7 +112,7 @@ const limitText = (
 const statusLabel = (status: string) =>
     ({
         approved: 'In force',
-        draft: 'Waiting for approval',
+        draft: 'Pending review',
         replaced: 'Replaced',
         discarded: 'Discarded',
     })[status] ?? status;
@@ -411,7 +411,7 @@ const detailSections = computed(() => {
         return [
             {
                 id: 'draft',
-                title: 'Waiting for approval',
+                title: 'Pending review',
                 detail: props.draft,
                 empty: 'No version is waiting for approval.',
             },
@@ -451,11 +451,7 @@ const closeDetail = () => {
     section.value = 'force';
 };
 const openVersion = (v: (typeof props.history)[number]) => {
-    if (v.status === 'draft') {
-        section.value = 'draft';
-    } else if (versionHref(v)) {
-        router.get(versionHref(v)!, {}, { preserveScroll: true });
-    }
+    router.get(versionHref(v)!, {}, { preserveScroll: true });
 };
 // The prototype's Reading | Yellow | Red table: each zone joins its low and high limits ("Under 95", "38.00 or more").
 const UNITS: Record<string, string> = {
@@ -514,8 +510,6 @@ const sentence = (x: string) => {
 
     return t.charAt(0).toUpperCase() + t.slice(1);
 };
-const closeClass =
-    'grid size-[34px] shrink-0 place-items-center rounded-full bg-black/[0.06] text-[18px] dark:bg-white/10';
 </script>
 
 <template>
@@ -724,7 +718,7 @@ const closeClass =
                         </td>
                         <td class="text-right">
                             <Button
-                                v-if="v.status === 'draft' || versionHref(v)"
+                                v-if="v.status !== 'draft' && versionHref(v)"
                                 variant="outline"
                                 size="sm"
                                 class="rounded-full"
@@ -744,23 +738,10 @@ const closeClass =
             @update:open="(open) => !open && closeDetail()"
         >
             <DialogContent
-                class="max-h-[92dvh] overflow-y-auto p-5 sm:max-w-[880px]"
-                :show-close-button="false"
+                class="confirm-card form-card sm:max-w-[880px]"
                 data-testid="guideline-version-dialog"
             >
-                <div class="flex items-start justify-between gap-2">
-                    <DialogTitle as="h2" class="text-[19px] font-bold"
-                        >Triage guideline version</DialogTitle
-                    >
-                    <button
-                        type="button"
-                        :class="closeClass"
-                        aria-label="Close"
-                        @click="closeDetail"
-                    >
-                        ×
-                    </button>
-                </div>
+                <DialogTitle>Triage guideline version</DialogTitle>
                 <DialogDescription class="sr-only"
                     >A triage guideline version, read only unless it is waiting
                     for approval.</DialogDescription
@@ -774,25 +755,22 @@ const closeClass =
                         class="min-w-0"
                         :aria-labelledby="`heading-${section.id}`"
                     >
-                        <h2
-                            :id="`heading-${section.id}`"
-                            class="flex flex-wrap items-center gap-2 text-[17px] font-semibold"
-                        >
+                        <h2 :id="`heading-${section.id}`" class="sr-only">
                             {{ section.title }}
-                            <span
-                                v-if="section.detail"
-                                class="text-sm font-normal text-muted-foreground"
-                                >Version
-                                {{ section.detail.versionNumber }}</span
-                            >
                         </h2>
+                        <ConfirmHero
+                            v-if="section.detail"
+                            label="Triage guideline"
+                            :value="`Version ${section.detail.versionNumber}`"
+                            :detail="section.title"
+                        />
                         <p
                             v-if="!section.detail"
-                            class="mt-2 text-sm text-muted-foreground"
+                            class="form-panel text-sm text-muted-foreground"
                         >
                             {{ section.empty }}
                         </p>
-                        <template v-else>
+                        <div v-else class="form-panel mt-3">
                             <dl
                                 class="mt-4 grid gap-x-6 gap-y-3 rounded-lg bg-card-quiet p-3 text-sm sm:grid-cols-2 lg:grid-cols-4"
                             >
@@ -1124,8 +1102,7 @@ const closeClass =
                                         "
                                     >
                                         Approve version
-                                        {{ draft.versionNumber }}: it becomes
-                                        the guideline in force
+                                        {{ draft.versionNumber }}
                                     </Button>
                                 </form>
                                 <form
@@ -1134,8 +1111,8 @@ const closeClass =
                                 >
                                     <Button
                                         type="submit"
-                                        variant="outline"
-                                        class="h-11 lg:h-9"
+                                        variant="ghost"
+                                        class="h-11 px-0 text-destructive hover:bg-transparent hover:text-destructive hover:underline lg:h-9"
                                         :disabled="discard.processing"
                                         >Discard this draft</Button
                                     >
@@ -1144,7 +1121,7 @@ const closeClass =
                                     />
                                 </form>
                             </div>
-                        </template>
+                        </div>
                     </section>
                 </template>
             </DialogContent>

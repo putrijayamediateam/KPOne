@@ -365,10 +365,10 @@ const statusLabel = (s: string) =>
                         class="border-b text-[13px] text-muted-foreground [&_th]:px-2 [&_th]:py-2.5 [&_th]:font-medium"
                     >
                         <th>Month</th>
-                        <th>Location</th>
+                        <th class="max-sm:hidden">Location</th>
                         <th class="max-lg:hidden">Submitted by</th>
                         <th class="max-md:hidden">Open tasks</th>
-                        <th class="max-sm:hidden">Status</th>
+                        <th>Status</th>
                         <th><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
@@ -380,15 +380,21 @@ const statusLabel = (s: string) =>
                         data-test="audit-row"
                         @click="open(a.id)"
                     >
-                        <td class="font-semibold">{{ a.monthLabel }}</td>
-                        <td>{{ a.branchName }}</td>
+                        <td class="font-semibold">
+                            {{ a.monthLabel
+                            }}<span
+                                class="block text-[13px] font-normal text-muted-foreground sm:hidden"
+                                >{{ a.branchName }}</span
+                            >
+                        </td>
+                        <td class="max-sm:hidden">{{ a.branchName }}</td>
                         <td class="max-lg:hidden">
                             {{ a.submittedBy ?? '—' }}
                         </td>
                         <td class="tabular-nums max-md:hidden">
                             {{ a.unfinishedTasks }}
                         </td>
-                        <td class="max-sm:hidden">
+                        <td>
                             <StatusBadge
                                 :status="a.status"
                                 :label="
@@ -423,11 +429,17 @@ const statusLabel = (s: string) =>
                         class="border-b last:border-b-0 [&_td]:px-2 [&_td]:py-3"
                         data-test="missed-month"
                     >
-                        <td class="font-semibold">{{ m.monthLabel }}</td>
-                        <td>{{ m.branchName }}</td>
+                        <td class="font-semibold">
+                            {{ m.monthLabel
+                            }}<span
+                                class="block text-[13px] font-normal text-muted-foreground sm:hidden"
+                                >{{ m.branchName }}</span
+                            >
+                        </td>
+                        <td class="max-sm:hidden">{{ m.branchName }}</td>
                         <td class="max-lg:hidden">—</td>
                         <td class="max-md:hidden">—</td>
-                        <td class="max-sm:hidden">
+                        <td>
                             <StatusBadge
                                 status="overdue"
                                 label="Not submitted"
