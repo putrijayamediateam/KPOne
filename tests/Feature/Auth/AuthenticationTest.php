@@ -86,6 +86,18 @@ class AuthenticationTest extends TestCase
         $response->assertTooManyRequests();
     }
 
+    public function test_the_sign_in_page_shows_how_long_to_wait_when_rate_limited(): void
+    {
+        RateLimiter::increment(md5('login'.implode('|', ['wait@example.test', '127.0.0.1'])), amount: 5);
+
+        $this->from(route('login'))->withHeader('X-Inertia', 'true')->post(route('login.store'), [
+            'email' => 'wait@example.test',
+            'password' => 'wrong-password',
+        ])->assertRedirect(route('login'));
+
+        $this->assertStringContainsString('Too many attempts. Try again in ', (string) json_encode(session('errors')));
+    }
+
     public function test_inertia_history_epoch_fails_closed_and_stays_stable_within_one_principal_session(): void
     {
         $first = $this->get('/_tests/inertia-authentication-history')->assertOk()->inertiaPage();
