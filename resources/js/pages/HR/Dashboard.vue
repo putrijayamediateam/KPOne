@@ -1,21 +1,40 @@
 <script setup lang="ts">
 // HR-9 /hr/dashboard: read-only aggregates for the Director and HR Manager (docs/teams/hr/HR-9-DESIGN.md).
 // Today per branch, then the month. No salary, no leave type or reason, no score of a person.
-// Page review 2026-12-08 (owner picked layout C): a blue "on duty now" card with the branches, month cards, the month
-// table by branch, and helpful info (staff cost, needs attention, rostered now) on the right with a Show/Hide switch.
+// Owner, 28 Dec 2026 (layout A): four figures, one To do list and the branches now. Names, the month by branch and the
+// staff cost open as pop-ups; the old Needs attention counts are To do lines.
 import { Head, Link } from '@inertiajs/vue3';
+import {
+    BadgeCheck,
+    Banknote,
+    CalendarDays,
+    Check,
+    ChevronRight,
+    Clock,
+    FileText,
+    TriangleAlert,
+    UserRound,
+    UsersRound,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
+import type { Component } from 'vue';
+import BalanceRing from '@/components/hr/BalanceRing.vue';
+import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import { ActionLink } from '@/components/ui/action-link';
-import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/state';
+import { OperationalTabs } from '@/components/ui/tabs';
 
 import { useDashboardPage } from '@/composables/hr/useDashboardPage';
 import type {
     BranchCard,
     DashboardPageProps,
+    Person,
+    PriorityAction,
+    Today,
 } from '@/composables/hr/useDashboardPage';
 
 const props = defineProps<DashboardPageProps>();
@@ -24,16 +43,145 @@ const {
     monthLabel,
     chooseMonth,
     hours,
-    rosteredTotal,
     clockedTotal,
-    shortBranches,
     leaveTotal,
     overtimeMinutes,
     hasOvertime,
     rosteredNow,
 } = useDashboardPage(props);
 
-const showInfo = ref(true);
+// To do: the server sends the whole list, today first; the pills only filter it.
+const countOf = (when: PriorityAction['when']) =>
+    props.dashboard.priorities.filter((a) => a.when === when).length;
+const when = ref<string>(
+    (['today', 'week', 'soon'] as const).find((w) => countOf(w) > 0) ?? 'today',
+);
+const whenTabs = computed(() => [
+    { value: 'today', label: 'Today', count: countOf('today') },
+    { value: 'week', label: 'This week', count: countOf('week') },
+    { value: 'soon', label: 'Coming up', count: countOf('soon') },
+]);
+const actions = computed(() =>
+    props.dashboard.priorities.filter((a) => a.when === when.value),
+);
+const ICONS: [string, Component][] = [
+    ['/approvals', Check],
+    ['/hr/open-shifts', TriangleAlert],
+    ['/hr/roster', TriangleAlert],
+    ['/hr/pay', Banknote],
+    ['/hr/records', UserRound],
+    ['/hr/applications', UserRound],
+    ['/hr/credentials', BadgeCheck],
+];
+const iconOf = (a: PriorityAction) =>
+    ICONS.find(([path]) => a.href.startsWith(path))?.[1] ?? FileText;
+const toneOf = (a: PriorityAction) =>
+    iconOf(a) === TriangleAlert
+        ? 'bg-destructive/10 text-destructive'
+        : iconOf(a) === Check || a.when === 'soon'
+          ? CHIP.info
+          : CHIP.warn;
+
+// The four figures. A viewer without a figure's permission does not get its tile.
+const monthOpen = ref(false);
+const costOpen = ref(false);
+const costShare = (sen: number) => {
+    const total = props.dashboard.staffCost?.total ?? 0;
+
+    return total > 0 ? `${Math.round((sen / total) * 100)}%` : '0%';
+};
+const branchOpen = ref<number | null>(null);
+const sumOf = (pick: (t: Today) => number) =>
+    props.dashboard.branches.reduce(
+        (n, b) => n + (b.today ? pick(b.today) : 0),
+        0,
+    );
+const onLeaveNames = computed(() =>
+    props.dashboard.branches
+        .flatMap((b) => b.today?.onLeave?.people ?? [])
+        .map((p) => p.name),
+);
+type Tile = {
+    label: string;
+    value: string;
+    sub: string;
+    icon: Component;
+    tone: string;
+    href?: string;
+    open?: () => void;
+};
+const tiles = computed<Tile[]>(() => {
+    const { can, staffCost, toDecide } = props.dashboard;
+    const rostered = sumOf((t) => t.rostered?.count ?? 0);
+    const inNow = sumOf((t) => t.rostered?.in ?? 0);
+    const out: Tile[] = [];
+
+    if (can.attendance) {
+        out.push({
+            label: 'Clocked in now',
+            value: can.roster
+                ? `${inNow} of ${rostered}`
+                : String(clockedTotal.value),
+            sub: !can.roster
+                ? 'All branches'
+                : rostered === 0
+                  ? 'Nobody rostered now'
+                  : inNow === rostered
+                    ? 'Everyone is in'
+                    : `${rostered - inNow} not in yet`,
+            icon: UsersRound,
+            tone: CHIP.ok,
+            href: '/hr/attendance',
+        });
+    }
+
+    if (can.leave) {
+        out.push({
+            label: 'On leave now',
+            value: String(leaveTotal.value),
+            sub:
+                leaveTotal.value === 0
+                    ? 'Nobody'
+                    : leaveTotal.value === 1
+                      ? (onLeaveNames.value[0] ?? '')
+                      : `${onLeaveNames.value[0]} and ${leaveTotal.value - 1} more`,
+            icon: CalendarDays,
+            tone: CHIP.warn,
+            href: '/hr/leave',
+        });
+    }
+
+    out.push({
+        label: 'To decide',
+        value: String(toDecide),
+        sub: toDecide === 0 ? 'Nothing waiting' : 'in Approvals',
+        icon: Check,
+        tone: CHIP.info,
+        href: '/approvals',
+    });
+
+    if (staffCost) {
+        out.push({
+            label: `Staff cost, ${monthLabel.value}`,
+            value: staffCost.runs === 0 ? '—' : staffCost.totalText,
+            sub: staffCost.runs === 0 ? 'No approved pay run yet' : 'Estimate',
+            icon: Banknote,
+            tone: CHIP.info,
+            open: () => (costOpen.value = true),
+        });
+    } else if (hasOvertime.value) {
+        out.push({
+            label: 'Approved overtime',
+            value: hours(overtimeMinutes.value),
+            sub: monthLabel.value,
+            icon: Clock,
+            tone: CHIP.info,
+            open: () => (monthOpen.value = true),
+        });
+    }
+
+    return out;
+});
 
 // Pill and avatar colours of the demo (Wash backgrounds with the matching strong text).
 const CHIP = {
@@ -53,13 +201,6 @@ const chip =
     'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-xs font-semibold';
 const card =
     'rounded-[24px] bg-card p-[18px] shadow-card dark:ring-1 dark:ring-white/5';
-// Chips on the blue card: readable on its gradient in light and dark.
-const HERO_CHIP = {
-    ok: 'bg-emerald-300 text-emerald-950',
-    warn: 'bg-amber-300 text-amber-950',
-    mute: 'bg-white/20 text-white',
-} as const;
-
 // Label/value pairs of the month table, for the narrow cards. Same figures and the same "—" rules as the wide table.
 const monthCells = (branch: BranchCard) => {
     const att = branch.month.attendance;
@@ -90,149 +231,104 @@ const monthCells = (branch: BranchCard) => {
 };
 const staffingChip = (state: string | undefined) =>
     state === 'enough'
-        ? { text: 'Enough', tone: HERO_CHIP.ok }
+        ? { text: 'Enough', title: 'Enough staff today', tone: CHIP.ok }
         : state === 'short'
-          ? { text: 'Short', tone: HERO_CHIP.warn }
+          ? { text: 'Short', title: 'Short of staff today', tone: CHIP.warn }
           : state === 'no_roster'
-            ? { text: 'No shifts today', tone: HERO_CHIP.mute }
+            ? { text: 'No shifts today', title: undefined, tone: CHIP.mute }
             : state === 'not_set'
-              ? { text: 'Minimum staffing not set', tone: HERO_CHIP.mute }
-              : { text: 'Closed', tone: HERO_CHIP.mute };
+              ? {
+                    text: 'Minimum staffing not set',
+                    title: undefined,
+                    tone: CHIP.mute,
+                }
+              : { text: 'Closed', title: undefined, tone: CHIP.mute };
 
-// "1 clocked in · 0 rostered now" under each branch's number; each half only when this viewer may see it.
-const branchLine = (branch: BranchCard) =>
-    [
-        branch.today?.clockedIn ? 'clocked in' : null,
-        branch.today?.rostered
-            ? `${branch.today.rostered.count} rostered now`
-            : null,
-    ]
-        .filter(Boolean)
-        .join(' · ');
-const leaveWord = (p: { half?: boolean }) => (p.half ? 'half day' : 'on leave');
-const initials = (name: string) =>
-    name
-        .replace('Dr. ', '')
-        .split(' ')
-        .map((w) => w[0])
-        .join('')
-        .slice(0, 2);
-// The faces on the blue card: the people clocked in now, from every branch this viewer may see.
-const clockedPeople = computed(() =>
-    props.dashboard.branches.flatMap((b) => b.today?.clockedIn?.people ?? []),
-);
-const todayLine = computed(() => {
-    const parts = [`${rosteredTotal.value} rostered now`];
-    parts.push(
-        leaveTotal.value === 0
-            ? 'nobody on leave'
-            : `${leaveTotal.value} on leave`,
-    );
-    parts.push(
-        shortBranches.value.length === 0
-            ? 'no branch short'
-            : `${shortBranches.value.length} ${shortBranches.value.length === 1 ? 'branch' : 'branches'} short`,
-    );
+const statusNotes = (today: Today) => [
+    ...(today.staffing?.messages ?? []),
+    ...(today.rostered?.noDoctor ? ['No Resident Doctor rostered now'] : []),
+];
+const leaveWord = (p: Person) => (p.half ? 'half day' : 'on leave');
+// "Name, Name, and 2 more": the server sends the first names and the full count.
+const namesOf = (
+    people: Person[],
+    count: number,
+    word?: (p: Person) => string,
+) =>
+    people
+        .map((p) => (word ? `${p.name} (${word(p)})` : p.name))
+        .concat(
+            count > people.length ? [`and ${count - people.length} more`] : [],
+        )
+        .join(', ');
+// One line under a branch: what is missing first, then who is on call.
+const branchLine = (today: Today) =>
+    statusNotes(today)[0] ??
+    (today.rostered?.onCall.length
+        ? `On call: ${namesOf(today.rostered.onCall, today.rostered.onCallCount)}`
+        : today.onLeave?.count
+          ? `${today.onLeave.count} on leave`
+          : 'Nobody on leave');
+const inText = (today: Today) =>
+    today.rostered === null
+        ? today.clockedIn
+            ? `${today.clockedIn.count} in`
+            : ''
+        : today.rostered.count === 0
+          ? today.clockedIn?.count
+              ? `${today.clockedIn.count} in`
+              : ''
+          : today.rostered.in === null
+            ? `${today.rostered.count} rostered`
+            : `${today.rostered.in} of ${today.rostered.count} in`;
+const factName = 'w-[110px] py-1.5 text-left font-normal text-muted-foreground';
+const inBar = (today: Today) =>
+    today.rostered?.count
+        ? Math.round(((today.rostered.in ?? 0) / today.rostered.count) * 100)
+        : 0;
 
-    return parts.join(' · ');
-});
-
-// Month cards: one total each with a small bar per branch (the exact figures are in the table below).
-const monthCards = computed(() => {
-    const b = props.dashboard.branches;
+const MONTH_LABELS = [
+    'Days clocked',
+    'Late',
+    'Left early',
+    'No clock-in / out',
+    'Approved OT',
+    'Leave days',
+    'Short days',
+];
+// The month table's column widths, for its Total row.
+const MONTH_WIDTHS = [
+    'w-[74px]',
+    'w-[42px]',
+    'w-[60px]',
+    'w-[78px]',
+    'w-[88px]',
+    'w-[60px]',
+    'w-[76px]',
+];
+// The Total row of the month table; "—" where no branch has the figure.
+const monthTotal = computed(() => {
+    const months = props.dashboard.branches.map((b) => b.month);
     const saved = props.dashboard.attendanceSettingsSaved;
-    const sum = (xs: number[]) => xs.reduce((n, x) => n + x, 0);
-    const days = b.map((x) => x.month.attendance?.daysClocked ?? 0);
-    const ot = b.map((x) => x.month.overtime?.approvedMinutes ?? 0);
-    const leave = b.map((x) => x.month.leave?.days ?? 0);
-    const flags = b.map((x) =>
-        x.month.attendance
-            ? x.month.attendance.late +
-              x.month.attendance.leftEarly +
-              x.month.attendance.noClockIn +
-              x.month.attendance.noClockOut
-            : 0,
+    const att = months.flatMap((m) => (m.attendance ? [m.attendance] : []));
+    const leave = months.flatMap((m) => (m.leave ? [m.leave.days] : []));
+    const short = months.flatMap((m) =>
+        m.shortfallDays === null ? [] : [m.shortfallDays],
     );
-    const hasAtt = b.some((x) => x.month.attendance);
+    const sum = (xs: number[]) => xs.reduce((n, x) => n + x, 0);
+    const flag = (pick: (a: (typeof att)[number]) => number) =>
+        saved && att.length ? String(sum(att.map(pick))) : '—';
 
     return [
-        {
-            key: 'days',
-            label: 'Days clocked',
-            value: hasAtt ? String(sum(days)) : '—',
-            bars: hasAtt ? days : [],
-            tone: 'bg-primary',
-        },
-        {
-            key: 'ot',
-            label: 'Approved overtime',
-            value: hasOvertime.value ? hours(overtimeMinutes.value) : '—',
-            bars: hasOvertime.value ? ot : [],
-            tone: 'bg-violet-500',
-        },
-        {
-            key: 'leave',
-            label: 'Leave days',
-            value: b.some((x) => x.month.leave) ? String(sum(leave)) : '—',
-            bars: b.some((x) => x.month.leave) ? leave : [],
-            tone: 'bg-teal-500',
-        },
-        {
-            key: 'flags',
-            label: 'Late, early or missed',
-            value: hasAtt && saved ? String(sum(flags)) : '—',
-            bars: hasAtt && saved ? flags : [],
-            tone: 'bg-amber-500',
-        },
-    ];
-});
-const barHeight = (bars: number[], value: number) => {
-    const max = Math.max(...bars);
-
-    return max === 0 ? 8 : Math.max(8, Math.round((value / max) * 100));
-};
-
-// Needs attention: counts from the server, each only for someone who may act on it (null otherwise); a row without
-// a count is still a link to its page.
-const attention = computed(() => {
-    const a = props.dashboard.attention;
-
-    return [
-        {
-            href: '/hr/credentials?tab=register',
-            k: 'Work permits expiring',
-            icon: 'permit',
-            n: props.dashboard.workPermits,
-            tint: 'bg-warning-wash text-warning',
-        },
-        {
-            href: '/hr/attendance',
-            k: 'Attendance corrections waiting',
-            icon: 'clock',
-            n: a.corrections,
-            tint: 'bg-info-wash text-info',
-        },
-        {
-            href: '/hr/attendance',
-            k: 'Overtime requests waiting',
-            icon: 'plus',
-            n: a.overtime,
-            tint: TINT[1],
-        },
-        {
-            href: '/hr/sops',
-            k: 'SOPs not acknowledged',
-            icon: 'book',
-            n: a.sops,
-            tint: TINT[0],
-        },
-        {
-            href: '/hr/records',
-            k: 'Bank changes to confirm',
-            icon: 'bank',
-            n: a.accountsToConfirm,
-            tint: TINT[4],
-        },
+        att.length ? String(sum(att.map((a) => a.daysClocked))) : '—',
+        flag((a) => a.late),
+        flag((a) => a.leftEarly),
+        saved && att.length
+            ? `${flag((a) => a.noClockIn)} / ${flag((a) => a.noClockOut)}`
+            : '—',
+        hasOvertime.value ? hours(overtimeMinutes.value) : '—',
+        leave.length ? String(sum(leave)) : '—',
+        short.length ? String(sum(short)) : '—',
     ];
 });
 </script>
@@ -243,402 +339,432 @@ const attention = computed(() => {
         class="flex min-w-0 flex-1 flex-col gap-4 px-5 pt-5 pb-6 text-[14px] leading-[1.45] lg:px-7"
         data-test="hr-dashboard"
     >
-        <header class="flex flex-wrap items-end gap-3">
-            <div class="min-w-0 flex-1">
-                <p class="text-[13px] text-muted-foreground" data-test="as-of">
-                    {{ dashboard.now }} (Kuala Lumpur time)
-                </p>
-                <h1 class="text-[26px] font-semibold tracking-[-0.02em]">
-                    HR dashboard
-                </h1>
-                <span class="sr-only">Read only; it changes nothing.</span>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    class="rounded-full max-xl:hidden"
-                    :aria-expanded="showInfo ? 'true' : 'false'"
-                    aria-controls="hr-dashboard-helpful-info"
-                    data-test="helpful-info-toggle"
-                    @click="showInfo = !showInfo"
-                    >{{
-                        showInfo ? 'Hide helpful info' : 'Show helpful info'
-                    }}</Button
-                >
-                <Label for="dashboard-month" class="sr-only">Month</Label>
-                <div class="w-44">
-                    <OperationalSelect
-                        id="dashboard-month"
-                        :model-value="dashboard.month"
-                        :options="dashboard.months"
-                        label="Month"
-                        trigger-class="!h-[38px] rounded-full text-[14px] max-lg:!h-11"
-                        @update:model-value="chooseMonth"
-                    />
-                </div>
-            </div>
+        <header class="flex flex-col gap-2">
+            <h1 class="text-[26px] font-semibold tracking-[-0.02em]">
+                HR dashboard
+            </h1>
+            <p
+                class="-mt-2 text-[13px] text-muted-foreground"
+                data-test="as-of"
+            >
+                {{ dashboard.now }}
+            </p>
+            <HrHubTabs hub="time" current="dashboard" />
         </header>
-        <SyntheticNote />
-        <p
-            v-if="dashboard.workPermits"
-            class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-warning/10 px-4 py-3 text-sm"
-            data-test="dashboard-work-permits"
-        >
-            <span class="font-medium"
-                >{{ dashboard.workPermits }}
-                {{
-                    dashboard.workPermits === 1
-                        ? 'work permit expires soon or has expired.'
-                        : 'work permits expire soon or have expired.'
-                }}</span
-            >
-            <Link
-                href="/hr/credentials?tab=register"
-                class="min-h-11 content-center underline underline-offset-4 lg:min-h-0"
-                >Open the credentials register</Link
-            >
-        </p>
         <EmptyState
             v-if="dashboard.branches.length === 0"
             title="No active branch."
             description="Add a branch first."
         />
+
         <div
-            class="grid items-start gap-4"
-            :class="showInfo && 'xl:grid-cols-[minmax(0,1fr)_340px]'"
+            class="grid gap-3 sm:grid-cols-2 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none"
+            data-test="figures"
         >
-            <main class="flex min-w-0 flex-col gap-4">
-                <!-- The blue card: who is on duty now, then each branch today. -->
+            <component
+                :is="tile.href ? Link : 'button'"
+                v-for="tile in tiles"
+                :key="tile.label"
+                :href="tile.href"
+                :type="tile.href ? undefined : 'button'"
+                class="flex cursor-pointer items-center gap-3 rounded-[18px] bg-card px-4 py-3.5 text-left shadow-card transition-shadow hover:shadow-pop dark:ring-1 dark:ring-white/5"
+                @click="tile.open?.()"
+            >
+                <span
+                    :class="[
+                        'flex size-10 flex-none items-center justify-center rounded-xl',
+                        tile.tone,
+                    ]"
+                    aria-hidden="true"
+                    ><component :is="tile.icon" class="size-5"
+                /></span>
+                <span class="min-w-0">
+                    <span class="block text-[12.5px] text-muted-foreground">{{
+                        tile.label
+                    }}</span>
+                    <span
+                        class="block text-[21px] leading-tight font-semibold tracking-[-0.02em] tabular-nums"
+                        >{{ tile.value }}</span
+                    >
+                    <span
+                        class="block truncate text-[12.5px] text-muted-foreground"
+                        >{{ tile.sub }}</span
+                    >
+                </span>
+            </component>
+        </div>
+
+        <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <section
+                :class="[card, 'min-w-0']"
+                aria-labelledby="h-priority"
+                data-test="priority-actions"
+            >
+                <div class="mb-3 flex flex-wrap items-center gap-3">
+                    <h2
+                        id="h-priority"
+                        class="flex-1 text-[17px] font-semibold tracking-[-0.01em]"
+                    >
+                        To do
+                    </h2>
+                    <OperationalTabs
+                        v-model="when"
+                        :tabs="whenTabs"
+                        label="To do"
+                        variant="segmented"
+                    />
+                </div>
+                <ul v-if="actions.length">
+                    <li
+                        v-for="(a, i) in actions"
+                        :key="`${a.href}-${i}`"
+                        class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border/60 py-3"
+                        data-test="priority-action"
+                    >
+                        <span
+                            :class="[
+                                'flex size-10 flex-none items-center justify-center rounded-xl',
+                                toneOf(a),
+                            ]"
+                            aria-hidden="true"
+                            ><component :is="iconOf(a)" class="size-5"
+                        /></span>
+                        <span class="min-w-[180px] flex-1">
+                            <span class="block font-semibold">{{
+                                a.what
+                            }}</span>
+                            <span
+                                class="block text-[12.5px] text-muted-foreground"
+                                >{{ a.details }}</span
+                            >
+                        </span>
+                        <ActionLink
+                            :href="a.href"
+                            :aria-label="`${a.action}: ${a.what}`"
+                            :variant="
+                                a.href === '/approvals' ? 'primary' : 'outline'
+                            "
+                            class="min-h-9 rounded-full px-4 text-[13px] font-semibold whitespace-nowrap max-lg:min-h-11"
+                            >{{ a.action }}</ActionLink
+                        >
+                    </li>
+                </ul>
+                <p
+                    v-else
+                    class="border-t border-border/60 pt-3 text-[13px] text-muted-foreground"
+                >
+                    All done here.
+                </p>
+            </section>
+
+            <div class="flex min-w-0 flex-col gap-3">
                 <section
-                    class="relative overflow-hidden rounded-[28px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] p-5 text-white shadow-[0_12px_32px_rgba(0,98,204,0.28)] dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)] dark:shadow-none"
+                    :class="card"
                     aria-labelledby="h-today"
                     data-test="today-card"
                 >
-                    <span
-                        aria-hidden="true"
-                        class="pointer-events-none absolute -top-20 -right-20 size-72 rounded-full bg-white/[0.07]"
-                    />
+                    <div class="flex items-baseline justify-between gap-3 pb-2">
+                        <h2
+                            id="h-today"
+                            class="text-[17px] font-semibold tracking-[-0.01em]"
+                        >
+                            Branches now
+                        </h2>
+                        <span class="text-[12.5px] text-muted-foreground"
+                            >Tap for names</span
+                        >
+                    </div>
                     <div
-                        class="relative grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)]"
+                        v-for="branch in dashboard.branches"
+                        :key="branch.id"
+                        class="border-t border-border/60"
+                        data-test="branch-card"
                     >
-                        <div class="flex flex-col">
-                            <h2
-                                id="h-today"
-                                class="text-[13px] font-medium text-white/80"
+                        <p
+                            v-if="!branch.today"
+                            class="py-3 text-[12.5px] text-muted-foreground"
+                        >
+                            {{ branch.name }}: today's figures are not shown for
+                            this account.
+                        </p>
+                        <template v-else>
+                            <button
+                                type="button"
+                                class="w-full cursor-pointer rounded-xl py-3 text-left hover:bg-muted/50"
+                                :aria-label="`${branch.name}: who is on duty`"
+                                @click="branchOpen = branch.id"
                             >
-                                On duty now
-                            </h2>
-                            <div
-                                class="text-[52px] leading-[1.05] font-semibold tracking-[-0.03em] tabular-nums"
-                                data-test="tile-clocked"
-                            >
-                                {{ clockedTotal }}
-                            </div>
-                            <p class="text-[13px] text-white/85">
-                                clocked in · {{ todayLine }}
-                            </p>
-                            <div
-                                v-if="clockedPeople.length"
-                                class="mt-3 flex pl-2"
-                                aria-hidden="true"
-                            >
-                                <span
-                                    v-for="(p, i) in clockedPeople.slice(0, 5)"
-                                    :key="`${p.name}-${i}`"
-                                    class="-ml-2 flex size-8 items-center justify-center rounded-full border-2 border-[#0a6fe0] bg-white text-xs font-semibold text-[#0062cc] dark:border-[#073a78]"
-                                    :title="p.name"
-                                    >{{ initials(p.name) }}</span
-                                >
-                                <span
-                                    v-if="clockedPeople.length > 5"
-                                    class="-ml-2 flex size-8 items-center justify-center rounded-full border-2 border-[#0a6fe0] bg-white/25 text-xs font-semibold dark:border-[#073a78]"
-                                    >+{{ clockedPeople.length - 5 }}</span
-                                >
-                            </div>
-                            <ActionLink
-                                v-if="dashboard.can.roster"
-                                href="/hr/roster"
-                                class="mt-4 min-h-[38px] w-fit rounded-full bg-white px-5 text-[14px] font-semibold text-[#0062cc] hover:bg-white/90 max-lg:min-h-11"
-                                >Open roster planner</ActionLink
-                            >
-                        </div>
-
-                        <div class="@container min-w-0">
-                            <div
-                                class="grid gap-3 @min-[380px]:grid-cols-2 @min-[540px]:grid-cols-3"
-                            >
-                                <section
-                                    v-for="branch in dashboard.branches"
-                                    :key="branch.id"
-                                    class="flex flex-col gap-1.5 rounded-[18px] bg-white/[0.14] p-3.5"
-                                    :aria-labelledby="`branch-${branch.id}`"
-                                    data-test="branch-card"
-                                >
-                                    <div
-                                        class="flex flex-wrap items-center gap-x-2 gap-y-1"
+                                <span class="flex items-center gap-2">
+                                    <span class="font-semibold">{{
+                                        branch.name
+                                    }}</span>
+                                    <span
+                                        v-if="branch.today.staffing"
+                                        :title="
+                                            staffingChip(
+                                                branch.today.staffing.state,
+                                            ).title
+                                        "
+                                        :class="[
+                                            chip,
+                                            staffingChip(
+                                                branch.today.staffing.state,
+                                            ).tone,
+                                        ]"
+                                        >{{
+                                            staffingChip(
+                                                branch.today.staffing.state,
+                                            ).text
+                                        }}</span
                                     >
-                                        <h3
-                                            :id="`branch-${branch.id}`"
-                                            class="mr-auto text-[15px] font-semibold whitespace-nowrap"
+                                    <span
+                                        class="ml-auto flex-none font-semibold tabular-nums"
+                                        data-test="clocked-in"
+                                        >{{ inText(branch.today) }}</span
+                                    >
+                                    <ChevronRight
+                                        class="size-4 flex-none text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                </span>
+                                <span
+                                    v-if="branch.today.rostered"
+                                    class="mt-2 block h-2 overflow-hidden rounded-full bg-muted"
+                                    aria-hidden="true"
+                                    ><span
+                                        class="block h-full rounded-full"
+                                        :class="
+                                            branch.today.staffing?.state ===
+                                            'short'
+                                                ? 'bg-warning'
+                                                : 'bg-success'
+                                        "
+                                        :style="{
+                                            width: `${inBar(branch.today)}%`,
+                                        }"
+                                    ></span
+                                ></span>
+                                <span
+                                    class="mt-1.5 block text-[12.5px] text-muted-foreground"
+                                    >{{ branchLine(branch.today) }}</span
+                                >
+                            </button>
+                            <Dialog
+                                :open="branchOpen === branch.id"
+                                @update:open="branchOpen = null"
+                            >
+                                <DialogContent
+                                    class="max-h-[90vh] overflow-y-auto rounded-[22px] sm:max-w-[520px]"
+                                    :aria-describedby="undefined"
+                                    data-test="branch-dialog"
+                                >
+                                    <DialogTitle>{{ branch.name }}</DialogTitle>
+                                    <p
+                                        v-for="note in statusNotes(
+                                            branch.today,
+                                        )"
+                                        :key="note"
+                                        class="rounded-xl bg-warning-wash px-3 py-2 text-[13px] text-warning"
+                                    >
+                                        {{ note }}
+                                    </p>
+                                    <div class="divide-y divide-border/60">
+                                        <div
+                                            v-for="n in rosteredNow.filter(
+                                                (x) => x.branchId === branch.id,
+                                            )"
+                                            :key="n.key"
+                                            class="flex min-h-12 items-center gap-3 py-2"
                                         >
-                                            {{ branch.name }}
-                                        </h3>
-                                        <span
-                                            v-if="branch.today?.staffing"
-                                            :class="[
-                                                chip,
-                                                staffingChip(
-                                                    branch.today.staffing.state,
-                                                ).tone,
-                                            ]"
-                                            >{{
-                                                staffingChip(
-                                                    branch.today.staffing.state,
-                                                ).text
-                                            }}</span
+                                            <span
+                                                class="flex size-8 flex-none items-center justify-center rounded-full text-xs font-semibold"
+                                                :class="TINT[n.tint % 5]"
+                                                aria-hidden="true"
+                                                >{{ n.initials }}</span
+                                            >
+                                            <span class="min-w-0 flex-1"
+                                                ><span
+                                                    class="block font-medium"
+                                                    >{{ n.name }}</span
+                                                ><span
+                                                    class="text-xs text-muted-foreground"
+                                                    >{{ n.role }} · until
+                                                    {{ n.until }}</span
+                                                ></span
+                                            >
+                                            <span
+                                                v-if="branch.today.clockedIn"
+                                                :class="[chip, CHIP[n.tone]]"
+                                                >{{ n.state }}</span
+                                            >
+                                        </div>
+                                    </div>
+                                    <p
+                                        v-if="!branch.today.rostered?.count"
+                                        class="text-[13px] text-muted-foreground"
+                                    >
+                                        Nobody is on a shift right now.
+                                    </p>
+                                    <p
+                                        v-else-if="
+                                            branch.today.rostered.count >
+                                            branch.today.rostered.people.length
+                                        "
+                                        class="text-[13px] text-muted-foreground"
+                                    >
+                                        and
+                                        {{
+                                            branch.today.rostered.count -
+                                            branch.today.rostered.people.length
+                                        }}
+                                        more
+                                    </p>
+                                    <table class="w-full text-[13px]">
+                                        <tbody class="align-top">
+                                            <tr v-if="branch.today.clockedIn">
+                                                <th :class="factName">
+                                                    Clocked in
+                                                </th>
+                                                <td class="py-1.5">
+                                                    {{
+                                                        branch.today.clockedIn
+                                                            .count
+                                                    }}
+                                                </td>
+                                            </tr>
+                                            <tr v-if="branch.today.rostered">
+                                                <th :class="factName">
+                                                    On call
+                                                </th>
+                                                <td class="py-1.5">
+                                                    <!-- prettier-ignore-attribute v-if -->
+                                                    <span
+                                                        v-if="branch.today.rostered.onCall.length"
+                                                        data-test="on-call-now"
+                                                        >{{
+                                                            namesOf(
+                                                                branch.today
+                                                                    .rostered
+                                                                    .onCall,
+                                                                branch.today
+                                                                    .rostered
+                                                                    .onCallCount,
+                                                            )
+                                                        }}</span
+                                                    ><span v-else>—</span>
+                                                </td>
+                                            </tr>
+                                            <tr v-if="branch.today.onLeave">
+                                                <th :class="factName">
+                                                    On leave
+                                                </th>
+                                                <td
+                                                    class="py-1.5"
+                                                    data-test="on-leave"
+                                                >
+                                                    {{
+                                                        branch.today.onLeave
+                                                            .count === 0
+                                                            ? 'nobody'
+                                                            : namesOf(
+                                                                  branch.today
+                                                                      .onLeave
+                                                                      .people,
+                                                                  branch.today
+                                                                      .onLeave
+                                                                      .count,
+                                                                  leaveWord,
+                                                              )
+                                                    }}
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                    <div
+                                        v-if="dashboard.can.roster"
+                                        class="flex flex-wrap justify-end gap-2"
+                                    >
+                                        <ActionLink
+                                            v-if="
+                                                branch.today.staffing?.state ===
+                                                    'not_set' ||
+                                                branch.month.shortfallDays ===
+                                                    null
+                                            "
+                                            :href="`/hr/roster?tab=minimums&branch=${branch.id}`"
+                                            variant="outline"
+                                            class="min-h-9 rounded-full px-4 text-[13px] font-semibold max-lg:min-h-11"
+                                            data-test="set-minimums"
+                                            >Set minimum</ActionLink
+                                        >
+                                        <ActionLink
+                                            :href="`/hr/roster?tab=planner&branch=${branch.id}`"
+                                            variant="outline"
+                                            class="min-h-9 rounded-full px-4 text-[13px] font-semibold max-lg:min-h-11"
+                                            >Open roster planner</ActionLink
                                         >
                                     </div>
-                                    <template v-if="branch.today">
-                                        <div
-                                            v-if="branch.today.clockedIn"
-                                            class="text-[28px] leading-tight font-semibold tracking-[-0.02em] tabular-nums"
-                                            data-test="clocked-in"
-                                        >
-                                            {{ branch.today.clockedIn.count }}
-                                        </div>
-                                        <p
-                                            class="text-[12.5px] text-white/85"
-                                            data-test="rostered"
-                                        >
-                                            {{ branchLine(branch) }}
-                                        </p>
-                                        <div
-                                            v-if="
-                                                branch.today.rostered?.noDoctor
-                                            "
-                                            class="rounded-xl bg-amber-300 px-2.5 py-1.5 text-[12.5px] font-medium text-amber-950"
-                                        >
-                                            No Resident Doctor rostered now
-                                        </div>
-                                        <p
-                                            v-if="
-                                                branch.today.staffing?.state ===
-                                                'enough'
-                                            "
-                                            class="sr-only"
-                                        >
-                                            Enough staff today
-                                        </p>
-                                        <p
-                                            v-else-if="
-                                                branch.today.staffing?.state ===
-                                                'short'
-                                            "
-                                            class="sr-only"
-                                        >
-                                            Short of staff today
-                                        </p>
-                                        <p
-                                            v-if="
-                                                branch.today.staffing?.state ===
-                                                'no_roster'
-                                            "
-                                            class="sr-only"
-                                        >
-                                            No shifts today
-                                        </p>
-                                        <p
-                                            v-for="message in branch.today
-                                                .staffing?.messages ?? []"
-                                            :key="message"
-                                            class="text-[12.5px] text-white/85"
-                                        >
-                                            {{ message }}
-                                        </p>
-                                        <template
-                                            v-if="
-                                                branch.today.staffing?.state ===
-                                                'not_set'
-                                            "
-                                        >
-                                            <p class="sr-only">
-                                                Minimum staffing not set
-                                            </p>
-                                            <ActionLink
-                                                v-if="dashboard.can.roster"
-                                                :href="`/hr/roster?tab=minimums&branch=${branch.id}`"
-                                                class="h-auto w-fit max-w-full rounded-full bg-white/20 py-1.5 text-center text-[12.5px] whitespace-normal text-white hover:bg-white/30 max-lg:min-h-11"
-                                                data-test="set-minimums"
-                                            >
-                                                Set minimum staffing
-                                            </ActionLink>
-                                        </template>
-                                        <template v-if="branch.today.rostered">
-                                            <!-- prettier-ignore-attribute v-if -->
-                                            <p
-                                                v-if="branch.today.rostered.onCall.length"
-                                                class="text-[12.5px]"
-                                                data-test="on-call-now"
-                                            >
-                                                <span class="text-white/70"
-                                                    >On call:</span
-                                                >
-                                                <template
-                                                    v-for="(p, i) in branch
-                                                        .today.rostered.onCall"
-                                                    :key="`oncall-${p.name}-${i}`"
-                                                    >{{ i > 0 ? ', ' : ' '
-                                                    }}{{ p.name }}</template
-                                                >
-                                                <template
-                                                    v-if="
-                                                        branch.today.rostered
-                                                            .onCallCount >
-                                                        branch.today.rostered
-                                                            .onCall.length
-                                                    "
-                                                    >, and
-                                                    {{
-                                                        branch.today.rostered
-                                                            .onCallCount -
-                                                        branch.today.rostered
-                                                            .onCall.length
-                                                    }}
-                                                    more</template
-                                                >
-                                            </p>
-                                        </template>
-                                        <p
-                                            v-if="branch.today.onLeave"
-                                            class="text-[12.5px]"
-                                            data-test="on-leave"
-                                        >
-                                            <span class="text-white/70"
-                                                >On leave:</span
-                                            >
-                                            <template
-                                                v-if="
-                                                    branch.today.onLeave
-                                                        .count === 0
-                                                "
-                                            >
-                                                nobody</template
-                                            >
-                                            <template v-else>
-                                                <template
-                                                    v-for="(p, i) in branch
-                                                        .today.onLeave.people"
-                                                    :key="`${p.name}-${i}`"
-                                                    >{{ i > 0 ? ', ' : ' '
-                                                    }}{{ p.name }}
-                                                    <span class="text-white/70"
-                                                        >({{
-                                                            leaveWord(p)
-                                                        }})</span
-                                                    ></template
-                                                >
-                                                <template
-                                                    v-if="
-                                                        branch.today.onLeave
-                                                            .count >
-                                                        branch.today.onLeave
-                                                            .people.length
-                                                    "
-                                                    >, and
-                                                    {{
-                                                        branch.today.onLeave
-                                                            .count -
-                                                        branch.today.onLeave
-                                                            .people.length
-                                                    }}
-                                                    more</template
-                                                >
-                                            </template>
-                                        </p>
-                                    </template>
-                                    <p
-                                        v-else
-                                        class="text-[12.5px] text-white/85"
-                                    >
-                                        Today's figures are not shown for this
-                                        account.
-                                    </p>
-                                </section>
-                            </div>
-                        </div>
+                                </DialogContent>
+                            </Dialog>
+                        </template>
                     </div>
                 </section>
-
-                <!-- Month cards: the totals, with a small bar per branch. -->
-                <section
-                    class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-                    :aria-label="`${monthLabel} totals`"
-                    data-test="month-totals"
+                <button
+                    type="button"
+                    class="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 self-end rounded-full border border-border bg-card px-5 text-[13.5px] font-semibold hover:bg-muted max-lg:min-h-11"
+                    data-test="open-month"
+                    @click="monthOpen = true"
                 >
-                    <div
-                        v-for="m in monthCards"
-                        :key="m.key"
-                        :class="[card, 'flex flex-col gap-1']"
-                    >
-                        <span class="text-[13px] text-muted-foreground">{{
-                            m.label
-                        }}</span>
-                        <span
-                            class="text-[26px] leading-tight font-semibold tracking-[-0.02em] tabular-nums"
-                            >{{ m.value }}</span
-                        >
-                        <div
-                            v-if="m.bars.length"
-                            class="mt-1 flex h-9 items-end gap-1.5"
-                            aria-hidden="true"
-                        >
-                            <span
-                                v-for="(v, i) in m.bars"
-                                :key="i"
-                                class="flex-1 rounded-md"
-                                :class="v > 0 ? m.tone : 'bg-muted'"
-                                :style="{ height: `${barHeight(m.bars, v)}%` }"
-                                :title="dashboard.branches[i]?.name"
-                            />
-                        </div>
-                        <span
-                            v-if="m.bars.length"
-                            class="truncate text-xs text-muted-foreground"
-                            >{{
-                                dashboard.branches
-                                    .map((b) => b.name)
-                                    .join(' · ')
-                            }}</span
-                        >
-                    </div>
-                </section>
+                    {{ monthLabel }} by branch
+                    <ChevronRight class="size-4" aria-hidden="true" />
+                </button>
+            </div>
+        </div>
+        <SyntheticNote />
 
+        <Dialog v-model:open="monthOpen">
+            <DialogContent
+                class="max-h-[90vh] overflow-y-auto rounded-[22px] sm:max-w-[900px]"
+                :aria-describedby="undefined"
+            >
                 <section
                     :class="[
-                        card,
-                        '@container flex flex-none flex-col gap-0.5 !px-3.5 !pb-2.5',
+                        '@container flex min-w-0 flex-none flex-col gap-0.5',
                     ]"
                     aria-labelledby="h-month"
                     data-test="month"
                 >
                     <div
-                        class="mx-1.5 mb-2 flex flex-wrap items-baseline gap-2.5"
+                        class="mx-1.5 mb-2 flex flex-wrap items-start gap-3 pr-10"
                     >
-                        <h2
-                            id="h-month"
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
+                        <div class="min-w-[200px] flex-1">
+                            <DialogTitle
+                                id="h-month"
+                                class="text-[17px] font-semibold tracking-[-0.01em]"
+                            >
+                                {{ monthLabel }} by branch
+                            </DialogTitle>
+                            <p class="text-[12.5px] text-muted-foreground">
+                                branch-local dates
+                            </p>
+                        </div>
+                        <Label for="dashboard-month" class="sr-only"
+                            >Month</Label
                         >
-                            {{ monthLabel }} by branch
-                        </h2>
-                        <span class="text-[12.5px] text-muted-foreground"
-                            >branch-local dates</span
-                        >
+                        <div class="w-44">
+                            <OperationalSelect
+                                id="dashboard-month"
+                                :model-value="dashboard.month"
+                                :options="dashboard.months"
+                                label="Month"
+                                trigger-class="!h-[38px] rounded-full text-[14px] max-lg:!h-11"
+                                @update:model-value="chooseMonth"
+                            />
+                        </div>
                     </div>
                     <!-- Narrow cards (phones and narrow columns): label/value pairs, no sideways scroll. -->
                     <ul
-                        class="flex flex-col @min-[760px]:hidden"
+                        class="flex flex-col @min-[640px]:hidden"
                         data-test="month-cards"
                         aria-label="Month figures per branch"
                     >
@@ -684,61 +810,58 @@ const attention = computed(() => {
                                     <dd class="font-medium">{{ cell.text }}</dd>
                                 </div>
                             </dl>
-                            <ActionLink
-                                v-if="
-                                    branch.month.shortfallDays === null &&
-                                    dashboard.can.roster
-                                "
-                                :href="`/hr/roster?tab=minimums&branch=${branch.id}`"
-                                variant="outline"
-                                class="mt-2 h-auto max-w-full py-1 text-center text-xs whitespace-normal max-lg:min-h-11"
+                        </li>
+                        <li
+                            class="border-t border-border/60 px-2.5 py-3 tabular-nums"
+                        >
+                            <span class="font-semibold">Total</span>
+                            <dl
+                                class="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px] @min-[480px]:grid-cols-3"
                             >
-                                Set minimum staffing
-                            </ActionLink>
+                                <div
+                                    v-for="(label, i) in MONTH_LABELS"
+                                    :key="label"
+                                >
+                                    <dt class="text-xs text-muted-foreground">
+                                        {{ label }}
+                                    </dt>
+                                    <dd class="font-semibold">
+                                        {{ monthTotal[i] }}
+                                    </dd>
+                                </div>
+                            </dl>
                         </li>
                     </ul>
                     <div
-                        class="hidden @min-[760px]:block"
+                        class="hidden @min-[640px]:block"
                         data-test="month-table"
                     >
                         <div
                             class="flex gap-2.5 px-2.5 pb-1.5 text-[12.5px] text-muted-foreground"
                         >
-                            <span class="flex-[1_1_110px]">Branch</span>
-                            <span class="w-[74px] flex-none text-right"
-                                >Days clocked</span
-                            >
-                            <span class="w-[52px] flex-none text-right"
-                                >Late</span
-                            >
-                            <span class="w-[66px] flex-none text-right"
-                                >Left early</span
-                            >
-                            <span class="w-[84px] flex-none text-right"
+                            <span class="flex-[1_1_90px]">Branch</span>
+                            <span class="w-[74px] flex-none">Days clocked</span>
+                            <span class="w-[42px] flex-none">Late</span>
+                            <span class="w-[60px] flex-none">Left early</span>
+                            <span class="w-[78px] flex-none"
                                 >No clock-in / out</span
                             >
-                            <span class="w-[82px] flex-none text-right"
-                                >Approved OT</span
-                            >
-                            <span class="w-[70px] flex-none text-right"
-                                >Leave days</span
-                            >
-                            <span class="w-16 flex-none text-right"
-                                >Short days</span
-                            >
+                            <span class="w-[88px] flex-none">Approved OT</span>
+                            <span class="w-[60px] flex-none">Leave days</span>
+                            <span class="w-[76px] flex-none">Short days</span>
                         </div>
                         <div
                             v-for="branch in dashboard.branches"
                             :key="branch.id"
                             class="flex min-h-11 items-center gap-2.5 border-t border-border/60 px-2.5 py-1.5 tabular-nums"
                         >
-                            <span class="flex-[1_1_110px] font-medium">{{
+                            <span class="flex-[1_1_90px] font-semibold">{{
                                 branch.name
                             }}</span>
-                            <span class="w-[74px] flex-none text-right">{{
+                            <span class="w-[74px] flex-none">{{
                                 branch.month.attendance?.daysClocked ?? '—'
                             }}</span>
-                            <span class="w-[52px] flex-none text-right"
+                            <span class="w-[42px] flex-none"
                                 ><template
                                     v-if="dashboard.attendanceSettingsSaved"
                                     >{{
@@ -746,7 +869,7 @@ const attention = computed(() => {
                                     }}</template
                                 ><template v-else>—</template></span
                             >
-                            <span class="w-[66px] flex-none text-right"
+                            <span class="w-[60px] flex-none"
                                 ><template
                                     v-if="dashboard.attendanceSettingsSaved"
                                     >{{
@@ -755,7 +878,7 @@ const attention = computed(() => {
                                     }}</template
                                 ><template v-else>—</template></span
                             >
-                            <span class="w-[84px] flex-none text-right"
+                            <span class="w-[78px] flex-none"
                                 ><template
                                     v-if="
                                         dashboard.attendanceSettingsSaved &&
@@ -768,19 +891,19 @@ const attention = computed(() => {
                                     }}</template
                                 ><template v-else>—</template></span
                             >
-                            <span class="w-[82px] flex-none text-right">{{
+                            <span class="w-[88px] flex-none">{{
                                 branch.month.overtime
                                     ? hours(
                                           branch.month.overtime.approvedMinutes,
                                       )
                                     : '—'
                             }}</span>
-                            <span class="w-[70px] flex-none text-right">{{
+                            <span class="w-[60px] flex-none">{{
                                 branch.month.leave
                                     ? branch.month.leave.days
                                     : '—'
                             }}</span>
-                            <span class="w-16 flex-none text-right">
+                            <span class="w-[76px] flex-none">
                                 <template
                                     v-if="branch.month.shortfallDays !== null"
                                 >
@@ -793,18 +916,21 @@ const attention = computed(() => {
                                         branch.month.shortfallDays
                                     }}</span>
                                 </template>
-                                <template v-else>
-                                    <ActionLink
-                                        v-if="dashboard.can.roster"
-                                        :href="`/hr/roster?tab=minimums&branch=${branch.id}`"
-                                        variant="outline"
-                                        class="h-auto max-w-full py-1 text-center text-xs whitespace-normal max-lg:min-h-11"
-                                    >
-                                        Set minimum staffing
-                                    </ActionLink>
-                                    <template v-else>—</template>
-                                </template>
+                                <template v-else>—</template>
                             </span>
+                        </div>
+                        <div
+                            class="flex min-h-11 items-center gap-2.5 border-t border-border/60 px-2.5 py-1.5 font-semibold tabular-nums"
+                            data-test="month-total"
+                        >
+                            <span class="flex-[1_1_90px]">Total</span>
+                            <span
+                                v-for="(value, i) in monthTotal"
+                                :key="i"
+                                class="flex-none"
+                                :class="MONTH_WIDTHS[i]"
+                                >{{ value }}</span
+                            >
                         </div>
                     </div>
                     <p
@@ -826,6 +952,7 @@ const attention = computed(() => {
                         <div
                             class="flex flex-col gap-1 pt-1.5 text-xs text-muted-foreground"
                         >
+                            <span>Read only; it changes nothing.</span>
                             <!-- prettier-ignore -->
                             <span data-test="rules-note">"Enough" and "Short" are for today, by the roster planner's own rule.
                                 Minimums apply to every day. Leave never shows its type or reason.</span>
@@ -835,27 +962,26 @@ const attention = computed(() => {
                         </div>
                     </details>
                 </section>
-            </main>
-
-            <!-- Helpful info: staff cost (Director), needs attention, rostered now. -->
-            <aside
-                v-show="showInfo"
-                id="hr-dashboard-helpful-info"
-                class="flex min-w-0 flex-col gap-4"
+            </DialogContent>
+        </Dialog>
+        <Dialog v-model:open="costOpen">
+            <DialogContent
+                class="max-h-[90vh] overflow-y-auto rounded-[22px] sm:max-w-[480px]"
+                :aria-describedby="undefined"
             >
                 <section
                     v-if="dashboard.staffCost"
-                    :class="[card, 'flex flex-col gap-2.5']"
+                    class="flex flex-col gap-2.5"
                     aria-labelledby="staff-cost-title"
                     data-test="staff-cost"
                 >
-                    <div class="flex items-center gap-2">
-                        <h2
+                    <div class="flex items-center gap-2 pr-10">
+                        <DialogTitle
                             id="staff-cost-title"
                             class="flex-1 text-[17px] font-semibold tracking-[-0.01em]"
                         >
                             Staff cost · {{ monthLabel }}
-                        </h2>
+                        </DialogTitle>
                         <span
                             class="rounded-full bg-warning-wash px-[9px] py-0.5 text-xs font-semibold text-warning"
                             data-test="staff-cost-estimate"
@@ -870,34 +996,35 @@ const attention = computed(() => {
                         No approved pay run for this month yet.
                     </p>
                     <template v-else>
-                        <div
-                            class="text-[30px] font-semibold tracking-[-0.02em] tabular-nums"
-                            data-test="staff-cost-total"
-                        >
-                            {{ dashboard.staffCost.totalText }}
+                        <div class="flex flex-col gap-1">
+                            <span
+                                class="text-[30px] leading-tight font-semibold tracking-[-0.02em] tabular-nums"
+                                data-test="staff-cost-total"
+                                >{{ dashboard.staffCost.totalText }}</span
+                            >
+                            <span class="text-[12.5px] text-muted-foreground"
+                                >Gross pay plus the clinic's statutory
+                                contributions, from approved pay runs only.
+                                Unpaid leave taken off.</span
+                            >
                         </div>
-                        <span class="text-[12.5px] text-muted-foreground"
-                            >Gross pay plus the clinic's statutory
-                            contributions, from approved pay runs only. Unpaid
-                            leave taken off.</span
-                        >
-                        <div
-                            class="flex min-h-9 items-center justify-between gap-3 border-b border-border/60 text-[13px]"
-                        >
-                            <span class="text-muted-foreground"
-                                >Pay after unpaid leave</span
-                            ><span class="text-right font-medium">{{
-                                dashboard.staffCost.earningsText
-                            }}</span>
-                        </div>
-                        <div
-                            class="flex min-h-9 items-center justify-between gap-3 border-b border-border/60 text-[13px]"
-                        >
-                            <span class="text-muted-foreground"
-                                >Employer contributions</span
-                            ><span class="text-right font-medium">{{
-                                dashboard.staffCost.employerText
-                            }}</span>
+                        <div class="grid gap-4 py-2 sm:grid-cols-2">
+                            <BalanceRing
+                                label="Pay after unpaid leave"
+                                :value="dashboard.staffCost.earnings"
+                                :of="dashboard.staffCost.total"
+                                :text="costShare(dashboard.staffCost.earnings)"
+                            >
+                                <p>{{ dashboard.staffCost.earningsText }}</p>
+                            </BalanceRing>
+                            <BalanceRing
+                                label="Employer contributions"
+                                :value="dashboard.staffCost.employer"
+                                :of="dashboard.staffCost.total"
+                                :text="costShare(dashboard.staffCost.employer)"
+                            >
+                                <p>{{ dashboard.staffCost.employerText }}</p>
+                            </BalanceRing>
                         </div>
                         <div
                             class="flex min-h-9 items-center justify-between gap-3 border-b border-border/60 text-[13px]"
@@ -966,161 +1093,29 @@ const attention = computed(() => {
                         could not be read, so this figure is incomplete.
                     </p>
                     <div
-                        class="rounded-[14px] bg-warning-wash px-3 py-2.5 text-[12.5px] text-warning"
+                        class="rounded-[14px] bg-muted px-3 py-2.5 text-[12.5px] text-foreground/80"
                     >
                         To confirm with the clinic's accountant before real use.
                         Synthetic data only. An estimate until the pay rules are
-                        checked against current law.
+                        checked against current law. One clinic-wide figure. Not
+                        split by person or branch. The Director's and HR
+                        Manager's own pay and locums are paid outside KPJaya, so
+                        they are not in it.
                     </div>
                     <div class="flex flex-wrap gap-1.5">
                         <Link
                             href="/hr/payroll"
-                            class="inline-flex min-h-9 items-center rounded-full bg-muted px-3 text-[12.5px] font-semibold max-lg:min-h-11"
+                            class="inline-flex min-h-9 items-center rounded-full border border-border px-4 text-[13px] font-semibold hover:bg-muted max-lg:min-h-11"
                             >Payroll runs</Link
                         >
                         <Link
                             href="/hr/locum-pay"
-                            class="inline-flex min-h-9 items-center rounded-full bg-muted px-3 text-[12.5px] font-semibold max-lg:min-h-11"
+                            class="inline-flex min-h-9 items-center rounded-full border border-border px-4 text-[13px] font-semibold hover:bg-muted max-lg:min-h-11"
                             >Locum pay</Link
                         >
                     </div>
-                    <span class="text-xs text-muted-foreground"
-                        >One clinic-wide figure. Not split by person or branch.
-                        The Director's and HR Manager's own pay and locums are
-                        paid outside KPJaya, so they are not in it.</span
-                    >
                 </section>
-
-                <section
-                    :class="[card, 'flex flex-col !px-4']"
-                    aria-labelledby="h-att"
-                    data-test="needs-attention"
-                >
-                    <h2
-                        id="h-att"
-                        class="px-1 pb-1.5 text-[17px] font-semibold tracking-[-0.01em]"
-                    >
-                        Needs attention
-                    </h2>
-                    <div class="divide-y divide-border/60">
-                        <Link
-                            v-for="a in attention"
-                            :key="a.k"
-                            :href="a.href"
-                            class="flex min-h-12 items-center gap-3 px-1 text-[13.5px] hover:bg-muted/50"
-                        >
-                            <span
-                                class="flex size-9 flex-none items-center justify-center rounded-xl"
-                                :class="a.tint"
-                                aria-hidden="true"
-                            >
-                                <svg
-                                    viewBox="0 0 24 24"
-                                    class="size-[18px]"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                >
-                                    <template v-if="a.icon === 'permit'">
-                                        <rect
-                                            x="3"
-                                            y="4"
-                                            width="18"
-                                            height="16"
-                                            rx="3"
-                                        />
-                                        <circle cx="9" cy="11" r="2" />
-                                        <path d="M15 9h2M15 13h2M6 16h6" />
-                                    </template>
-                                    <template v-else-if="a.icon === 'clock'">
-                                        <circle cx="12" cy="12" r="8" />
-                                        <path d="M12 8v4l2.5 2.5" />
-                                    </template>
-                                    <template v-else-if="a.icon === 'plus'">
-                                        <circle cx="11" cy="13" r="7" />
-                                        <path d="M11 10v3h2M18 3v4M16 5h4" />
-                                    </template>
-                                    <template v-else-if="a.icon === 'book'">
-                                        <path
-                                            d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"
-                                        />
-                                        <path d="M5 17a3 3 0 0 1 3-3h10" />
-                                    </template>
-                                    <template v-else>
-                                        <path d="M4 10h16L12 4z" />
-                                        <path
-                                            d="M6 10v7M10 10v7M14 10v7M18 10v7M4 20h16"
-                                        />
-                                    </template>
-                                </svg>
-                            </span>
-                            <span class="min-w-0 flex-1">{{ a.k }}</span>
-                            <span
-                                v-if="a.n !== null"
-                                :class="[chip, a.n > 0 ? CHIP.warn : CHIP.mute]"
-                                >{{ a.n }}</span
-                            >
-                            <span
-                                aria-hidden="true"
-                                class="text-muted-foreground"
-                                >›</span
-                            >
-                        </Link>
-                    </div>
-                </section>
-
-                <section
-                    :class="[card, 'flex flex-col !px-4']"
-                    aria-labelledby="h-now"
-                >
-                    <div
-                        class="flex flex-wrap items-baseline gap-2 px-1 pb-1.5"
-                    >
-                        <h2
-                            id="h-now"
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            Rostered now
-                        </h2>
-                        <span class="text-[12.5px] text-muted-foreground"
-                            >approved rosters only</span
-                        >
-                    </div>
-                    <div class="divide-y divide-border/60">
-                        <div
-                            v-for="n in rosteredNow"
-                            :key="n.key"
-                            class="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-1 py-1.5"
-                        >
-                            <span
-                                class="flex size-8 flex-none items-center justify-center rounded-full text-xs font-semibold"
-                                :class="TINT[n.tint % 5]"
-                                >{{ n.initials }}</span
-                            >
-                            <span class="min-w-0 flex-1"
-                                ><span class="block font-medium">{{
-                                    n.name
-                                }}</span
-                                ><span class="text-xs text-muted-foreground"
-                                    >{{ n.role }} · {{ n.branch }} · until
-                                    {{ n.until }}</span
-                                ></span
-                            >
-                            <span :class="[chip, CHIP[n.tone]]">{{
-                                n.state
-                            }}</span>
-                        </div>
-                    </div>
-                    <p
-                        v-if="rosteredNow.length === 0"
-                        class="px-1 py-2 text-[13px] text-muted-foreground"
-                    >
-                        Nobody is on a shift right now.
-                    </p>
-                </section>
-            </aside>
-        </div>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>

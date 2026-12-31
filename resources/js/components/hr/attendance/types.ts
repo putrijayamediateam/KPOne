@@ -21,6 +21,8 @@ export type WeekHours = {
 
 export type OvertimeRequestRow = {
     publicId: string;
+    /** The clocked day it was asked for. */
+    sessionId?: string | null;
     person: string;
     dayLabel: string;
     branch: string;
@@ -126,12 +128,6 @@ export type OvertimeSettingsCard = {
         by: string;
     }[];
 };
-
-export const requestTone = (row: OvertimeRequestRow): 'neutral' | 'success' =>
-    row.status === 'approved' ? 'success' : 'neutral';
-
-export const weekTone = (level: WeekHours['level']): 'warning' | 'neutral' =>
-    level === 'none' ? 'neutral' : 'warning';
 
 /** HR-16a: the Director's location check card (one branch at a time; off by default). */
 // HR-PHOTO-STORAGE: the read-only "Clock-in photo storage" card (Director, HR Manager). Counts only, never a name.

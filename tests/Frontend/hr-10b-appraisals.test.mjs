@@ -76,7 +76,7 @@ test('closing a cycle confirms; criteria and cycles are manager-only tabs', () =
     );
     assert.match(page, /data-test="criteria-form"/);
     assert.match(page, /data-test="cycle-sheet"/);
-    assert.match(page, /data-test="my-appraisals"/);
+    assert.match(page, /mine \? 'my-appraisals' : 'appraisal-cycles'/);
 });
 
 test('the page says when sign-off opens and when the summary is partial or rules are missing', () => {

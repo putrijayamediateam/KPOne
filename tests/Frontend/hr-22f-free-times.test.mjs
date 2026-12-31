@@ -6,12 +6,12 @@ import test from 'node:test';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const page = read('resources/js/pages/HR/OpenShifts.vue');
-const tabs = read('resources/js/composables/hr/useOpenShiftsPage.ts');
+const tabs = read('resources/js/components/hr/HrHubTabs.vue');
 const view = read('resources/js/components/hr/open-shifts/FreeTimes.vue');
 const composable = read('resources/js/composables/hr/useFreeTimes.ts');
 
 test('the Open shifts page has a Free times tab that shows its own section', () => {
-    assert.match(tabs, /free: 'Free times'/);
+    assert.match(tabs, /part\('free', 'Free times'/);
     assert.match(page, /v-else-if="openShifts\.tab === 'free' && freeTimes"/);
     assert.match(page, /<FreeTimes/);
 });
@@ -55,10 +55,12 @@ test('Daniel: one filled button per view, neutral waiting chip, the window said 
     assert.match(view, /Between \{\{ using\.item\?\.startLabel \}\} and/);
     assert.match(composable, /Keep the shift between/);
     assert.match(view, /Note from the locum:/);
-    assert.match(view, /sticky bottom-0 z-10/);
+    // Owner, 28 Dec 2026: both forms are centred pop-ups with their buttons fixed below.
+    assert.equal((view.match(/<HrFormDialog/g) ?? []).length, 2);
+    assert.equal((view.match(/<template #foot>/g) ?? []).length, 2);
     assert.match(
-        page,
-        /Free times offered by locums\. Use one to add a draft shift, or decline it\./,
+        view,
+        /Use a free time to add a draft shift inside it, or\s+decline it\. Approve the roster week as usual\./,
     );
     assert.match(
         page,

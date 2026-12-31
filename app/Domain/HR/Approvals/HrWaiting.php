@@ -29,25 +29,25 @@ final class HrWaiting
     }
 
     /**
-     * Pending attendance corrections, neither about the person nor proposed by them.
+     * Pending attendance corrections, not about the person, and not proposed by them unless they are the HR Manager.
      *
      * @return Builder<AttendanceCorrection>
      */
     public static function corrections(User $actor): Builder
     {
         return AttendanceCorrection::query()->where('organisation_id', $actor->organisation_id)->where('status', 'pending')
-            ->where('user_id', '<>', $actor->id)->where('proposed_by_user_id', '<>', $actor->id);
+            ->where('user_id', '<>', $actor->id)->unless($actor->hasRole('hr_manager'), fn (Builder $q) => $q->where('proposed_by_user_id', '<>', $actor->id));
     }
 
     /**
-     * Pending overtime requests, neither for the person nor asked for by them.
+     * Pending overtime requests, not for the person, and not asked for by them unless they are the HR Manager.
      *
      * @return Builder<OvertimeRequest>
      */
     public static function overtime(User $actor): Builder
     {
         return OvertimeRequest::query()->where('organisation_id', $actor->organisation_id)->where('status', 'pending')
-            ->where('user_id', '<>', $actor->id)->where('requested_by_user_id', '<>', $actor->id);
+            ->where('user_id', '<>', $actor->id)->unless($actor->hasRole('hr_manager'), fn (Builder $q) => $q->where('requested_by_user_id', '<>', $actor->id));
     }
 
     /** Every staff claim waiting for approval: the Approvals tab lists them all, each with why the viewer may not decide it. */

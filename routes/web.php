@@ -57,6 +57,8 @@ use App\Http\Controllers\HR\ClaimsController as HrClaimsController;
 use App\Http\Controllers\HR\CredentialsController as HrCredentialsController;
 use App\Http\Controllers\HR\DashboardController as HrDashboardController;
 use App\Http\Controllers\HR\DisciplineController as HrDisciplineController;
+use App\Http\Controllers\HR\EaFormController;
+use App\Http\Controllers\HR\HrReportController;
 use App\Http\Controllers\HR\IncidentsController as HrIncidentsController;
 use App\Http\Controllers\HR\LabourCostController as HrLabourCostController;
 use App\Http\Controllers\HR\LeaveController;
@@ -71,6 +73,8 @@ use App\Http\Controllers\HR\PayrollController as HrPayrollController;
 use App\Http\Controllers\HR\RecordsController as HrRecordsController;
 use App\Http\Controllers\HR\RosterController;
 use App\Http\Controllers\HR\SopsController as HrSopsController;
+use App\Http\Controllers\HR\TrainingController;
+use App\Http\Controllers\InboxController;
 use App\Http\Controllers\InventoryBatchHoldController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\InventoryDashboardController;
@@ -242,6 +246,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('me', fn () => to_route('my-day'))->middleware('sensitive.no-store')->name('me');
     // APPR-1a: the number for the account button; read only, human accounts only.
     Route::get('approvals', [ApprovalsController::class, 'index'])->middleware(['sensitive.no-store', 'throttle:60,1'])->name('approvals.index');
+    // Inbox (owner, 29 Dec 2026): polled once a minute by the open page.
+    Route::get('inbox', InboxController::class)->middleware(['sensitive.no-store', 'throttle:60,1'])->name('inbox');
     Route::get('approvals/count', [ApprovalsController::class, 'count'])->middleware(['sensitive.no-store', 'throttle:60,1'])->name('approvals.count');
     Route::get('spaces', [DepartmentSpaceController::class, 'index'])->middleware('sensitive.no-store')->name('spaces.index');
     Route::get('spaces/{space}', [DepartmentSpaceController::class, 'show'])->where('space', '[a-z_]+')->middleware('sensitive.no-store')->name('spaces.show');
@@ -305,6 +311,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // HR-18 labour cost (owner, 18 and 20 Nov 2026). Read-only branch-by-month aggregates; rules in app/Domain/HR/LabourCost.
     Route::get('hr/labour-cost', [HrLabourCostController::class, 'index'])
         ->middleware(['permission:hr.labour_cost.view.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('hr.labour-cost.index');
+    // Staff reports (owner, 28 Dec 2026): totals for a period and a CSV of each. The service checks each report's own permission.
+    Route::middleware(['permission:hr.attendance.review.organisation,hr.leave.manage.organisation,hr.records.manage.organisation,hr.claims.approve.organisation,hr.claims.manage.organisation,hr.claims.pay.organisation,hr.labour_cost.view.organisation', 'sensitive.no-store'])->group(function (): void {
+        Route::get('hr/reports', [HrReportController::class, 'index'])->middleware('throttle:60,1')->name('hr.reports.index');
+        Route::get('hr/reports/{report}/csv', [HrReportController::class, 'download'])->middleware('throttle:10,1')
+            ->whereIn('report', ['labour-cost', 'attendance', 'overtime', 'leave', 'training', 'claims'])->name('hr.reports.csv');
+    });
 
     // HR-3a attendance (owner, 2026-11-06). Rules live in app/Domain/HR/Attendance. Server time; HR-16a may keep a location result, never a position.
     Route::prefix('hr/attendance')->controller(HrAttendanceController::class)->middleware('sensitive.no-store')->group(function (): void {
@@ -486,10 +498,32 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('runs/{run}/manual/{line}/remove', 'removeManual')->whereUuid('run')->whereUuid('line')->name('hr.payroll.runs.manual.remove');
             Route::post('runs/{run}/late/{source}', 'addLate')->whereUuid('run')->whereUuid('source')->name('hr.payroll.runs.late.add');
             Route::post('runs/{run}/late/{lateItem}/remove', 'removeLate')->whereUuid('run')->whereUuid('lateItem')->name('hr.payroll.runs.late.remove');
-            Route::post('runs/{run}/{step}', 'runStep')->whereUuid('run')->whereIn('step', ['again', 'mtd', 'manual', 'send', 'approve', 'return', 'lock'])->name('hr.payroll.runs.step');
+            Route::post('runs/{run}/{step}', 'runStep')->whereUuid('run')->whereIn('step', ['again', 'mtd', 'manual', 'send', 'approve', 'finish', 'return', 'lock'])->name('hr.payroll.runs.step');
         });
     });
 
+    // EA forms (owner, 28 Dec 2026): the yearly pay statement; no permission of its own. Nothing is sent to LHDN.
+    Route::prefix('hr/training')->controller(TrainingController::class)->middleware('sensitive.no-store')->group(function (): void {
+        Route::get('/', 'index')->middleware('permission:hr.records.view.own,hr.records.manage.organisation')->name('hr.training.index');
+        Route::middleware(['permission:hr.records.manage.organisation', 'throttle:60,1'])->group(function (): void {
+            Route::post('/', 'store')->name('hr.training.store');
+            Route::put('{training}', 'update')->whereUuid('training')->name('hr.training.update');
+            Route::post('{training}/participants', 'addPeople')->whereUuid('training')->name('hr.training.participants.store');
+            Route::post('{training}/participants/{participant}/remove', 'removePerson')->whereUuid(['training', 'participant'])->name('hr.training.participants.remove');
+            Route::post('{training}/participants/{participant}/certificate', 'certificate')->whereUuid(['training', 'participant'])->name('hr.training.certificate');
+            Route::post('{training}/attendance', 'attendance')->whereUuid('training')->name('hr.training.attendance');
+            Route::post('{training}/cancel', 'cancel')->whereUuid('training')->name('hr.training.cancel');
+        });
+    });
+    Route::prefix('hr/ea-forms')->controller(EaFormController::class)->middleware('sensitive.no-store')->group(function (): void {
+        Route::get('/', 'index')->middleware('permission:hr.payroll.prepare.organisation')->name('hr.ea-forms.index');
+        Route::post('{year}/issue', 'issueAll')->whereNumber('year')->middleware(['permission:hr.payroll.approve.organisation', 'throttle:60,1'])->name('hr.ea-forms.issue-all');
+        Route::post('{year}/{worker}/{step}', 'step')->whereNumber('year')->whereUuid('worker')->whereIn('step', ['amounts', 'version'])
+            ->middleware(['permission:hr.payroll.prepare.organisation', 'throttle:60,1'])->name('hr.ea-forms.step');
+        Route::post('{year}/{worker}/decide/{step}', 'step')->whereNumber('year')->whereUuid('worker')->whereIn('step', ['check', 'issue'])
+            ->middleware(['permission:hr.payroll.approve.organisation', 'throttle:60,1'])->name('hr.ea-forms.decide');
+        Route::get('{form}', 'show')->whereUuid('form')->middleware(['same-origin.open', 'permission:hr.payslips.view.own,hr.payroll.prepare.organisation', 'throttle:60,1'])->name('hr.ea-forms.show');
+    });
     // HR-7c payslips: your own, or any for a payroll preparer or approver; each open is recorded.
     Route::get('hr/payslips/{payslip}', [HrPayrollController::class, 'payslip'])->whereUuid('payslip')
         ->middleware(['same-origin.open', 'sensitive.no-store', 'permission:hr.payslips.view.own,hr.payroll.prepare.organisation,hr.payroll.approve.organisation', 'throttle:60,1'])
@@ -509,6 +543,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware(['sensitive.no-store', 'permission:hr.applications.manage.organisation'])->group(function (): void {
             Route::get('/', 'index')->name('hr.applications.index');
             Route::get('{application}/cv', 'cv')->whereUuid('application')->middleware(['same-origin.open', 'throttle:60,1'])->name('hr.applications.cv');
+            // The offer letter of a candidate who passed (owner, 28 Dec 2026).
+            Route::get('{application}/offers/{offer}', 'offer')->whereUuid(['application', 'offer'])->middleware(['same-origin.open', 'throttle:60,1'])->name('hr.applications.offers.show');
             Route::post('{application}/show-contact', 'showContact')->whereUuid('application')->middleware('throttle:30,1')->name('hr.applications.show-contact');
             Route::get('interview-documents/{document}', 'document')->whereUuid('document')->middleware(['same-origin.open', 'throttle:60,1'])->name('hr.applications.documents.show');
             Route::middleware('throttle:30,1')->group(function (): void {
@@ -530,6 +566,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::post('account-requests/{accountRequest}/cancel', 'cancelAccountRequest')->whereUuid('accountRequest')->name('hr.applications.account-request.cancel');
                 // HR-15d: a passed Locum candidate becomes a locum file with a sign-in request.
                 Route::post('{application}/locum-file', 'makeLocumFile')->whereUuid('application')->name('hr.applications.locum-file');
+                Route::post('{application}/offers/preview', 'previewOffer')->whereUuid('application')->name('hr.applications.offers.preview');
+                Route::post('{application}/offers', 'issueOffer')->whereUuid('application')->name('hr.applications.offers.store');
+                Route::post('{application}/offers/{offer}/reply', 'replyOffer')->whereUuid(['application', 'offer'])->name('hr.applications.offers.reply');
                 Route::post('checklist', 'checklist')->name('hr.applications.checklist');
                 Route::post('retention', 'retention')->name('hr.applications.retention');
             });
@@ -634,9 +673,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('locums/{worker}/corrections', 'addCorrection')->whereUuid('worker')->name('hr.locum-pay.corrections.store');
             Route::post('corrections/{correction}/remove', 'removeCorrection')->whereUuid('correction')->name('hr.locum-pay.corrections.remove');
         });
-        Route::middleware(['permission:hr.locum_pay.finance.organisation', 'throttle:30,1'])->group(function (): void {
+        Route::middleware(['permission:hr.locum_pay.rates.decide.organisation', 'throttle:30,1'])->group(function (): void {
             Route::post('rates/{rate}/confirm', 'confirmRate')->whereUuid('rate')->name('hr.locum-pay.rates.confirm');
             Route::post('rates/{rate}/reject', 'rejectRate')->whereUuid('rate')->name('hr.locum-pay.rates.reject');
+        });
+        Route::middleware(['permission:hr.locum_pay.finance.organisation', 'throttle:30,1'])->group(function (): void {
             Route::post('locums/{worker}/paid', 'markPaid')->whereUuid('worker')->name('hr.locum-pay.paid');
         });
     });
@@ -649,6 +690,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware(['same-origin.open', 'permission:hr.incidents.report.own,hr.incidents.manage.organisation', 'throttle:60,1'])->name('hr.incidents.photos.show');
         Route::post('/', 'store')->middleware(['permission:hr.incidents.report.own', 'throttle:10,1'])->name('hr.incidents.store');
         Route::middleware(['permission:hr.incidents.manage.organisation', 'throttle:30,1'])->group(function (): void {
+            Route::post('types', 'addType')->name('hr.incidents.types.add');
+            Route::post('types/{code}', 'switchType')->where('code', '[a-z0-9_]{3,20}')->name('hr.incidents.types.switch');
             Route::post('{incident}/acknowledge', 'acknowledge')->whereUuid('incident')->name('hr.incidents.acknowledge');
             Route::post('{incident}/notes', 'note')->whereUuid('incident')->name('hr.incidents.note');
             Route::post('{incident}/actions', 'action')->whereUuid('incident')->name('hr.incidents.action');
@@ -668,6 +711,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('{case}/notes', 'note')->whereUuid('case')->name('hr.discipline.note');
             Route::post('{case}/replies', 'reply')->whereUuid('case')->name('hr.discipline.reply');
             Route::post('{case}/show-cause', 'showCause')->whereUuid('case')->name('hr.discipline.show-cause');
+            Route::post('{case}/letters', 'letter')->whereUuid('case')->name('hr.discipline.letter');
             Route::post('{case}/files', 'file')->whereUuid('case')->name('hr.discipline.files.store');
             Route::post('{case}/close', 'close')->whereUuid('case')->name('hr.discipline.close');
         });
@@ -689,6 +733,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('requests/{leaveRequest}/cancel', 'cancel')->whereUuid('leaveRequest')
             ->middleware(['permission:hr.leave.request.own,hr.leave.approve.organisation', 'throttle:30,1'])->name('hr.leave.requests.cancel');
         Route::middleware(['permission:hr.leave.approve.organisation', 'throttle:60,1'])->group(function (): void {
+            Route::get('requests/{leaveRequest}/cover', 'cover')->whereUuid('leaveRequest')->name('hr.leave.requests.cover');
             Route::post('requests/{leaveRequest}/approve', 'approve')->whereUuid('leaveRequest')->name('hr.leave.requests.approve');
             Route::post('requests/{leaveRequest}/reject', 'reject')->whereUuid('leaveRequest')->name('hr.leave.requests.reject');
         });

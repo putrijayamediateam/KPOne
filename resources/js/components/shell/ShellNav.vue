@@ -201,7 +201,7 @@ const onRow = (event: MouseEvent, area: ShellArea) => {
                                     :href="hub.href"
                                     prefetch
                                     view-transition
-                                    class="flex items-center gap-2 rounded-[10px] py-1 pr-3 pl-11 text-[13.5px] transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    class="flex items-center gap-2 rounded-[10px] py-1 pr-1 pl-11 text-[13.5px] transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     :class="[
                                         phone ? 'min-h-10' : 'min-h-[30px]',
                                         currentKey === area.key &&

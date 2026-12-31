@@ -1,4 +1,5 @@
-// Page review, page 88 (owner, 9 Dec 2026): the staff file in layout B: the staff list, the file and a side rail.
+// Staff files rebuilt from the owner's HR prototype (29 Dec 2026): the people on the left, everything about the chosen one on
+// the right. It replaces layout B of 9 Dec 2026.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -9,21 +10,10 @@ const file = read('resources/js/pages/HR/StaffFile.vue');
 const docs = read('resources/js/components/hr/records/DocumentList.vue');
 const flat = file.replace(/\s+/g, ' ');
 
-test('three areas: list, file and rail from 1280 px; file and rail from 1024 px; on a phone the rail comes before the section', () => {
-    assert.match(file, /class="file-layout /);
-    assert.match(file, /grid-template-areas: 'head' 'rail' 'body' 'list';/);
-    assert.match(
-        file,
-        /grid-template-areas: 'head rail' 'body rail' 'list list';/,
-    );
-    assert.match(
-        file,
-        /grid-template-areas: 'list head rail' 'list body rail';/,
-    );
-
-    for (const area of ['list', 'head', 'rail', 'body']) {
-        assert.match(file, new RegExp(`file-${area}-area`));
-    }
+test('the file sits beside the list of people, with no side rail', () => {
+    assert.match(flat, /<StaffFilesFrame :files="files"/);
+    assert.match(flat, /:current="w\.id"/);
+    assert.doesNotMatch(file, /file-rail|grid-template-areas|<Sheet/);
 });
 
 test('the back button stays and the sections are sliding pills, not underline tabs', () => {
@@ -34,19 +24,15 @@ test('the back button stays and the sections are sliding pills, not underline ta
     assert.doesNotMatch(file, /<OperationalTabs/);
 });
 
-test('the rail: a blue summary card, the attention reasons as jump buttons, and helpful info', () => {
+test('the blue card: status, tiles and the attention reasons as jump buttons; no helpful info', () => {
     assert.match(file, /data-test="file-summary"/);
-    assert.match(file, /linear-gradient\(160deg,rgba\(0,122,255,0\.16\)/);
-    assert.match(file, /:label="w\.statusLabel"/);
-    assert.match(file, /bg-warning\/10/);
-    assert.doesNotMatch(file, /border-warning/);
+    assert.match(file, /linear-gradient\(135deg,#072a66,#0b4fb8_60%,#1b72ec\)/);
+    assert.match(flat, /\{\{ w\.statusLabel \}\}/);
+    assert.match(flat, /v-for="t in file\.tiles"/);
     assert.match(flat, /v-for="reason in file\.attention"/);
     assert.match(flat, /@click="selectTab\(attentionTab\(reason\)\)"/);
     assert.match(file, /reason\.startsWith\('Bank'\)/);
-    assert.match(
-        file,
-        /<HelpfulInfo :about="fileHelpAbout" :tips="fileHelpTips" \/>/,
-    );
+    assert.doesNotMatch(file, /<HelpfulInfo/);
 });
 
 test('a document row opens the document from anywhere in it, in a new tab; Remove stays a button', () => {

@@ -2,6 +2,7 @@
 
 namespace App\Domain\HR\Payroll\Services;
 
+use App\Domain\HR\Dashboard\HrPriorityActions;
 use App\Domain\HR\Payroll\PayProfileMtd;
 use App\Domain\HR\Payroll\PayrollPermissions;
 use App\Domain\HR\Records\Models\Worker;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class PayrollPageService
 {
-    public function __construct(private PayrollSetupService $setup, private RecordSupport $support, private PayrollRunPageService $runs, private PayrollExportService $exports) {}
+    public function __construct(private PayrollSetupService $setup, private RecordSupport $support, private PayrollRunPageService $runs, private PayrollExportService $exports, private HrPriorityActions $requests) {}
 
     /**
      * @param  array<string, mixed>  $query
@@ -28,11 +29,11 @@ final class PayrollPageService
      */
     public function page(User $actor, array $query): array
     {
-        // Pay profiles stay the default tab: a clinic sets profiles and tables up before its first run. HR-7c adds
-        // Exports for exporters (the Director only in v1); an exporter who does not prepare sees only Exports.
+        // Runs is the default tab (owner, 28 Dec 2026): it says what is still missing before a month can be paid. A locked
+        // run's files are on the run itself; only an exporter who does not prepare gets them as the Exports tab.
         $prepares = $actor->can(PayrollPermissions::PREPARE);
-        $tabs = [...($prepares ? ['runs', 'profiles', 'tables', 'settings'] : []), ...($actor->can(PayrollPermissions::EXPORT) ? ['exports'] : [])];
-        $tab = in_array($query['tab'] ?? null, $tabs, true) ? (string) $query['tab'] : ($prepares ? 'profiles' : 'exports');
+        $tabs = [...($prepares ? ['runs', 'profiles', 'tables', 'settings'] : []), ...(! $prepares && $actor->can(PayrollPermissions::EXPORT) ? ['exports'] : [])];
+        $tab = in_array($query['tab'] ?? null, $tabs, true) ? (string) $query['tab'] : ($prepares ? 'runs' : 'exports');
         $org = $actor->organisation_id;
         $today = CarbonImmutable::now($this->zone($org))->toDateString();
         $groups = DB::table('hr_pay_groups')->where('organisation_id', $org)->orderBy('name')->get();
@@ -50,6 +51,7 @@ final class PayrollPageService
                 'rounding' => self::options(PayrollSetupService::ROUNDING),
                 'kinds' => self::options(PayrollSetupService::KINDS),
                 'tableRejectReasons' => self::options(PayrollSetupService::TABLE_REJECT_REASONS),
+                'changeReasons' => self::options(PayrollSetupService::CHANGE_REASONS),
                 'profileRejectReasons' => self::options(PayrollSetupService::PROFILE_REJECT_REASONS),
                 'groups' => $groups->where('is_active', true)->values()->map(fn (\stdClass $g): array => ['value' => (string) $g->public_id, 'label' => (string) $g->name])->all(),
                 'allowanceTypes' => $types->where('isActive', true)->where('kind', 'earnings')->values()
@@ -70,6 +72,7 @@ final class PayrollPageService
             'setUp' => ['groups' => $groups->where('is_active', true)->isNotEmpty(), 'rates' => $rates->isNotEmpty(),
                 'checkedTables' => DB::table('hr_statutory_tables')->where('organisation_id', $org)->where('status', 'checked')->exists()],
             'runs' => $tab === 'runs' ? $this->runs->list($actor) : null,
+            'close' => $tab === 'runs' ? $this->close($actor, $query, $today, $groups->where('is_active', true), $names) : null,
             'exports' => $tab === 'exports' ? ['runs' => $this->exports->runs($actor)] : null,
             'profiles' => $tab === 'profiles' ? $this->profiles($actor, $today, $names) : null,
             'tables' => $tab === 'tables' ? $this->tables($actor, $names) : null,
@@ -85,6 +88,49 @@ final class PayrollPageService
                         'daily' => PayrollMoney::divisor((int) $r->daily_divisor_hundredths), 'hourly' => PayrollMoney::divisor((int) $r->hourly_divisor_hundredths),
                         'by' => $this->name((int) $r->set_by_user_id, $names), 'at' => CarbonImmutable::parse((string) $r->created_at)->toIso8601String()])->values()->all()],
             ] : null,
+        ];
+    }
+
+    /**
+     * "Close <month>" (owner, 28 Dec 2026, from the HR prototype): the five steps of one pay group's monthly run. It opens
+     * on the oldest month still open, else this month. The run is the run page's own data, so a button here and there never disagree.
+     *
+     * @param  array<string, mixed>  $query
+     * @param  Collection<int, \stdClass>  $groups  active pay groups
+     * @param  array<int, string>  $names
+     * @return array<string, mixed>
+     */
+    private function close(User $actor, array $query, string $today, Collection $groups, array &$names): array
+    {
+        $org = $actor->organisation_id;
+        $regular = DB::table('hr_payroll_runs')->where('organisation_id', $org)->where('kind', 'regular')->orderBy('month')->get(['public_id', 'pay_group_id', 'month', 'status']);
+        $open = $regular->first(fn (\stdClass $r): bool => $r->status !== 'locked' && $groups->contains('id', $r->pay_group_id));
+        $group = $groups->firstWhere('public_id', $query['group'] ?? null) ?? $groups->firstWhere('id', $open?->pay_group_id) ?? $groups->first();
+        $mine = $regular->where('pay_group_id', $group?->id)->values();
+        $asked = $query['month'] ?? null;
+        $last = CarbonImmutable::parse($today)->startOfMonth()->addMonth();
+        $month = is_string($asked) && preg_match('/\A20\d\d-(0[1-9]|1[0-2])\z/', $asked) === 1
+            ? CarbonImmutable::parse($asked.'-01')->min($last)
+            : CarbonImmutable::parse((string) ($mine->first(fn (\stdClass $r): bool => $r->status !== 'locked')->month ?? $today))->startOfMonth();
+        $of = fn (CarbonImmutable $m): ?array => ($run = $mine->first(fn (\stdClass $r): bool => (string) $r->month === $m->toDateString())) instanceof \stdClass
+            ? $this->runs->show($actor, (string) $run->public_id) : null;
+        $run = $of($month);
+        $before = $of($month->subMonth());
+        $profiles = $this->profiles($actor, $today, $names);
+
+        return [
+            'month' => $month->format('Y-m'), 'monthLabel' => $month->format('F Y'),
+            'previous' => ['month' => $month->subMonth()->format('Y-m'), 'label' => $month->subMonth()->format('F Y'), 'netSen' => $before === null ? null : $before['total']['net']],
+            'next' => $month->lessThan($last) ? ['month' => $month->addMonth()->format('Y-m'), 'label' => $month->addMonth()->format('F Y')] : null,
+            'group' => $group === null ? null : (string) $group->public_id, 'groupName' => (string) ($group->name ?? ''),
+            'waiting' => [
+                'requests' => array_sum(array_column($this->requests->waiting($actor), 'count')),
+                'profiles' => $profiles['waitingCount'] + $profiles['missingCount'], 'noProfile' => $profiles['missingCount'],
+                'profileNames' => array_values(array_map(fn (array $p): string => (string) $p['name'], array_filter($profiles['people'], fn (array $p): bool => $p['waiting'] !== null))),
+                'tables' => DB::table('hr_statutory_tables')->where('organisation_id', $org)->where('status', 'entered')->count()
+                    + DB::table('hr_mtd_schedules')->where('organisation_id', $org)->where('status', 'entered')->count(),
+            ],
+            'run' => $run === null ? null : [...$run, 'late' => [], 'lateCount' => count(array_filter($run['late'], fn (array $l): bool => $l['state'] === 'waiting'))],
         ];
     }
 
@@ -152,6 +198,7 @@ final class PayrollPageService
         return ['id' => (string) $p->public_id, 'status' => (string) $p->status, 'payGroup' => (string) ($groups->get($p->pay_group_id) ?? ''),
             'payType' => (string) $p->pay_type, 'rateSen' => $this->sen((string) $p->rate_encrypted), 'schemes' => $schemes,
             'effectiveFrom' => (string) $p->effective_from,
+            'changeReason' => PayrollSetupService::CHANGE_REASONS[$p->change_reason ?? ''] ?? null,
             'items' => $items->map(fn (\stdClass $i): array => ['name' => (string) ($typeNames->get($i->item_type_id.':'.$i->item_type_version) ?? ''),
                 'amountSen' => $this->sen((string) $i->amount_encrypted)])->values()->all(),
             'enteredBy' => $this->name((int) $p->entered_by_user_id, $names), 'enteredAt' => CarbonImmutable::parse((string) $p->created_at)->toIso8601String(),

@@ -52,7 +52,7 @@ class RosterTest extends VisitTestCase
             $this->assertEqualsCanonicalizing($holders, Role::query()->whereHas('permissions', fn ($q) => $q->where('name', $permission))->pluck('name')->all(), "seeded {$permission}");
         }
         $this->assertSame(['director', 'hr_manager'], RosterPermissions::grants()[RosterPermissions::MANAGE]);
-        $this->assertSame(['director'], RosterPermissions::grants()[RosterPermissions::APPROVE]);
+        $this->assertSame(['director', 'hr_manager'], RosterPermissions::grants()[RosterPermissions::APPROVE]); // Owner, 28 Dec 2026.
         $this->assertNotContains(PermissionCatalogue::QUEUE_DISPLAY_ROLE, RosterPermissions::grants()[RosterPermissions::VIEW_OWN]);
         $this->assertEqualsCanonicalizing(array_keys(array_diff_key($roles, [PermissionCatalogue::QUEUE_DISPLAY_ROLE => true, PermissionCatalogue::LOCUM_ROLE => true])), RosterPermissions::HUMAN_ROLES);
     }
@@ -101,8 +101,8 @@ class RosterTest extends VisitTestCase
 
         $this->submit($hr, $version)->assertSessionHasNoErrors();
         $this->assertSame('submitted', $version->refresh()->status);
-        // The HR Manager cannot approve (no permission) and editing a waiting week is refused.
-        $this->selectBranch($hr);
+        // A CA cannot approve (no permission) and editing a waiting week is refused.
+        $this->selectBranch($ca);
         $this->post(route('hr.roster.approve', $version->public_id), ['expected_version_lock' => $version->lock_version, 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
         $this->addShift($hr, $version, $ca, 1, '08:00', '14:00')->assertSessionHasErrors('roster');
 
@@ -170,6 +170,93 @@ class RosterTest extends VisitTestCase
         $this->submit($director, $other->refresh())->assertSessionHasNoErrors();
         $this->expectException(QueryException::class);
         DB::table('hr_roster_versions')->where('id', $other->id)->update(['status' => 'approved', 'decided_by_user_id' => $director->id, 'decided_at' => now()]);
+    }
+
+    public function test_the_hr_manager_approves_their_own_draft_in_one_press_and_both_steps_are_recorded(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $ca = $this->actor('ca');
+        $version = $this->startDraft($hr);
+        $this->approve($hr, $version)->assertSessionHasErrors(['roster' => 'Add at least one shift before approving the week.']);
+        $this->addShift($hr, $version, $ca, 0, '08:00', '14:00')->assertSessionHasNoErrors();
+        $this->selectBranch($hr);
+        $this->get(route('hr.roster.index', ['tab' => 'planner', 'branch' => $this->branch->id, 'week' => $this->week->toDateString()]))
+            ->assertInertia(fn (Assert $page) => $page->where('roster.planner.can.approveDraft', true));
+
+        $this->approve($hr, $version->refresh())->assertSessionHasNoErrors();
+        $version->refresh();
+        $this->assertSame(['approved', $hr->id, $hr->id], [$version->status, $version->submitted_by_user_id, $version->decided_by_user_id]);
+        $this->assertSame(['draft_started', 'shift_added', 'submitted', 'approved'], DB::table('hr_roster_actions')->orderBy('id')->pluck('action')->all());
+        $this->assertSame([$hr->id, $hr->id], DB::table('audit_logs')->whereIn('event', ['hr.roster.submitted', 'hr.roster.approved'])->orderBy('id')->pluck('actor_user_id')->all());
+    }
+
+    public function test_a_week_with_the_hr_managers_own_shift_goes_to_the_director(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $director = $this->actor('director');
+        $version = $this->startDraft($hr);
+        $this->addShift($hr, $version, $hr, 0, '08:00', '14:00')->assertSessionHasNoErrors();
+        $own = ['roster' => 'Your own shift is in this week, so the Director must approve it.'];
+        $this->approve($hr, $version->refresh())->assertSessionHasErrors($own);
+        $this->submit($hr, $version)->assertSessionHasNoErrors();
+        $this->approve($hr, $version->refresh())->assertSessionHasErrors($own);
+        $this->selectBranch($hr);
+        $this->get(route('hr.roster.index', ['tab' => 'planner', 'branch' => $this->branch->id, 'week' => $this->week->toDateString()]))
+            ->assertInertia(fn (Assert $page) => $page->where('roster.planner.can.decide', false)->where('roster.planner.can.approveDraft', false)->where('roster.planner.shown.ownShift', true));
+
+        // PostgreSQL refuses it too, written around the service.
+        DB::beginTransaction();
+        try {
+            DB::table('hr_roster_versions')->where('id', $version->id)->update(['status' => 'approved', 'decided_by_user_id' => $hr->id, 'decided_at' => now()]);
+            $this->fail('A week with the HR Manager\'s own shift was approved by them.');
+        } catch (QueryException) {
+            $this->addToAssertionCount(1);
+        } finally {
+            DB::rollBack();
+        }
+        $this->approve($director, $version->refresh())->assertSessionHasNoErrors();
+        $this->assertSame('approved', $version->refresh()->status);
+    }
+
+    public function test_a_director_still_cannot_approve_their_own_draft_in_one_press(): void
+    {
+        $director = $this->actor('director');
+        $version = $this->startDraft($director);
+        $this->addShift($director, $version, $this->actor('ca'), 0, '08:00', '14:00')->assertSessionHasNoErrors();
+        $this->approve($director, $version->refresh())->assertSessionHasErrors(['roster' => 'Only a week waiting for approval can be approved. Reload the page.']);
+        $this->assertSame('draft', $version->refresh()->status);
+    }
+
+    public function test_cover_suggestions_list_free_people_with_the_missing_role_and_skip_leave_and_shifts(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $busy = $this->actor('ca');
+        $free = $this->actor('ca');
+        $tired = $this->actor('ca');
+        $away = $this->actor('ca');
+        $doctor = $this->actor('resident_doctor');
+        DB::table('hr_minimum_staffing')->insert(['organisation_id' => $hr->organisation_id, 'branch_id' => $this->branch->id, 'minimums' => json_encode(['morning' => ['ca' => 2]]),
+            'lock_version' => 1, 'updated_by_user_id' => $hr->id, 'created_at' => now(), 'updated_at' => now()]);
+        $version = $this->startDraft($hr);
+        $this->addShift($hr, $version, $busy, 0, '08:00', '14:00', ['session_type' => 'morning'])->assertSessionHasNoErrors();
+        $this->addShift($hr, $version, $tired, 1, '08:00', '14:00', ['session_type' => 'morning'])->assertSessionHasNoErrors();
+        $this->approvedLeave($away, $hr, $this->week);
+
+        $this->selectBranch($hr);
+        $this->get(route('hr.roster.index', ['tab' => 'planner', 'branch' => $this->branch->id, 'week' => $this->week->toDateString()]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('roster.planner.cover.0.date', $this->week->toDateString())
+                ->where('roster.planner.cover.0.roleLabel', 'CA')
+                ->where('roster.planner.cover.0.onShift', [$busy->name])
+                ->where('roster.planner.cover.0.startTime', '08:00')
+                ->where('roster.planner.cover.0.choices', fn ($c) => collect($c)->pluck('id')->all() === [$free->id, $tired->id]) // Fewest hours first.
+                ->where('roster.planner.cover.0.choices.1.hours', 6));
+        $this->assertNotContains($doctor->id, [$free->id, $tired->id]);
+
+        // Once it waits for approval nothing can be added, so nothing is suggested.
+        $this->submit($hr, $version->refresh())->assertSessionHasNoErrors();
+        $this->get(route('hr.roster.index', ['tab' => 'planner', 'branch' => $this->branch->id, 'week' => $this->week->toDateString()]))
+            ->assertInertia(fn (Assert $page) => $page->where('roster.planner.cover', []));
     }
 
     public function test_a_shift_outside_the_persons_branch_assignment_is_refused_on_every_date_it_touches(): void
@@ -504,6 +591,17 @@ class RosterTest extends VisitTestCase
         $this->selectBranch($actor);
 
         return $this->post(route('hr.roster.approve', $version->public_id), ['expected_version_lock' => $version->refresh()->lock_version, 'idempotency_key' => (string) Str::uuid()]);
+    }
+
+    /** One day of approved leave written directly, as the DashboardTest fixtures do; slots are branch-local wall-clock times. */
+    private function approvedLeave(User $person, User $by, CarbonImmutable $day): void
+    {
+        $type = DB::table('hr_leave_types')->insertGetId(['organisation_id' => $person->organisation_id, 'code' => 'AL', 'name' => 'Synthetic annual', 'is_paid' => true,
+            'uses_balance' => false, 'allow_half_days' => true, 'evidence_needed' => false, 'updated_by_user_id' => $by->id, 'created_at' => now(), 'updated_at' => now()]);
+        $id = DB::table('hr_leave_requests')->insertGetId(['public_id' => (string) Str::uuid(), 'organisation_id' => $person->organisation_id, 'user_id' => $person->id,
+            'leave_type_id' => $type, 'branch_id' => $this->branch->id, 'start_date' => $day->toDateString(), 'end_date' => $day->toDateString(), 'start_part' => 'full', 'end_part' => 'full',
+            'slot_start' => $day->toDateString().' 00:00:00', 'slot_end' => $day->addDay()->toDateString().' 00:00:00', 'year' => $day->year, 'halves' => 2, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('hr_leave_requests')->where('id', $id)->update(['status' => 'approved', 'decided_by_user_id' => $by->id, 'decided_at' => now()]);
     }
 
     private function room(Branch $branch): int

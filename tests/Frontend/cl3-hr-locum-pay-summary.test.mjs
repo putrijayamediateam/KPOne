@@ -14,6 +14,6 @@ test('the statements tab shows the month summary and marks the open locum', () =
 test('the page uses the standard frame', () => {
     assert.match(
         page,
-        /flex min-w-0 flex-1 flex-col[^"]*\[&>:not\(header\)\]:mx-5/,
+        /class="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4[^"]*"\s+data-test="hr-locum-pay"/,
     );
 });

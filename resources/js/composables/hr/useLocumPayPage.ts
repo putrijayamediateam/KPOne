@@ -95,6 +95,7 @@ export type LocumPayPageProps = {
     locumPay: {
         tab: Tab;
         tabs: Tab[];
+        waitingRates: number;
         canManage: boolean;
         canFinance: boolean;
         month: string;
@@ -140,34 +141,16 @@ export function useLocumPayPage(props: LocumPayPageProps) {
         () =>
             errors.value.locum_pay ?? errors.value.records ?? errors.value.rate,
     );
-    const tabLabels: Record<Tab, string> = {
-        mine: 'My pay',
-        statements: 'Statements',
-        rates: 'Rates',
-    };
-    const tabs = computed(() =>
-        props.locumPay.tabs.map((value) => ({
-            value,
-            label: tabLabels[value],
-        })),
-    );
     const visit = (query: Record<string, string | null | undefined>) =>
         router.get(
             '/hr/locum-pay',
             Object.fromEntries(
                 Object.entries(query).filter(([, v]) => v != null && v !== ''),
             ),
-            { preserveScroll: true },
+            { preserveScroll: true, preserveState: true },
         );
-    const selectTab = (value: string | number) =>
-        visit({ tab: String(value), month: props.locumPay.month });
     const showMonth = (month: string | null) =>
-        month &&
-        visit({
-            tab: props.locumPay.tab,
-            month,
-            locum: props.locumPay.statement?.workerId,
-        });
+        month && visit({ tab: props.locumPay.tab, month });
     const openLocum = (id: string) =>
         visit({ tab: 'statements', month: props.locumPay.month, locum: id });
     const closeLocum = () =>
@@ -460,8 +443,6 @@ export function useLocumPayPage(props: LocumPayPageProps) {
     return {
         errors,
         failure,
-        tabs,
-        selectTab,
         showMonth,
         openLocum,
         closeLocum,

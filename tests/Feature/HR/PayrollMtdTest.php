@@ -56,15 +56,11 @@ class PayrollMtdTest extends VisitTestCase
         $this->post(route('hr.payroll.mtd-schedules.enter'), [...$this->schedule(), 'rows' => $this->bands(), 'idempotency_key' => (string) Str::uuid()])
             ->assertSessionHasErrors('year');
 
-        // The page shows it, and the person who entered it cannot check it.
+        // The page shows it, and the HR Manager who entered it may check it (owner, 28 Dec 2026).
         $this->get(route('hr.payroll.index', ['tab' => 'tables']))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('payroll.tables.mtdSchedules.0.year', 2026)->where('payroll.tables.mtdSchedules.0.status', 'entered')
             ->where('payroll.tables.mtdSchedules.0.rows.1.baseCat13', '−RM 400.00')->where('payroll.tables.mtdSchedules.0.rows.3.to', null)
-            ->where('payroll.tables.mtdSchedules.0.canDecide', false)->where('payroll.tables.mtdSchedules.0.decideRefusal', 'Someone else checks this. You entered it.'));
-        $this->post(route('hr.payroll.mtd-schedules.decide', [$id, 'check']), ['expected_lock_version' => 1, 'idempotency_key' => (string) Str::uuid()])->assertRedirect();
-        $this->assertSame('entered', DB::table('hr_mtd_schedules')->value('status'));
-
-        $this->selectBranch($this->director);
+            ->where('payroll.tables.mtdSchedules.0.canDecide', true)->where('payroll.tables.mtdSchedules.0.decideRefusal', null));
         $this->post(route('hr.payroll.mtd-schedules.decide', [$id, 'check']), ['expected_lock_version' => 1, 'idempotency_key' => (string) Str::uuid()])->assertSessionHasNoErrors();
         $this->assertSame('checked', DB::table('hr_mtd_schedules')->value('status'));
 
@@ -321,7 +317,7 @@ class PayrollMtdTest extends VisitTestCase
         $waiting = DB::table('hr_pay_profiles')->where('worker_id', $worker->id)->where('status', 'waiting')->first();
         $details = PayProfileMtd::read($waiting);
         $this->assertSame([1, 1, false], [$details['category'] ?? null, $details['children'] ?? null, $details['disabled_spouse'] ?? null]);
-        $this->get(route('hr.payroll.index'))->assertInertia(fn (Assert $page) => $page->where('payroll.profiles.people', fn ($people) => collect($people)
+        $this->get(route('hr.payroll.index', ['tab' => 'profiles']))->assertInertia(fn (Assert $page) => $page->where('payroll.profiles.people', fn ($people) => collect($people)
             ->contains(fn ($p) => $p['id'] === $worker->public_id && in_array('MTD (category 1, 1 child)', $p['waiting']['schemes'], true))));
     }
 

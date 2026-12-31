@@ -13,11 +13,11 @@ const model = defineModel<string>({ required: true });
 
 <template>
     <div
-        class="flex w-44 items-stretch overflow-hidden rounded-md border bg-transparent focus-within:ring-2 focus-within:ring-ring dark:bg-field-fill/30"
-        :class="invalid ? 'border-destructive' : 'border-input'"
+        class="flex w-44 items-stretch overflow-hidden rounded-[10px] border bg-(--kp-field-bg) focus-within:ring-2 focus-within:ring-ring"
+        :class="invalid ? 'border-destructive' : 'border-(--kp-field-edge)'"
     >
         <span
-            class="flex items-center self-stretch rounded-l-md border-r bg-muted px-3 text-sm font-medium text-foreground"
+            class="flex items-center self-stretch border-r bg-muted px-3 text-sm font-medium text-foreground"
             aria-hidden="true"
             >RM</span
         >

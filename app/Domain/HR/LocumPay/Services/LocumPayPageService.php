@@ -32,6 +32,7 @@ final class LocumPayPageService
         $org = (int) $actor->organisation_id;
         $canManage = $actor->can(LocumPayPermissions::MANAGE);
         $canFinance = $actor->can(LocumPayPermissions::FINANCE);
+        $canDecide = $actor->can(LocumPayPermissions::DECIDE_RATE);
         $canOwn = $actor->can(LocumPayPermissions::VIEW_OWN);
         $tabs = array_values(array_filter([$canOwn ? 'mine' : null, ($canManage || $canFinance) ? 'statements' : null, ($canManage || $canFinance) ? 'rates' : null]));
         $tab = is_string($query['tab'] ?? null) && in_array($query['tab'], $tabs, true) ? $query['tab'] : ($tabs[0] ?? 'mine');
@@ -50,6 +51,7 @@ final class LocumPayPageService
             'today' => $today->format('Y-m-d'),
             'kinds' => self::options(self::KINDS), 'reasons' => self::options(LocumPayStatement::REASONS),
             'correctionReasons' => self::options(LocumPayStatement::ADJUSTMENT_REASONS), 'rejectReasons' => self::options(self::REJECT_REASONS),
+            'waitingRates' => $canDecide ? DB::table('hr_locum_pay_rates')->where('organisation_id', $org)->where('status', 'waiting')->count() : 0,
             'mine' => null, 'locums' => [], 'statement' => null, 'summary' => null, 'rates' => []];
 
         if ($tab === 'mine') {
@@ -124,7 +126,7 @@ final class LocumPayPageService
             $waiting = $rows->firstWhere('status', 'waiting');
             $props['rates'][] = ['workerId' => (string) $locum->public_id, 'name' => (string) $locum->display_name,
                 'current' => $inForce === null || $inForce['sen'] === null ? null : [...$this->rateLabel($inForce['kind'], $inForce['sen']), 'fromLabel' => $this->day($inForce['from'])],
-                'waiting' => ! $waiting instanceof \stdClass ? null : $this->rateRow($waiting, $actor, $canManage, $canFinance, $names),
+                'waiting' => ! $waiting instanceof \stdClass ? null : $this->rateRow($waiting, $actor, $canManage, $canDecide, $names),
                 'history' => array_values($rows->where('status', '!=', 'waiting')->take(10)->map(fn (\stdClass $r): array => $this->rateRow($r, $actor, false, false, $names))->all())];
         }
 
@@ -163,7 +165,7 @@ final class LocumPayPageService
      * @param  array<int, string>  $names
      * @return array<string, mixed>
      */
-    private function rateRow(\stdClass $r, User $actor, bool $canManage, bool $canFinance, array &$names): array
+    private function rateRow(\stdClass $r, User $actor, bool $canManage, bool $canDecide, array &$names): array
     {
         $sen = LocumPayStatement::decryptSen((string) $r->amount_encrypted);
         $own = (int) $r->entered_by_user_id === $actor->id;
@@ -177,7 +179,7 @@ final class LocumPayPageService
             'enteredBy' => $this->name((int) $r->entered_by_user_id, $names),
             'decidedBy' => $r->decided_by_user_id !== null ? $this->name((int) $r->decided_by_user_id, $names) : null,
             'lockVersion' => (int) $r->lock_version,
-            'canDecide' => $canFinance && ! $own, 'ownEntry' => $own, 'canWithdraw' => $canManage];
+            'canDecide' => $canDecide && (! $own || $actor->hasRole('hr_manager')), 'ownEntry' => $own, 'canWithdraw' => $canManage];
     }
 
     /**

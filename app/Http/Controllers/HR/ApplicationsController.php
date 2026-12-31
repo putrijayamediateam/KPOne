@@ -9,6 +9,7 @@ use App\Domain\HR\Applications\Services\InterviewDocuments;
 use App\Domain\HR\Applications\Services\InterviewSlots;
 use App\Domain\HR\Applications\Services\JobApplicationService;
 use App\Domain\HR\Applications\Services\LocumHires;
+use App\Domain\HR\Applications\Services\OfferLetters;
 use App\Domain\HR\Applications\Services\StaffAccountRequests;
 use App\Domain\HR\Applications\Services\TalentPool;
 use App\Http\Controllers\Controller;
@@ -25,6 +26,8 @@ use Inertia\Response;
 /** HR-13 job applications and HR-17a hiring stages, staff side. Thin: every rule lives in app/Domain/HR/Applications. */
 class ApplicationsController extends Controller
 {
+    private const OFFER_TERMS = ['job_title', 'branch_id', 'start_date', 'pay', 'pay_unit', 'probation', 'reply_by', 'language'];
+
     public function index(Request $request, ApplicationsPageService $pages): Response
     {
         return Inertia::render('HR/Applications', ['applications' => $pages->page($request->user(), $request->only(['tab', 'status', 'position', 'page', 'focus']))]);
@@ -123,6 +126,45 @@ class ApplicationsController extends Controller
         }
 
         return $response;
+    }
+
+    /** An offer letter as it will print. Nothing is stored. */
+    public function previewOffer(Request $request, OfferLetters $offers, string $application): JsonResponse
+    {
+        try {
+            $preview = $offers->preview($request->user(), $application, $request->only(self::OFFER_TERMS));
+        } catch (ValidationException $e) {
+            return response()->json(['errors' => array_map(fn (array $m): string => $m[0], $e->errors())], 422);
+        } catch (AuthorizationException) {
+            app(AuditRecorder::class)->record('authorization.denied', $request->user(), ['route' => $request->route()?->getName(), 'method' => $request->method()], $request->user());
+
+            return response()->json(['errors' => ['offer' => 'You can no longer issue offers.']], 403);
+        }
+
+        return response()->json($preview)->header('Cache-Control', 'no-store, private');
+    }
+
+    public function issueOffer(Request $request, OfferLetters $offers, string $application): RedirectResponse
+    {
+        return $this->run($request, $this->back($request), 'Offer letter issued. Print it, sign it and give it to the candidate.',
+            fn () => $offers->issue($request->user(), $application, $request->only([...self::OFFER_TERMS, 'expected_template_version_id', 'expected_offer', 'idempotency_key'])));
+    }
+
+    public function replyOffer(Request $request, OfferLetters $offers, string $application, string $offer): RedirectResponse
+    {
+        return $this->run($request, $this->back($request), $request->filled('reply') ? 'Reply recorded.' : 'Reply cleared.',
+            fn () => $offers->reply($request->user(), $application, $offer, $request->only(['reply', 'expected_lock_version', 'idempotency_key'])));
+    }
+
+    /** The issued offer, to print; the open is recorded first. */
+    public function offer(Request $request, OfferLetters $offers, string $application, string $offer): Response
+    {
+        try {
+            return Inertia::render('HR/Letter', ['letter' => $offers->open($request->user(), $application, $offer)]);
+        } catch (AuthorizationException) {
+            app(AuditRecorder::class)->record('authorization.denied', $request->user(), ['route' => $request->route()?->getName(), 'method' => $request->method()], $request->user());
+            abort(403);
+        }
     }
 
     public function requestAccount(Request $request, StaffAccountRequests $requests, string $application): RedirectResponse

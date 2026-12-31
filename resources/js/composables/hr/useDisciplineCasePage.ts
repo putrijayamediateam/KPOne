@@ -1,6 +1,7 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router, usePage } from '@inertiajs/vue3';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
+import { csrf } from '@/components/hr/records/types';
 
 /**
  * HR-10c one restricted discipline case page state: notes, the staff member's reply, linking a show-cause letter, files
@@ -25,6 +26,8 @@ export type Entry = {
     on: string | null;
 };
 
+export type LetterType = 'show_cause' | 'warning';
+
 export type DisciplineCasePageProps = {
     case: {
         id: string;
@@ -46,6 +49,13 @@ export type DisciplineCasePageProps = {
         showCauseLetters: LetterOption[];
         warningLetters: LetterOption[];
         outcomes: { code: string; label: string; needsLetter: boolean }[];
+        workerId: string | null;
+        letterTemplates: {
+            id: string;
+            type: LetterType;
+            title: string;
+            titleBm: string;
+        }[];
         fileCount: number;
         limits: {
             note: number;
@@ -60,6 +70,13 @@ export type DisciplineCasePageProps = {
 
 export function useDisciplineCasePage(props: DisciplineCasePageProps) {
     const page = usePage();
+    // The list and tab this case was opened from; every action comes back to the same place.
+    const tab = new URLSearchParams(page.url.split('?')[1]).get('tab');
+    const leave = () =>
+        router.get('/hr/discipline', tab ? { tab } : {}, {
+            preserveScroll: true,
+            preserveState: true,
+        });
     const errors = computed(
         () => (page.props.errors ?? {}) as Record<string, string | undefined>,
     );
@@ -75,30 +92,37 @@ export function useDisciplineCasePage(props: DisciplineCasePageProps) {
     const post = (
         path: string,
         data: Record<string, FormDataConvertible>,
-        done: () => void,
+        done: () => unknown,
         busy: { processing: boolean },
         forceFormData = false,
     ) => {
         busy.processing = true;
-        router.post(`${base.value}/${path}`, data, {
-            preserveScroll: true,
-            forceFormData,
-            onSuccess: done,
-            onFinish: () => (busy.processing = false),
-        });
+        router.post(
+            `${base.value}/${path}`,
+            { tab, ...data },
+            {
+                preserveScroll: true,
+                forceFormData,
+                onSuccess: done,
+                onFinish: () => (busy.processing = false),
+            },
+        );
     };
 
     // ---- Note ----
     const note = reactive({
+        open: false,
         text: '',
         key: crypto.randomUUID(),
         processing: false,
     });
-    const addNote = () =>
+    const addNote = (added?: () => unknown) =>
         post(
             'notes',
             { note: note.text, idempotency_key: note.key },
             () => {
+                note.open = false;
+                added?.();
                 note.text = '';
                 note.key = crypto.randomUUID();
             },
@@ -107,12 +131,13 @@ export function useDisciplineCasePage(props: DisciplineCasePageProps) {
 
     // ---- Reply ----
     const reply = reactive({
+        open: false,
         text: '',
         receivedOn: props.case.today,
         key: crypto.randomUUID(),
         processing: false,
     });
-    const addReply = () =>
+    const addReply = (added?: () => unknown) =>
         post(
             'replies',
             {
@@ -121,6 +146,8 @@ export function useDisciplineCasePage(props: DisciplineCasePageProps) {
                 idempotency_key: reply.key,
             },
             () => {
+                reply.open = false;
+                added?.();
                 reply.text = '';
                 reply.key = crypto.randomUUID();
             },
@@ -129,33 +156,142 @@ export function useDisciplineCasePage(props: DisciplineCasePageProps) {
 
     // ---- Show-cause letter ----
     const link = reactive({
+        open: false,
         letter: '',
         key: crypto.randomUUID(),
         processing: false,
     });
-    const linkLetter = () =>
+    const linkLetter = (added?: () => unknown) =>
         post(
             'show-cause',
             { letter_id: link.letter, idempotency_key: link.key },
             () => {
+                link.open = false;
+                added?.();
                 link.letter = '';
                 link.key = crypto.randomUUID();
             },
             link,
         );
 
+    // ---- Issue a letter from the case ----
+    const letter = reactive({
+        open: false,
+        type: 'show_cause' as LetterType,
+        template: '',
+        language: 'en',
+        details: '',
+        text: null as string | null,
+        version: 0,
+        error: '',
+        key: '',
+        processing: false,
+    });
+    const templates = computed(() =>
+        props.case.letterTemplates.filter((t) => t.type === letter.type),
+    );
+    const startLetter = (type: LetterType) => {
+        Object.assign(letter, {
+            open: true,
+            type,
+            language: 'en',
+            details: '',
+            text: null,
+            error: '',
+            key: crypto.randomUUID(),
+        });
+        letter.template = templates.value[0]?.id ?? '';
+    };
+    // The preview comes from the server, so it is exactly what will be stored. Any change clears it.
+    watch(
+        () => [letter.template, letter.language, letter.details],
+        () => Object.assign(letter, { text: null, error: '' }),
+    );
+    const previewLetter = async () => {
+        const asked = [letter.template, letter.language, letter.details];
+        Object.assign(letter, { processing: true, error: '' });
+
+        try {
+            const response = await fetch('/hr/letters/preview', {
+                method: 'POST',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-XSRF-TOKEN': csrf(),
+                },
+                body: JSON.stringify({
+                    worker_id: props.case.workerId,
+                    template_id: letter.template,
+                    language: letter.language,
+                    details: letter.details,
+                }),
+            });
+            const data = (await response.json().catch(() => ({}))) as {
+                body?: string;
+                templateVersion?: number;
+                errors?: Record<string, string>;
+            };
+
+            // The form changed while the preview was on its way: this text is not what would be issued.
+            if (
+                asked.join('\n') !==
+                [letter.template, letter.language, letter.details].join('\n')
+            ) {
+                return;
+            }
+
+            if (!response.ok || typeof data.body !== 'string') {
+                letter.error =
+                    Object.values(data.errors ?? {})[0] ??
+                    'The preview could not be made. Reload the page.';
+
+                return;
+            }
+
+            letter.text = data.body;
+            letter.version = data.templateVersion ?? 0;
+        } catch {
+            letter.error =
+                'The preview could not be made. Check your connection.';
+        } finally {
+            letter.processing = false;
+        }
+    };
+    const issueLetter = (added?: () => unknown) =>
+        post(
+            'letters',
+            {
+                type: letter.type,
+                template_id: letter.template,
+                language: letter.language,
+                details: letter.details,
+                expected_template_version: letter.version,
+                idempotency_key: letter.key,
+            },
+            () => {
+                letter.open = false;
+                added?.();
+            },
+            letter,
+        );
+
     // ---- File ----
     const chooser = ref<{ clear: () => void } | null>(null);
     const upload = reactive({
+        open: false,
         file: null as File | null,
         key: crypto.randomUUID(),
         processing: false,
     });
-    const addFile = () =>
+    const addFile = (added?: () => unknown) =>
         post(
             'files',
             { file: upload.file, idempotency_key: upload.key },
             () => {
+                upload.open = false;
+                added?.();
                 upload.file = null;
                 upload.key = crypto.randomUUID();
 
@@ -212,6 +348,7 @@ export function useDisciplineCasePage(props: DisciplineCasePageProps) {
     return {
         errors,
         failure,
+        leave,
         isOpen,
         base,
         size,
@@ -222,6 +359,11 @@ export function useDisciplineCasePage(props: DisciplineCasePageProps) {
         addReply,
         link,
         linkLetter,
+        letter,
+        templates,
+        startLetter,
+        previewLetter,
+        issueLetter,
         chooser,
         upload,
         addFile,

@@ -32,18 +32,24 @@ final class PayrollExportService
         }
         $runs = DB::table('hr_payroll_runs')->where('organisation_id', $actor->organisation_id)->where('status', 'locked')
             ->orderByDesc('month')->orderByDesc('id')->limit(24)->get();
-        $out = [];
-        foreach ($runs as $run) {
-            $people = $this->people($run);
-            $missing = $people->filter(fn (array $p): bool => $p['bank'] === null && $p['net'] > 0)->pluck('name')->sort()->values()->all();
-            $out[] = ['id' => (string) $run->public_id, 'kind' => (string) $run->kind, 'month' => CarbonImmutable::parse((string) $run->month)->format('F Y'),
-                'group' => (string) $run->group_name, 'people' => $people->count(), 'netSen' => $people->sum('net'),
-                'lockedAt' => CarbonImmutable::parse((string) $run->locked_at)->toIso8601String(),
-                'missingBank' => $missing, 'statutory' => $this->statutory($run),
-                'exports' => DB::table('hr_payroll_exports')->where('run_id', $run->id)->count()];
-        }
 
-        return $out;
+        return array_values($runs->map(fn (\stdClass $run): ?array => $this->files($actor, $run))->filter()->all());
+    }
+
+    /** @return array<string, mixed>|null one locked run's files and statutory summary, for whoever may export it */
+    public function files(User $actor, \stdClass $run): ?array
+    {
+        if (! $actor->can(PayrollPermissions::EXPORT)) {
+            return null;
+        }
+        $people = $this->people($run);
+        $missing = $people->filter(fn (array $p): bool => $p['bank'] === null && $p['net'] > 0)->pluck('name')->sort()->values()->all();
+
+        return ['id' => (string) $run->public_id, 'kind' => (string) $run->kind, 'month' => CarbonImmutable::parse((string) $run->month)->format('F Y'),
+            'group' => (string) $run->group_name, 'people' => $people->count(), 'netSen' => $people->sum('net'),
+            'lockedAt' => CarbonImmutable::parse((string) $run->locked_at)->toIso8601String(),
+            'missingBank' => $missing, 'statutory' => $this->statutory($run),
+            'exports' => DB::table('hr_payroll_exports')->where('run_id', $run->id)->count()];
     }
 
     /**

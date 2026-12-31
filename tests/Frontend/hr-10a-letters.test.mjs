@@ -8,6 +8,7 @@ const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const files = {
     page: 'resources/js/pages/HR/Letters.vue',
+    form: 'resources/js/components/hr/notices/LetterForm.vue',
     letter: 'resources/js/pages/HR/Letter.vue',
     records: 'resources/js/pages/HR/Records.vue',
 };
@@ -34,22 +35,24 @@ test('the new pages and the changed page compile', () => {
     }
 });
 
-test('issuing needs a server preview first, then a confirm; nothing is sent', () => {
-    const page = template('page');
+test('issuing shows the server preview first, then Issue letter; nothing is sent', () => {
+    const form = template('form');
     const code = script('page');
     assert.match(code, /fetch\('\/hr\/letters\/preview'/);
+    // Continue asks the server; Issue letter is offered only beside the server's own text.
+    assert.match(form, /@submit\.prevent="loadPreview"/);
     assert.match(
-        page,
-        /:disabled="preview\.text === null \|\| issue\.processing"/,
+        script('form'),
+        /const reviewing = computed\(\(\) => preview\.text !== null\)/,
     );
-    assert.match(page, /Preview the letter first\./);
-    assert.match(page, /@submit\.prevent="confirmIssue = true"/);
+    assert.match(
+        form,
+        /<template v-if="reviewing">[\s\S]*data-test="letter-issue-save"[\s\S]*<template v-else>/,
+    );
     assert.match(code, /expected_template_version: preview\.version/);
-    // A change to any choice clears the preview.
-    assert.match(
-        code,
-        /watch\(\s*\(\) => \[issue\.worker, issue\.template, issue\.language, issue\.details\]/,
-    );
+    // The fields are gone while the server's text shows; Back clears it.
+    assert.match(form, /<form\s+v-if="!reviewing"/);
+    assert.match(form, /@click="preview\.text = null"/);
     // No sending of any kind: no messages route is called from this page.
     assert.doesNotMatch(code, /\/hr\/messages|mailto:|wa\.me/);
 });
@@ -63,9 +66,9 @@ test('void is destructive with a reason; given and retire confirm; only allowed 
     assert.match(script('page'), /\.filter\(\(w\) => w\.refusal === null\)/);
 });
 
-test('templates list the fields KPJaya fills and say KPJaya ships no wording', () => {
+test('templates list the fields KPJaya fills and say an adviser approves each one', () => {
     const page = template('page');
-    assert.match(page, /KPJaya ships no letter wording\./);
+    assert.match(page, /adviser approve each template before real use\./);
     assert.match(page, /Fields KPJaya fills: \{\{ fields \}\}/);
     assert.match(page, /\{details\} is only for warning and show-cause/);
 });
@@ -89,8 +92,8 @@ test('My HR details links to your letters', () => {
 
 test('Daniel round 1: given state, the "…" menu below 1024 px, the closing line, 30 mm stamp space, a real page margin', () => {
     const page = template('page');
-    // Demo port: the given state is a chip on the selected letter, and Replace and Void… are a pill row (no "…" menu).
-    assert.match(script('page'), /'Waiting to be given'/);
+    // HR rebuild (owner, 31 Dec 2026): the state is on the letter's pop-up; Replace and Void are quiet links in it.
+    assert.match(script('page'), /'Not given yet'/);
     assert.match(page, /data-test="letter-given-state"/);
     assert.match(page, /data-test="letter-replace"/);
     assert.match(page, /data-test="letter-void"/);
@@ -105,5 +108,19 @@ test('Daniel round 1: given state, the "…" menu below 1024 px, the closing lin
     assert.match(
         source.letter,
         /<style>\s*\/\*[^*]*\*\/\s*@page \{\s*size: A4;\s*margin: 15mm;/,
+    );
+});
+
+test('an appointment letter has its own form: the staff file fills it and the pay is typed', () => {
+    assert.match(template('page'), /@click="startIssue\(null, true\)"/);
+    assert.match(
+        template('form'),
+        /<template v-if="issue\.appointment">[\s\S]*id="issue-pay"/,
+    );
+    assert.match(script('page'), /type: 'appointment',\s*job_title:/);
+    assert.match(script('page'), /issue\.job_title = w\.position \?\? ''/);
+    assert.match(
+        read('resources/js/components/hr/records/StaffFileMore.vue'),
+        /&type=appointment/,
     );
 });

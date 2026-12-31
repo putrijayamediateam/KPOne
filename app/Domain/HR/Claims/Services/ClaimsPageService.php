@@ -13,13 +13,16 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 /**
- * HR-6 page props for /hr/claims: My claims (everyone), Approvals and Settings (Director, HR Manager), Pay (Finance
- * Officer, Director) and Monthly (both). Read only. Finance sees only the person, branch, category, amount, receipts
- * and payment of approved claims; the purpose is shown to the claimant and to approvers. Payment references reach the
- * page masked to their last four.
+ * HR-6 page props for /hr/claims: My claims (everyone), and one list of the clinic's claims for whoever decides (Director,
+ * HR Manager) or pays (they and the Finance Officer), with the month totals. Read only. Finance sees only the person,
+ * branch, category, amount, receipts and payment of approved claims; the purpose is shown to the claimant and to
+ * approvers. Payment references reach the page masked to their last four.
  */
 final class ClaimsPageService
 {
+    /** Paid and rejected claims stay in the list this long; the month totals keep every paid one. */
+    private const KEPT_DAYS = 60;
+
     public function __construct(private ClaimService $claims) {}
 
     /**
@@ -36,7 +39,10 @@ final class ClaimsPageService
             'settings' => $actor->can(ClaimPermissions::MANAGE),
         ];
         $tabs = array_keys(array_filter($can));
-        $tab = in_array($query['tab'] ?? null, $tabs, true) ? (string) $query['tab'] : ($tabs[0] ?? 'my');
+        // Owner, 29 Dec 2026: whoever decides or pays opens on the clinic's claims; their own are in My Employment (tab=my).
+        $asked = in_array($query['tab'] ?? null, $tabs, true) ? (string) $query['tab'] : null;
+        $tab = $asked ?? [...array_intersect(['approvals', 'pay', 'monthly'], $tabs), ...$tabs, 'my'][0];
+        $team = in_array($tab, ['approvals', 'pay', 'monthly'], true);
         $org = $actor->organisation_id;
         $settings = $this->claims->settings($org);
         $categories = $this->categories($org);
@@ -45,6 +51,12 @@ final class ClaimsPageService
         return [
             'tab' => $tab,
             'tabs' => $tabs,
+            'show' => match ($asked) {
+                'approvals' => 'waiting',
+                'pay' => 'approved',
+                default => 'all',
+            },
+            'canPay' => $can['pay'],
             'branch' => $branch?->name,
             'today' => CarbonImmutable::now($zone)->toDateString(),
             'setUp' => $categories->where('isActive', true)->isNotEmpty(),
@@ -60,11 +72,12 @@ final class ClaimsPageService
                 'maxReceipts' => ClaimService::MAX_RECEIPTS,
             ],
             'my' => $can['my'] && $tab === 'my' ? self::strip($this->my($actor, $zone)) : null,
-            'approvals' => $can['approvals'] && $tab === 'approvals' ? ['claims' => self::strip($this->approvals($actor, $categories, $zone)['claims']),
+            'approvals' => $can['approvals'] && $team ? ['claims' => self::strip($this->approvals($actor, $categories, $zone)['claims']),
                 // The rule behind "Who decides": the Director level now in force (a claim uses the lower of its sent-then and now), or null.
                 'rules' => ['directorLevel' => $settings?->director_level_sen === null ? null : self::myr((int) $settings->director_level_sen)]] : null,
-            'pay' => $can['pay'] && $tab === 'pay' ? ['claims' => self::strip($this->pay($actor, $zone)['claims'])] : null,
-            'monthly' => $can['monthly'] && $tab === 'monthly' ? $this->monthly($actor, $query, $zone) : null,
+            'pay' => ($can['pay'] || $can['approvals']) && $team ? ['claims' => self::strip($this->pay($actor, $zone, $can['approvals'])['claims'])] : null,
+            'rejected' => $can['approvals'] && $team ? self::strip($this->rejected($actor, $zone)) : null,
+            'monthly' => $can['monthly'] && $team ? $this->monthly($actor, $query, $zone) : null,
             'settings' => $can['settings'] && $tab === 'settings' ? ['version' => $settings === null ? 0 : (int) $settings->version,
                 'directorLevelSen' => $settings?->director_level_sen === null ? null : (int) $settings->director_level_sen,
                 'daysBack' => $settings?->days_back === null ? null : (int) $settings->days_back,
@@ -147,21 +160,30 @@ final class ClaimsPageService
         })->values()->all()];
     }
 
-    /** @return array<string, mixed> */
-    private function pay(User $actor, string $zone): array
+    /** @return list<array<string, mixed>> */
+    private function rejected(User $actor, string $zone): array
     {
-        $since = CarbonImmutable::now('UTC')->subDays(60);
+        $claims = DB::table('hr_staff_claims')->where('organisation_id', $actor->organisation_id)->where('status', 'rejected')
+            ->where('decided_at', '>=', CarbonImmutable::now('UTC')->subDays(self::KEPT_DAYS))->orderByDesc('id')->get();
+
+        return array_values($this->rows($actor, $claims, $zone, true, false)->all());
+    }
+
+    /** @return array<string, mixed> */
+    private function pay(User $actor, string $zone, bool $withPurpose): array
+    {
+        $since = CarbonImmutable::now('UTC')->subDays(self::KEPT_DAYS);
         $claims = DB::table('hr_staff_claims')->where('organisation_id', $actor->organisation_id)
             ->where(fn ($q) => $q->where('status', 'approved')->orWhere(fn ($p) => $p->where('status', 'paid')->where('updated_at', '>=', $since)))
             ->orderByRaw("CASE status WHEN 'approved' THEN 0 ELSE 1 END")->orderBy('decided_at')->orderBy('id')->get();
         $throughPayroll = DB::table('hr_staff_claim_payments')->whereIn('claim_id', $claims->pluck('id')->all())->where('kind', 'payment')
             ->where('method', ClaimService::PAYROLL_METHOD)->pluck('claim_id')->map(fn ($id): int => (int) $id)->all();
-        $rows = $this->rows($actor, $claims, $zone, false, false)->map(function (array $row) use ($actor, $claims, $throughPayroll): array {
+        $rows = $this->rows($actor, $claims, $zone, $withPurpose, false)->map(function (array $row) use ($actor, $claims, $throughPayroll): array {
             $claim = $claims->firstWhere('id', $row['dbId']);
             $refusal = match (true) {
                 $claim->status === 'paid' && in_array((int) $claim->id, $throughPayroll, true) => ClaimService::PAYROLL_REFUSAL,
                 (int) $claim->claimant_user_id === $actor->id => 'Someone else records the payment of your own claim.',
-                (int) $claim->decided_by_user_id === $actor->id => 'You approved this claim, so someone else records its payment.',
+                (int) $claim->decided_by_user_id === $actor->id && ! $actor->hasRole('hr_manager') => 'You approved this claim, so someone else records its payment.',
                 default => null,
             };
 
@@ -206,7 +228,8 @@ final class ClaimsPageService
             return collect();
         }
         $ids = $claims->pluck('id')->all();
-        $people = User::query()->whereIn('id', [...$claims->pluck('claimant_user_id')->all(), ...$claims->pluck('decided_by_user_id')->filter()->all()])->pluck('name', 'id');
+        $people = User::query()->whereIn('id', [...$claims->pluck('claimant_user_id')->all(), ...$claims->pluck('decided_by_user_id')->filter()->all(),
+            ...DB::table('hr_staff_claim_payments')->whereIn('claim_id', $ids)->pluck('recorded_by_user_id')->all()])->pluck('name', 'id');
         $branches = DB::table('branches')->whereIn('id', $claims->pluck('branch_id')->unique()->all())->pluck('name', 'id');
         $categoryNames = DB::table('hr_claim_category_versions')->whereIn('category_id', $claims->pluck('category_id')->unique()->all())
             ->get(['category_id', 'version', 'name'])->keyBy(fn (object $v): string => $v->category_id.':'.$v->version);
@@ -225,7 +248,7 @@ final class ClaimsPageService
             foreach ($payments->get($c->id, collect()) as $p) {
                 if ($p->kind === 'payment') {
                     $paid = ['paidOn' => CarbonImmutable::parse((string) $p->paid_on)->format('j M Y'), 'method' => ClaimService::METHOD_LABELS[$p->method] ?? $p->method,
-                        'last4' => $p->reference_last4, 'paymentId' => $p->id];
+                        'last4' => $p->reference_last4, 'by' => $people[$p->recorded_by_user_id] ?? 'Staff member'];
                 } else {
                     $reversed = ['reason' => ClaimService::REVERSAL_REASONS[$p->reason_code] ?? $p->reason_code, 'on' => CarbonImmutable::parse((string) $p->created_at, 'UTC')->setTimezone($zone)->format('j M Y')];
                     $paid = null;
@@ -263,8 +286,10 @@ final class ClaimsPageService
                 'rejectReason' => $c->reject_reason === null ? null : (ClaimService::REJECT_REASONS[$c->reject_reason] ?? $c->reject_reason),
                 'rejectCode' => $c->reject_reason,
                 'rejectNote' => $note === null || ! $withPurpose ? null : $this->decrypt((string) $note),
+                'sentOn' => CarbonImmutable::parse((string) $c->created_at, 'UTC')->setTimezone($zone)->format('j M Y'),
+                'decidedOn' => $c->decided_at === null ? null : CarbonImmutable::parse((string) $c->decided_at, 'UTC')->setTimezone($zone)->format('j M Y'),
                 'decidedBy' => $c->decided_by_user_id === null ? null : ($people[$c->decided_by_user_id] ?? 'Staff member'),
-                'paid' => $paid === null ? null : ['paidOn' => $paid['paidOn'], 'method' => $paid['method'], 'last4' => $paid['last4']],
+                'paid' => $paid === null ? null : ['paidOn' => $paid['paidOn'], 'method' => $paid['method'], 'last4' => $paid['last4'], 'by' => $paid['by']],
                 'reversed' => $status === 'approved' ? $reversed : null,
                 'waitingFor' => $own ? $waitingFor : null,
                 'canWithdraw' => $own && $status === 'waiting',

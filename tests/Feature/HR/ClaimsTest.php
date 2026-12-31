@@ -48,7 +48,8 @@ class ClaimsTest extends VisitTestCase
         $holders = fn (string $permission): array => collect(PermissionCatalogue::roles())->filter(fn (array $p) => in_array($permission, $p, true))->keys()->sort()->values()->all();
         $this->assertSame(['director', 'hr_manager'], $holders(ClaimPermissions::APPROVE));
         $this->assertSame(['director', 'hr_manager'], $holders(ClaimPermissions::MANAGE));
-        $this->assertSame(['director', 'finance_officer'], $holders(ClaimPermissions::PAY));
+        // Owner, 28 Dec 2026: the HR Manager records claim payments too.
+        $this->assertSame(['director', 'finance_officer', 'hr_manager'], $holders(ClaimPermissions::PAY));
         $own = $holders(ClaimPermissions::SUBMIT_OWN);
         $this->assertCount(15, $own);
         $this->assertNotContains('queue_display', $own);
@@ -66,7 +67,7 @@ class ClaimsTest extends VisitTestCase
         $this->selectBranch($this->actor('finance_officer'));
         $this->get(route('hr.claims.index'))->assertInertia(fn (Assert $page) => $page->where('claims.tabs', ['my', 'pay', 'monthly']));
         $this->selectBranch($this->actor('hr_manager'));
-        $this->get(route('hr.claims.index'))->assertInertia(fn (Assert $page) => $page->where('claims.tabs', ['my', 'approvals', 'monthly', 'settings']));
+        $this->get(route('hr.claims.index'))->assertInertia(fn (Assert $page) => $page->where('claims.tabs', ['my', 'approvals', 'pay', 'monthly', 'settings']));
         $this->assertSame(0, DB::table('hr_claim_categories')->count());
     }
 
@@ -323,7 +324,7 @@ class ClaimsTest extends VisitTestCase
         $this->decide($director2, $big, 'approve')->assertSessionHasNoErrors();
         // An HR Manager's own claim reads "Waiting for the Director" to them.
         $this->send($hr, ['category_id' => $meals, 'spent_on' => '2026-11-05', 'amount' => '10.00', 'purpose' => self::PURPOSE], [$this->pdf("%PDF-1.4\n% SYNTHETIC-FOUR\n%%EOF\n")])->assertSessionHasNoErrors();
-        $this->get(route('hr.claims.index'))->assertInertia(fn (Assert $page) => $page->where('claims.my.0.waitingFor', 'Waiting for the Director'));
+        $this->get(route('hr.claims.index', ['tab' => 'my']))->assertInertia(fn (Assert $page) => $page->where('claims.my.0.waitingFor', 'Waiting for the Director'));
 
         // PostgreSQL: a paid claim changes only through a reversal, and a second live payment is refused.
         $this->pay($finance, $small, ['method' => 'cash', 'paid_on' => '2026-11-06'])->assertSessionHasNoErrors();
@@ -336,6 +337,34 @@ class ClaimsTest extends VisitTestCase
             [UploadedFile::fake()->createWithContent('bad.pdf', 'not a pdf')])->assertSessionHasErrors('receipts.0');
         $this->assertArrayNotHasKey('purpose', (array) session('_old_input', []));
         $this->assertStringNotContainsString('private purpose', (string) json_encode(session()->all()));
+    }
+
+    public function test_the_hr_manager_approves_and_pays_the_same_claim_but_never_their_own(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $director = $this->actor('director');
+        $ca = $this->actor('ca');
+        $parking = $this->makeCategory($hr, 'Parking', false, '', '');
+        foreach ([[$ca, '12.00'], [$hr, '8.00'], [$ca, '5.00'], [$ca, '6.00']] as [$who, $amount]) {
+            $this->send($who, ['category_id' => $parking, 'spent_on' => '2026-11-05', 'amount' => $amount, 'purpose' => self::PURPOSE])->assertSessionHasNoErrors();
+        }
+        [$claim, $own, $rejected] = DB::table('hr_staff_claims')->orderBy('id')->get()->all();
+        $this->decide($hr, $claim, 'approve')->assertSessionHasNoErrors();
+        $this->decide($hr, $rejected, 'reject', ['reason' => 'no_receipt'])->assertSessionHasNoErrors();
+        $this->decide($hr, $own, 'approve')->assertSessionHasErrors('claims');
+        $this->decide($director, $own, 'approve')->assertSessionHasNoErrors();
+        $this->pay($hr, $own, ['method' => 'cash', 'paid_on' => '2026-11-06'])->assertSessionHasErrors('claims');
+        $this->assertRefused('23514', fn () => DB::table('hr_staff_claim_payments')->insert(['public_id' => (string) Str::uuid(), 'organisation_id' => $hr->organisation_id,
+            'claim_id' => $own->id, 'kind' => 'payment', 'method' => 'cash', 'paid_on' => '2026-11-06', 'recorded_by_user_id' => $hr->id, 'created_at' => now()]));
+        $this->pay($hr, $claim, ['method' => 'cash', 'paid_on' => '2026-11-06'])->assertSessionHasNoErrors();
+        $this->assertSame(['paid', 'approved'], DB::table('hr_staff_claims')->whereIn('id', [$claim->id, $own->id])->orderBy('id')->pluck('status')->all());
+
+        // One list for the HR Manager; Finance gets only what was approved, without the purpose.
+        $this->selectBranch($hr);
+        $this->get(route('hr.claims.index'))->assertInertia(fn (Assert $page) => $page->has('claims.approvals.claims', 1)->has('claims.pay.claims', 2)->has('claims.rejected', 1));
+        $this->selectBranch($this->actor('finance_officer'));
+        $this->get(route('hr.claims.index'))->assertInertia(fn (Assert $page) => $page->where('claims.approvals', null)->where('claims.rejected', null)
+            ->has('claims.pay.claims', 2)->where('claims.pay.claims.0.purpose', null));
     }
 
     public function test_a_waiting_claim_says_when_it_was_sent(): void

@@ -3,6 +3,7 @@
 namespace App\Domain\HR\Discipline\Services;
 
 use App\Domain\HR\Discipline\DisciplinePermissions;
+use App\Domain\HR\Letters\LetterPermissions;
 use App\Domain\HR\Records\Models\Worker;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -109,12 +110,25 @@ final class DisciplinePageService
                 ->map(fn (\stdClass $l): array => ['id' => (string) $l->public_id, 'reference' => (string) $l->reference, 'issuedOn' => $this->day($l->issued_at, $zone)])->all()),
             'outcomes' => array_map(fn (string $code, string $label): array => ['code' => $code, 'label' => $label, 'needsLetter' => in_array($code, DisciplineService::LETTER_OUTCOMES, true)],
                 array_keys(DisciplineService::OUTCOMES), DisciplineService::OUTCOMES),
+            // For issuing a letter from the case; empty for someone who may not issue letters.
+            'workerId' => $worker instanceof Worker ? (string) $worker->public_id : null,
+            'letterTemplates' => $actor->can(LetterPermissions::ISSUE) ? $this->templates($actor) : [],
             'fileCount' => $files->count(),
             'limits' => ['note' => DisciplineService::MAX_NOTE, 'reply' => DisciplineService::MAX_REPLY, 'outcomeNote' => DisciplineService::MAX_OUTCOME_NOTE,
                 'files' => DisciplineService::MAX_FILES],
             'lockVersion' => (int) $case->lock_version,
             'today' => CarbonImmutable::now($zone)->toDateString(),
         ];
+    }
+
+    /** @return list<array{id:string, type:string, title:string, titleBm:string}> current show-cause and warning templates */
+    private function templates(User $actor): array
+    {
+        return array_values(DB::table('hr_letter_templates as t')
+            ->join('hr_letter_template_versions as v', fn ($j) => $j->on('v.template_id', '=', 't.id')->on('v.version', '=', 't.current_version'))
+            ->where('t.organisation_id', $actor->organisation_id)->whereIn('t.type', ['show_cause', 'warning'])->whereNull('t.retired_at')
+            ->orderBy('v.title')->limit(50)->get(['t.public_id', 't.type', 'v.title', 'v.title_bm'])
+            ->map(fn (\stdClass $t): array => ['id' => (string) $t->public_id, 'type' => (string) $t->type, 'title' => (string) $t->title, 'titleBm' => (string) $t->title_bm])->all());
     }
 
     /** @return list<array{id:string, name:string}> staff files the viewer may open a case for (locum files included) */

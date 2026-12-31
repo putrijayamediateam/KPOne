@@ -69,7 +69,7 @@ test('the run card shows each kind with its own word and the change in words, ne
     assert.doesNotMatch(
         source.slice(
             source.indexOf('data-test="run-late"'),
-            source.indexOf('<EmptyState'),
+            source.indexOf('<AccountantNote'),
         ),
         /myr\(|amountSen|rmText/,
     );

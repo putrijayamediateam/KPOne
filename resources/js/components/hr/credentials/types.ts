@@ -1,5 +1,4 @@
 // HR-5a credential register types (HR-PLAN 12.2 and 12.6).
-import { dateLabel } from '@/components/hr/records/types';
 
 export type StatusCode =
     | 'valid'
@@ -50,35 +49,6 @@ export type Card = CredentialTypeHead & {
 };
 
 export type Option = { value: string; label: string };
-
-/** "Expires in 21 days · 27 Nov 2026" (Daniel): the time in the words, the date beside them. */
-export const statusLine = (
-    status: CredentialStatus,
-    record: RecordView | null,
-): string => {
-    if (status.code === 'done' && record?.issuedOn) {
-        return `Done · ${dateLabel(record.issuedOn)}`;
-    }
-
-    if (
-        ['valid', 'expiring', 'expired'].includes(status.code) &&
-        record?.expiresOn
-    ) {
-        return `${status.words} · ${dateLabel(record.expiresOn)}`;
-    }
-
-    return status.words;
-};
-
-/** Warning tone for Expiring and Expired, never red; everything else neutral, Valid and Done success. */
-export const statusTone = (
-    code: StatusCode,
-): 'neutral' | 'success' | 'warning' =>
-    code === 'expiring' || code === 'expired'
-        ? 'warning'
-        : code === 'valid' || code === 'done' || code === 'no_expiry'
-          ? 'success'
-          : 'neutral';
 
 /** HR-21: a work permit that expires soon or has expired, in words. */
 export type WorkPermitDue = {

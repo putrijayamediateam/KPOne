@@ -1,29 +1,32 @@
 <script setup lang="ts">
-// HR-10d /hr/incidents/{id}: one report. The reporter sees what they sent and its status only. A manager (not the
-// reporter) acknowledges, adds notes and actions, links a staff-conduct report to a discipline case, and closes it.
+// HR-10d one incident report, as the pop-up on /hr/incidents and at its own address /hr/incidents/{id}. The reporter
+// sees what they sent and its status only. A manager (not the reporter) acknowledges, adds notes and actions, links a
+// staff-conduct report to a discipline case, and closes it. One job at a time (owner pick A, 29 Dec 2026).
 import { Head, Link } from '@inertiajs/vue3';
-import BackLink from '@/components/BackLink.vue';
-import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
+import { computed, ref } from 'vue';
+import ConductHead from '@/components/hr/conduct/ConductHead.vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
+import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
+import StepLine from '@/components/hr/StepLine.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import { ErrorState } from '@/components/ui/state';
-import { StatusBadge } from '@/components/ui/status';
 import { useIncidentPage } from '@/composables/hr/useIncidentPage';
 import type { IncidentPageProps } from '@/composables/hr/useIncidentPage';
+import { dots, HR_CHIP, HR_LINK, HR_NOTE, HR_ROW } from '@/lib/hr-ui';
 
-const props = defineProps<IncidentPageProps>();
+const props = defineProps<IncidentPageProps & { inList?: boolean }>();
 const {
     errors,
     failure,
+    leave,
     r,
     base,
-    tone,
     textareaClass,
     ack,
     acknowledge,
@@ -41,505 +44,517 @@ const {
     close,
 } = useIncidentPage(props);
 
-// Layout B (owner, 9 Dec 2026): the report on the left, its status and the closing steps on the right.
-const CARD =
-    'flex flex-col gap-2 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]';
-const steps = () => [
-    { k: 'Reported', when: r.value.reportedOn },
-    { k: 'Acknowledged', when: r.value.acknowledgedOn },
-    { k: 'Closed', when: r.value.closedOn },
-];
+const part = ref('report');
+const parts = computed(() => [
+    { value: 'report', label: 'Report' },
+    {
+        value: 'actions',
+        label: 'Actions',
+        count: r.value.actions?.length ?? 0,
+        due: openActions.value > 0,
+    },
+    { value: 'notes', label: 'HR notes', count: r.value.notes?.length ?? 0 },
+]);
+const steps = computed(() => [
+    { name: 'Reported', when: r.value.reportedOn },
+    { name: 'Acknowledged', when: r.value.acknowledgedOn },
+    { name: 'Closed', when: r.value.closedOn },
+]);
+const at = computed(
+    () => ({ reported: 0, acknowledged: 1, closed: 3 })[r.value.status],
+);
+// One pop-up at a time: the report steps aside for the form it opens.
+const anyOpen = computed(
+    () => closing.open || action.open || note.open || link.open,
+);
+const H3 = 'text-[14.5px] font-semibold';
+const ON_BLUE =
+    'rounded-full bg-white/20 px-2.5 py-0.5 text-[12.5px] font-semibold';
 </script>
 
 <template>
-    <Head title="Incident report" />
-    <div class="flex w-full flex-col gap-4 p-4 lg:p-6">
-        <PageHeader
-            :eyebrow="
-                r.manager
-                    ? 'Human Capital · Incident'
-                    : 'Human Capital · My report'
-            "
-            :title="r.categoryLabel"
+    <template v-if="!inList">
+        <Head title="Incident report" />
+        <ConductHead title="Incidents" current="incidents"
+            >Report a workplace incident, a near miss or a patient-care
+            concern.</ConductHead
         >
-            <template #back>
-                <BackLink
-                    :href="
-                        r.manager ? '/hr/incidents' : '/hr/incidents?tab=mine'
-                    "
-                    label="Incidents"
-                />
-            </template>
-            <template #title-extra>
-                <StatusBadge
-                    :status="r.status"
-                    :label="r.statusLabel"
-                    :tone="tone"
-                />
-                <StatusBadge
-                    v-if="r.needsClinicalReview"
-                    status="clinical"
-                    label="Needs clinical review"
-                    tone="danger"
-                />
-                <StatusBadge
-                    v-if="r.directorOnly"
-                    status="director-only"
-                    label="Director only"
-                    tone="neutral"
-                />
-            </template>
-            <template #description>
-                {{ r.branch }} · happened {{ r.occurredAt }} · reported
-                {{ r.reportedOn
-                }}<template v-if="r.manager && r.reporter">
-                    by {{ r.reporter }}</template
-                >.
-            </template>
-        </PageHeader>
-        <SyntheticNote />
-        <ErrorState v-if="failure && !closing.open" :message="failure" />
-        <p
-            v-if="r.ownRefusal"
-            class="rounded-[26px] bg-card p-[18px] text-sm shadow-card ring-1 ring-foreground/[0.04]"
-            data-test="incident-own"
-        >
+    </template>
+    <HrFormDialog
+        :open="!anyOpen"
+        title="Incident report"
+        :hero="{
+            label: dots(r.branch, r.occurredAt),
+            value: r.categoryLabel,
+            detail: r.reporter ? `Reported by ${r.reporter}` : null,
+        }"
+        width="sm:max-w-[680px]"
+        data-test="incident-dialog"
+        @update:open="(v: boolean) => !v && !anyOpen && leave()"
+    >
+        <template #hero>
+            <p class="mt-2 flex flex-wrap gap-1.5" data-test="incident-flags">
+                <span :class="ON_BLUE">{{ r.statusLabel }}</span>
+                <span v-if="r.needsClinicalReview" :class="ON_BLUE"
+                    >Needs clinical review</span
+                >
+                <span v-if="r.directorOnly" :class="ON_BLUE"
+                    >Director only</span
+                >
+            </p>
+        </template>
+        <template #top>
+            <ErrorState v-if="failure" :message="failure" />
+            <StepLine :steps="steps" :at="at" data-test="incident-progress" />
+            <PolicyTabs
+                v-if="r.manager"
+                v-model="part"
+                :options="parts"
+                label="Incident report"
+                remember="hr-incident-part"
+                class="!w-full [&>button]:flex-1 [&>button]:justify-center"
+                data-test="incident-parts"
+            />
+        </template>
+
+        <p v-if="r.ownRefusal" :class="HR_NOTE" data-test="incident-own">
             {{ r.ownRefusal }}
         </p>
-
-        <div
-            class="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]"
-        >
-            <div class="flex min-w-0 flex-col gap-4">
-                <section aria-labelledby="what-title" :class="CARD">
-                    <h2 id="what-title" class="text-sm font-semibold">
-                        What happened
-                    </h2>
-                    <p class="text-sm break-words whitespace-pre-wrap">
-                        {{ r.description ?? 'This text cannot be read.' }}
-                    </p>
-                    <ul
-                        v-if="r.photos.length"
-                        class="flex flex-wrap gap-3 text-sm"
-                    >
-                        <li v-for="(p, i) in r.photos" :key="p.id">
-                            <a
-                                :href="`${base}/photos/${p.id}`"
-                                target="_blank"
-                                rel="noopener"
-                                class="underline underline-offset-4"
-                                >Photo {{ i + 1 }}</a
-                            >
-                        </li>
-                    </ul>
-                </section>
-                <template v-if="r.manager">
-                    <section
-                        aria-labelledby="actions-title"
-                        :class="CARD"
-                        data-test="incident-actions"
-                    >
-                        <h2 id="actions-title" class="text-sm font-semibold">
-                            Actions
-                        </h2>
-                        <ul v-if="r.actions?.length" class="divide-y">
-                            <li
-                                v-for="a in r.actions"
-                                :key="a.id"
-                                class="flex flex-wrap items-center justify-between gap-2 py-2"
-                            >
-                                <div class="min-w-0">
-                                    <p class="text-sm break-words">
-                                        {{ a.description }}
-                                    </p>
-                                    <p class="text-xs text-muted-foreground">
-                                        {{ a.owner }} · due {{ a.dueOn
-                                        }}<template v-if="a.done">
-                                            · done {{ a.doneOn }} by
-                                            {{ a.doneBy }}</template
-                                        >
-                                    </p>
-                                </div>
-                                <StatusBadge
-                                    v-if="a.done"
-                                    status="done"
-                                    label="Done"
-                                    tone="success"
-                                />
-                                <template v-else>
-                                    <StatusBadge
-                                        v-if="a.overdue"
-                                        status="overdue"
-                                        label="Overdue"
-                                        tone="warning"
-                                    />
-                                    <Button
-                                        v-if="r.can?.add"
-                                        variant="outline"
-                                        class="max-lg:min-h-11"
-                                        :disabled="doneBusy.processing"
-                                        @click="markDone(a)"
-                                        >Mark done<span class="sr-only">
-                                            : {{ a.description }}</span
-                                        ></Button
-                                    >
-                                </template>
-                            </li>
-                        </ul>
-                        <p v-else class="text-sm text-muted-foreground">
-                            No actions yet.
-                        </p>
-                        <form
-                            v-if="r.can?.add"
-                            class="flex flex-col gap-2 border-t pt-3"
-                            @submit.prevent="addAction"
-                        >
-                            <Label for="action-text">New action</Label>
-                            <Input
-                                id="action-text"
-                                v-model="action.text"
-                                maxlength="300"
-                                class="max-lg:min-h-11"
-                                :aria-invalid="!!errors.action"
-                            />
-                            <InputError :message="errors.action" />
-                            <div class="grid gap-3 sm:grid-cols-2">
-                                <div class="flex flex-col gap-2">
-                                    <Label id="action-owner-label">Who</Label>
-                                    <OperationalSelect
-                                        :model-value="action.owner"
-                                        :options="
-                                            (r.owners ?? []).map((o) => ({
-                                                value: String(o.id),
-                                                label: o.name,
-                                            }))
-                                        "
-                                        label="Who"
-                                        labelledby="action-owner-label"
-                                        placeholder="Choose a person"
-                                        trigger-class="max-lg:min-h-11"
-                                        @update:model-value="
-                                            (v) => (action.owner = String(v))
-                                        "
-                                    />
-                                    <InputError :message="errors.owner_id" />
-                                </div>
-                                <div class="flex flex-col gap-2">
-                                    <Label for="action-due">Due</Label>
-                                    <DateField
-                                        id="action-due"
-                                        v-model="action.due"
-                                        :min="r.today"
-                                        :aria-invalid="!!errors.due_on"
-                                    />
-                                    <InputError :message="errors.due_on" />
-                                </div>
-                            </div>
-                            <div>
-                                <Button
-                                    type="submit"
-                                    variant="outline"
-                                    class="max-lg:min-h-11"
-                                    :disabled="
-                                        action.processing ||
-                                        actionMissing !== null
-                                    "
-                                    >Add action</Button
-                                >
-                                <p
-                                    v-if="actionMissing"
-                                    class="mt-1 text-sm text-muted-foreground"
-                                >
-                                    {{ actionMissing }}
-                                </p>
-                            </div>
-                        </form>
-                    </section>
-                    <section
-                        aria-labelledby="notes-title"
-                        :class="CARD"
-                        data-test="incident-notes"
-                    >
-                        <h2 id="notes-title" class="text-sm font-semibold">
-                            HR notes
-                        </h2>
-                        <p class="text-sm text-muted-foreground">
-                            Not shown to the person who reported it.
-                        </p>
-                        <ul v-if="r.notes?.length" class="divide-y">
-                            <li v-for="(n, i) in r.notes" :key="i" class="py-2">
-                                <p
-                                    class="text-sm break-words whitespace-pre-wrap"
-                                >
-                                    {{ n.body }}
-                                </p>
-                                <p class="text-xs text-muted-foreground">
-                                    {{ n.by }}, {{ n.on }}
-                                </p>
-                            </li>
-                        </ul>
-                        <template v-if="r.can?.add">
-                            <Label for="incident-note" class="sr-only"
-                                >Note</Label
-                            >
-                            <textarea
-                                id="incident-note"
-                                v-model="note.text"
-                                rows="3"
-                                :maxlength="r.maxNote"
-                                :class="textareaClass"
-                                :aria-invalid="errors.note ? 'true' : undefined"
-                            ></textarea>
-                            <InputError :message="errors.note" />
-                            <div>
-                                <Button
-                                    variant="outline"
-                                    class="max-lg:min-h-11"
-                                    :disabled="
-                                        note.processing || !note.text.trim()
-                                    "
-                                    @click="addNote"
-                                    >Add note</Button
-                                >
-                                <p
-                                    v-if="!note.text.trim()"
-                                    class="mt-1 text-sm text-muted-foreground"
-                                >
-                                    Write the note first.
-                                </p>
-                            </div>
-                        </template>
-                    </section>
-                </template>
-            </div>
-            <aside class="flex min-w-0 flex-col gap-4">
-                <section
-                    v-if="!r.manager"
-                    aria-labelledby="status-title"
-                    :class="CARD"
-                    data-test="incident-status"
+        <div v-if="!r.manager || part === 'report'" class="flex flex-col gap-4">
+            <section aria-labelledby="description-title">
+                <h3 id="description-title" :class="H3">Description</h3>
+                <p class="mt-1 text-[14px] break-words whitespace-pre-wrap">
+                    {{ r.description ?? 'This text cannot be read.' }}
+                </p>
+                <p
+                    v-if="r.photos.length"
+                    class="mt-1.5 flex flex-wrap gap-x-4"
+                    data-test="incident-photos"
                 >
-                    <h2 id="status-title" class="text-sm font-semibold">
-                        Status
-                    </h2>
-                    <div
-                        v-for="(step, i) in steps()"
-                        :key="step.k"
-                        class="flex min-h-9 items-center gap-2.5 text-sm"
+                    <a
+                        v-for="(p, i) in r.photos"
+                        :key="p.id"
+                        :href="`${base}/photos/${p.id}`"
+                        target="_blank"
+                        rel="noopener"
+                        :class="HR_LINK.blue"
+                        >Open photo {{ i + 1 }}</a
                     >
-                        <span
-                            class="flex size-6 flex-none items-center justify-center rounded-full text-xs font-bold"
-                            :class="
-                                step.when
-                                    ? 'bg-success-wash text-success'
-                                    : 'bg-muted text-muted-foreground'
-                            "
-                            >{{ step.when ? '✓' : i + 1 }}</span
-                        ><span class="flex-1">{{ step.k }}</span
-                        ><span class="text-xs text-muted-foreground">{{
-                            step.when ?? '—'
-                        }}</span>
-                    </div>
-                    <p class="text-sm">
-                        <template v-if="r.status === 'reported'"
-                            >HR has your report and will look at it.</template
-                        >
-                        <template v-else-if="r.status === 'acknowledged'"
-                            >HR acknowledged your report on
-                            {{ r.acknowledgedOn }}.</template
-                        >
-                        <template v-else
-                            >HR closed your report on
-                            {{ r.closedOn }}.</template
-                        >
-                    </p>
-                    <p class="text-sm text-muted-foreground">
-                        HR's notes and actions are not shown here. Ask HR if you
-                        need to know more.
-                    </p>
-                </section>
+                </p>
+            </section>
+            <section
+                v-if="!r.manager"
+                aria-labelledby="status-title"
+                class="border-t border-border/60 pt-3"
+                data-test="incident-status"
+            >
+                <h3 id="status-title" :class="H3">Status</h3>
+                <p class="mt-1 text-[14px]">
+                    <template v-if="r.status === 'reported'"
+                        >HR has your report and will look at it.</template
+                    >
+                    <template v-else-if="r.status === 'acknowledged'"
+                        >HR acknowledged your report on
+                        {{ r.acknowledgedOn }}.</template
+                    >
+                    <template v-else
+                        >HR closed your report on {{ r.closedOn }}.</template
+                    >
+                </p>
+                <p class="text-[13px] text-muted-foreground">
+                    HR's notes and actions are not shown here. Contact HR for
+                    more information.
+                </p>
+            </section>
+            <template v-else>
                 <section
-                    v-else
-                    aria-labelledby="status-title"
-                    :class="CARD"
-                    data-test="incident-progress"
+                    v-if="r.link && (r.link.linked || r.link.canLink)"
+                    aria-labelledby="link-title"
+                    class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border/60 pt-3"
+                    data-test="incident-link"
                 >
-                    <h2 id="status-title" class="text-sm font-semibold">
-                        Status
-                    </h2>
-                    <div
-                        v-for="(step, i) in steps()"
-                        :key="step.k"
-                        class="flex min-h-9 items-center gap-2.5 text-sm"
-                    >
-                        <span
-                            class="flex size-6 flex-none items-center justify-center rounded-full text-xs font-bold"
-                            :class="
-                                step.when
-                                    ? 'bg-success-wash text-success'
-                                    : 'bg-muted text-muted-foreground'
-                            "
-                            >{{ step.when ? '✓' : i + 1 }}</span
-                        ><span class="flex-1">{{ step.k }}</span
-                        ><span class="text-xs text-muted-foreground">{{
-                            step.when ?? '—'
-                        }}</span>
-                    </div>
-                    <div v-if="r.can?.acknowledge">
-                        <Button
-                            class="max-lg:min-h-11"
-                            :disabled="ack.processing"
-                            data-test="incident-acknowledge"
-                            @click="acknowledge"
-                            >Acknowledge</Button
-                        >
-                    </div>
-                    <p
-                        v-else-if="r.acknowledgedOn"
-                        class="text-sm text-muted-foreground"
-                    >
-                        Acknowledged by {{ r.acknowledgedBy }} on
-                        {{ r.acknowledgedOn }}.
-                    </p>
-                </section>
-                <template v-if="r.manager">
-                    <section
-                        v-if="r.outcome"
-                        aria-labelledby="outcome-title"
-                        :class="CARD"
-                        data-test="incident-outcome"
-                    >
-                        <h2 id="outcome-title" class="text-sm font-semibold">
-                            Outcome
-                        </h2>
-                        <p class="text-sm break-words whitespace-pre-wrap">
-                            {{ r.outcome }}
-                        </p>
-                        <p class="text-sm text-muted-foreground">
-                            Closed by {{ r.closedBy }} on {{ r.closedOn }}.
-                        </p>
-                    </section>
-                    <section
-                        v-if="r.link && (r.link.linked || r.link.canLink)"
-                        aria-labelledby="link-title"
-                        :class="CARD"
-                        data-test="incident-link"
-                    >
-                        <h2 id="link-title" class="text-sm font-semibold">
-                            Discipline case
-                        </h2>
-                        <p v-if="r.link.linked" class="text-sm">
-                            <template v-if="r.link.caseId"
-                                >Linked to
-                                <Link
-                                    :href="`/hr/discipline/${r.link.caseId}`"
-                                    class="underline underline-offset-4"
-                                    >the discipline case</Link
-                                >.</template
-                            >
-                            <template v-else
+                    <div class="min-w-0">
+                        <h3 id="link-title" :class="H3">Disciplinary case</h3>
+                        <p class="text-[13px] text-muted-foreground">
+                            <template v-if="r.link.linked"
                                 >Linked to a discipline case.</template
                             >
-                        </p>
-                        <template v-else-if="r.link.options.length">
-                            <Label id="link-case-label">Open case</Label>
-                            <OperationalSelect
-                                :model-value="link.caseId"
-                                :options="r.link.options"
-                                label="Open case"
-                                labelledby="link-case-label"
-                                placeholder="Choose a case"
-                                trigger-class="max-lg:min-h-11"
-                                @update:model-value="
-                                    (v) => (link.caseId = String(v))
-                                "
-                            />
-                            <InputError :message="errors.case_id" />
-                            <div>
-                                <Button
-                                    variant="outline"
-                                    class="max-lg:min-h-11"
-                                    :disabled="link.processing || !link.caseId"
-                                    @click="linkCase"
-                                    >Link to case</Button
-                                >
-                            </div>
-                        </template>
-                        <p v-else class="text-sm">
-                            No open case you may handle. Open one in
-                            <Link
-                                href="/hr/discipline"
-                                class="underline underline-offset-4"
-                                >Discipline</Link
+                            <template v-else-if="r.link.options.length"
+                                >Not linked to a case.</template
                             >
-                            first.
+                            <template v-else
+                                >No open case you may handle. Open one in
+                                Discipline first.</template
+                            >
                         </p>
-                    </section>
-                    <section
-                        v-if="r.can?.close"
-                        aria-labelledby="close-title"
-                        :class="CARD"
-                        data-test="incident-close-card"
+                    </div>
+                    <Button
+                        v-if="r.link.linked && r.link.caseId"
+                        as-child
+                        variant="outline"
+                        :class="HR_ROW"
                     >
-                        <h2 id="close-title" class="text-sm font-semibold">
-                            Close the report
-                        </h2>
-                        <p class="text-sm text-muted-foreground">
-                            Record the outcome. Nothing more can be added
-                            afterwards.
-                        </p>
-                        <div>
-                            <Button
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                :disabled="openActions > 0"
-                                data-test="incident-close"
-                                @click="
-                                    closing.outcome = '';
-                                    closing.open = true;
-                                "
-                                >Close report</Button
-                            >
-                            <p
-                                v-if="openActions > 0"
-                                class="mt-1 text-sm text-muted-foreground"
-                            >
-                                Mark every action done first.
+                        <Link :href="`/hr/discipline?open=${r.link.caseId}`"
+                            >View case</Link
+                        >
+                    </Button>
+                    <Button
+                        v-else-if="r.link.options.length"
+                        variant="outline"
+                        :class="HR_ROW"
+                        data-test="incident-link-open"
+                        @click="link.open = true"
+                        >Link to a case</Button
+                    >
+                    <Button
+                        v-else-if="!r.link.linked"
+                        as-child
+                        variant="outline"
+                        :class="HR_ROW"
+                    >
+                        <Link href="/hr/discipline">Discipline</Link>
+                    </Button>
+                </section>
+                <section
+                    v-if="r.outcome"
+                    aria-labelledby="outcome-title"
+                    class="border-t border-border/60 pt-3"
+                    data-test="incident-outcome"
+                >
+                    <h3 id="outcome-title" :class="H3">Outcome</h3>
+                    <p class="mt-1 text-[14px] break-words whitespace-pre-wrap">
+                        {{ r.outcome }}
+                    </p>
+                </section>
+                <p
+                    v-if="r.acknowledgedBy || r.closedBy"
+                    class="border-t border-border/60 pt-3 text-[13px] text-muted-foreground"
+                >
+                    {{
+                        dots(
+                            r.acknowledgedBy &&
+                                `Acknowledged by ${r.acknowledgedBy}`,
+                            r.closedBy && `Closed by ${r.closedBy}`,
+                        )
+                    }}
+                </p>
+            </template>
+        </div>
+        <template v-if="r.manager">
+            <section
+                v-if="part === 'actions'"
+                aria-labelledby="actions-title"
+                data-test="incident-actions"
+            >
+                <div class="flex items-center justify-between gap-3">
+                    <h3 id="actions-title" :class="H3">Actions</h3>
+                    <Button
+                        v-if="r.can?.add"
+                        variant="outline"
+                        :class="HR_ROW"
+                        data-test="incident-action-new"
+                        @click="action.open = true"
+                        >Add an action</Button
+                    >
+                </div>
+                <ul v-if="r.actions?.length" class="mt-2">
+                    <li
+                        v-for="a in r.actions"
+                        :key="a.id"
+                        class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border/60 py-2.5"
+                    >
+                        <div class="min-w-0 flex-1 basis-56">
+                            <p class="text-[14px] font-semibold break-words">
+                                {{ a.description }}
+                            </p>
+                            <p class="text-[12.5px] text-muted-foreground">
+                                {{
+                                    dots(
+                                        a.owner,
+                                        `due ${a.dueOn}`,
+                                        a.done &&
+                                            `done ${a.doneOn} by ${a.doneBy}`,
+                                    )
+                                }}
                             </p>
                         </div>
-                    </section>
-                </template>
-            </aside>
-        </div>
-
-        <OperationalConfirmDialog
-            :open="closing.open"
-            title="Close this report?"
-            description="The reporter sees that it is closed, but not the outcome. Nothing more can be added afterwards."
-            :hero="{
-                label: 'Incident report',
-                value: r.categoryLabel,
-                detail: r.branch,
-            }"
-            destructive
-            confirm-label="Close report"
-            cancel-label="Keep open"
-            processing-label="Closing…"
-            :processing="closing.processing"
-            :error="failure ?? errors.outcome"
-            @update:open="(v: boolean) => (closing.open = v)"
-            @confirm="close"
+                        <span v-if="a.done" :class="HR_CHIP.green">Done</span>
+                        <template v-else>
+                            <span v-if="a.overdue" :class="HR_CHIP.amber"
+                                >Overdue</span
+                            >
+                            <Button
+                                v-if="r.can?.add"
+                                variant="outline"
+                                :class="HR_ROW"
+                                :disabled="doneBusy.processing"
+                                @click="markDone(a)"
+                                >Mark done<span class="sr-only">
+                                    : {{ a.description }}</span
+                                ></Button
+                            >
+                        </template>
+                    </li>
+                </ul>
+                <p v-else class="mt-2 text-[13px] text-muted-foreground">
+                    No actions recorded.
+                </p>
+            </section>
+            <section
+                v-if="part === 'notes'"
+                aria-labelledby="notes-title"
+                data-test="incident-notes"
+            >
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <h3 id="notes-title" :class="H3">HR notes</h3>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            Not shown to the person who reported it.
+                        </p>
+                    </div>
+                    <Button
+                        v-if="r.can?.add"
+                        variant="outline"
+                        :class="HR_ROW"
+                        data-test="incident-note-new"
+                        @click="note.open = true"
+                        >Add a note</Button
+                    >
+                </div>
+                <ul v-if="r.notes?.length" class="mt-2">
+                    <li
+                        v-for="(n, i) in r.notes"
+                        :key="i"
+                        class="border-t border-border/60 py-2.5"
+                    >
+                        <p class="text-[14px] break-words whitespace-pre-wrap">
+                            {{ n.body }}
+                        </p>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{ dots(n.by, n.on) }}
+                        </p>
+                    </li>
+                </ul>
+                <p v-else class="mt-2 text-[13px] text-muted-foreground">
+                    No notes recorded.
+                </p>
+            </section>
+        </template>
+        <p
+            v-if="r.can?.close && openActions > 0"
+            id="incident-close-reason"
+            :class="HR_NOTE"
         >
-            <div class="flex flex-col gap-2">
-                <Label for="incident-outcome">Outcome</Label>
-                <textarea
-                    id="incident-outcome"
-                    v-model="closing.outcome"
-                    rows="3"
-                    :maxlength="r.maxNote"
-                    :class="textareaClass"
-                ></textarea>
+            To close this report: Mark every action done first.
+        </p>
+
+        <template #foot>
+            <Button variant="outline" @click="leave">Close</Button>
+            <Button
+                v-if="r.can?.acknowledge"
+                :disabled="ack.processing"
+                data-test="incident-acknowledge"
+                @click="acknowledge"
+                >Acknowledge</Button
+            >
+            <Button
+                v-if="r.can?.close"
+                :disabled="openActions > 0"
+                :aria-describedby="
+                    openActions > 0 ? 'incident-close-reason' : undefined
+                "
+                data-test="incident-close"
+                @click="
+                    closing.outcome = '';
+                    closing.open = true;
+                "
+                >Close report</Button
+            >
+        </template>
+    </HrFormDialog>
+
+    <!-- Add an action -->
+    <HrFormDialog
+        v-model:open="action.open"
+        title="Add an action"
+        :hero="{
+            label: 'Incident report',
+            value: r.categoryLabel,
+            detail: dots(r.branch, r.occurredAt),
+        }"
+        width="sm:max-w-[520px]"
+        data-test="incident-action-dialog"
+    >
+        <form
+            id="incident-action-form"
+            class="flex flex-col gap-4"
+            @submit.prevent="addAction"
+        >
+            <ErrorState v-if="failure" :message="failure" />
+            <div class="grid gap-1.5">
+                <Label for="action-text">Action *</Label>
+                <Input
+                    id="action-text"
+                    v-model="action.text"
+                    maxlength="300"
+                    :aria-invalid="!!errors.action"
+                />
+                <InputError :message="errors.action" />
             </div>
-        </OperationalConfirmDialog>
-    </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div class="grid content-start gap-1.5">
+                    <Label id="action-owner-label">Person in charge *</Label>
+                    <OperationalSelect
+                        :model-value="action.owner"
+                        :options="
+                            (r.owners ?? []).map((o) => ({
+                                value: String(o.id),
+                                label: o.name,
+                            }))
+                        "
+                        label="Person in charge"
+                        labelledby="action-owner-label"
+                        placeholder="Select a person"
+                        trigger-class="max-lg:min-h-11"
+                        @update:model-value="(v) => (action.owner = String(v))"
+                    />
+                    <InputError :message="errors.owner_id" />
+                </div>
+                <div class="grid content-start gap-1.5">
+                    <Label for="action-due">Due date *</Label>
+                    <DateField
+                        id="action-due"
+                        v-model="action.due"
+                        :min="r.today"
+                        :aria-invalid="!!errors.due_on"
+                    />
+                    <InputError :message="errors.due_on" />
+                </div>
+            </div>
+        </form>
+        <template #foot>
+            <Button variant="outline" @click="action.open = false"
+                >Cancel</Button
+            >
+            <Button
+                type="submit"
+                form="incident-action-form"
+                :disabled="action.processing || actionMissing !== null"
+                data-test="incident-action-save"
+                >{{ action.processing ? 'Saving…' : 'Add action' }}</Button
+            >
+        </template>
+    </HrFormDialog>
+
+    <!-- Add a note -->
+    <HrFormDialog
+        v-model:open="note.open"
+        title="Add a note"
+        :hero="{
+            label: 'Incident report',
+            value: r.categoryLabel,
+            detail: 'Not shown to the person who reported it',
+        }"
+        width="sm:max-w-[520px]"
+        data-test="incident-note-dialog"
+    >
+        <form
+            id="incident-note-form"
+            class="grid gap-1.5"
+            @submit.prevent="addNote"
+        >
+            <ErrorState v-if="failure" :message="failure" />
+            <Label for="incident-note">Note *</Label>
+            <textarea
+                id="incident-note"
+                v-model="note.text"
+                rows="4"
+                :maxlength="r.maxNote"
+                :class="textareaClass"
+                :aria-invalid="errors.note ? 'true' : undefined"
+            ></textarea>
+            <InputError :message="errors.note" />
+        </form>
+        <template #foot>
+            <Button variant="outline" @click="note.open = false">Cancel</Button>
+            <Button
+                type="submit"
+                form="incident-note-form"
+                :disabled="note.processing || !note.text.trim()"
+                data-test="incident-note-save"
+                >{{ note.processing ? 'Saving…' : 'Add note' }}</Button
+            >
+        </template>
+    </HrFormDialog>
+
+    <!-- Link to a discipline case -->
+    <HrFormDialog
+        v-model:open="link.open"
+        title="Link to a discipline case"
+        :hero="{
+            label: 'Incident report',
+            value: r.categoryLabel,
+            detail: dots(r.branch, r.occurredAt),
+        }"
+        width="sm:max-w-[520px]"
+        data-test="incident-link-dialog"
+    >
+        <form
+            id="incident-link-form"
+            class="grid gap-1.5"
+            @submit.prevent="linkCase"
+        >
+            <ErrorState v-if="failure" :message="failure" />
+            <Label id="link-case-label">Open case *</Label>
+            <OperationalSelect
+                :model-value="link.caseId"
+                :options="r.link?.options ?? []"
+                label="Open case"
+                labelledby="link-case-label"
+                placeholder="Select a case"
+                trigger-class="max-lg:min-h-11"
+                @update:model-value="(v) => (link.caseId = String(v))"
+            />
+            <InputError :message="errors.case_id" />
+        </form>
+        <template #foot>
+            <Button variant="outline" @click="link.open = false">Cancel</Button>
+            <Button
+                type="submit"
+                form="incident-link-form"
+                :disabled="link.processing || !link.caseId"
+                >Link to case</Button
+            >
+        </template>
+    </HrFormDialog>
+
+    <OperationalConfirmDialog
+        :open="closing.open"
+        title="Close this report?"
+        description="The reporter sees that it is closed, but not the outcome. Nothing more can be added afterwards."
+        :hero="{
+            label: 'Incident report',
+            value: r.categoryLabel,
+            detail: r.branch,
+        }"
+        destructive
+        confirm-label="Close report"
+        cancel-label="Keep open"
+        processing-label="Closing…"
+        :processing="closing.processing"
+        :error="failure ?? errors.outcome"
+        @update:open="(v: boolean) => (closing.open = v)"
+        @confirm="close"
+    >
+        <div class="flex flex-col gap-2">
+            <Label for="incident-outcome">Outcome</Label>
+            <textarea
+                id="incident-outcome"
+                v-model="closing.outcome"
+                rows="3"
+                :maxlength="r.maxNote"
+                :class="textareaClass"
+            ></textarea>
+        </div>
+    </OperationalConfirmDialog>
 </template>

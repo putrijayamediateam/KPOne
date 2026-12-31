@@ -47,6 +47,9 @@ export type ClaimsPageProps = {
     claims: {
         tab: Tab;
         tabs: Tab[];
+        /** The pill the clinic's claims open on. */
+        show: 'all' | 'waiting' | 'approved';
+        canPay: boolean;
         branch: string | null;
         today: string;
         setUp: boolean;
@@ -66,6 +69,7 @@ export type ClaimsPageProps = {
             rules: { directorLevel: string | null };
         } | null;
         pay: { claims: PayRow[] } | null;
+        rejected: ClaimRow[] | null;
         monthly: {
             month: string;
             monthLabel: string;
@@ -86,18 +90,6 @@ export function useClaimsPage(props: ClaimsPageProps) {
     const errors = computed(
         () => (page.props.errors ?? {}) as Record<string, string | undefined>,
     );
-    const tabLabels: Record<Tab, string> = {
-        my: 'My claims',
-        approvals: 'Approvals',
-        pay: 'Pay',
-        monthly: 'Monthly',
-        settings: 'Settings',
-    };
-    const tabs = computed(() =>
-        props.claims.tabs.map((value) => ({ value, label: tabLabels[value] })),
-    );
-    const selectTab = (value: string | number) =>
-        router.get('/hr/claims', { tab: value }, { preserveScroll: true });
     const rm = (sen: number | null) =>
         sen === null ? '' : (sen / 100).toFixed(2);
 
@@ -174,16 +166,6 @@ export function useClaimsPage(props: ClaimsPageProps) {
             },
         );
     };
-    const limitLine = (row: ApprovalRow) =>
-        [
-            row.perClaimLimitSen
-                ? `Limit ${myr(row.perClaimLimitSen)} a claim`
-                : '',
-            row.monthlyLimitSen ? `${myr(row.monthlyLimitSen)} a month` : '',
-            `${myr(row.monthTotalSen)} in ${row.category} this month`,
-        ]
-            .filter((p) => p)
-            .join(' · ');
 
     // ---- Pay ----
     const payment = reactive({
@@ -270,16 +252,11 @@ export function useClaimsPage(props: ClaimsPageProps) {
     };
 
     // ---- Monthly ----
-    const month = ref(props.claims.monthly?.month ?? '');
-    watch(
-        () => props.claims.monthly?.month,
-        (m) => (month.value = m ?? ''),
-    );
-    const showMonth = () =>
+    const showMonth = (month: string) =>
         router.get(
             '/hr/claims',
-            { tab: 'monthly', month: month.value },
-            { preserveScroll: true },
+            { tab: 'monthly', month },
+            { preserveScroll: true, preserveState: true },
         );
 
     // ---- Settings ----
@@ -299,7 +276,7 @@ export function useClaimsPage(props: ClaimsPageProps) {
             }),
         { immediate: true },
     );
-    const saveSettings = () => {
+    const saveSettings = (done?: () => void) => {
         settingsForm.processing = true;
         router.post(
             '/hr/claims/settings',
@@ -311,6 +288,7 @@ export function useClaimsPage(props: ClaimsPageProps) {
             },
             {
                 preserveScroll: true,
+                onSuccess: () => done?.(),
                 onFinish: () => (settingsForm.processing = false),
             },
         );
@@ -396,8 +374,6 @@ export function useClaimsPage(props: ClaimsPageProps) {
     return {
         page,
         errors,
-        tabs,
-        selectTab,
         rm,
         sheet,
         newClaim,
@@ -410,7 +386,6 @@ export function useClaimsPage(props: ClaimsPageProps) {
         decision,
         askDecision,
         decide,
-        limitLine,
         payment,
         askPay,
         pay,
@@ -418,7 +393,6 @@ export function useClaimsPage(props: ClaimsPageProps) {
         reversal,
         askReverse,
         reverse,
-        month,
         showMonth,
         settingsForm,
         saveSettings,

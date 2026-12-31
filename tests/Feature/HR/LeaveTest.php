@@ -264,7 +264,7 @@ class LeaveTest extends VisitTestCase
         $this->assertSame(1, DB::table('hr_leave_ledger')->where('kind', 'taken')->count());
     }
 
-    public function test_openings_and_adjustments_need_a_second_manager(): void
+    public function test_openings_and_adjustments_need_a_second_manager_except_the_hr_manager(): void
     {
         $hr = $this->actor('hr_manager');
         $director = $this->actor('director');
@@ -277,9 +277,7 @@ class LeaveTest extends VisitTestCase
         $opening = DB::table('hr_leave_openings')->sole();
         $this->assertSame(0, DB::table('hr_leave_ledger')->count()); // Unconfirmed gives no balance.
         $this->selectBranch($hr);
-        $this->post(route('hr.leave.entries.decide', ['openings', $opening->public_id, 'confirm']), ['expected_lock_version' => 1, 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
-        $this->selectBranch($director);
-        $this->post(route('hr.leave.entries.decide', ['openings', $opening->public_id, 'confirm']), ['expected_lock_version' => 1, 'idempotency_key' => (string) Str::uuid()])->assertSessionHasNoErrors();
+        $this->post(route('hr.leave.entries.decide', ['openings', $opening->public_id, 'confirm']), ['expected_lock_version' => 1, 'idempotency_key' => (string) Str::uuid()])->assertSessionHasNoErrors(); // Owner, 28 Dec 2026: the HR Manager confirms their own entry.
         $this->assertSame([['opening', 7]], DB::table('hr_leave_ledger')->get(['kind', 'halves'])->map(fn ($r) => [$r->kind, $r->halves])->all());
 
         // Removing more than is left is refused at confirmation; the note is encrypted and never audited.
@@ -292,9 +290,21 @@ class LeaveTest extends VisitTestCase
         $this->assertSame(7, (int) DB::table('hr_leave_ledger')->sum('halves'));
         $this->assertStringNotContainsString('Synthetic note', DB::table('audit_logs')->where('event', 'like', 'hr.leave.%')->pluck('metadata')->implode(' '));
 
+        // Never an entry about themselves, and a Director still never confirms one they entered.
+        $this->entry($hr, 'openings', ['user_id' => $hr->id, 'leave_type_id' => $type->id, 'days' => '2'])->assertSessionHasNoErrors();
+        $this->entry($director, 'openings', ['user_id' => $director->id, 'leave_type_id' => $type->id, 'days' => '2'])->assertSessionHasNoErrors();
+        foreach ([$hr, $director] as $person) {
+            $own = DB::table('hr_leave_openings')->where('user_id', $person->id)->value('public_id');
+            $this->selectBranch($person);
+            $this->post(route('hr.leave.entries.decide', ['openings', $own, 'confirm']), ['expected_lock_version' => 1, 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
+        }
+        $this->entry($director, 'adjustments', ['user_id' => $ca->id, 'leave_type_id' => $type->id, 'days' => '1', 'reason_code' => 'correction'])->assertSessionHasNoErrors();
+        $directors = DB::table('hr_leave_adjustments')->where('status', 'pending')->value('public_id');
+        $this->post(route('hr.leave.entries.decide', ['adjustments', $directors, 'confirm']), ['expected_lock_version' => 1, 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
+
         $this->expectException(QueryException::class);
         DB::table('hr_leave_adjustments')->insert(['public_id' => (string) Str::uuid(), 'organisation_id' => $hr->organisation_id, 'user_id' => $ca->id, 'leave_type_id' => $type->id,
-            'year' => 2027, 'halves' => 2, 'reason_code' => 'other', 'status' => 'confirmed', 'entered_by_user_id' => $hr->id, 'decided_by_user_id' => $hr->id, 'decided_at' => now(),
+            'year' => 2027, 'halves' => 2, 'reason_code' => 'other', 'status' => 'confirmed', 'entered_by_user_id' => $director->id, 'decided_by_user_id' => $director->id, 'decided_at' => now(),
             'created_at' => now(), 'updated_at' => now()]);
     }
 
@@ -470,6 +480,56 @@ class LeaveTest extends VisitTestCase
         // A person never sees their own request among the decisions.
         $this->selectBranch($turnedDown);
         $this->get(route('hr.leave.index', ['tab' => 'my']))->assertOk();
+    }
+
+    /** Owner, 28 Dec 2026 (prototype Ideas 23 and 29): the request pop-up's cover on each day. */
+    public function test_the_cover_of_a_request_counts_the_same_role_and_names_who_is_free_only_for_a_planner(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $director = $this->actor('director');
+        [$asker, $rostered, $away, $free] = [$this->actor('ca'), $this->actor('ca'), $this->actor('ca'), $this->actor('ca')];
+        $doctor = $this->actor('resident_doctor');
+        $type = $this->ready($hr, $asker, 10);
+        $this->travelTo(CarbonImmutable::parse('2027-03-01 09:00', $this->branch->timezone));
+
+        $roster = app(RosterService::class);
+        $version = $roster->startDraft($hr, ['branch_id' => $this->branch->id, 'week' => '2027-03-08', 'mode' => 'blank', 'idempotency_key' => (string) Str::uuid()])['version'];
+        foreach ([$asker, $rostered, $doctor] as $person) {
+            $this->shift($hr, $version, $person, '2027-03-08')->assertSessionHasNoErrors();
+        }
+        $roster->submit($hr, $version->public_id, ['expected_version_lock' => $version->refresh()->lock_version, 'idempotency_key' => (string) Str::uuid()]);
+        $roster->approve($director, $version->public_id, ['expected_version_lock' => $version->refresh()->lock_version, 'idempotency_key' => (string) Str::uuid()]);
+        $this->apply($away, ['leave_type_id' => $type->id])->assertSessionHasNoErrors();
+        $this->decide($director, LeaveRequest::query()->where('user_id', $away->id)->sole(), 'approve')->assertSessionHasNoErrors();
+        $this->apply($asker, ['leave_type_id' => $type->id, 'end_date' => '2027-03-09', 'reason' => 'Private words'])->assertSessionHasNoErrors();
+        $request = LeaveRequest::query()->where('user_id', $asker->id)->sole();
+
+        // The doctor on the same day is another role; the person on leave was never on the roster.
+        $this->selectBranch($hr);
+        $response = $this->getJson(route('hr.leave.requests.cover', $request->public_id))->assertOk()
+            ->assertJsonPath('days', [
+                ['date' => '2027-03-08', 'label' => 'Mon 8 Mar', 'hasRoster' => true, 'sameRole' => 2, 'sameRoleAway' => 1, 'left' => 1],
+                ['date' => '2027-03-09', 'label' => 'Tue 9 Mar', 'hasRoster' => true, 'sameRole' => 0, 'sameRoleAway' => 0, 'left' => 0],
+            ])
+            ->assertJsonCount(1, 'cover')->assertJsonPath('cover.0.startTime', '09:00')->assertJsonPath('cover.0.endTime', '17:00');
+        $this->assertSame([$free->name], array_column($response->json('cover.0.choices'), 'name'));
+        $this->assertStringNotContainsString('Private words', (string) $response->getContent());
+
+        // Staff may not open it, not even for their own request; an approver never opens their own.
+        $this->selectBranch($asker);
+        $this->getJson(route('hr.leave.requests.cover', $request->public_id))->assertForbidden();
+        $request->person->syncRoles(['hr_manager']);
+        $this->selectBranch($asker->refresh());
+        $this->getJson(route('hr.leave.requests.cover', $request->public_id))->assertNotFound();
+    }
+
+    public function test_a_manager_opens_on_the_requests_with_the_calendar_and_staff_on_their_own_leave(): void
+    {
+        foreach (['hr_manager' => 'approvals', 'ca' => 'my'] as $role => $tab) {
+            $this->selectBranch($this->actor($role));
+            $this->get(route('hr.leave.index'))->assertInertia(fn (Assert $page) => $page->where('leave.tab', $tab)
+                ->where('leave.approvals', fn ($v) => ($v !== null) === ($role === 'hr_manager'))->where('leave.calendar', fn ($v) => ($v !== null) === ($role === 'hr_manager')));
+        }
     }
 
     public function test_a_year_carried_forward_is_closed_for_new_spending(): void

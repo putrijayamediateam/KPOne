@@ -315,6 +315,20 @@ final class RosterRules
         }
     }
 
+    /**
+     * Why this person may not decide the week, or null. The HR Manager may decide what they sent (owner, 28 Dec 2026), but
+     * never a week with their own shift: that goes to the Director. Anyone else never decides a week they sent. PostgreSQL
+     * holds the same rule for a week the decider sent.
+     */
+    public function decideRefusal(User $actor, RosterVersion $version, string $verb = 'approve'): ?string
+    {
+        if ($actor->hasRole('hr_manager')) {
+            return $version->shifts()->where('staff_user_id', $actor->id)->exists() ? "Your own shift is in this week, so the Director must {$verb} it." : null;
+        }
+
+        return ($version->submitted_by_user_id ?? $actor->id) === $actor->id ? "You sent this week for approval. Someone else must {$verb} it." : null;
+    }
+
     public function dayLabel(CarbonImmutable $date): string
     {
         return $date->format('j M Y');

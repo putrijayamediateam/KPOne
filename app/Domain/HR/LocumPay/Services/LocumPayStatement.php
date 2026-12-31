@@ -138,6 +138,7 @@ final class LocumPayStatement
 
         $lines = [];
         $problems = [];
+        $noRate = [];
         $staleMarks = [];
         $total = 0;
         $userId = self::linkedUserId($workerId);
@@ -174,7 +175,7 @@ final class LocumPayStatement
                         'lockVersion' => (int) $exclusion->lock_version];
                 } elseif ($rate === null || $rate['sen'] === null) {
                     $line['noRate'] = true;
-                    $problems[] = "No confirmed rate on {$starts->format('j M')}: confirm a rate that starts on or before this date, or mark the shift not worked.";
+                    $noRate[] = $starts->format('j M');
                 } else {
                     $line['amount'] = $rate['kind'] === 'hour' ? self::hourly($minutes, $rate['sen']) : $rate['sen'];
                     $line['basis'] = $rate['kind'] === 'hour' ? self::hoursLabel($minutes).' × '.self::rm($rate['sen']).' an hour' : 'One session at '.self::rm($rate['sen']);
@@ -184,6 +185,12 @@ final class LocumPayStatement
                 $line['amountLabel'] = $line['noRate'] ? 'RM —' : self::rm($line['amount']);
                 $lines[] = $line;
             }
+        }
+
+        if ($noRate !== []) {
+            $problems[] = 'No confirmed rate on '.implode(', ', array_unique($noRate)).(count($noRate) === 1
+                ? ': confirm a rate that starts on or before this date, or mark the shift not worked.'
+                : ': confirm a rate that starts on or before these dates, or mark the shifts not worked.');
         }
 
         // A mark whose shift is no longer in an approved week (the week was changed and approved again, which copies

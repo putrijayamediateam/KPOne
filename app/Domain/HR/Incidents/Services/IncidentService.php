@@ -32,6 +32,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class IncidentService
 {
+    /** The standard kinds; the clinic's own are in IncidentKindService. */
     public const CATEGORIES = ['workplace_safety' => 'Workplace safety', 'staff_conduct' => 'Staff conduct', 'equipment_premises' => 'Equipment or premises',
         'near_miss' => 'Near miss', 'patient_care' => 'Patient care'];
 
@@ -49,7 +50,7 @@ final class IncidentService
     /** How far back a report may go. */
     public const MAX_DAYS_BACK = 365;
 
-    public function __construct(private RecordSupport $support, private DisciplineService $discipline) {}
+    public function __construct(private RecordSupport $support, private DisciplineService $discipline, private IncidentKindService $kinds) {}
 
     public static function zone(int $organisationId): string
     {
@@ -92,9 +93,10 @@ final class IncidentService
     public function report(User $actor, array $input, array $photos = []): string
     {
         $key = $this->support->key($input['idempotency_key'] ?? null);
-        $category = is_string($input['category'] ?? null) && array_key_exists($input['category'], self::CATEGORIES) ? $input['category'] : null;
-        if ($category === null) {
-            throw ValidationException::withMessages(['category' => 'Choose what kind of incident it was.']);
+        $category = $input['category'] ?? null;
+        $inUse = array_column(array_filter($this->kinds->all((int) $actor->organisation_id), fn (array $k): bool => $k['active']), 'code');
+        if (! is_string($category) || ! in_array($category, $inUse, true)) {
+            throw ValidationException::withMessages(['category' => 'Select the incident type.']);
         }
         $directorOnly = filter_var($input['director_only'] ?? false, FILTER_VALIDATE_BOOLEAN);
         if ($directorOnly && $category !== 'staff_conduct') {

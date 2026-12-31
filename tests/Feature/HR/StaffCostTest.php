@@ -63,14 +63,15 @@ class StaffCostTest extends VisitTestCase
         $this->assertSame(110000, $feb['total']);
     }
 
-    public function test_only_the_director_gets_the_figure_and_nothing_per_person_or_branch_leaves_the_server(): void
+    public function test_the_director_and_hr_manager_get_the_figure_and_nothing_per_person_or_branch_leaves_the_server(): void
     {
         $director = $this->actor('director');
         $staff = $this->actor('ca');
         $group = $this->group($director);
         $this->payRun($group, '2027-03-01', 'locked', [[$this->worker($staff), 300000, 33000]]);
 
-        $this->assertNull($this->dashboard($this->actor('hr_manager'))['staffCost']);
+        // Owner, 28 Dec 2026: the HR Manager sees the same one figure.
+        $this->assertSame(333000, $this->dashboard($this->actor('hr_manager'))['staffCost']['total']);
         $payload = json_encode($this->dashboard($director));
         $this->assertStringNotContainsString($staff->name, (string) $payload);
         $this->assertSame(['runs', 'waiting', 'people', 'unreadable', 'earnings', 'employer', 'total', 'earningsText', 'employerText', 'totalText'], array_keys($this->dashboard($director)['staffCost']));
@@ -170,14 +171,18 @@ class StaffCostTest extends VisitTestCase
         $this->assertNull($this->dashboard($person)['staffCost']);
     }
 
-    public function test_the_audit_row_names_the_cost_section_for_the_director_and_nobody_else(): void
+    public function test_the_audit_row_names_the_cost_section_only_for_a_viewer_who_gets_it(): void
     {
+        $leaveOnly = $this->actor('ca');
+        $leaveOnly->givePermissionTo('hr.leave.manage.organisation');
+        $this->dashboard($leaveOnly);
         $this->dashboard($this->actor('hr_manager'));
         $this->dashboard($this->actor('director'));
         $rows = DB::table('audit_logs')->where('event', 'hr.dashboard.viewed')->orderBy('id')->get();
-        $this->assertCount(2, $rows);
+        $this->assertCount(3, $rows);
         $this->assertStringNotContainsString('staff_cost', (string) $rows[0]->metadata);
         $this->assertStringContainsString('staff_cost', (string) $rows[1]->metadata);
+        $this->assertStringContainsString('staff_cost', (string) $rows[2]->metadata);
     }
 
     public function test_viewing_the_cost_writes_nothing_but_the_audit_row(): void

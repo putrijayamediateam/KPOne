@@ -551,7 +551,8 @@ final class ClaimService
         if ((int) $claim->claimant_user_id === $actor->id) {
             throw new AuthorizationException('Someone else records the payment of your own claim.');
         }
-        if ((int) $claim->decided_by_user_id === $actor->id) {
+        // Owner, 28 Dec 2026: the HR Manager also records the payment of a claim they approved; anyone else needs a second person.
+        if ((int) $claim->decided_by_user_id === $actor->id && ! $actor->hasRole('hr_manager')) {
             throw new AuthorizationException('The person who approved a claim does not record its payment.');
         }
     }

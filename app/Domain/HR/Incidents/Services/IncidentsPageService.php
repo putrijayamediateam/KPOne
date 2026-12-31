@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  */
 final class IncidentsPageService
 {
-    public function __construct(private IncidentService $incidents, private DisciplineService $discipline) {}
+    public function __construct(private IncidentService $incidents, private DisciplineService $discipline, private IncidentKindService $kinds) {}
 
     /**
      * @param  array<string, mixed>  $query
@@ -30,10 +30,13 @@ final class IncidentsPageService
     {
         $canManage = $actor->can(IncidentPermissions::MANAGE);
         $tabs = array_values(array_filter(['mine', $canManage ? 'open' : null, $canManage ? 'clinical' : null, $canManage ? 'closed' : null]));
-        $tab = is_string($query['tab'] ?? null) && in_array($query['tab'], $tabs, true) ? $query['tab'] : ($canManage ? 'open' : 'mine');
+        // Incident types open on HR Policies, not as a tab of this page.
+        $tab = is_string($query['tab'] ?? null) && in_array($query['tab'], $canManage ? [...$tabs, 'types'] : $tabs, true) ? $query['tab'] : ($canManage ? 'open' : 'mine');
         $zone = IncidentService::zone((int) $actor->organisation_id);
         $branches = Branch::query()->where('organisation_id', $actor->organisation_id)->where('is_active', true)->orderBy('name')->get();
         $names = $branches->pluck('name', 'id');
+        $kinds = $this->kinds->all((int) $actor->organisation_id);
+        $kindNames = array_column($kinds, 'name', 'code');
 
         $mine = DB::table('hr_incidents')->where('organisation_id', $actor->organisation_id)->where('reporter_user_id', $actor->id)
             ->orderByDesc('occurred_at')->limit(100)->get();
@@ -56,7 +59,7 @@ final class IncidentsPageService
         }
         $reporters = DB::table('users')->whereIn('id', $managed->pluck('reporter_user_id')->unique()->all())->pluck('name', 'id');
         $row = fn (\stdClass $r, bool $withReporter): array => ['id' => (string) $r->public_id, 'category' => (string) $r->category,
-            'categoryLabel' => IncidentService::CATEGORIES[$r->category] ?? (string) $r->category, 'branch' => (string) ($names[$r->branch_id] ?? 'Branch'),
+            'categoryLabel' => $kindNames[$r->category] ?? (string) $r->category, 'branch' => (string) ($names[$r->branch_id] ?? 'Branch'),
             'occurredAt' => $this->when($r->occurred_at, $zone), 'status' => (string) $r->status, 'statusLabel' => IncidentService::STATUS[$r->status] ?? (string) $r->status,
             'needsClinicalReview' => $r->category === 'patient_care', 'directorOnly' => (bool) $r->director_only, 'reporter' => $withReporter ? (string) ($reporters[$r->reporter_user_id] ?? 'Staff member') : null,
             'own' => (int) $r->reporter_user_id === $actor->id];
@@ -70,7 +73,8 @@ final class IncidentsPageService
             'mine' => array_values($mine->map(fn (\stdClass $r): array => $row($r, false))->all()),
             'reports' => array_values($managed->map(fn (\stdClass $r): array => $row($r, true))->all()),
             'branches' => array_values($branches->map(fn (Branch $b): array => ['id' => (string) $b->code, 'name' => (string) $b->name])->all()),
-            'categories' => array_map(fn (string $code, string $label): array => ['value' => $code, 'label' => $label], array_keys(IncidentService::CATEGORIES), IncidentService::CATEGORIES),
+            'categories' => array_values(array_map(fn (array $k): array => ['value' => $k['code'], 'label' => $k['name']], array_filter($kinds, fn (array $k): bool => $k['active']))),
+            'types' => $tab === 'types' ? $kinds : null,
             'maxText' => IncidentService::MAX_TEXT,
             'maxPhotos' => IncidentService::MAX_PHOTOS,
             'today' => CarbonImmutable::now($zone)->toDateString(),
@@ -98,7 +102,7 @@ final class IncidentsPageService
             'id' => (string) $r->public_id,
             'manager' => $manager,
             'category' => (string) $r->category,
-            'categoryLabel' => IncidentService::CATEGORIES[$r->category] ?? (string) $r->category,
+            'categoryLabel' => array_column($this->kinds->all((int) $actor->organisation_id), 'name', 'code')[$r->category] ?? (string) $r->category,
             'needsClinicalReview' => $r->category === 'patient_care',
             'directorOnly' => (bool) $r->director_only,
             'branch' => (string) ($branch ?? 'Branch'),

@@ -41,8 +41,8 @@ test('the report form warns against patient details and uses the shared photo bu
     assert.match(page, /<FileChooseButton/);
     assert.doesNotMatch(page, /<input[^>]*type="file"/);
     assert.match(page, /accept="image\/jpeg,image\/png"/);
-    // Demo port: the flag is a tinted pill with the words, no longer a StatusBadge label.
-    assert.match(page, />Needs clinical review</);
+    // Rebuild page 15 (29 Dec 2026): the words sit under the category in the table.
+    assert.match(page, /'Needs clinical review'/);
     assert.match(script('list'), /forceFormData: true/);
 });
 

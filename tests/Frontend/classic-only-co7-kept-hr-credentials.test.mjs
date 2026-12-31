@@ -21,9 +21,10 @@ test('Classic Credentials and its record sheet take their requests from the shar
 });
 
 test('credential statuses carry a tone from one shared helper', () => {
+    // Owner, 29 Dec 2026: the list decides the tone (list.ts), checked in hr-credentials-list.
     assert.match(
-        read('resources/js/components/hr/credentials/types.ts'),
-        /statusTone/,
+        read('resources/js/components/hr/credentials/list.ts'),
+        /export const endTone/,
     );
 });
 

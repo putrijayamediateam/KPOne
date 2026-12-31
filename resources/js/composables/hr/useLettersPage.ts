@@ -48,6 +48,11 @@ export type WorkerOption = {
     name: string;
     kind: string;
     refusal: string | null;
+    position: string | null;
+    branchId: string | null;
+    startsOn: string | null;
+    /** The next employment period, already entered: what a new appointment letter is for. */
+    nextStartsOn: string | null;
 };
 
 export type LettersPageProps = {
@@ -59,9 +64,19 @@ export type LettersPageProps = {
         issued: IssuedRow[];
         templates: Template[];
         workers: WorkerOption[];
+        branches: { value: string; label: string }[];
+        /** The wording of an appointment letter: the clinic's template, or the sample until there is one. */
+        appointment: {
+            title: string;
+            titleBm: string;
+            bodyEn: string;
+            bodyBm: string;
+            sample: boolean;
+        } | null;
         types: Record<string, string>;
         voidReasons: Record<string, string>;
         placeholders: string[];
+        offerPlaceholders: string[];
         detailsTypes: string[];
         today: string;
     };
@@ -90,11 +105,14 @@ export function useLettersPage(props: LettersPageProps) {
     };
     const tabLabels: Record<Tab, string> = {
         mine: 'My letters',
-        issued: 'Issued letters',
+        issued: 'Issued',
         templates: 'Templates',
     };
     const tabs = computed(() =>
-        props.letters.tabs.map((value) => ({ value, label: tabLabels[value] })),
+        // templates opens from HR Policies (owner, 28 Dec 2026).
+        props.letters.tabs
+            .filter((value) => value !== 'templates')
+            .map((value) => ({ value, label: tabLabels[value] })),
     );
     // The pill moves on the click; the page keeps its state while the server answers, so the slide stays smooth.
     const shownTab = ref<string>(props.letters.tab);
@@ -113,13 +131,30 @@ export function useLettersPage(props: LettersPageProps) {
     const letterUrl = (id: string) => `/hr/letters/${id}`;
     const option = (record: Record<string, string>) =>
         Object.entries(record).map(([value, label]) => ({ value, label }));
+    // An offer or appointment letter is filled from the terms HR types.
+    const withTerms = computed(() =>
+        ['offer', 'appointment'].includes(tpl.type),
+    );
     const fields = computed(() =>
-        props.letters.placeholders.map((p) => `{${p}}`).join(', '),
+        [
+            ...props.letters.placeholders.filter(
+                (p) => !withTerms.value || p !== 'details',
+            ),
+            ...(withTerms.value
+                ? props.letters.offerPlaceholders.filter(
+                      (p) => p !== 'reply_by' || tpl.type === 'offer',
+                  )
+                : []),
+        ]
+            .map((p) => `{${p}}`)
+            .join(', '),
     );
 
     // ---- Issue ----
     const activeTemplates = computed(() =>
-        props.letters.templates.filter((t) => !t.retired),
+        props.letters.templates.filter(
+            (t) => !t.retired && !['offer', 'appointment'].includes(t.type),
+        ),
     );
     const workerOptions = computed(() =>
         props.letters.workers
@@ -129,8 +164,18 @@ export function useLettersPage(props: LettersPageProps) {
                 label: w.kind === 'locum' ? `${w.name} (locum)` : w.name,
             })),
     );
+    const blankTerms = {
+        job_title: '',
+        branch_id: '',
+        start_date: '',
+        pay: '',
+        pay_unit: 'month',
+        probation: '3',
+    };
     const issue = reactive({
         open: false,
+        appointment: false,
+        ...blankTerms,
         worker: '',
         template: '',
         language: 'en',
@@ -143,57 +188,83 @@ export function useLettersPage(props: LettersPageProps) {
     const chosenTemplate = computed(() =>
         props.letters.templates.find((t) => t.id === issue.template),
     );
-    const templateOptions = computed(() =>
-        activeTemplates.value
-            .filter(
-                (t) =>
-                    !issue.replaces ||
-                    t.type === replacedType.value ||
-                    t.id === issue.template,
-            )
-            .map((t) => ({
-                value: t.id,
-                label: `${t.title} (${t.typeLabel}, version ${t.version})`,
-            })),
+    // A replacement is the same kind of letter as the one it replaces.
+    const templateOptions = computed(() => {
+        const replaced = props.letters.issued.find(
+            (l) => l.id === issue.replaces,
+        );
+
+        return activeTemplates.value
+            .filter((t) => !replaced || t.type === replaced.type)
+            .map((t) => ({ value: t.id, label: t.title }));
+    });
+    const chosenWorker = computed(() =>
+        props.letters.workers.find((w) => w.id === issue.worker),
     );
-    const replacedType = computed(
-        () =>
-            props.letters.issued.find((l) => l.id === issue.replaces)?.type ??
-            '',
-    );
-    const startIssue = (replacing: IssuedRow | null = null) => {
-        Object.assign(issue, {
+    // The staff file fills the position, branch and start date; HR may change them for this letter.
+    const fillTerms = () => {
+        const w = chosenWorker.value;
+
+        if (issue.appointment && w) {
+            issue.job_title = w.position ?? '';
+            issue.branch_id = w.branchId ?? '';
+            issue.start_date = w.nextStartsOn ?? w.startsOn ?? '';
+            issue.pay_unit = w.kind === 'locum' ? 'hour' : 'month';
+            // A renewal is not a new hire, so it starts without probation.
+            issue.probation =
+                w.kind === 'locum' || (w.startsOn && w.nextStartsOn)
+                    ? 'none'
+                    : '3';
+        }
+    };
+    watch(() => issue.worker, fillTerms);
+    const startIssue = (
+        replacing: IssuedRow | null = null,
+        appointment = replacing?.type === 'appointment',
+    ) => {
+        Object.assign(issue, blankTerms, {
             open: true,
+            appointment,
             worker: replacing?.workerId ?? '',
             template: '',
-            language: 'en',
+            language: replacing?.language === 'Malay' ? 'bm' : 'en',
             details: '',
             replaces: replacing?.id ?? '',
             replacesReference: replacing?.reference ?? '',
             key: crypto.randomUUID(),
         });
+        issue.template = templateOptions.value[0]?.value ?? '';
         preview.text = null;
-        preview.error = '';
+        preview.errors = {};
+        fillTerms();
     };
+    const letterInput = () => ({
+        worker_id: issue.worker,
+        language: issue.language,
+        ...(issue.appointment
+            ? {
+                  type: 'appointment',
+                  job_title: issue.job_title,
+                  branch_id: issue.branch_id,
+                  start_date: issue.start_date,
+                  pay: issue.pay,
+                  pay_unit: issue.pay_unit,
+                  probation: issue.probation,
+              }
+            : { template_id: issue.template, details: issue.details }),
+    });
 
-    // The preview comes from the server, so it is exactly what will be stored. Any change clears it.
+    // The preview comes from the server, so it is exactly what will be stored. Going back to the form clears it.
     const preview = reactive({
         text: null as string | null,
         title: '',
         version: 0,
-        error: '',
+        errors: {} as Record<string, string | undefined>,
         busy: false,
     });
-    watch(
-        () => [issue.worker, issue.template, issue.language, issue.details],
-        () => {
-            preview.text = null;
-            preview.error = '';
-        },
-    );
     const loadPreview = async () => {
         preview.busy = true;
-        preview.error = '';
+        preview.errors = {};
 
         try {
             const response = await fetch('/hr/letters/preview', {
@@ -205,12 +276,7 @@ export function useLettersPage(props: LettersPageProps) {
                     Accept: 'application/json',
                     'X-XSRF-TOKEN': csrf(),
                 },
-                body: JSON.stringify({
-                    worker_id: issue.worker,
-                    template_id: issue.template,
-                    language: issue.language,
-                    details: issue.details,
-                }),
+                body: JSON.stringify(letterInput()),
             });
             const data = (await response.json().catch(() => ({}))) as {
                 body?: string;
@@ -220,9 +286,9 @@ export function useLettersPage(props: LettersPageProps) {
             };
 
             if (!response.ok || typeof data.body !== 'string') {
-                preview.error =
-                    Object.values(data.errors ?? {})[0] ??
-                    'The preview could not be made. Reload the page.';
+                preview.errors = data.errors ?? {
+                    letter: 'The preview could not be made. Reload the page.',
+                };
 
                 return;
             }
@@ -231,37 +297,40 @@ export function useLettersPage(props: LettersPageProps) {
             preview.title = data.title ?? '';
             preview.version = data.templateVersion ?? 0;
         } catch {
-            preview.error =
-                'The preview could not be made. Check your connection.';
+            preview.errors = {
+                letter: 'The preview could not be made. Check your connection.',
+            };
         } finally {
             preview.busy = false;
         }
     };
-    const confirmIssue = ref(false);
-    const workerName = computed(
-        () =>
-            props.letters.workers.find((w) => w.id === issue.worker)?.name ??
-            '',
-    );
+    // ?worker= starts a letter for that person, from their staff file; &type=appointment starts an appointment letter.
+    const query = new URLSearchParams(page.url.split('?')[1]);
+    const asked = query.get('worker');
+
+    if (asked && workerOptions.value.some((w) => w.value === asked)) {
+        startIssue(null, query.get('type') === 'appointment');
+        issue.worker = asked;
+    }
+
     const sendIssue = () => {
-        confirmIssue.value = false;
         issue.processing = true;
         router.post(
             '/hr/letters',
             {
-                worker_id: issue.worker,
-                template_id: issue.template,
-                language: issue.language,
-                details: issue.details,
+                ...letterInput(),
                 ...(issue.replaces ? { replaces: issue.replaces } : {}),
                 expected_template_version: preview.version,
                 idempotency_key: issue.key,
             },
             {
                 preserveScroll: true,
-                onSuccess: () => {
-                    startIssue();
-                    issue.open = false;
+                onSuccess: () => (issue.open = false),
+                // Back to the form with what was refused; the next try is a new request.
+                onError: (refused) => {
+                    preview.errors = refused;
+                    preview.text = null;
+                    issue.key = crypto.randomUUID();
                 },
                 onFinish: () => (issue.processing = false),
             },
@@ -434,8 +503,7 @@ export function useLettersPage(props: LettersPageProps) {
         startIssue,
         preview,
         loadPreview,
-        confirmIssue,
-        workerName,
+        chosenWorker,
         sendIssue,
         voiding,
         voidReason,

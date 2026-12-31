@@ -6,6 +6,8 @@ use App\Domain\HR\Applications\Services\JobApplicationService;
 use App\Domain\HR\Credentials\CredentialPermissions;
 use App\Domain\HR\Credentials\Services\CredentialService;
 use App\Domain\HR\Credentials\Services\WorkPermits;
+use App\Domain\HR\Payroll\Services\EaFormService;
+use App\Domain\HR\Payroll\Services\PayrollSetupService;
 use App\Domain\HR\Payroll\Services\PayslipService;
 use App\Domain\HR\Records\Models\BankDetail;
 use App\Domain\HR\Records\Models\ChecklistItem;
@@ -29,12 +31,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class RecordsPageService
 {
-    /** The most people the list beside a staff file carries; the open file is always among them. */
-    private const STAFF_LIST_CAP = 100;
-
-    public const PROBATION_ALERT_DAYS = 14;
-
-    public function __construct(private RecordSupport $support, private PayslipService $payslips) {}
+    public function __construct(private RecordSupport $support, private PayslipService $payslips, private EaFormService $eaForms,
+        private StaffFileOverview $overview) {}
 
     /**
      * @param  array<string, mixed>  $query
@@ -46,7 +44,12 @@ final class RecordsPageService
         $canFiles = $actor->can(RecordPermissions::VIEW_ORGANISATION);
         $canManage = $actor->can(RecordPermissions::MANAGE);
         $tabs = array_keys(array_filter(['my' => $canOwn, 'files' => $canFiles]));
-        $tab = in_array($query['tab'] ?? null, $tabs, true) ? (string) $query['tab'] : ($tabs[0] ?? 'my');
+        // The settings open on HR Policies, not as a tab of this page (owner, 28 Dec 2026).
+        // My payslips is a tab of My Employment (owner, 29 Dec 2026); Staff files opens on the files for whoever sees them.
+        $openable = [...$tabs, ...($canOwn ? ['payslips'] : []), ...($canManage ? ['settings'] : [])];
+        $tab = in_array($query['tab'] ?? null, $openable, true) ? (string) $query['tab'] : ($canFiles ? 'files' : 'my');
+
+        $files = $canFiles && $tab === 'files' ? $this->files($actor, $query) : null;
 
         return [
             'tab' => $tab,
@@ -56,17 +59,39 @@ final class RecordsPageService
             // Your own unmasked values load only on your own tab (Suresh, M9).
             'my' => $canOwn && $tab === 'my' ? $this->my($actor) : null,
             // HR-7c: your own payslips, listed with no amount; each one opens on its own page.
-            'payslips' => $canOwn && $tab === 'my' ? $this->payslips->mine($actor) : [],
-            'files' => $canFiles && $tab === 'files' ? $this->files($actor, $query) : null,
+            'payslips' => $canOwn && $tab === 'payslips' ? $this->payslips->mine($actor) : [],
+            'eaForms' => $canOwn && $tab === 'payslips' ? $this->eaForms->mine($actor) : [],
+            'files' => $files,
+            // Staff files opens with a person already on the right: the first who needs attention, else the first by name.
+            'file' => $files === null ? null : $this->firstFile($actor, $files['rows']),
             // HR-4b settings (retention and checklist items) sit under Staff files, for managers.
-            'settings' => $canManage && $tab === 'files' ? $this->settings($actor) : null,
+            'settings' => $canManage && $tab === 'settings' ? $this->settings($actor) : null,
         ];
+    }
+
+    /** @return array<string, mixed> everyone with a staff file, for the list beside one file */
+    public function fileList(User $actor): array
+    {
+        return $this->files($actor, []);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array<string, mixed>|null
+     */
+    private function firstFile(User $actor, array $rows): ?array
+    {
+        $first = collect($rows)->first(fn (array $r): bool => $r['attention'] !== []) ?? ($rows[0] ?? null);
+        $worker = $first === null ? null : Worker::query()->where('organisation_id', $actor->organisation_id)->where('public_id', $first['id'])->first();
+
+        return $worker === null ? null : $this->file($actor, $worker, null);
     }
 
     /** @return array<string, mixed> */
     public function file(User $actor, Worker $worker, mixed $tab): array
     {
-        $tab = in_array($tab, ['employment', 'personal', 'bank', 'documents', 'checklist'], true) ? $tab : 'employment';
+        $more = $this->overview->tabs($actor, $worker);
+        $tab = in_array($tab, ['employment', 'personal', 'bank', 'documents', 'checklist', ...$more], true) ? $tab : 'employment';
         $today = $this->today($actor);
         $periods = EmploymentPeriod::query()->where('worker_id', $worker->id)->orderByDesc('starts_on')->get();
         $personal = PersonalDetails::query()->where('worker_id', $worker->id)->first();
@@ -76,6 +101,7 @@ final class RecordsPageService
         $corrections = RecordCorrection::query()->where('worker_id', $worker->id)->where('status', 'pending')->orderBy('id')->get();
         $names = $this->names([$waiting?->entered_by_user_id, ...array_map(fn ($id): int => (int) $id, $corrections->pluck('asked_by_user_id')->all())]);
         $self = $worker->user_id === $actor->id;
+        $signIn = $worker->kind === 'locum' ? LocumSignIns::stateFor($worker, JobApplicationService::zone((int) $worker->organisation_id)) : null;
 
         return [
             'tab' => $tab,
@@ -88,10 +114,15 @@ final class RecordsPageService
             'workers' => Worker::query()->where('organisation_id', $worker->organisation_id)->whereKeyNot($worker->id)->with('user')->get()
                 ->map(fn (Worker $w): array => ['id' => $w->public_id, 'name' => $w->name()])->sortBy('name')->values()->all(),
             'worker' => [...$this->header($worker, $periods, $today), 'lockVersion' => $worker->lock_version],
-            // Stage 3: the staff list beside the file (same people as the Staff files tab; names, role and status only).
-            'staffList' => $this->staffList($worker, $today),
             // HR-15a: a locum file's KPJaya sign-in (none, asked for, or linked).
-            'signIn' => $worker->kind === 'locum' ? LocumSignIns::stateFor($worker, JobApplicationService::zone((int) $worker->organisation_id)) : null,
+            'signIn' => $signIn,
+            // Owner, HR prototype idea 21: the tiles of the blue card, and the person's leave, credentials, pay and letters.
+            'tiles' => $this->overview->tiles($actor, $worker, $periods, $signIn, $today),
+            'moreTabs' => $more,
+            'probation' => StaffFileOverview::probation($this->current($periods, $today), $today),
+            'contractEnding' => $this->overview->contractEnding($worker, $periods, $today),
+            'payOutside' => PayrollSetupService::isManager($worker),
+            'more' => $this->overview->tab($actor, $worker, $tab, $today),
             'attention' => $this->attention($periods, $waiting !== null, $corrections->isNotEmpty(), $today),
             'periods' => $periods->map(fn (EmploymentPeriod $p): array => [
                 'id' => $p->public_id, 'type' => $p->type, 'typeLabel' => StaffFileService::TYPES[$p->type] ?? $p->type,
@@ -162,6 +193,9 @@ final class RecordsPageService
                 'address' => $address === null ? null : array_merge(['line1' => '', 'line2' => '', 'city' => '', 'state' => '', 'postcode' => '', 'country' => ''], $address),
                 'personalPhone' => $personal?->personal_phone_encrypted,
                 'emergencyContact' => $emergency === null ? null : array_merge(['name' => '', 'relationship' => '', 'phone' => ''], $emergency),
+                'taxNumber' => $personal?->tax_number_encrypted,
+                'epfNumber' => $personal?->epf_number_encrypted,
+                'socsoNumber' => $personal?->socso_number_encrypted,
                 'lockVersion' => $personal !== null ? $personal->lock_version : 0,
             ],
             'bank' => $bank === null ? null : ['bankName' => $bank->bank_name_encrypted, 'holder' => $bank->holder_encrypted, 'account' => $bank->account_encrypted],
@@ -173,37 +207,6 @@ final class RecordsPageService
                 'decisionLabel' => $c->decision_reason === null ? null : (RecordCorrectionService::REJECT_REASONS[$c->decision_reason] ?? $c->decision_reason),
                 'askedAt' => $c->created_at->toIso8601String(), 'lockVersion' => $c->lock_version,
             ])->values()->all(),
-        ];
-    }
-
-    /**
-     * The list beside one staff file: everyone with a staff file in the organisation, by name, with role and status in
-     * words. Read only and capped; the open file is always included. Same people as the Staff files tab.
-     *
-     * @return array{rows: array<int, array<string, mixed>>, total: int, capped: bool}
-     */
-    private function staffList(Worker $current, CarbonImmutable $today): array
-    {
-        $workers = Worker::query()->where('organisation_id', $current->organisation_id)->with('user.roles')->get()
-            ->sortBy(fn (Worker $w): string => mb_strtolower($w->name()))->values();
-        $total = $workers->count();
-        $shown = $workers->take(self::STAFF_LIST_CAP);
-        if ($total > self::STAFF_LIST_CAP && ! $shown->contains('id', $current->id)) {
-            $shown = $shown->push($current);
-        }
-        $periods = EmploymentPeriod::query()->whereIn('worker_id', $shown->pluck('id')->all())->orderByDesc('starts_on')->get()->groupBy('worker_id');
-
-        return [
-            'rows' => $shown->map(function (Worker $w) use ($periods, $today): array {
-                /** @var Collection<int, EmploymentPeriod> $own */
-                $own = $periods->get($w->id, collect());
-                $header = $this->header($w, $own, $today);
-
-                return ['id' => $header['id'], 'name' => $header['name'], 'kind' => $header['kind'], 'role' => $header['role'],
-                    'status' => $header['status'], 'statusLabel' => $header['statusLabel']];
-            })->values()->all(),
-            'total' => $total,
-            'capped' => $total > self::STAFF_LIST_CAP,
         ];
     }
 
@@ -311,10 +314,9 @@ final class RecordsPageService
     {
         $out = [];
         $latest = $this->current($periods, $today);
-        if ($latest !== null && $latest->probation_ends_on !== null && $this->onProbation($latest, $today)
-            && $latest->probation_ends_on->lessThanOrEqualTo($today->addDays(self::PROBATION_ALERT_DAYS))) {
-            $days = (int) $today->diffInDays($latest->probation_ends_on);
-            $out[] = $days === 0 ? 'Probation ends today' : ($days === 1 ? 'Probation ends tomorrow' : "Probation ends in {$days} days");
+        $probation = StaffFileOverview::probation($latest, $today);
+        if ($probation !== null && $probation['soon']) {
+            $out[] = StaffFileOverview::probationWords($probation['daysLeft']);
         }
         if ($bankWaiting) {
             $out[] = 'Bank change waiting';
@@ -425,7 +427,7 @@ final class RecordsPageService
 
     private function onProbation(EmploymentPeriod $p, CarbonImmutable $today): bool
     {
-        return $p->probation_ends_on !== null && $p->confirmed_on === null && $p->probation_ends_on->greaterThanOrEqualTo($today)
+        return $p->probation_ends_on !== null && ($p->confirmed_on === null || $p->confirmed_on->toDateString() > $today->toDateString()) && $p->probation_ends_on->greaterThanOrEqualTo($today)
             && ($p->ends_on === null || $p->ends_on->greaterThanOrEqualTo($today));
     }
 
@@ -447,6 +449,9 @@ final class RecordsPageService
             'address' => $p?->address_encrypted !== null,
             'personalPhone' => $p?->personal_phone_encrypted !== null,
             'emergencyContact' => $p?->emergency_contact_encrypted !== null,
+            'taxNumber' => $p?->tax_number_encrypted !== null,
+            'epfNumber' => $p?->epf_number_encrypted !== null,
+            'socsoNumber' => $p?->socso_number_encrypted !== null,
             'lockVersion' => $p !== null ? $p->lock_version : 0,
         ];
     }

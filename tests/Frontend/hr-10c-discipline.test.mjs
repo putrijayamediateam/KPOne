@@ -85,11 +85,9 @@ test('disabled actions say why; the file picker is the shared button; closing ha
         assert.match(page, new RegExp(reason.replace('.', '\\.')));
     }
 
-    assert.match(
-        page,
-        /data-test="case-close-card"[\s\S]{0,300}Close the case/,
-    );
-    assert.match(page, /<Link\s+href="\/hr\/letters\?tab=issued"/);
+    // Rebuild page 15 (29 Dec 2026): the outcome is the red button at the foot of the case pop-up.
+    assert.match(page, /variant="destructive"[\s\S]{0,120}>Record outcome</);
+    assert.match(page, /<Link\s+v-else\s+href="\/hr\/letters\?tab=issued"/);
     assert.match(
         script('case'),
         /Issue the warning letter in HR letters first\./,

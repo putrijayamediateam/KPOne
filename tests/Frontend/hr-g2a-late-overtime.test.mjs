@@ -9,7 +9,7 @@ const read = (path) =>
 
 test('the approve dialog says the month is locked, in Classic', () => {
     for (const file of [
-        'resources/js/components/hr/attendance/OvertimeTab.vue',
+        'resources/js/components/hr/attendance/TimeRequests.vue',
     ]) {
         assert.match(
             read(file),

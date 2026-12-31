@@ -98,7 +98,7 @@ final class LeaveEntryService
             }
             /** @var LeaveBalanceEntry $entry */
             $entry = $model::query()->where('organisation_id', $actor->organisation_id)->where('public_id', $entryId)->lockForUpdate()->firstOrFail();
-            if ($entry->entered_by_user_id === $actor->id) {
+            if (! self::mayDecide($actor, $entry)) {
                 throw new AuthorizationException('Another manager must check this.');
             }
             $this->support->assertLock($entry, $input);
@@ -122,6 +122,12 @@ final class LeaveEntryService
 
             return $entry;
         }, 3);
+    }
+
+    /** Owner, 28 Dec 2026: the HR Manager also confirms entries they made, but nobody decides an entry about themselves. */
+    public static function mayDecide(User $actor, LeaveBalanceEntry $entry): bool
+    {
+        return $entry->user_id !== $actor->id && ($entry->entered_by_user_id !== $actor->id || $actor->hasRole('hr_manager'));
     }
 
     private function find(User $actor, string $kind, string $publicId): LeaveBalanceEntry

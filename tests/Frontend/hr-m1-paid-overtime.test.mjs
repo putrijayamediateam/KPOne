@@ -9,7 +9,7 @@ const read = (path) =>
 
 test('the reverse dialog names the locked run that paid the overtime, in Classic', () => {
     for (const file of [
-        'resources/js/components/hr/attendance/OvertimeTab.vue',
+        'resources/js/components/hr/attendance/TimeRequests.vue',
     ]) {
         const source = read(file);
         assert.match(

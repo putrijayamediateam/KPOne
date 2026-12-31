@@ -32,6 +32,7 @@ if (authenticationHistory.ready) {
             switch (true) {
                 case name === 'Welcome':
                 case name === 'Dispensary/Labels':
+                case name === 'HR/EaForm':
                 case name === 'HR/Payslip':
                 case name === 'HR/Letter':
                 case name === 'Inventory/PurchaseOrderPrint':

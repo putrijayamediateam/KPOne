@@ -16,6 +16,7 @@ export type ProfileSheetProps = {
     maxItems: number;
     today: string;
     mtdCategories: Option[];
+    changeReasons: Option[];
 };
 
 const schemes = [
@@ -41,6 +42,7 @@ export function useProfileSheet(props: ProfileSheetProps, close: () => void) {
         payType: 'monthly',
         rate: '',
         effectiveFrom: '',
+        why: '',
         schemes: {
             epf: false,
             socso: false,
@@ -81,6 +83,7 @@ export function useProfileSheet(props: ProfileSheetProps, close: () => void) {
                 payType: current?.payType ?? 'monthly',
                 rate: rmText(current?.rateSen ?? null),
                 effectiveFrom: '',
+                why: '',
                 schemes: {
                     epf: !!pick('EPF'),
                     socso: !!pick('SOCSO'),
@@ -132,6 +135,7 @@ export function useProfileSheet(props: ProfileSheetProps, close: () => void) {
                 pay_type: form.payType,
                 rate: form.rate,
                 effective_from: form.effectiveFrom,
+                change_reason: form.why,
                 epf: form.schemes.epf,
                 epf_category: form.schemes.epf ? form.epfCategory : '',
                 socso: form.schemes.socso,

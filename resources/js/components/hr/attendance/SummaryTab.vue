@@ -1,67 +1,60 @@
 <script setup lang="ts">
-// HR-3b Summary tab (Director, HR Manager): one branch, one week or month, one row per person. On screen only.
-import { ChevronLeft, ChevronRight } from '@lucide/vue';
+// The week or month of the attendance card (Director, HR Manager): one branch, one row per person. On screen only.
 import { computed } from 'vue';
-import { Button } from '@/components/ui/button';
-import { DateField } from '@/components/ui/date-field';
+import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
+import PeriodSwitch from '@/components/hr/roster/PeriodSwitch.vue';
 import { Label } from '@/components/ui/label';
 import { OperationalSelect } from '@/components/ui/select';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { OperationalTable } from '@/components/ui/table';
-import { OperationalTabs } from '@/components/ui/tabs';
 import { useSummaryTab } from '@/composables/hr/useSummaryTab';
+import { HR_TABLE } from '@/lib/hr-ui';
+import GoToDay from './GoToDay.vue';
 import type { SummaryTabData } from './types';
 
 const props = defineProps<{ data: SummaryTabData }>();
 
-const { visit, branchOptions, periods } = useSummaryTab(props);
+const { visit, branchOptions } = useSummaryTab(props);
 // Page 79 layout C (owner, 8 Dec 2026): two to four branches are pills, more stay a list.
 const branchPills = computed(
     () => props.data.branches.length > 1 && props.data.branches.length <= 4,
 );
+const FIGURES = [
+    ['Rostered', 'rostered'],
+    ['Worked', 'worked'],
+    ['Late', 'late'],
+    ['Left early', 'leftEarly'],
+    ['No clock-in', 'noClockIn'],
+    ['No clock-out', 'noClockOut'],
+    ['Overtime', 'overtime'],
+] as const;
 </script>
 
 <template>
-    <section
-        aria-labelledby="summary-title"
-        class="flex flex-col gap-4"
-        data-test="summary-tab"
-    >
-        <h2 id="summary-title" class="sr-only">Attendance summary</h2>
+    <div class="flex flex-col gap-3.5" data-test="summary-tab">
         <EmptyState
             v-if="!data.branch"
             title="No active branch."
             description="Add a branch first."
         />
         <template v-else>
-            <div class="flex flex-wrap items-end gap-3">
-                <div
-                    v-if="branchPills && data.branch"
-                    class="relative inline-flex w-fit max-w-full flex-wrap rounded-full bg-muted p-[3px]"
-                    role="group"
-                    aria-label="Branch"
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <PolicyTabs
+                    v-if="branchPills"
+                    :model-value="String(data.branch.id)"
+                    :options="
+                        data.branches.map((b) => ({
+                            value: String(b.id),
+                            label: b.name,
+                        }))
+                    "
+                    label="Branch"
+                    remember="hr-attendance-summary-branch"
                     data-test="summary-branch-pills"
-                >
-                    <SlidingPill remember="hr-attendance-summary-branch" />
-                    <Button
-                        v-for="b in data.branches"
-                        :key="b.id"
-                        variant="ghost"
-                        size="sm"
-                        class="min-h-11 rounded-full sm:min-h-8"
-                        :class="
-                            b.id === data.branch.id
-                                ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
-                                : 'text-muted-foreground'
-                        "
-                        :aria-pressed="b.id === data.branch.id"
-                        @click="visit({ branch: b.id })"
-                        >{{ b.name }}</Button
-                    >
-                </div>
+                    @update:model-value="(v: string) => visit({ branch: v })"
+                />
                 <div v-else class="grid gap-1">
-                    <Label for="summary-branch">Branch</Label>
+                    <Label for="summary-branch" class="sr-only">Branch</Label>
                     <OperationalSelect
                         id="summary-branch"
                         :model-value="data.branch.id"
@@ -71,64 +64,23 @@ const branchPills = computed(
                         @update:model-value="(v) => visit({ branch: v })"
                     />
                 </div>
-                <div class="grid gap-1">
-                    <span class="text-sm font-medium">Period</span>
-                    <OperationalTabs
-                        :model-value="data.period ?? 'month'"
-                        :tabs="periods"
-                        label="Period"
-                        class="max-sm:[&>button]:h-11"
-                        @update:model-value="
-                            (v: string) => visit({ period: v })
-                        "
+                <div class="flex flex-wrap items-center gap-2">
+                    <PeriodSwitch
+                        :period="data.period ?? 'month'"
+                        @previous="visit({ date: data.prevDate })"
+                        @next="visit({ date: data.nextDate })"
+                        @current="visit({ date: undefined })"
+                    />
+                    <GoToDay
+                        :date="data.date ?? ''"
+                        @go="(d) => visit({ date: d })"
                     />
                 </div>
-                <div class="grid gap-1">
-                    <Label for="summary-date">{{
-                        data.period === 'week' ? 'Week of' : 'Month of'
-                    }}</Label>
-                    <div class="flex items-center gap-2">
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            class="size-11 rounded-full text-primary sm:size-8"
-                            :aria-label="
-                                data.period === 'week'
-                                    ? 'Previous week'
-                                    : 'Previous month'
-                            "
-                            @click="visit({ date: data.prevDate })"
-                            ><ChevronLeft class="size-4" aria-hidden="true"
-                        /></Button>
-                        <DateField
-                            id="summary-date"
-                            :model-value="data.date ?? ''"
-                            @change="
-                                (value: string) =>
-                                    visit({
-                                        date: value,
-                                    })
-                            "
-                        />
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            class="size-11 rounded-full text-primary sm:size-8"
-                            :aria-label="
-                                data.period === 'week'
-                                    ? 'Next week'
-                                    : 'Next month'
-                            "
-                            @click="visit({ date: data.nextDate })"
-                            ><ChevronRight class="size-4" aria-hidden="true"
-                        /></Button>
-                    </div>
-                </div>
             </div>
-            <h3 class="text-base font-semibold" data-test="summary-period">
-                {{ data.branch.name }} · {{ data.periodLabel }}
-            </h3>
-            <p v-if="!data.settingsReady" class="text-sm text-muted-foreground">
+            <p
+                v-if="!data.settingsReady"
+                class="text-[13px] text-muted-foreground"
+            >
                 Attendance is not set up yet, so late and early counts are not
                 worked out.
             </p>
@@ -138,38 +90,24 @@ const branchPills = computed(
                 description="Nobody is assigned to this branch or clocked in here in this period. Choose another branch or period."
             />
             <template v-else>
-                <p
-                    v-if="data.rows.some((r) => r.otherBranch)"
-                    class="text-xs text-muted-foreground"
-                >
-                    Figures include time worked at other branches. The period
-                    runs up to today.
-                </p>
                 <div class="hidden lg:block">
                     <OperationalTable
                         label="Attendance summary"
-                        :columns="5"
-                        min-width="720px"
+                        :columns="8"
+                        min-width="860px"
                         fit
+                        :class="HR_TABLE"
                     >
                         <template #head>
                             <tr>
-                                <th scope="col">Person</th>
-                                <th scope="col" class="text-right">
-                                    Rostered and worked
-                                </th>
-                                <th scope="col" class="text-right">
-                                    Late and left early
-                                </th>
-                                <th scope="col" class="text-right">
-                                    No clock-in and no clock-out
-                                </th>
+                                <th scope="col">Staff</th>
                                 <th
+                                    v-for="[label, key] in FIGURES"
+                                    :key="key"
                                     scope="col"
-                                    class="text-right"
-                                    data-priority="low"
+                                    class="!text-right"
                                 >
-                                    Overtime approved
+                                    {{ label }}
                                 </th>
                             </tr>
                         </template>
@@ -179,7 +117,7 @@ const branchPills = computed(
                                 :key="r.userId"
                                 data-test="summary-row"
                             >
-                                <th scope="row" class="text-left font-medium">
+                                <th scope="row" class="text-left font-semibold">
                                     {{ r.person }}
                                     <span
                                         v-if="r.otherBranch"
@@ -187,22 +125,12 @@ const branchPills = computed(
                                         >Includes time at another branch</span
                                     >
                                 </th>
-                                <td class="text-right tabular-nums">
-                                    {{ r.rostered }}
-                                    <p class="text-xs text-muted-foreground">
-                                        {{ r.worked }} worked
-                                    </p>
-                                </td>
-                                <td class="text-right tabular-nums">
-                                    {{ r.late }} late
-                                    <p>{{ r.leftEarly }} left early</p>
-                                </td>
-                                <td class="text-right tabular-nums">
-                                    {{ r.noClockIn }} no clock-in
-                                    <p>{{ r.noClockOut }} no clock-out</p>
-                                </td>
-                                <td class="text-right tabular-nums">
-                                    {{ r.overtime }}
+                                <td
+                                    v-for="[, key] in FIGURES"
+                                    :key="key"
+                                    class="text-right tabular-nums"
+                                >
+                                    {{ r[key] }}
                                 </td>
                             </tr>
                             <tr
@@ -211,24 +139,12 @@ const branchPills = computed(
                                 data-test="summary-total"
                             >
                                 <th scope="row" class="text-left">Total</th>
-                                <td class="text-right tabular-nums">
-                                    {{ data.total.rostered }}
-                                    <p class="text-xs text-muted-foreground">
-                                        {{ data.total.worked }} worked
-                                    </p>
-                                </td>
-                                <td class="text-right tabular-nums">
-                                    {{ data.total.late }} late
-                                    <p>{{ data.total.leftEarly }} left early</p>
-                                </td>
-                                <td class="text-right tabular-nums">
-                                    {{ data.total.noClockIn }} no clock-in
-                                    <p>
-                                        {{ data.total.noClockOut }} no clock-out
-                                    </p>
-                                </td>
-                                <td class="text-right tabular-nums">
-                                    {{ data.total.overtime }}
+                                <td
+                                    v-for="[, key] in FIGURES"
+                                    :key="key"
+                                    class="text-right tabular-nums"
+                                >
+                                    {{ data.total[key] }}
                                 </td>
                             </tr>
                         </template>
@@ -238,7 +154,7 @@ const branchPills = computed(
                     <li
                         v-for="r in data.rows"
                         :key="r.userId"
-                        class="rounded-xl border bg-card p-4 text-sm"
+                        class="rounded-[14px] bg-muted/60 p-4 text-sm"
                     >
                         <p class="font-semibold">{{ r.person }}</p>
                         <p
@@ -267,7 +183,14 @@ const branchPills = computed(
                         </dl>
                     </li>
                 </ul>
+                <p
+                    v-if="data.rows.some((r) => r.otherBranch)"
+                    class="text-xs text-muted-foreground"
+                >
+                    Figures include time worked at other branches. The period
+                    runs up to today.
+                </p>
             </template>
         </template>
-    </section>
+    </div>
 </template>

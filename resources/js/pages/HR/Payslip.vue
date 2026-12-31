@@ -102,10 +102,10 @@ const HERO_TILE =
                     <BackLink
                         :href="
                             payslip.own
-                                ? '/hr/records?tab=my'
+                                ? '/hr/records?tab=payslips'
                                 : '/hr/payroll?tab=runs'
                         "
-                        :label="payslip.own ? 'My HR details' : 'Payroll runs'"
+                        :label="payslip.own ? 'My payslips' : 'Payroll runs'"
                     />
                     <div class="flex min-w-0 flex-col gap-0.5">
                         <p class="text-[13px] break-words text-white/85">

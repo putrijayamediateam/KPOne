@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\HR;
 
 use App\Domain\Audit\AuditRecorder;
+use App\Domain\HR\Incidents\Services\IncidentKindService;
 use App\Domain\HR\Incidents\Services\IncidentService;
 use App\Domain\HR\Incidents\Services\IncidentsPageService;
 use App\Http\Controllers\Controller;
@@ -49,7 +50,7 @@ class IncidentsController extends Controller
                 IncidentService::preparePhotos($request->file('photos')));
         });
 
-        return is_string($id) ? redirect()->route('hr.incidents.show', $id) : $response;
+        return is_string($id) ? redirect()->route('hr.incidents.index', ['tab' => 'mine', 'open' => $id]) : $response;
     }
 
     public function photo(Request $request, IncidentService $incidents, string $incident, string $photo): \Illuminate\Http\Response
@@ -67,38 +68,56 @@ class IncidentsController extends Controller
 
     public function acknowledge(Request $request, IncidentService $incidents, string $incident): RedirectResponse
     {
-        return $this->run($request, route('hr.incidents.show', $incident), 'Report acknowledged.',
+        return $this->run($request, $this->back($request, $incident), 'Report acknowledged.',
             fn () => $incidents->acknowledge($request->user(), $incident, $request->only(['expected_lock_version', 'idempotency_key'])));
     }
 
     public function note(Request $request, IncidentService $incidents, string $incident): RedirectResponse
     {
-        return $this->run($request, route('hr.incidents.show', $incident), 'Note added.',
+        return $this->run($request, $this->back($request, $incident), 'Note added.',
             fn () => $incidents->addNote($request->user(), $incident, $request->only(['note', 'idempotency_key'])));
     }
 
     public function action(Request $request, IncidentService $incidents, string $incident): RedirectResponse
     {
-        return $this->run($request, route('hr.incidents.show', $incident), 'Action added.',
+        return $this->run($request, $this->back($request, $incident), 'Action added.',
             fn () => $incidents->addAction($request->user(), $incident, $request->only(['description', 'owner_id', 'due_on', 'idempotency_key'])));
     }
 
     public function actionDone(Request $request, IncidentService $incidents, string $incident, string $action): RedirectResponse
     {
-        return $this->run($request, route('hr.incidents.show', $incident), 'Action marked done.',
+        return $this->run($request, $this->back($request, $incident), 'Action marked done.',
             fn () => $incidents->markActionDone($request->user(), $incident, $action, $request->only(['expected_lock_version', 'idempotency_key'])));
     }
 
     public function link(Request $request, IncidentService $incidents, string $incident): RedirectResponse
     {
-        return $this->run($request, route('hr.incidents.show', $incident), 'Report linked to the discipline case.',
+        return $this->run($request, $this->back($request, $incident), 'Report linked to the discipline case.',
             fn () => $incidents->linkCase($request->user(), $incident, $request->only(['case_id', 'expected_lock_version', 'idempotency_key'])));
     }
 
     public function close(Request $request, IncidentService $incidents, string $incident): RedirectResponse
     {
-        return $this->run($request, route('hr.incidents.show', $incident), 'Report closed.',
+        return $this->run($request, $this->back($request, $incident), 'Report closed.',
             fn () => $incidents->close($request->user(), $incident, $request->only(['outcome', 'expected_lock_version', 'idempotency_key'])));
+    }
+
+    public function addType(Request $request, IncidentKindService $kinds): RedirectResponse
+    {
+        return $this->run($request, route('hr.incidents.index', ['tab' => 'types']), 'Incident type added.',
+            fn () => $kinds->add($request->user(), $request->only(['name', 'idempotency_key'])));
+    }
+
+    public function switchType(Request $request, IncidentKindService $kinds, string $code): RedirectResponse
+    {
+        return $this->run($request, route('hr.incidents.index', ['tab' => 'types']), 'Incident type saved.',
+            fn () => $kinds->setActive($request->user(), $code, $request->only(['active', 'expected_lock_version', 'idempotency_key'])));
+    }
+
+    /** The list with this report open in its pop-up, on the tab it was opened from. */
+    private function back(Request $request, string $incident): string
+    {
+        return route('hr.incidents.index', array_filter(['tab' => $request->input('tab'), 'open' => $incident], 'is_string'));
     }
 
     private function run(Request $request, string $back, string $message, callable $action): RedirectResponse

@@ -31,7 +31,11 @@ final class StaffFileService
 
     /** Fields a manager may Show; each view is audited before the value leaves the server. */
     public const SHOWABLE = ['identity' => 'identity number', 'legal_name' => 'legal name', 'date_of_birth' => 'date of birth', 'address' => 'address',
-        'personal_phone' => 'personal phone', 'emergency_contact' => 'emergency contact', 'bank_account' => 'account number', 'locum_phone' => 'contact phone', 'correction' => 'requested value'];
+        'personal_phone' => 'personal phone', 'emergency_contact' => 'emergency contact', 'bank_account' => 'account number', 'locum_phone' => 'contact phone', 'correction' => 'requested value',
+        'tax_number' => 'income tax number', 'epf_number' => 'EPF number', 'socso_number' => 'SOCSO number'];
+
+    /** The numbers the EA form prints: digits and letters, dashes and spaces as printed on the card. */
+    public const STATUTORY = ['tax_number', 'epf_number', 'socso_number'];
 
     public function __construct(private RecordSupport $support) {}
 
@@ -161,7 +165,9 @@ final class StaffFileService
             if ($changed === []) {
                 throw ValidationException::withMessages(['records' => 'Nothing was changed.']);
             }
-            $needsReason = $period->ends_on !== null || array_intersect($changed, ['type', 'starts_on']) !== [];
+            // Confirming or extending probation while the period still runs is new information, not a correction.
+            $ended = $period->ends_on !== null && ($period->ends_on->isPast() || array_diff($changed, ['probation_ends_on', 'confirmed_on']) !== []);
+            $needsReason = $ended || array_intersect($changed, ['type', 'starts_on']) !== [];
             $reason = $input['edit_reason'] ?? null;
             if ($needsReason && (! is_string($reason) || ! array_key_exists($reason, self::EDIT_REASONS))) {
                 throw ValidationException::withMessages(['edit_reason' => 'Choose why this is being changed.']);
@@ -225,7 +231,7 @@ final class StaffFileService
     public function savePersonal(User $actor, string $workerId, array $input): PersonalDetails
     {
         $key = $this->support->key($input['idempotency_key'] ?? null);
-        $values = $this->personalValues($input, ['legal_name', 'preferred_name', 'identity', 'date_of_birth', 'nationality', 'address', 'personal_phone', 'emergency_contact']);
+        $values = $this->personalValues($input, ['legal_name', 'preferred_name', 'identity', 'date_of_birth', 'nationality', 'address', 'personal_phone', 'emergency_contact', ...self::STATUTORY]);
 
         return $this->transaction(function () use ($actor, $workerId, $input, $key, $values): PersonalDetails {
             $actor = $this->support->lock($actor, RecordPermissions::MANAGE, [$this->support->workerUserId($actor, $workerId)]);
@@ -361,7 +367,7 @@ final class StaffFileService
                 'date_of_birth' => $out['date_of_birth_encrypted'] = $value,
                 'nationality' => $out['nationality'] = $value,
                 'address' => $out['address_encrypted'] = $value,
-                'personal_phone' => $out['personal_phone_encrypted'] = $value,
+                'personal_phone', 'tax_number', 'epf_number', 'socso_number' => $out[$field.'_encrypted'] = $value,
                 'emergency_contact' => $out['emergency_contact_encrypted'] = $value,
                 'identity' => $out += $value === null
                     ? ['identity_kind' => null, 'identity_encrypted' => null, 'identity_hash' => null, 'identity_last4' => null, 'passport_country' => null]
@@ -412,6 +418,14 @@ final class StaffFileService
         }
         if (in_array('emergency_contact', $allowed, true) && array_key_exists('emergency_contact', $input)) {
             $out['emergency_contact'] = $this->emergency($input['emergency_contact']);
+        }
+        foreach (array_intersect(self::STATUTORY, $allowed) as $field) {
+            if (array_key_exists($field, $input)) {
+                $out[$field] = $this->optionalText($input[$field], $field, 20);
+                if ($out[$field] !== null && preg_match('/\A[A-Za-z0-9][A-Za-z0-9 \-\/()]*\z/', $out[$field]) !== 1) {
+                    throw ValidationException::withMessages([$field => 'Use letters, digits and dashes only.']);
+                }
+            }
         }
         if ($out === []) {
             throw ValidationException::withMessages(['records' => 'Nothing was changed.']);
@@ -632,7 +646,7 @@ final class StaffFileService
             'legal_name' => $details->legal_name_encrypted,
             'date_of_birth' => $details->date_of_birth_encrypted === null ? null : CarbonImmutable::parse($details->date_of_birth_encrypted)->format('j M Y'),
             'address' => $details->address_encrypted === null ? null : implode(', ', array_filter($details->address_encrypted)),
-            'personal_phone' => $details->personal_phone_encrypted,
+            'personal_phone', 'tax_number', 'epf_number', 'socso_number' => $details->{$field.'_encrypted'},
             'emergency_contact' => $details->emergency_contact_encrypted === null ? null
                 : implode(' · ', array_filter([$details->emergency_contact_encrypted['name'] ?? null, $details->emergency_contact_encrypted['relationship'] ?? null, $details->emergency_contact_encrypted['phone'] ?? null])),
             default => null,

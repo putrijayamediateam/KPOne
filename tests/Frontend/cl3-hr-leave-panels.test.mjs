@@ -2,24 +2,32 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const page = readFileSync('resources/js/pages/HR/Leave.vue', 'utf8');
+// Owner, 28 Dec 2026: the detail card is the request's pop-up, and the week's decisions are the Approved and Rejected lists.
+const read = (name) =>
+    readFileSync(`resources/js/components/hr/leave/${name}.vue`, 'utf8');
+const list = read('RequestList');
+const dialog = read('RequestDialog');
 
-test('a waiting request shows the balance now, the cover on its days and the week of decisions', () => {
-    // Demo port: the balance is a tile (Balance now / Left after this) in the detail card.
-    assert.match(page, /Balance now[\s\S]{0,200}selectedPending\.balanceNow/);
-    assert.match(page, /data-test="roster-on"/);
-    assert.match(page, /Roster on those days/);
-    assert.match(page, /Decided this week/);
-    assert.match(page, /Decided\s+\{\{\s*r\.decidedOn\s*\}\}/);
-    assert.match(page, /at\s+\{\{\s*selectedPending\.rosterBranch\s*\}\}/);
-    assert.match(page, /data-test="decided-list"/);
-    assert.match(page, /Nothing was decided in the last 7 days\./);
+test('a waiting request shows the balance now, the cover on its days and when others were decided', () => {
+    assert.match(dialog, /'Left now'[\s\S]{0,120}waiting\.value\.balanceNow/);
+    assert.match(
+        dialog,
+        /'Left after this'[\s\S]{0,120}waiting\.value\.leftAfter/,
+    );
+    assert.match(dialog, /data-test="roster-on"/);
+    assert.match(dialog, /Same role on the roster/);
+    assert.match(dialog, /props\.row\.decidedOn/);
+    assert.match(dialog, /row\.rosterBranch/);
+    assert.match(list, /No request was rejected in the last 30 days\./);
 });
 
-test('the decided list is read only', () => {
-    const start = page.indexOf('data-test="decided-list"');
-    const end = page.indexOf('id="approved-title"');
-
-    assert.ok(start > 0 && end > start);
-    assert.doesNotMatch(page.slice(start, end), /<Button|@click|router\./);
+test('a decided request cannot be decided again', () => {
+    assert.match(
+        list,
+        /v-if="r\.status === 'pending'"[\s\S]{0,120}emit\('approve', r\)/,
+    );
+    assert.match(
+        dialog,
+        /<template v-if="waiting">[\s\S]*emit\('reject'\)[\s\S]*emit\('approve'\)[\s\S]*<template v-else>/,
+    );
 });

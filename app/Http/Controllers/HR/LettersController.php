@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\HR;
 
 use App\Domain\Audit\AuditRecorder;
+use App\Domain\HR\Letters\Services\EmploymentTerms;
 use App\Domain\HR\Letters\Services\LetterService;
 use App\Domain\HR\Letters\Services\LettersPageService;
 use App\Http\Controllers\Controller;
@@ -17,7 +18,9 @@ use Inertia\Response;
 /** HR-10a letters. Thin: every rule lives in app/Domain/HR/Letters. */
 class LettersController extends Controller
 {
-    private const ISSUE_FIELDS = ['worker_id', 'template_id', 'language', 'details', 'replaces', 'expected_template_version', 'idempotency_key'];
+    private const LETTER_FIELDS = ['type', 'worker_id', 'template_id', 'details', ...EmploymentTerms::FIELDS];
+
+    private const ISSUE_FIELDS = [...self::LETTER_FIELDS, 'replaces', 'expected_template_version', 'idempotency_key'];
 
     public function index(Request $request, LettersPageService $pages): Response
     {
@@ -41,7 +44,7 @@ class LettersController extends Controller
     public function preview(Request $request, LetterService $letters): JsonResponse
     {
         try {
-            $preview = $letters->preview($request->user(), $request->only(['worker_id', 'template_id', 'language', 'details']));
+            $preview = $letters->preview($request->user(), $request->only(self::LETTER_FIELDS));
         } catch (ValidationException $e) {
             return response()->json(['errors' => array_map(fn (array $m): string => $m[0], $e->errors())], 422, ['Cache-Control' => 'no-store, private']);
         } catch (AuthorizationException $e) {

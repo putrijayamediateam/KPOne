@@ -36,8 +36,8 @@ test('files are chosen with a labelled outline button, never the bare file contr
 });
 
 test('View and Add file are named for their request, and photo alt text carries no file content', () => {
-    assert.match(template, /files for \{\{ r\.type \}\},/);
-    assert.match(template, /to \{\{ r\.type \}\}, \{\{ r\.dates \}\}/);
+    // Owner, 28 Dec 2026: one text link, "1 file · View" or "Add file".
+    assert.match(template, /for \{\{ r\.type \}\},\s*\{\{ r\.dates\s*\}\}/);
     assert.match(
         source,
         /`Photo \$\{photos\.indexOf\(file\) \+ 1\} of \$\{photos\.length\}, added by \$\{file\.addedBy\} on \$\{file\.addedOn\}`/,
@@ -67,7 +67,10 @@ test('retention is explained, "No file yet" is never red and photos sit on a bor
     );
     assert.match(template, /Files are kept for/);
     assert.match(source, /'No file yet'/);
-    assert.match(template, /class="text-muted-foreground"\s*>Evidence:/);
+    assert.match(
+        read('resources/js/components/hr/leave/RequestDialog.vue'),
+        /class="text-muted-foreground"\s*>Evidence:/,
+    );
     assert.match(
         template,
         /class="overflow-hidden rounded-lg border bg-muted p-2"/,

@@ -558,7 +558,7 @@ final class JobApplicationService
 
     /**
      * Clears every personal value of one locked application (the purge's erasure, and HR-13 self-service deletion): the
-     * name, phone, email, message, form answers, CV path, private link hash, screening notes and the name and email on a
+     * name, phone, email, message, form answers, CV path, private link hash, screening notes, offer letters and the name and email on a
      * staff-account request (an open one is cancelled first). The row, its step and its events stay. The caller deletes
      * the CV file after the transaction commits.
      */
@@ -577,6 +577,8 @@ final class JobApplicationService
         }
         DB::table('hr_staff_account_requests')->where('application_id', $row->id)->whereNull('purged_at')
             ->update(['name_encrypted' => null, 'email_encrypted' => null, 'purged_at' => now()->utc(), 'updated_at' => now()->utc()]);
+        DB::table('hr_job_offers')->where('application_id', $row->id)->whereNull('purged_at')
+            ->update(['snapshot_encrypted' => null, 'purged_at' => now()->utc(), 'lock_version' => DB::raw('lock_version + 1'), 'updated_at' => now()->utc()]);
         DB::table('hr_job_application_events')->insert(['organisation_id' => $organisationId, 'application_id' => $row->id,
             'action' => 'purged', 'created_at' => now()->utc()]);
         $this->support->audit->record($auditEvent, null, ['application_id' => (int) $row->id], null, null, $organisationId);

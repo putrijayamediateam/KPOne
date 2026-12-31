@@ -7,9 +7,13 @@ import type { Period } from '@/lib/insights-filters';
 
 // One filter bar for every report (owner, 28 Dec 2026, Reports ideas 2 and 6): choosing a period shows it at once.
 // maxDays is the largest gap between the two dates: Branch reports take 31 days at most, so the longer choices are left out.
-const props = withDefaults(defineProps<Period & { maxDays?: number }>(), {
-    maxDays: 365,
-});
+// plain leaves out the white card around the choices.
+const props = withDefaults(
+    defineProps<Period & { maxDays?: number; plain?: boolean }>(),
+    {
+        maxDays: 365,
+    },
+);
 const emit = defineEmits<{ change: [range: Period] }>();
 
 // The same pill as Inventory's Reports (owner, 28 Dec 2026).
@@ -31,7 +35,11 @@ const active = computed(
 <template>
     <section
         aria-label="Report filters"
-        class="flex min-w-0 flex-wrap items-center gap-2.5 rounded-2xl bg-card px-3.5 py-3 shadow-card dark:ring-1 dark:ring-white/5"
+        class="flex min-w-0 flex-wrap items-center gap-2.5"
+        :class="
+            !plain &&
+            'rounded-2xl bg-card px-3.5 py-3 shadow-card dark:ring-1 dark:ring-white/5'
+        "
     >
         <div
             class="flex max-w-full [scrollbar-width:none] gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"

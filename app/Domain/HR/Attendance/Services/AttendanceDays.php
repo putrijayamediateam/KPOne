@@ -276,9 +276,11 @@ final class AttendanceDays
             'dateLabel' => CarbonImmutable::parse($date)->format('D j M'),
             'sortAt' => ($shift !== null ? $shift->starts_at : ($session !== null ? $session->clock_in_at : $now))->getTimestamp(),
             'shift' => $shift === null ? null : ['label' => (RosterRules::SESSIONS[$shift->session_type] ?? 'Other').', '.AttendanceSupport::time($shift->starts_at, $shift->timezone)
-                .' to '.AttendanceSupport::time($shift->ends_at, $shift->timezone), 'branch' => $shiftBranch, 'branchId' => $shift->branch_id],
+                .' to '.AttendanceSupport::time($shift->ends_at, $shift->timezone), 'branch' => $shiftBranch, 'branchId' => $shift->branch_id,
+                'startsAt' => $shift->starts_at->getTimestamp(), 'endsAt' => $shift->ends_at->getTimestamp(), 'onCall' => $onCall],
             'session' => $session === null ? null : ['publicId' => $session->public_id, 'status' => $session->status, 'branch' => (string) ($branches[$session->branch_id] ?? ''),
                 'branchId' => $session->branch_id, 'in' => AttendanceSupport::time($session->clock_in_at, $sessionZone), 'out' => AttendanceSupport::time($session->clock_out_at, $sessionZone),
+                'inAt' => $session->clock_in_at->getTimestamp(),
                 'inValue' => $session->clock_in_at->setTimezone($sessionZone)->format('Y-m-d\TH:i'),
                 'outValue' => $session->clock_out_at?->setTimezone($sessionZone)->format('Y-m-d\TH:i')],
             'worked' => $worked === null ? null : AttendanceSupport::duration($worked),

@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * HR-9b staff cost on the HR dashboard (docs/teams/hr/HR-9-DESIGN.md section 3). Read only: it sums the totals of
  * approved or locked pay runs for one month into a single clinic-wide figure. It never returns a person, a branch or a
- * pay group, and it returns nothing at all to anyone without the approve-payroll permission (the Director).
+ * pay group, and it returns nothing at all to anyone without the prepare-payroll permission: the Director and, by the
+ * owner's decision of 28 Dec 2026, the HR Manager, who already sees every pay profile.
  * To check against current law before real use (owner, 2026-11-15: no accountant). Synthetic data only.
  */
 final class StaffCostService
@@ -22,11 +23,11 @@ final class StaffCostService
      * for approval never counts). Staff cost = gross earnings (less unpaid leave) plus the employer's statutory contributions, in sen.
      * No person, branch or pay group split leaves this method; the totals are decrypted here and only summed.
      *
-     * @return array<string, int|string>|null null unless the viewer holds the approve-payroll permission
+     * @return array<string, int|string>|null null unless the viewer holds the prepare-payroll permission
      */
     public function forMonth(User $actor, string $month): ?array
     {
-        if (! $actor->can(PayrollPermissions::APPROVE)) {
+        if (! $actor->can(PayrollPermissions::PREPARE)) {
             return null;
         }
         $organisationId = $actor->organisation_id;

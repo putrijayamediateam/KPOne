@@ -7,7 +7,10 @@ import test from 'node:test';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const classic = read('resources/js/pages/HR/Records.vue');
-const page = read('resources/js/composables/hr/useRecordsPage.ts');
+// Opening a file and adding a locum moved to the Staff files list (owner, 29 Dec 2026).
+const page =
+    read('resources/js/composables/hr/useRecordsPage.ts') +
+    read('resources/js/components/hr/records/StaffFilesFrame.vue');
 const dir = 'resources/js/components/hr/records/';
 
 test('Classic Records and its parts take their requests from the shared composables', () => {

@@ -41,7 +41,11 @@ final class LeavePageService
         $canManage = $actor->can(LeavePermissions::MANAGE);
         abort_unless($canOwn || $canApprove || $canManage, 403);
         $tabs = array_values(array_filter([$canOwn ? 'my' : null, $canApprove ? 'approvals' : null, $canManage ? 'calendar' : null, $canManage ? 'settings' : null]));
-        $tab = in_array($query['tab'] ?? null, $tabs, true) ? $query['tab'] : ($tabs[0] ?? 'my');
+        $tab = in_array($query['tab'] ?? null, $tabs, true) ? $query['tab']
+            // A manager opens on the requests; their own leave is under My Employment (owner, 28 Dec 2026).
+            : ($canApprove ? 'approvals' : ($canManage ? 'calendar' : 'my'));
+        // Requests and the team calendar are one page; both addresses open it.
+        $team = in_array($tab, ['approvals', 'calendar'], true);
         $today = $this->settings->today($actor);
         $types = $this->settings->types($actor->organisation_id);
         $branches = Branch::query()->where('organisation_id', $actor->organisation_id)->where('is_active', true)->orderBy('id')->get();
@@ -56,8 +60,8 @@ final class LeavePageService
             'branches' => $branches->map(fn (Branch $b): array => ['id' => $b->id, 'name' => $b->name])->values()->all(),
             'branchId' => $branch?->id,
             'my' => $canOwn ? $this->my($actor, $types, $today) : null,
-            'approvals' => $canApprove && $tab === 'approvals' ? $this->approvals($actor, $pending, $today) : null,
-            'calendar' => $canManage && $tab === 'calendar' && $branch !== null ? $this->teamCalendar($branch, $query['month'] ?? null, $today) : null,
+            'approvals' => $canApprove && $team ? $this->approvals($actor, $pending, $today) : null,
+            'calendar' => $canManage && $team && $branch !== null ? $this->teamCalendar($branch, $query['month'] ?? null, $today) : null,
             'settings' => $canManage && $tab === 'settings' ? $this->settingsPage($actor, $types, $branches, $branch, $year) : null,
             'rejectReasons' => $this->options(LeaveRequestService::REJECT_REASONS),
             'cancelReasons' => $this->options(LeaveRequestService::CANCEL_REASONS),
@@ -88,7 +92,7 @@ final class LeavePageService
                     $today = CarbonImmutable::now($zone)->toDateString();
                     $canCancel = $r->status === 'pending' || ($r->status === 'approved' && $r->start_date->toDateString() > $today);
 
-                    return [...$this->requestRow($r, (string) ($typeNames[$r->leave_type_id] ?? 'Leave')), 'reason' => $r->reason_encrypted, 'canCancel' => $canCancel,
+                    return [...self::requestRow($r, (string) ($typeNames[$r->leave_type_id] ?? 'Leave')), 'reason' => $r->reason_encrypted, 'canCancel' => $canCancel,
                         'evidence' => $this->evidence($r, $types->firstWhere('id', $r->leave_type_id), $actor, true, $zone, $files)];
                 })->values()->all();
             })(),
@@ -146,7 +150,7 @@ final class LeavePageService
             $before = $r->type->uses_balance ? $this->balances->left($r->user_id, $r->leave_type_id, $r->year, $r->id) : null;
             $left = $before === null ? null : $before - $r->halves;
 
-            return [...$this->requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member', 'role' => $this->roleLabel($r->person),
+            return [...self::requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member', 'role' => $this->roleLabel($r->person),
                 'evidenceNeeded' => $r->type->evidence_needed, 'evidenceReference' => $r->evidence_reference_encrypted, 'reason' => $r->reason_encrypted,
                 'balanceNow' => $before === null ? null : LeaveSupport::days($before),
                 'leftAfter' => $left === null ? null : LeaveSupport::days($left), 'warnings' => $warnings,
@@ -156,11 +160,12 @@ final class LeavePageService
                 'evidence' => $canSee ? $this->evidence($r, $r->type, $actor, false, $zone, $files) : null];
         })->values()->all();
 
-        $approved = $approvedRequests->map(fn (LeaveRequest $r): array => [...$this->requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member',
-            'role' => $this->roleLabel($r->person), 'takenInMonth' => $taken[(int) $r->id] ?? null, 'evidence' => $canSee ? $this->evidence($r, $r->type, $actor, false, (string) ($zones[$r->branch_id] ?? 'UTC'), $files) : null])
+        $approved = $approvedRequests->map(fn (LeaveRequest $r): array => [...self::requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member',
+            'role' => $this->roleLabel($r->person), 'rosterBranch' => (string) ($branchNames[$r->branch_id] ?? ''),
+            'decidedOn' => $r->decided_at === null ? null : CarbonImmutable::parse($r->decided_at)->setTimezone((string) ($zones[$r->branch_id] ?? 'UTC'))->format('j M Y'), 'takenInMonth' => $taken[(int) $r->id] ?? null, 'evidence' => $canSee ? $this->evidence($r, $r->type, $actor, false, (string) ($zones[$r->branch_id] ?? 'UTC'), $files) : null])
             ->values()->all();
 
-        return ['pending' => $rows, 'approved' => $approved, 'decided' => $this->decidedThisWeek($actor, $zones)];
+        return ['pending' => $rows, 'approved' => $approved, 'decided' => $this->decidedLately($actor, $zones)];
     }
 
     /**
@@ -198,17 +203,17 @@ final class LeavePageService
     }
 
     /**
-     * Requests this approver's scope decided in the last 7 days, approved or rejected (the same people the approved list
+     * Requests this approver's scope decided in the last 30 days, approved or rejected (the same people the approved list
      * shows). No reason text: only who, what, when and the outcome.
      *
      * @param  Collection<int, string>  $zones  branch timezones by branch id
      * @return array<int, array<string, mixed>>
      */
-    private function decidedThisWeek(User $actor, Collection $zones): array
+    private function decidedLately(User $actor, Collection $zones): array
     {
-        return LeaveRequest::query()->with(['person', 'type'])->where('organisation_id', $actor->organisation_id)->whereIn('status', ['approved', 'rejected'])
-            ->where('user_id', '<>', $actor->id)->where('decided_at', '>=', CarbonImmutable::now()->subDays(7))->orderByDesc('decided_at')->orderByDesc('id')->limit(50)->get()
-            ->map(fn (LeaveRequest $r): array => [...$this->requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member',
+        return LeaveRequest::query()->with(['person.roles', 'type'])->where('organisation_id', $actor->organisation_id)->whereIn('status', ['approved', 'rejected'])
+            ->where('user_id', '<>', $actor->id)->where('decided_at', '>=', CarbonImmutable::now()->subDays(30))->orderByDesc('decided_at')->orderByDesc('id')->limit(50)->get()
+            ->map(fn (LeaveRequest $r): array => [...self::requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member', 'role' => $this->roleLabel($r->person),
                 'decidedOn' => CarbonImmutable::parse($r->decided_at)->setTimezone((string) ($zones[$r->branch_id] ?? 'UTC'))->format('D j M')])->values()->all();
     }
 
@@ -227,11 +232,11 @@ final class LeavePageService
             $days[] = ['date' => $date, 'day' => $d->day, 'weekday' => $d->format('D'), 'label' => $d->format('D j M'),
                 'holiday' => $holidays[$date] ?? null, 'working' => in_array($d->dayOfWeekIso, $working, true)];
         }
-        $requests = LeaveRequest::query()->with('person')->where('branch_id', $branch->id)->where('status', 'approved')
+        $requests = LeaveRequest::query()->with('person.roles')->where('branch_id', $branch->id)->where('status', 'approved')
             ->whereDate('start_date', '<=', $end->toDateString())->whereDate('end_date', '>=', $start->toDateString())->orderBy('start_date')->get();
         $rows = [];
         foreach ($requests as $r) {
-            $row = $rows[$r->user_id] ?? ['name' => $r->person->name ?? 'Staff member', 'cells' => []];
+            $row = $rows[$r->user_id] ?? ['name' => $r->person->name ?? 'Staff member', 'role' => $this->roleLabel($r->person), 'cells' => []];
             for ($d = CarbonImmutable::parse($r->start_date->toDateString()); $d->lessThanOrEqualTo(CarbonImmutable::parse($r->end_date->toDateString())); $d = $d->addDay()) {
                 $date = $d->toDateString();
                 if ($date < $start->toDateString() || $date > $end->toDateString() || isset($holidays[$date]) || ! in_array($d->dayOfWeekIso, $working, true)) {
@@ -265,7 +270,7 @@ final class LeavePageService
             'type' => (string) ($typeNames[$e->leave_type_id] ?? 'Leave'), 'year' => $e->year, 'days' => LeaveSupport::days($e->halves),
             'reason' => $kind === 'adjustment' ? (LeaveEntryService::ADJUSTMENT_REASONS[$e->reason_code ?? ''] ?? null) : null,
             'note' => $kind === 'adjustment' ? $e->note_encrypted : null, 'status' => $e->status,
-            'enteredBy' => (string) ($names[$e->entered_by_user_id] ?? 'Staff member'), 'canDecide' => $e->status === 'pending' && $e->entered_by_user_id !== $actor->id,
+            'enteredBy' => (string) ($names[$e->entered_by_user_id] ?? 'Staff member'), 'canDecide' => $e->status === 'pending' && LeaveEntryService::mayDecide($actor, $e),
             'lockVersion' => $e->lock_version];
         $entries = collect([
             ...LeaveOpening::query()->where('organisation_id', $actor->organisation_id)->where(fn ($q) => $q->where('status', 'pending')->orWhere('year', $year))->orderByDesc('id')->limit(100)->get()->map(fn ($e) => $entry($e, 'opening')),
@@ -354,7 +359,7 @@ final class LeavePageService
     }
 
     /** @return array<string, mixed> */
-    private function requestRow(LeaveRequest $r, string $typeName): array
+    public static function requestRow(LeaveRequest $r, string $typeName): array
     {
         $start = $r->start_date;
         $end = $r->end_date;

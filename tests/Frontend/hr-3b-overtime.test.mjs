@@ -10,18 +10,19 @@ const dir = 'resources/js/components/hr/attendance/';
 const files = {
     page: 'resources/js/pages/HR/Attendance.vue',
     ask: `${dir}OvertimeAskSheet.vue`,
-    tab: `${dir}OvertimeTab.vue`,
+    tab: `${dir}TimeRequests.vue`,
+    team: `${dir}TeamAttendance.vue`,
+    day: `${dir}AttendanceDayDialog.vue`,
     summary: `${dir}SummaryTab.vue`,
     settings: `${dir}OvertimeSettingsForm.vue`,
-    my: `${dir}MyOvertime.vue`,
 };
 const source = Object.fromEntries(
     Object.entries(files).map(([k, p]) => [k, read(p)]),
 );
 // The page's state and actions live in its composable (HR V2 Attendance), so the page source is both files.
 source.page += read('resources/js/composables/hr/useAttendancePage.ts');
-// The Overtime tab's state and actions live in a composable too (HR V2 Attendance PR 2).
-source.tab += read('resources/js/composables/hr/useOvertimeTab.ts');
+// The overtime decision's state and actions live in a composable too (HR V2 Attendance PR 2).
+source.tab += read('resources/js/composables/hr/useOvertimeDecision.ts');
 source.settings += read('resources/js/composables/hr/useOvertimeSettings.ts');
 const template = (key) => parse(source[key]).descriptor.template.content;
 
@@ -49,7 +50,9 @@ test('the Clock button stays the only primary on My attendance; overtime actions
     const askButtons = page
         .match(/<Button[\s\S]*?<\/Button>/g)
         .filter((b) => b.includes('Ask for overtime'));
-    assert.ok(askButtons.length >= 3);
+    // Owner, 29 Dec 2026: on the day's row and beside My corrections and overtime; HR asks from the day's pop-up.
+    assert.ok(askButtons.length >= 2);
+    assert.match(template('day'), /data-test="review-ask-overtime"/);
 
     for (const b of askButtons) {
         assert.match(b, /variant="outline"/);
@@ -62,14 +65,10 @@ test('the weekly hours line shows a warning chip, never red and never colour alo
     assert.match(page, /weekHours\.label\s*\}\}\s+this\s+week/);
     assert.match(page, /v-if="attendance\.my\.overtime\.weekHours\.chip"/);
     assert.match(
-        source.page,
-        /weekTone\(\s*attendance\.my\.overtime\.weekHours\s*\.level\s*,?\s*\)/,
+        page,
+        /:class="HR_CHIP\.amber"\s*>\{\{ attendance\.my\.overtime\.weekHours\.chip/,
     );
-    assert.match(
-        read(`${dir}types.ts`),
-        /level === 'none' \? 'neutral' : 'warning'/,
-    );
-    assert.doesNotMatch(source.page + source.tab + source.my, /tone="danger"/);
+    assert.doesNotMatch(source.page + source.tab, /tone="danger"/);
 });
 
 test('the ask sheet shows worked beside rostered, the day type, the most allowed minutes and the note warning', () => {
@@ -87,25 +86,27 @@ test('the ask sheet shows worked beside rostered, the day type, the most allowed
     );
 });
 
-test('each card has two outline buttons; the Approve dialog starts at the minutes asked and lowering them needs a reason', () => {
+test('one Approve a row and Reject in the pop-up; the Approve dialog starts at the minutes asked and lowering them needs a reason', () => {
     const tab = template('tab');
-    assert.doesNotMatch(tab, /open\(r, 'fewer'\)/);
-    assert.match(tab, /open\(r, 'approve'\)/);
-    assert.match(tab, /open\(r, 'reject'\)/);
+    assert.doesNotMatch(source.tab, /'fewer'/);
+    assert.match(tab, /act\('approve', r\)/);
+    assert.match(tab, /act\('reject', request\)/);
+    assert.match(source.tab, /open\(r, mode\)/);
     assert.match(source.tab, /minutes: String\(row\.minutesRequested\)/);
     assert.match(source.tab, /'Approve fewer minutes\?'/);
     assert.match(source.tab, /`Approve \$\{minutesValue\.value/);
     assert.match(source.tab, /dialog\.mode !== 'approve' \|\| fewer\.value/);
     assert.match(source.tab, /props\.options\.lowerReasons/);
     assert.match(tab, /Hours changed after approval/);
-    assert.match(tab, /r\.changedLabel/);
-    assert.match(tab, /data-test="overtime-summary"/);
-    assert.match(tab, /No overtime is waiting\./);
+    assert.match(tab, /request\.changedLabel/);
+    assert.match(template('team'), /data-test="overtime-summary"/);
+    assert.match(tab, /'Nothing is waiting\.'/);
 
+    // Rejecting and reversing are never a filled button.
     for (const b of tab
-        .match(/<Button[\s\S]*?<\/Button>/g)
-        .filter((x) => /Approve|Reject|Reverse/.test(x))) {
-        assert.match(b, /variant="outline"/);
+        .match(/<(?:Button|button)[\s\S]*?<\/(?:Button|button)>/g)
+        .filter((x) => /Reject|Reverse/.test(x))) {
+        assert.match(b, /variant="outline"|HR_LINK\.red/);
     }
 
     assert.match(source.tab, /CalendarX/);
@@ -116,7 +117,7 @@ test('the summary table right-aligns its figures and ends with a total row; empt
     assert.match(summary, /class="text-right tabular-nums"/);
     assert.match(summary, /data-test="summary-total"/);
     assert.match(summary, /Choose another branch or period\./);
-    assert.match(template('my'), /No overtime requests yet\./);
+    assert.match(template('tab'), /No requests yet\./);
 });
 
 test('the summary is on screen only, with a table from 1024 px and cards below', () => {
@@ -139,7 +140,7 @@ test('overtime settings tick no role by default and say no money is worked out',
         source.settings,
         /roles: \[\.\.\.\(props\.card\.current\?\.roles \?\? \[\]\)\]/,
     );
-    assert.match(template('settings'), /no money is worked out/);
+    assert.match(template('settings'), /no money is worked\s+out/);
     assert.match(
         template('settings'),
         /A warning only\. It never stops a clock-in or a/,
@@ -148,14 +149,18 @@ test('overtime settings tick no role by default and say no money is worked out',
 });
 
 test('phone targets are 44 px and the tabs keep their labels', () => {
-    for (const key of ['ask', 'tab', 'summary', 'settings', 'my']) {
+    for (const key of ['ask', 'tab', 'settings']) {
         assert.match(source[key], /min-h-11/, key);
     }
 
-    assert.match(source.page, /overtime: 'Overtime',/);
-    assert.match(source.page, /summary: 'Summary',/);
+    // Owner, 29 Dec 2026: one page. Overtime is under To decide and Decided, the summary under Week and Month.
+    for (const label of ['To decide', 'Decided']) {
+        assert.match(source.team, new RegExp(`label: '${label}'`));
+    }
+
+    assert.match(source.team, /\['Day', 'Week', 'Month'\]/);
     assert.match(
-        source.page,
-        /`Overtime \(\$\{props\.attendance\.overtimePendingCount\}\)`/,
+        source.team,
+        /props\.review\.pending\.length \+ props\.overtime\.pending\.length/,
     );
 });

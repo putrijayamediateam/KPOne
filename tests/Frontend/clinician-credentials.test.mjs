@@ -46,7 +46,7 @@ test('credentials have bounded linked inputs, manual verification and read-only 
     assert.match(credentials, /v-model="form.verified"/);
     assert.match(
         credentials.replace(/\s+/g, ' '),
-        /not an automated MMC or current APC validation/,
+        /Not an automated MMC or APC check/,
     );
 });
 
@@ -91,17 +91,15 @@ test('actual branch watcher preserves a validation dialog on same-branch respons
     const props = reactive({ branchId: 1 });
     const page = reactive({ props: { branchContext: { active: { id: 1 } } } });
     const open = ref(true);
-    const saved = ref(true);
     let cleared = 0;
     const stop = new Function(
         'watch',
         'props',
         'page',
         'open',
-        'saved',
         'clear',
         `return ${watcher}`,
-    )(watch, props, page, open, saved, () => {
+    )(watch, props, page, open, () => {
         cleared++;
     });
     page.props = { branchContext: { active: { id: 1 } } };
@@ -111,7 +109,6 @@ test('actual branch watcher preserves a validation dialog on same-branch respons
     page.props = { branchContext: { active: { id: 2 } } };
     await nextTick();
     assert.equal(open.value, false);
-    assert.equal(saved.value, false);
     assert.equal(cleared, 1);
     stop();
 });

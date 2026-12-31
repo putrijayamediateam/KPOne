@@ -58,22 +58,18 @@ test('selecting text does not open, and Ctrl or Cmd click opens a new tab', () =
     assert.deepEqual(calls.opened, ['/hr/records/2', '/hr/records/3']);
 });
 
-test('Staff files: phone cards and My payslips open from anywhere in the row; the name stays a link', () => {
+test('My payslips open from anywhere in the row; a person on Staff files is one whole link', () => {
     const records = read('resources/js/pages/HR/Records.vue').replace(
         /\s+/g,
         ' ',
     );
     assert.match(
         records,
-        /data-test="file-card" @click="openRow\(\$event, `\/hr\/records\/\$\{row\.id\}`\)"/,
-    );
-    assert.match(
-        records,
         /data-test="my-payslip" @click="openRow\(\$event, `\/hr\/payslips\/\$\{p\.id\}`\)"/,
     );
     assert.match(
-        records,
-        /v-for="row in shownRows" :key="row\.id" class="cursor-pointer/,
+        read('resources/js/components/hr/records/StaffFilesFrame.vue'),
+        /<Link\s+:href="`\/hr\/records\/\$\{row\.id\}`"/,
     );
 });
 

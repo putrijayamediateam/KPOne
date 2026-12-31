@@ -1,19 +1,9 @@
 import { router, useForm, usePage } from '@inertiajs/vue3';
-import {
-    computed,
-    nextTick,
-    onBeforeUnmount,
-    onMounted,
-    reactive,
-    ref,
-    useTemplateRef,
-    watch,
-} from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
+import type { CoverDay } from '@/composables/hr/useRosterPage';
 
 /**
- * The Leave page's state and actions for `pages/HR/Leave.vue`: every request, lock version and idempotency key. The
- * `tabStrip` template ref is read here through `useTemplateRef`, so the page names its tab strip's wrapper
- * `ref="tabStrip"`.
+ * The Leave page's state and actions for `pages/HR/Leave.vue`: every request, lock version and idempotency key.
  */
 export type Tab = 'my' | 'approvals' | 'calendar' | 'settings';
 export type Option = { value: string; label: string };
@@ -71,6 +61,7 @@ export type PendingRow = RequestRow & {
     warnings: string[];
     // G2b: unpaid leave whose month's payroll is already locked, for the monthly-paid.
     lockedMonth?: string | null;
+    sentAt: string;
     evidence: Evidence;
 };
 export type ApprovedRow = RequestRow & {
@@ -78,11 +69,71 @@ export type ApprovedRow = RequestRow & {
     role: string;
     // G2b: the locked payroll month that took this leave off pay, if any.
     takenInMonth?: string | null;
+    rosterBranch: string;
+    decidedOn: string | null;
     evidence: Evidence;
 };
 export type DecidedRow = RequestRow & {
     person: string;
+    role: string;
     decidedOn: string;
+};
+/** A row of the Leave requests table. Only a waiting one has warnings, a balance and a reason. */
+export type TeamRow =
+    | (PendingRow & { status: 'pending' })
+    | (ApprovedRow & { status: 'approved' })
+    | (DecidedRow & { status: 'rejected' });
+/** GET /hr/leave/requests/{id}/cover: counts per day, and who can take the shifts (for a roster planner). */
+export type LeaveCover = {
+    branchId: number;
+    days: {
+        date: string;
+        label: string;
+        hasRoster: boolean;
+        sameRole: number;
+        sameRoleAway: number;
+        left: number;
+    }[];
+    cover: CoverDay[];
+};
+export const leaveAhead = (row: TeamRow, today: string) =>
+    row.status !== 'rejected' && row.endDate >= today;
+/** "1 other CA is on leave on Mon 18 Jan", from the approved leave of the same role at the same branch. */
+export const leaveClash = (row: TeamRow, approved: ApprovedRow[]) => {
+    if (row.status !== 'pending' || !row.role) {
+        return '';
+    }
+
+    const away = approved.filter(
+        (r) =>
+            r.role === row.role &&
+            r.rosterBranch === row.rosterBranch &&
+            r.startDate <= row.endDate &&
+            r.endDate >= row.startDate,
+    );
+    const people = new Set(away.map((r) => r.person)).size;
+
+    if (people === 0) {
+        return '';
+    }
+
+    // One day in common is named.
+    const dates = away.flatMap((r) => [
+        r.startDate > row.startDate ? r.startDate : row.startDate,
+        r.endDate < row.endDate ? r.endDate : row.endDate,
+    ]);
+    const on =
+        new Set(dates).size === 1
+            ? new Date(`${dates[0]}T00:00:00`)
+                  .toLocaleDateString('en-GB', {
+                      weekday: 'short',
+                      day: 'numeric',
+                      month: 'short',
+                  })
+                  .replace(',', '')
+            : 'those days';
+
+    return `${people} other ${row.role} ${people === 1 ? 'is' : 'are'} on leave on ${on}`;
 };
 export type LeaveTypeOption = {
     id: number;
@@ -183,7 +234,11 @@ export type Calendar = {
         holiday: string | null;
         working: boolean;
     }[];
-    rows: { name: string; cells: Record<string, 'full' | 'half'> }[];
+    rows: {
+        name: string;
+        role: string;
+        cells: Record<string, 'full' | 'half'>;
+    }[];
 };
 
 type LeavePageProps = {
@@ -219,30 +274,6 @@ export function useLeavePage(props: LeavePageProps) {
         () => (page.props.errors ?? {}) as Record<string, string | undefined>,
     );
 
-    const tabLabels: Record<Tab, string> = {
-        my: 'My leave',
-        approvals: 'Approvals',
-        calendar: 'Team calendar',
-        settings: 'Settings',
-    };
-    const tabs = computed(() =>
-        props.leave.tabs.map((value) => ({
-            value,
-            label: tabLabels[value],
-            // Owner rule (8 Dec 2026): a pill's count is a solid blue badge, shown on 0 too.
-            count: value === 'approvals' ? props.leave.approvalCount : null,
-        })),
-    );
-    const statusTone: Record<
-        Status,
-        'warning' | 'success' | 'danger' | 'neutral'
-    > = {
-        pending: 'warning',
-        approved: 'success',
-        rejected: 'neutral',
-        cancelled: 'neutral',
-    };
-
     const visit = (params: Record<string, string | number | undefined>) =>
         router.get(
             '/hr/leave',
@@ -252,7 +283,11 @@ export function useLeavePage(props: LeavePageProps) {
                 year: props.leave.year,
                 ...params,
             },
-            { preserveScroll: true },
+            // The chosen list stays open while the calendar moves; HR Policies fills its forms again.
+            {
+                preserveScroll: true,
+                preserveState: props.leave.tab !== 'settings',
+            },
         );
     const branchOptions = computed(() =>
         props.leave.branches.map((b) => ({ value: b.id, label: b.name })),
@@ -273,56 +308,78 @@ export function useLeavePage(props: LeavePageProps) {
                 ?.split('=')[1] ?? '',
         );
 
-    // ---- Tabs (DD-30 pattern from the Queue board, #296) ----
-    const tabStrip = useTemplateRef<HTMLElement>('tabStrip');
-    const tabNav = () =>
-        tabStrip.value?.querySelector<HTMLElement>('[role="tablist"]') ?? null;
-    const moreTabsRight = ref(false);
-    const updateTabFade = () => {
-        const nav = tabNav();
+    // Requests and the team calendar are one page; the server goes back to the requests.
+    const postTab = () => (props.leave.tab === 'my' ? 'my' : 'approvals');
 
-        moreTabsRight.value =
-            nav !== null &&
-            nav.scrollWidth > nav.clientWidth + 1 &&
-            nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1;
-    };
-    /** Bring a part-hidden chosen tab fully into view, sideways only. */
-    const revealSelectedTab = async () => {
-        await nextTick();
-        const nav = tabNav();
-        const tab = nav?.querySelector<HTMLElement>('[aria-selected="true"]');
+    // ---- The team's requests: one list, one pop-up ----
+    const teamRows = computed<TeamRow[]>(() => {
+        const a = props.leave.approvals;
 
-        if (!nav || !tab) {
+        return a
+            ? ([
+                  ...a.pending,
+                  ...a.approved,
+                  ...a.decided.filter((r) => r.status === 'rejected'),
+              ] as TeamRow[])
+            : [];
+    });
+    const request = reactive({ open: false, id: '' });
+    const requestRow = computed(
+        () => teamRows.value.find((r) => r.publicId === request.id) ?? null,
+    );
+    const coverOpen = ref(false);
+    const cover = ref<LeaveCover | null>(null);
+    const coverError = ref('');
+    const loadCover = async (row: TeamRow) => {
+        request.id = row.publicId;
+        cover.value = null;
+        coverError.value = '';
+
+        if (!leaveAhead(row, '')) {
             return;
         }
 
-        const navBox = nav.getBoundingClientRect();
-        const tabBox = tab.getBoundingClientRect();
+        const response = await fetch(
+            `/hr/leave/requests/${row.publicId}/cover`,
+            {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+            },
+        ).catch(() => null);
+        const data = response?.ok
+            ? ((await response.json().catch(() => null)) as LeaveCover | null)
+            : null;
 
-        if (tabBox.left < navBox.left) {
-            nav.scrollLeft -= navBox.left - tabBox.left;
-        } else if (tabBox.right > navBox.right) {
-            nav.scrollLeft += tabBox.right - navBox.right;
+        // Another request was opened meanwhile.
+        if (request.id !== row.publicId) {
+            return;
         }
+
+        cover.value = data;
+        coverError.value = data
+            ? ''
+            : 'The roster could not be checked. Close this and open it again.';
     };
-    const selectLeaveTab = (tab: string) => visit({ tab });
-    let tabResizeObserver: ResizeObserver | undefined;
-    onMounted(() => {
-        const nav = tabNav();
-
-        nav?.addEventListener('scroll', updateTabFade, { passive: true });
-
-        if (nav && typeof ResizeObserver !== 'undefined') {
-            tabResizeObserver = new ResizeObserver(updateTabFade);
-            tabResizeObserver.observe(nav);
+    const openRequest = (row: TeamRow) => {
+        void loadCover(row);
+        request.open = true;
+    };
+    const openCover = (row: TeamRow) => {
+        if (request.id !== row.publicId || !cover.value) {
+            void loadCover(row);
         }
 
-        void revealSelectedTab().then(updateTabFade);
-    });
-    onBeforeUnmount(() => {
-        tabNav()?.removeEventListener('scroll', updateTabFade);
-        tabResizeObserver?.disconnect();
-    });
+        coverOpen.value = true;
+    };
+    // Decided: its pop-up closes, and the row moves to its new list.
+    watch(
+        () => [request.id, requestRow.value?.status] as const,
+        ([id, status], [before, was]) => {
+            if (id === before && status !== was) {
+                request.open = false;
+            }
+        },
+    );
 
     // ---- Apply ----
     const applyOpen = ref(false);
@@ -600,7 +657,7 @@ export function useLeavePage(props: LeavePageProps) {
         evidence.key = crypto.randomUUID();
         router.post(
             `/hr/leave/requests/${row.publicId}/evidence`,
-            { file, idempotency_key: evidence.key, tab: props.leave.tab },
+            { file, idempotency_key: evidence.key, tab: postTab() },
             {
                 forceFormData: true,
                 preserveScroll: true,
@@ -655,7 +712,7 @@ export function useLeavePage(props: LeavePageProps) {
                 expected_lock_version: file.lockVersion,
                 reason: removal.reason || undefined,
                 idempotency_key: removal.key,
-                tab: props.leave.tab,
+                tab: postTab(),
             },
             {
                 preserveScroll: true,
@@ -793,7 +850,7 @@ export function useLeavePage(props: LeavePageProps) {
                 evidence_seen:
                     action.kind === 'approve' ? action.evidenceSeen : undefined,
                 reason: action.reason || undefined,
-                tab: props.leave.tab,
+                tab: postTab(),
             },
             {
                 preserveScroll: true,
@@ -884,7 +941,6 @@ export function useLeavePage(props: LeavePageProps) {
     };
     const flagValue = (key: string) =>
         (typeForm as unknown as Record<string, boolean>)[key];
-    const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
 
     // ---- Settings: entitlements ----
     const balanceTypes = computed(
@@ -909,7 +965,7 @@ export function useLeavePage(props: LeavePageProps) {
         () => props.leave.settings?.entitlements.filter((e) => e.userId) ?? [],
     );
     const entitlementSaving = ref(false);
-    const saveEntitlements = () => {
+    const saveEntitlements = (done?: () => void) => {
         const rows = Object.entries(entitlementValues)
             .filter(([, days]) => days !== '' && days !== undefined)
             .map(([key, days]) => {
@@ -922,6 +978,7 @@ export function useLeavePage(props: LeavePageProps) {
             { year: props.leave.year, rows },
             {
                 preserveScroll: true,
+                onSuccess: () => done?.(),
                 onStart: () => (entitlementSaving.value = true),
                 onFinish: () => (entitlementSaving.value = false),
             },
@@ -932,7 +989,7 @@ export function useLeavePage(props: LeavePageProps) {
         leave_type_id: '' as string | number,
         days: '',
     });
-    const savePerson = () =>
+    const savePerson = (done?: () => void) =>
         personForm
             .transform((data) => ({
                 year: props.leave.year,
@@ -940,7 +997,10 @@ export function useLeavePage(props: LeavePageProps) {
             }))
             .put('/hr/leave/entitlements', {
                 preserveScroll: true,
-                onSuccess: () => personForm.reset(),
+                onSuccess: () => {
+                    personForm.reset();
+                    done?.();
+                },
             });
 
     // Year-end actions share one dialog.
@@ -1063,7 +1123,7 @@ export function useLeavePage(props: LeavePageProps) {
             { preserveScroll: true },
         );
     const holidayForm = useForm({ holiday_date: '', name: '' });
-    const addHoliday = () =>
+    const addHoliday = (done?: () => void) =>
         holidayForm
             .transform((data) => ({
                 ...data,
@@ -1072,7 +1132,10 @@ export function useLeavePage(props: LeavePageProps) {
             }))
             .post('/hr/leave/holidays', {
                 preserveScroll: true,
-                onSuccess: () => holidayForm.reset(),
+                onSuccess: () => {
+                    holidayForm.reset();
+                    done?.();
+                },
             });
     const removeHoliday = (id: number) =>
         router.delete(`/hr/leave/holidays/${id}`, {
@@ -1090,7 +1153,7 @@ export function useLeavePage(props: LeavePageProps) {
         reason_code: '',
         note: '',
     });
-    const saveEntry = () =>
+    const saveEntry = (done?: () => void) =>
         entryForm
             .transform((data) => ({
                 ...data,
@@ -1103,11 +1166,20 @@ export function useLeavePage(props: LeavePageProps) {
                     preserveScroll: true,
                     onSuccess: () => {
                         entryForm.reset();
+                        done?.();
                         entryKey.value = crypto.randomUUID();
                     },
                 },
             );
-    const decideEntry = (entry: Entry, decision: 'confirm' | 'reject') =>
+    const decideEntry = (
+        entry: Entry,
+        decision: 'confirm' | 'reject',
+        done: {
+            onSuccess?: () => void;
+            onError?: (errors: Record<string, string>) => void;
+            onFinish?: () => void;
+        } = {},
+    ) =>
         router.post(
             `/hr/leave/${entry.kind === 'opening' ? 'openings' : 'adjustments'}/${entry.publicId}/${decision}`,
             {
@@ -1115,7 +1187,7 @@ export function useLeavePage(props: LeavePageProps) {
                 year: props.leave.year,
                 idempotency_key: crypto.randomUUID(),
             },
-            { preserveScroll: true },
+            { preserveScroll: true, ...done },
         );
     const entryTone = {
         pending: 'warning',
@@ -1152,28 +1224,26 @@ export function useLeavePage(props: LeavePageProps) {
         (calendar.value?.days ?? [])
             .map((day) => ({
                 ...day,
-                people: (calendar.value?.rows ?? [])
-                    .filter((row) => row.cells[day.date])
-                    .map((row) =>
-                        row.cells[day.date] === 'half'
-                            ? `${row.name} (half day)`
-                            : row.name,
-                    ),
+                people: (calendar.value?.rows ?? []).filter(
+                    (row) => row.cells[day.date],
+                ),
             }))
             .filter((day) => day.people.length > 0 || day.holiday),
     );
 
     return {
         errors,
-        tabLabels,
-        tabs,
-        statusTone,
         visit,
         branchOptions,
         yearOptions,
-        tabStrip,
-        moreTabsRight,
-        selectLeaveTab,
+        teamRows,
+        request,
+        requestRow,
+        coverOpen,
+        cover,
+        coverError,
+        openRequest,
+        openCover,
         applyOpen,
         applyKey,
         applyForm,
@@ -1218,7 +1288,6 @@ export function useLeavePage(props: LeavePageProps) {
         flags,
         setFlag,
         flagValue,
-        yesNo,
         balanceTypes,
         entitlementValues,
         resetEntitlements,

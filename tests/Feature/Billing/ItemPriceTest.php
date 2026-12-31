@@ -29,6 +29,8 @@ class ItemPriceTest extends ClinicalTestCase
 
     protected function setUp(): void
     {
+        // The staff and branch must exist from the day the date tests travel to, whatever day the suite runs.
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-28 09:00', 'Asia/Kuala_Lumpur'));
         parent::setUp();
         $this->officer = $this->actor('panel_officer');
         $this->selectBranch($this->officer);

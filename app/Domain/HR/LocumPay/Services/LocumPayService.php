@@ -62,7 +62,7 @@ final class LocumPayService
     /** @param array<string, mixed> $input expected_lock_version, idempotency_key */
     public function confirmRate(User $actor, string $rateId, array $input): void
     {
-        $this->decideRate($actor, $rateId, $input, LocumPayPermissions::FINANCE, 'confirmed', null);
+        $this->decideRate($actor, $rateId, $input, LocumPayPermissions::DECIDE_RATE, 'confirmed', null);
     }
 
     /** @param array<string, mixed> $input reason, expected_lock_version, idempotency_key */
@@ -70,7 +70,7 @@ final class LocumPayService
     {
         $reason = in_array($input['reason'] ?? null, ['wrong_amount', 'wrong_kind', 'wrong_date', 'not_agreed', 'other'], true) ? (string) $input['reason']
             : throw ValidationException::withMessages(['reason' => 'Choose why the rate is not confirmed.']);
-        $this->decideRate($actor, $rateId, $input, LocumPayPermissions::FINANCE, 'rejected', $reason);
+        $this->decideRate($actor, $rateId, $input, LocumPayPermissions::DECIDE_RATE, 'rejected', $reason);
     }
 
     /** @param array<string, mixed> $input shift_id, reason, idempotency_key */
@@ -226,7 +226,11 @@ final class LocumPayService
             if ($rate->status !== 'waiting') {
                 throw ValidationException::withMessages(['rate' => 'This rate was already dealt with. Reload to see the latest version.']);
             }
-            if ($status !== 'withdrawn' && (int) $rate->entered_by_user_id === $actor->id) {
+            if ($status !== 'withdrawn' && LocumPayStatement::linkedUserId((int) $worker->id) === $actor->id) {
+                throw new AuthorizationException('Nobody confirms their own rate.');
+            }
+            // Owner, 28 Dec 2026: the HR Manager also confirms a rate they entered.
+            if ($status !== 'withdrawn' && (int) $rate->entered_by_user_id === $actor->id && ! $actor->hasRole('hr_manager')) {
                 throw new AuthorizationException('You entered this rate, so someone else confirms it.');
             }
             $now = now()->utc();

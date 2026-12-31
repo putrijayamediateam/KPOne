@@ -21,6 +21,7 @@ final class ShellMenu
         'today' => ['Home', 'home', [
             ['My day', ['/my-day']],
             ['Approvals', ['/approvals']],
+            ['My Employment', ['/clinician-credentials/me', '/hr/records?tab=payslips']],
         ]],
         // Clinic operation build (owner, 19-20 Dec 2026, from the prototype): Front desk and Consultation are one side-panel row
         // each; Front desk's pages are pill tabs on the pages themselves (FrontDeskTabs). The Dispensary board was the
@@ -47,13 +48,11 @@ final class ShellMenu
             ['Inventory', ['/inventory', '/inventory/update-stock', '/inventory/reorder-suggestions', '/inventory/purchase-requests', '/inventory/transfers', '/inventory/receiving', '/inventory/counts', '/inventory/setup', '/inventory/opening-import', '/inventory/readiness', '/inventory-services-settings/suppliers']],
             ['Reports', ['/inventory/dashboard', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health', '/inventory/activity']],
         ]],
+        // Owner, 28 Dec 2026 (from the HR prototype): three HR menus; a person's own HR pages are My Employment, under Home.
         'hr' => ['HR', 'users', [
-            ['Dashboard', ['/hr/dashboard']],
-            ['Time', ['/hr/roster', '/hr/open-shifts', '/hr/leave', '/hr/attendance']],
-            ['Pay', ['/hr/payroll', '/hr/locum-pay', '/hr/labour-cost', '/hr/claims']],
-            ['People', ['/hr/records', '/hr/credentials', '/clinician-credentials', '/clinician-credentials/me', '/hr/applications']],
-            ['Notices', ['/hr/memos', '/hr/sops', '/hr/letters', '/hr/messages']],
-            ['Conduct', ['/hr/incidents', '/hr/discipline', '/hr/appraisals']],
+            ['Time and Attendance', ['/hr/dashboard', '/hr/roster', '/hr/open-shifts', '/hr/leave', '/hr/attendance']],
+            ['Payroll and Claims', ['/hr/payroll', '/hr/locum-pay', '/hr/labour-cost', '/hr/claims', '/hr/ea-forms']],
+            ['Employee Management', ['/hr/records', '/hr/credentials', '/clinician-credentials', '/hr/training', '/hr/applications', '/hr/incidents', '/hr/discipline', '/hr/appraisals', '/hr/memos', '/hr/sops', '/hr/letters', '/hr/messages']],
         ]],
         // Owner, 28 Dec 2026 (Reports idea 1): two rows; Management overview and Sales targets are Insights tabs (InsightsTabs).
         'reports' => ['Reports', 'chart', [
@@ -63,6 +62,8 @@ final class ShellMenu
         'settings' => ['Settings', 'settings', [
             ['Clinic settings', ['/business-details', '/registration-settings', '/consultation-settings', '/consultation-settings/review', '/triage-guideline', '/medical-certificate-templates', '/inventory-services-settings/medicine-details', '/dispensary-settings', '/queue-display-settings', '/queue-display']],
             ['Staff and access', ['/staff', '/branches', '/access-control', '/audit-logs']],
+            // Owner, 28 Dec 2026: HR Policies sits here, not on the HR pages; a row for each part the person may change.
+            ['HR Policies', ['/hr/leave?tab=settings', '/hr/attendance?tab=settings', '/hr/roster?tab=minimums', '/hr/payroll?tab=settings', '/hr/payroll?tab=tables', '/hr/claims?tab=settings', '/hr/records?tab=settings', '/hr/credentials?tab=settings', '/hr/applications?tab=settings', '/hr/letters?tab=templates', '/hr/messages?tab=settings', '/hr/incidents?tab=types', '/hr/appraisals?tab=criteria']],
             ['Money setup', ['/payment-methods', '/billing-approval-limits']],
             ['Compliance', ['/clinic-compliance']],
             ['Check-in QR links', ['/public-checkin-links']],
@@ -75,6 +76,8 @@ final class ShellMenu
     /** PNL-MED-2: the Medicine lookup is a Panel claims tab with no menu row of its own. */
     // The Dispensing tab's pages (Returns to check, a dispensing case) belong to the Registration board's row.
     private const PAGE_MATCH = ['Panel' => ['/panel-medicines'], 'Billing' => ['/cash-closings/month'], 'Registration board' => ['/dispensary', '/follow-ups'],
+        // Staff reports are tabs beside Labour cost.
+        'Payroll and Claims' => ['/hr/reports'],
         // Owner, 28 Dec 2026: the Insights tabs, and the two pages Branch reports borrows, light Reports and not Home.
         'Insights' => ['/insights/sales', '/insights/in-clinic', '/insights/payments', '/insights/inventory', '/insights/patients'],
         'Branch reports' => ['/panel-invoices?via=reports', '/inventory/stock-value?via=reports']];
@@ -91,6 +94,23 @@ final class ShellMenu
             // Owner, 21 Dec 2026 (card A): the prototype's report pills.
             '/inventory/service-performance', '/inventory/expiry-risk', '/inventory/journal-summary'],
         'Product & service' => ['/catalogue/packages', '/clinical-services', '/medicines'],
+    ];
+
+    /** HR Policies: address => [title, permission], the parts and permissions of HrHubTabs. */
+    private const HR_POLICIES = [
+        '/hr/leave?tab=settings' => ['Leave policy', 'hr.leave.manage.organisation'],
+        '/hr/attendance?tab=settings' => ['Attendance policy', 'hr.attendance.review.organisation'],
+        '/hr/roster?tab=minimums' => ['Minimum staffing', 'hr.roster.manage.organisation'],
+        '/hr/payroll?tab=settings' => ['Payroll policy', 'hr.payroll.prepare.organisation'],
+        '/hr/payroll?tab=tables' => ['Statutory tables', 'hr.payroll.prepare.organisation'],
+        '/hr/claims?tab=settings' => ['Staff claims policy', 'hr.claims.manage.organisation'],
+        '/hr/records?tab=settings' => ['Staff files policy', 'hr.records.manage.organisation'],
+        '/hr/credentials?tab=settings' => ['Credential types', 'hr.credentials.manage.organisation'],
+        '/hr/applications?tab=settings' => ['Job applications policy', 'hr.applications.manage.organisation'],
+        '/hr/letters?tab=templates' => ['Letter templates', 'hr.letters.issue.organisation'],
+        '/hr/messages?tab=settings' => ['Message channels', 'hr.messages.manage.organisation'],
+        '/hr/incidents?tab=types' => ['Incident types', 'hr.incidents.manage.organisation'],
+        '/hr/appraisals?tab=criteria' => ['Appraisal criteria', 'hr.appraisal.manage.organisation'],
     ];
 
     public function __construct(private ClinicManagementNavigation $management, private BranchAccessService $branches) {}
@@ -139,10 +159,24 @@ final class ShellMenu
             $links[] = ['title' => 'Records', 'href' => '/inventory/activity'];
         }
 
+        // Owner, 29 Dec 2026: everyone has a visible way to their own payslips, the people who manage HR included.
+        if ($this->branches->activeBranch($actor) !== null && $actor->can('hr.records.view.own')) {
+            $links[] = ['title' => 'My payslips', 'href' => '/hr/records?tab=payslips'];
+        }
+
+        foreach (self::HR_POLICIES as $href => [$title, $permission]) {
+            if ($actor->can($permission)) {
+                $links[] = ['title' => $title, 'href' => $href];
+            }
+        }
+
         /** @var array<string, array<string, list<array{title: string, href: string}>>> $placed */
         $placed = [];
         foreach ($links as $link) {
             [$key, $hub] = $this->hubOf($link['href']) ?? ['settings', $link['title']];
+            if ($key === 'hr' && ! $this->managesHrPage($actor, $link['href'])) {
+                [$key, $hub] = ['today', 'My Employment'];
+            }
             if (! in_array($link['href'], array_column($placed[$key][$hub] ?? [], 'href'), true)) {
                 $placed[$key][$hub][] = $link;
             }
@@ -169,6 +203,19 @@ final class ShellMenu
         }
 
         return $areas;
+    }
+
+    /** HrHubTabs' rule: whoever holds an organisation permission of an HR page manages it; for anyone else it is their own. */
+    private function managesHrPage(User $actor, string $href): bool
+    {
+        $prefix = match ($href) {
+            '/hr/dashboard', '/hr/ea-forms', '/clinician-credentials' => null, // no "own" half: whoever sees the link manages it
+            '/hr/appraisals' => 'hr.appraisal.',
+            '/hr/training' => 'hr.records.manage.', // training records go with the staff files
+            default => 'hr.'.str_replace('-', '_', basename($href)).'.',
+        };
+
+        return $prefix === null || $actor->getAllPermissions()->contains(fn ($p): bool => str_starts_with($p->name, $prefix) && str_ends_with($p->name, '.organisation'));
     }
 
     /** @return array{0: string, 1: string}|null */

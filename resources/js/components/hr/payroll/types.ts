@@ -1,3 +1,6 @@
+import type { PayrollRunPageProps } from '@/composables/hr/usePayrollRunPage';
+import { myr } from '@/types/billing';
+
 // HR-7a payroll setup (HR-PLAN 14.6). Shared shapes and words for the page and its components.
 export type Option = { value: string; label: string };
 
@@ -15,6 +18,7 @@ export type Profile = {
     rateSen: number | null;
     schemes: string[];
     effectiveFrom: string;
+    changeReason: string | null;
     items: { name: string; amountSen: number | null }[];
     enteredBy: string;
     enteredAt: string;
@@ -150,6 +154,24 @@ export type RunRow = {
     lockedAt: string | null;
 };
 
+/** "Close <month>" on the Runs tab: one pay group's monthly run in five steps (owner, 28 Dec 2026). */
+export type CloseMonth = {
+    month: string;
+    monthLabel: string;
+    previous: { month: string; label: string; netSen: number | null };
+    next: { month: string; label: string } | null;
+    group: string | null;
+    groupName: string;
+    waiting: {
+        requests: number;
+        profiles: number;
+        noProfile: number;
+        profileNames: string[];
+        tables: number;
+    };
+    run: (PayrollRunPageProps['run'] & { lateCount: number }) | null;
+};
+
 /** HR-7c: a locked run on the Exports tab (the Director only in v1). */
 export type ExportRun = {
     id: string;
@@ -184,3 +206,21 @@ export const runWords: Record<RunStatus, string> = {
     approved: 'Approved',
     locked: 'Locked',
 };
+
+/** The chip of a run's status on the rebuilt Payroll pages. */
+export const runTone: Record<RunStatus, 'grey' | 'amber' | 'green'> = {
+    draft: 'grey',
+    sent: 'amber',
+    approved: 'green',
+    locked: 'green',
+};
+
+/** "− RM 379.50"; nothing is written before a plus. */
+export const signed = (sen: number): string =>
+    sen < 0 ? `− ${myr(-sen)}` : myr(sen);
+
+/** "RM 131.00 more than December". */
+export const difference = (sen: number, than: string): string =>
+    sen === 0
+        ? `Same as ${than}`
+        : `${myr(Math.abs(sen))} ${sen > 0 ? 'more' : 'less'} than ${than}`;

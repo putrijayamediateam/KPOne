@@ -7,6 +7,7 @@ use App\Domain\HR\Sops\Services\SopService;
 use App\Domain\HR\Sops\Services\SopsPageService;
 use App\Http\Controllers\Controller;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -22,7 +23,7 @@ class SopsController extends Controller
         return Inertia::render('HR/Sops', ['sops' => $pages->page($request->user(), $request->only(['tab']))]);
     }
 
-    public function publish(Request $request, SopService $sops): RedirectResponse
+    public function publish(Request $request, SopService $sops): RedirectResponse|JsonResponse
     {
         $back = route('hr.sops.index', ['tab' => 'manage']);
         $prepared = $this->prepared($request, $back);
@@ -30,7 +31,7 @@ class SopsController extends Controller
         return $this->run($request, $back, 'SOP published.', fn () => $sops->publish($request->user(), $prepared, $request->only(['title', 'roles', 'idempotency_key'])));
     }
 
-    public function replace(Request $request, SopService $sops, string $sop): RedirectResponse
+    public function replace(Request $request, SopService $sops, string $sop): RedirectResponse|JsonResponse
     {
         $back = route('hr.sops.index', ['tab' => 'manage']);
         $prepared = $this->prepared($request, $back);
@@ -39,13 +40,13 @@ class SopsController extends Controller
             $request->only(['title', 'roles', 'expected_lock_version', 'idempotency_key'])));
     }
 
-    public function withdraw(Request $request, SopService $sops, string $sop): RedirectResponse
+    public function withdraw(Request $request, SopService $sops, string $sop): RedirectResponse|JsonResponse
     {
         return $this->run($request, route('hr.sops.index', ['tab' => 'manage']), 'SOP withdrawn. Its acknowledgements are kept.',
             fn () => $sops->withdraw($request->user(), $sop, $request->only(['expected_lock_version', 'idempotency_key'])));
     }
 
-    public function acknowledge(Request $request, SopService $sops, string $version): RedirectResponse
+    public function acknowledge(Request $request, SopService $sops, string $version): RedirectResponse|JsonResponse
     {
         return $this->run($request, route('hr.sops.index', ['tab' => 'my']), 'Acknowledged.',
             fn () => $sops->acknowledge($request->user(), $version, $request->only(['idempotency_key'])));
@@ -90,7 +91,7 @@ class SopsController extends Controller
         }
     }
 
-    private function run(Request $request, string $back, string $message, callable $action): RedirectResponse
+    private function run(Request $request, string $back, string $message, callable $action): RedirectResponse|JsonResponse
     {
         try {
             $action();
@@ -99,6 +100,9 @@ class SopsController extends Controller
         } catch (AuthorizationException $e) {
             app(AuditRecorder::class)->record('authorization.denied', $request->user(), ['route' => $request->route()?->getName(), 'method' => $request->method()], $request->user());
             throw ValidationException::withMessages(['sop' => $e->getMessage() !== '' ? $e->getMessage() : 'You may not do this.'])->redirectTo($back);
+        }
+        if ($request->wantsJson()) { // the Inbox list, which stays on the page it is opened over
+            return response()->json(['done' => true]);
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 

@@ -7,22 +7,15 @@
 // itself, as Safari does not focus a button on a mouse click (Suresh).
 // Never closed while the file is being made: the request would carry on without its dialog.
 // A stalled connection must not hold the dialog for minutes with Cancel off (Suresh).
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { EmptyState, ErrorState } from '@/components/ui/state';
-import { StatusBadge } from '@/components/ui/status';
 import { useExportsTab } from '@/composables/hr/useExportsTab';
 import type { ExportsTabProps } from '@/composables/hr/useExportsTab';
+import { HR_CARD, HR_CHIP, HR_H2 } from '@/lib/hr-ui';
 import { myr } from '@/types/billing';
 
 defineProps<ExportsTabProps>();
@@ -37,24 +30,23 @@ const {
     returnFocus,
     download,
 } = useExportsTab();
+const ROW =
+    'flex flex-wrap items-center justify-between gap-3 border-t border-border/60 py-3';
 </script>
 
 <template>
-    <section aria-labelledby="exports-title" class="flex flex-col gap-4">
+    <section
+        aria-labelledby="exports-title"
+        :class="HR_CARD"
+        class="flex flex-col gap-3 p-[18px]"
+    >
         <div>
-            <h3 id="exports-title" class="text-base font-semibold">Exports</h3>
-            <p class="text-sm text-muted-foreground">
-                From locked runs only. Each download is recorded and no file is
-                kept in KPJaya. KPJaya makes no payment and files nothing.
-            </p>
-            <p class="text-sm text-muted-foreground">
-                Open the bank file in a spreadsheet as text, so account numbers
-                keep their leading zeros.
-            </p>
-            <p class="text-sm text-muted-foreground">
-                Each file comes as a password-protected zip. Keep it in the
-                clinic's locked folder, delete other copies once sent, and send
-                the password by a different way from the file.
+            <h2 id="exports-title" :class="HR_H2">
+                {{ single ? 'Files and payslips' : 'Files of locked runs' }}
+            </h2>
+            <p class="text-[13px] text-muted-foreground">
+                Each file is a password-protected zip, and each one taken out is
+                recorded.
             </p>
         </div>
 
@@ -69,17 +61,21 @@ const {
         <article
             v-for="run in runs"
             :key="run.id"
-            class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
+            class="flex flex-col gap-3"
+            :class="!single && 'border-t border-border/60 pt-3'"
             data-test="export-run"
         >
-            <div class="flex flex-wrap items-start justify-between gap-2">
+            <div
+                v-if="!single"
+                class="flex flex-wrap items-start justify-between gap-2"
+            >
                 <div class="min-w-0">
-                    <h4 class="font-semibold break-words">
+                    <h3 class="text-[14.5px] font-semibold break-words">
                         {{ run.group }} · {{ run.month
                         }}<template v-if="run.kind === 'adjustment'">
                             (adjustment)</template
                         >
-                    </h4>
+                    </h3>
                     <p class="text-sm text-muted-foreground tabular-nums">
                         {{ run.people }}
                         {{ run.people === 1 ? 'person' : 'people' }} · net
@@ -90,48 +86,79 @@ const {
                         >
                     </p>
                 </div>
-                <StatusBadge status="locked" label="Locked" tone="success" />
+                <span :class="HR_CHIP.green">Locked</span>
             </div>
 
-            <p
-                v-if="run.missingBank.length"
-                class="text-sm text-muted-foreground"
-                data-test="export-missing-bank"
+            <ul class="flex flex-col">
+                <li :class="ROW">
+                    <div class="min-w-0 flex-1 basis-56">
+                        <h4 class="font-semibold">Bank file</h4>
+                        <p class="text-[13px] text-muted-foreground">
+                            {{ run.people - run.missingBank.length }} of
+                            {{ run.people }} people · upload it at the bank to
+                            pay
+                        </p>
+                        <details
+                            v-if="run.missingBank.length"
+                            class="text-[13px] text-muted-foreground"
+                            data-test="export-missing-bank"
+                        >
+                            <summary
+                                class="w-fit cursor-pointer font-medium text-primary"
+                            >
+                                {{ run.missingBank.length }} not in it: pay them
+                                outside the file
+                            </summary>
+                            {{ run.missingBank.join(', ') }}. They had no
+                            confirmed bank details when the run was locked.
+                        </details>
+                    </div>
+                    <Button
+                        variant="outline"
+                        class="max-lg:min-h-11"
+                        :disabled="
+                            !!busy || run.missingBank.length === run.people
+                        "
+                        aria-label="Download bank file"
+                        data-test="export-bank"
+                        @click="ask(run, 'bank', $event.currentTarget)"
+                        >{{
+                            busy === `${run.id}:bank`
+                                ? 'Preparing…'
+                                : 'Download'
+                        }}</Button
+                    >
+                </li>
+                <li :class="ROW">
+                    <div class="min-w-0 flex-1 basis-56">
+                        <h4 class="font-semibold">Accountant summary</h4>
+                        <p class="text-[13px] text-muted-foreground">
+                            Everyone in this run
+                        </p>
+                    </div>
+                    <Button
+                        variant="outline"
+                        class="max-lg:min-h-11"
+                        :disabled="!!busy"
+                        aria-label="Download accountant summary"
+                        data-test="export-accountant"
+                        @click="ask(run, 'accountant', $event.currentTarget)"
+                        >{{
+                            busy === `${run.id}:accountant`
+                                ? 'Preparing…'
+                                : 'Download'
+                        }}</Button
+                    >
+                </li>
+            </ul>
+
+            <details
+                v-if="run.statutory.length"
+                class="border-t border-border/60 pt-3"
             >
-                Not in the bank file: {{ run.missingBank.join(', ') }}. They had
-                no confirmed bank details when the run was locked, so pay them
-                outside the file.
-            </p>
-
-            <div class="flex flex-wrap gap-2">
-                <Button
-                    variant="outline"
-                    class="max-lg:min-h-11"
-                    :disabled="!!busy || run.missingBank.length === run.people"
-                    data-test="export-bank"
-                    @click="ask(run, 'bank', $event.currentTarget)"
-                    >{{
-                        busy === `${run.id}:bank`
-                            ? 'Preparing…'
-                            : 'Download bank file'
-                    }}</Button
+                <summary
+                    class="cursor-pointer font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
-                <Button
-                    variant="outline"
-                    class="max-lg:min-h-11"
-                    :disabled="!!busy"
-                    data-test="export-accountant"
-                    @click="ask(run, 'accountant', $event.currentTarget)"
-                    >{{
-                        busy === `${run.id}:accountant`
-                            ? 'Preparing…'
-                            : 'Download accountant summary'
-                    }}</Button
-                >
-            </div>
-
-            <details v-if="run.statutory.length" class="rounded-lg border p-3">
-                <summary class="cursor-pointer text-sm font-medium">
                     Statutory summary for the portals
                 </summary>
                 <p class="mt-2 text-sm text-muted-foreground">
@@ -139,7 +166,7 @@ const {
                     hand. KPJaya files nothing.
                 </p>
                 <div class="mt-2 overflow-x-auto">
-                    <table class="w-full min-w-[28rem] text-sm">
+                    <table class="w-full text-[13px] whitespace-nowrap">
                         <thead>
                             <tr class="text-left">
                                 <th scope="col" class="py-1 pr-3 font-medium">
@@ -197,123 +224,121 @@ const {
             </details>
         </article>
 
-        <Dialog
+        <HrFormDialog
             :open="asking !== null"
+            title="Protect the file with a password"
+            description="KPJaya never keeps this password, so note it somewhere safe: without it the file cannot be opened."
+            :hero="{
+                label:
+                    asking?.kind === 'bank'
+                        ? 'Bank file'
+                        : 'Accountant summary',
+                value: asking?.run.month,
+                detail: asking?.run.group,
+            }"
+            width="sm:max-w-[520px]"
+            data-test="export-password"
+            :show-close-button="!busy"
             @update:open="(open: boolean) => !open && dismiss()"
+            @close-auto-focus="returnFocus"
         >
-            <DialogContent
-                class="sm:max-w-md"
-                data-test="export-password"
-                :show-close-button="!busy"
-                @close-auto-focus="returnFocus"
+            <form
+                id="export-password-form"
+                class="flex flex-col gap-3"
+                autocomplete="off"
+                @submit.prevent="download"
             >
-                <DialogHeader>
-                    <DialogTitle>Protect the file with a password</DialogTitle>
-                    <DialogDescription>
-                        {{
-                            asking?.kind === 'bank'
-                                ? 'Bank file'
-                                : 'Accountant summary'
-                        }}
-                        for {{ asking?.run.group }} · {{ asking?.run.month }}.
-                        KPJaya never keeps this password, so note it somewhere
-                        safe: without it the file cannot be opened.
-                    </DialogDescription>
-                </DialogHeader>
-                <form
-                    class="flex flex-col gap-3"
-                    autocomplete="off"
-                    @submit.prevent="download"
-                >
-                    <div class="flex flex-col gap-1">
-                        <Label for="export-file-password"
-                            >Password (at least
-                            {{ MIN_PASSWORD }} characters)</Label
-                        >
-                        <Input
-                            id="export-file-password"
-                            v-model="secret.password"
-                            :type="secret.show ? 'text' : 'password'"
-                            autocomplete="new-password"
-                            class="max-lg:min-h-11"
-                            :aria-invalid="
-                                secret.passwordError ? 'true' : undefined
-                            "
-                            aria-describedby="export-file-password-error"
-                            data-test="export-password-input"
-                        />
-                        <InputError
-                            id="export-file-password-error"
-                            :message="secret.passwordError"
-                        />
-                    </div>
-                    <div class="flex flex-col gap-1">
-                        <Label for="export-file-password-again"
-                            >Type the password again</Label
-                        >
-                        <Input
-                            id="export-file-password-again"
-                            v-model="secret.confirm"
-                            :type="secret.show ? 'text' : 'password'"
-                            autocomplete="new-password"
-                            class="max-lg:min-h-11"
-                            :aria-invalid="
-                                secret.confirmError ? 'true' : undefined
-                            "
-                            aria-describedby="export-file-password-again-error"
-                            data-test="export-password-again"
-                        />
-                        <InputError
-                            id="export-file-password-again-error"
-                            :message="secret.confirmError"
-                        />
-                    </div>
-                    <label class="flex min-h-11 items-center gap-2 text-sm">
-                        <input
-                            v-model="secret.show"
-                            type="checkbox"
-                            class="size-4"
-                        />
-                        Show password
-                    </label>
-                    <InputError
-                        id="export-file-error"
-                        :message="secret.error"
-                    />
-                    <div
-                        class="flex flex-col gap-1 text-xs text-muted-foreground"
+                <div class="flex flex-col gap-1">
+                    <Label for="export-file-password"
+                        >Password (at least
+                        {{ MIN_PASSWORD }} characters)</Label
                     >
-                        <p>
-                            Open it with 7-Zip or WinZip on Windows, or The
-                            Unarchiver on a Mac. The built-in zip opener cannot
-                            open protected files.
-                        </p>
-                        <p>
-                            Many bank portals take only the CSV. Unzip it before
-                            uploading.
-                        </p>
-                    </div>
-                    <DialogFooter class="gap-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="max-lg:min-h-11"
-                            :disabled="!!busy"
-                            @click="dismiss"
-                            >Cancel</Button
-                        >
-                        <Button
-                            type="submit"
-                            class="max-lg:min-h-11"
-                            :disabled="!!busy"
-                            data-test="export-password-download"
-                            >{{
-                                busy ? 'Preparing…' : 'Download protected file'
-                            }}</Button
-                        >
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+                    <Input
+                        id="export-file-password"
+                        v-model="secret.password"
+                        :type="secret.show ? 'text' : 'password'"
+                        autocomplete="new-password"
+                        class="max-lg:min-h-11"
+                        :aria-invalid="
+                            secret.passwordError ? 'true' : undefined
+                        "
+                        aria-describedby="export-file-password-error"
+                        data-test="export-password-input"
+                    />
+                    <InputError
+                        id="export-file-password-error"
+                        :message="secret.passwordError"
+                    />
+                </div>
+                <div class="flex flex-col gap-1">
+                    <Label for="export-file-password-again"
+                        >Type the password again</Label
+                    >
+                    <Input
+                        id="export-file-password-again"
+                        v-model="secret.confirm"
+                        :type="secret.show ? 'text' : 'password'"
+                        autocomplete="new-password"
+                        class="max-lg:min-h-11"
+                        :aria-invalid="secret.confirmError ? 'true' : undefined"
+                        aria-describedby="export-file-password-again-error"
+                        data-test="export-password-again"
+                    />
+                    <InputError
+                        id="export-file-password-again-error"
+                        :message="secret.confirmError"
+                    />
+                </div>
+                <label class="flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                        v-model="secret.show"
+                        type="checkbox"
+                        class="size-4"
+                    />
+                    Show password
+                </label>
+                <InputError id="export-file-error" :message="secret.error" />
+                <div class="flex flex-col gap-1 text-xs text-muted-foreground">
+                    <p>
+                        Open it with 7-Zip or WinZip on Windows, or The
+                        Unarchiver on a Mac. The built-in zip opener cannot open
+                        protected files.
+                    </p>
+                    <p>
+                        Many bank portals take only the CSV. Unzip it before
+                        uploading.
+                    </p>
+                    <p v-if="asking?.kind === 'bank'">
+                        Open the bank file in a spreadsheet as text, so account
+                        numbers keep their leading zeros.
+                    </p>
+                    <!-- prettier-ignore -->
+                    <p>
+                        Keep it in the clinic's locked folder, and send
+                        the password by a different way from the file.
+                    </p>
+                </div>
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="max-lg:min-h-11"
+                    :disabled="!!busy"
+                    @click="dismiss"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="export-password-form"
+                    class="max-lg:min-h-11"
+                    :disabled="!!busy"
+                    data-test="export-password-download"
+                    >{{
+                        busy ? 'Preparing…' : 'Download protected file'
+                    }}</Button
+                >
+            </template>
+        </HrFormDialog>
     </section>
 </template>

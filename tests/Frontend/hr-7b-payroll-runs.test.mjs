@@ -8,6 +8,9 @@ const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const files = {
     run: 'resources/js/pages/HR/PayrollRun.vue',
+    steps: 'resources/js/components/hr/payroll/MonthSteps.vue',
+    people: 'resources/js/components/hr/payroll/CheckPeople.vue',
+    pay: 'resources/js/components/hr/payroll/CheckPay.vue',
     tab: 'resources/js/components/hr/payroll/RunsTab.vue',
     page: 'resources/js/pages/HR/Payroll.vue',
 };
@@ -17,6 +20,7 @@ const composables = {
     tab: 'resources/js/composables/hr/useRunsTab.ts',
     page: 'resources/js/composables/hr/usePayrollPage.ts',
     run: 'resources/js/composables/hr/usePayrollRunPage.ts',
+    steps: 'resources/js/composables/hr/usePayrollRunPage.ts',
 };
 const source = Object.fromEntries(
     Object.entries(files).map(([k, p]) => [
@@ -40,26 +44,32 @@ test('the run page and the Runs tab compile', () => {
 
 test('the run page carries the accountant line and shows money only with myr()', () => {
     assert.match(template('run'), /<AccountantNote \/>/);
-    assert.match(source.run, /import \{ myr \} from '@\/types\/billing';/);
+
+    for (const key of ['steps', 'people', 'pay']) {
+        assert.match(source[key], /import \{ myr \} from '@\/types\/billing';/);
+        assert.doesNotMatch(source[key], /toFixed\(|\/ 100\b|parseFloat\(/);
+    }
+
     assert.doesNotMatch(source.run, /toFixed\(|\/ 100\b|parseFloat\(/);
     assert.doesNotMatch(source.tab, /toFixed\(|\/ 100\b|parseFloat\(/);
 });
 
-test('the run table keeps the person in view from 1024 px, with cards below it', () => {
+test('each person is a card that opens as a whole, with one stop for the keyboard (owner pick B, 29 Dec 2026)', () => {
+    assert.match(template('people'), /data-test="run-person"/);
+    assert.match(template('people'), /after:absolute after:inset-0/);
     assert.match(
-        template('run'),
-        /class="hidden overflow-x-auto[^"]*lg:block"/,
+        template('people'),
+        /:aria-label="`Check pay of \$\{p\.name\}`"/,
     );
-    assert.match(template('run'), /scope="row"\s+class="sticky left-0/);
-    assert.match(template('run'), /:aria-label="`Lines for \$\{p\.name\}`"/);
-    assert.match(template('run'), /max-lg:min-h-11/);
+    assert.match(template('people'), /max-lg:min-h-11/);
 });
 
 test('each step is a confirmed POST and Lock run asks first', () => {
     assert.match(source.run, /router\.post\(/);
-    assert.match(source.run, /OperationalConfirmDialog/);
+    assert.match(source.steps, /OperationalConfirmDialog/);
     assert.match(source.run, /label: 'Lock run'/);
-    assert.match(source.run, /You then lock it to finish\./);
+    assert.match(source.run, /label: 'Approve and lock'/);
+    assert.match(source.run, /After this nothing in it changes/);
     assert.match(source.run, /idempotency_key/);
     assert.match(source.run, /expected_lock_version/);
     assert.doesNotMatch(source.run, /\bfetch\(|axios/);
@@ -82,8 +92,8 @@ test('no page in this slice sends messages or exports anything', () => {
 });
 
 test('the only approver left sees why the draft steps are off, and Prepare run too', () => {
-    assert.match(template('run'), /v-if="run\.draftRefusal"/);
-    assert.match(source.run, /\|\| !!run\.draftRefusal/);
+    assert.match(source.steps, /draftRefusal \?\? props\.run\.sendRefusal/);
+    assert.match(template('steps'), /\|\| !!run\.draftRefusal/);
     assert.match(template('tab'), /\{\{ prepareRefusal \}\}/);
     assert.match(
         template('tab'),
@@ -93,12 +103,13 @@ test('the only approver left sees why the draft steps are off, and Prepare run t
 
 test('Lock run is the primary step and never red (Daniel)', () => {
     const lock =
-        template('run').match(/<Button[^>]*data-test="run-lock"[^>]*>/s)?.[0] ??
-        '';
+        template('steps').match(
+            /<Button[^>]*data-test="run-lock"[^>]*>/s,
+        )?.[0] ?? '';
     assert.ok(lock, 'Lock run button');
     assert.doesNotMatch(lock, /variant=|destructive/);
     assert.match(
-        template('run'),
-        /'Employee contributions',\s*p\.totals\.employee/,
+        source.run,
+        /key: 'employee', label: 'Employee contributions'/,
     );
 });

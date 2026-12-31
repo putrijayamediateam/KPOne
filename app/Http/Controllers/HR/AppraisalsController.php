@@ -18,7 +18,13 @@ class AppraisalsController extends Controller
 {
     public function index(Request $request, AppraisalsPageService $pages): Response
     {
-        return Inertia::render('HR/Appraisals', ['appraisals' => $pages->page($request->user(), $request->only(['tab', 'cycle']))]);
+        try {
+            $props = $pages->page($request->user(), $request->only(['tab', 'cycle', 'open']));
+        } catch (AuthorizationException) {
+            $this->denied($request);
+        }
+
+        return Inertia::render('HR/Appraisals', ['appraisals' => $props]);
     }
 
     public function show(Request $request, AppraisalsPageService $pages, string $appraisal): Response
@@ -58,20 +64,26 @@ class AppraisalsController extends Controller
     {
         $send = $request->boolean('send');
 
-        return $this->run($request, route('hr.appraisals.show', $appraisal), $send ? 'Appraisal sent. The staff member can read it now.' : 'Draft saved.',
+        return $this->run($request, $this->back($request, $appraisal), $send ? 'Appraisal sent. The staff member can read it now.' : 'Draft saved.',
             fn () => $appraisals->saveRatings($request->user(), $appraisal, $request->only(['ratings', 'expected_lock_version', 'idempotency_key']), $send));
     }
 
     public function comment(Request $request, AppraisalService $appraisals, string $appraisal): RedirectResponse
     {
-        return $this->run($request, route('hr.appraisals.show', $appraisal), 'Your comment is recorded.',
+        return $this->run($request, $this->back($request, $appraisal), 'Your comment is recorded.',
             fn () => $appraisals->comment($request->user(), $appraisal, $request->only(['comment', 'expected_lock_version', 'idempotency_key'])));
     }
 
     public function signOff(Request $request, AppraisalService $appraisals, string $appraisal): RedirectResponse
     {
-        return $this->run($request, route('hr.appraisals.show', $appraisal), 'Appraisal signed off. It no longer changes.',
+        return $this->run($request, $this->back($request, $appraisal), 'Appraisal signed off. It no longer changes.',
             fn () => $appraisals->signOff($request->user(), $appraisal, $request->only(['expected_lock_version', 'idempotency_key'])));
+    }
+
+    /** The list with this appraisal open in its pop-up, on the tab and cycle it was opened from. */
+    private function back(Request $request, string $appraisal): string
+    {
+        return route('hr.appraisals.index', array_filter(['tab' => $request->input('tab'), 'cycle' => $request->input('cycle'), 'open' => $appraisal], 'is_string'));
     }
 
     private function denied(Request $request): never
