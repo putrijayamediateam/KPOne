@@ -32,6 +32,7 @@ let red = 0;
 let leaving = false;
 let mounted = true;
 let observer: ResizeObserver | undefined;
+let cardObserver: ResizeObserver | undefined;
 const pointer = { x: -999, y: -999 };
 
 const colours = () =>
@@ -258,11 +259,18 @@ onMounted(async () => {
         observer = new ResizeObserver(fit);
         observer.observe(canvas.value);
     }
+
+    // On a small screen the card is centred, so a taller card (an error line) moves the time too.
+    if (observer && props.card) {
+        cardObserver = new ResizeObserver(() => !wide && fit());
+        cardObserver.observe(props.card);
+    }
 });
 
 onBeforeUnmount(() => {
     mounted = false;
     observer?.disconnect();
+    cardObserver?.disconnect();
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', lift);
     document.documentElement.removeEventListener('pointerleave', away);

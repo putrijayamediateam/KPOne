@@ -103,7 +103,7 @@ onBeforeUnmount(() => {
 <template>
     <div
         ref="root"
-        class="relative flex min-h-svh flex-col items-center bg-background px-4 pt-20 pb-8 text-foreground sm:justify-center lg:py-5"
+        class="relative flex min-h-svh flex-col items-center justify-center bg-background px-4 pt-20 pb-8 text-foreground lg:py-5"
     >
         <PillClock ref="clock" :time="time" :card="card" :slot-el="clockSlot" />
         <div
