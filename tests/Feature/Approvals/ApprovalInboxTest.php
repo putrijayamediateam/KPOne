@@ -63,11 +63,11 @@ final class ApprovalInboxTest extends ClinicalTestCase
     public function test_access_is_never_cached_a_role_without_the_permission_sees_nothing(): void
     {
         $this->proposeMerge();
-        $doctor = $this->actor('resident_doctor');
-        $this->selectBranch($doctor);
-        $this->assertSame(['sops_to_read', 'memos_to_read'], array_map(fn ($s) => $s->key(), app(ApprovalSources::class)->visibleTo($doctor, $this->branch))); // APPR-1d step 0, owner approved 2026-11-22
-        $this->assertSame([], array_values(array_filter(app(ApprovalSources::class)->visibleTo($doctor, $this->branch), fn ($s) => $s->kind() === ApprovalSource::APPROVAL)));
-        $this->actingAs($doctor)->getJson(route('approvals.count'))->assertOk()->assertJson(['showNumber' => false, 'total' => 0, 'areas' => []]);
+        $viewer = $this->actor('marketing');
+        $this->selectBranch($viewer);
+        $this->assertSame(['sops_to_read', 'memos_to_read'], array_map(fn ($s) => $s->key(), app(ApprovalSources::class)->visibleTo($viewer, $this->branch))); // APPR-1d step 0, owner approved 2026-11-22
+        $this->assertSame([], array_values(array_filter(app(ApprovalSources::class)->visibleTo($viewer, $this->branch), fn ($s) => $s->kind() === ApprovalSource::APPROVAL)));
+        $this->actingAs($viewer)->getJson(route('approvals.count'))->assertOk()->assertJson(['showNumber' => false, 'total' => 0, 'areas' => []]);
     }
 
     public function test_the_count_endpoint_is_refused_to_the_tv_account(): void
@@ -96,7 +96,7 @@ final class ApprovalInboxTest extends ClinicalTestCase
         $this->actingAs($supervisor)->get(route('approvals.index'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Approvals/Index')->where('sections.0.kind', 'approval')->where('sections.0.areas.0.sources.0.count', 1));
         $this->assertContains('/approvals', array_column(app(AccountMenuLinks::class)->for($supervisor)['links'], 'href'));
-        foreach (['resident_doctor', 'queue_display'] as $role) {
+        foreach (['marketing', 'queue_display'] as $role) {
             $user = $this->actor($role);
             $this->selectBranch($user);
             $this->actingAs($user)->get(route('approvals.index'))->assertForbidden();

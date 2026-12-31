@@ -110,7 +110,7 @@ final class HandCostPageService
         return intdiv($sen, 100).'.'.str_pad((string) ($sen % 100), 2, '0', STR_PAD_LEFT);
     }
 
-    private static function perUnit(int $sen, int $quantity): string
+    public static function perUnit(int $sen, int $quantity): string
     {
         $scaled = intdiv($sen * 100000 + intdiv($quantity, 2), $quantity);
 

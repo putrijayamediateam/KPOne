@@ -25,7 +25,8 @@ final class ApprovalInbox
     public function __construct(private ApprovalSources $sources, private BranchAccessService $branches) {}
 
     /**
-     * The number, for the account button and the menu rows. `showNumber` is true only for people who hold at least one
+     * The number, for the account button and the menu rows: the approvals only, so it always equals the list on the Approvals page
+     * (what there is to read waits in the Inbox). `showNumber` is true only for people who hold at least one
      * approval decide permission; everyone else sees their "to read" tasks on My day instead.
      *
      * @return array{showNumber: bool, total: int, areas: list<array{area: string, kind: string, count: int}>}
@@ -41,7 +42,7 @@ final class ApprovalInbox
             if ($count < 1) {
                 continue;
             }
-            $total += $count;
+            $total += $source->kind() === ApprovalSource::APPROVAL ? $count : 0;
             $slot = $source->kind().'|'.$source->area();
             $areas[$slot] ??= ['area' => $source->area(), 'kind' => $source->kind(), 'count' => 0];
             $areas[$slot]['count'] += $count;
@@ -61,7 +62,7 @@ final class ApprovalInbox
     {
         $branch = $this->branches->activeBranch($actor);
         $now = CarbonImmutable::now('UTC');
-        $counts = $this->counts($actor, $branch);
+        $counts = $this->counts($actor, $branch, fresh: true);
         $sections = [];
         foreach ([ApprovalSource::APPROVAL, ApprovalSource::TASK] as $kind) {
             $areas = [];
@@ -87,6 +88,26 @@ final class ApprovalInbox
         }
 
         return ['branch' => $branch === null ? null : ['id' => $branch->id, 'name' => $branch->name], 'sections' => $sections, 'otherBranches' => $this->otherBranches($actor, $branch)];
+    }
+
+    /**
+     * Every request this person may decide now, with its details, oldest first (the Approvals page, owner, 31 Dec 2026).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function requests(User $actor): array
+    {
+        $branch = $this->branches->activeBranch($actor);
+        $now = CarbonImmutable::now('UTC');
+        $requests = [];
+        foreach ($this->sources->visibleTo($actor, $branch) as $source) {
+            if ($source instanceof ListsRequests) {
+                array_push($requests, ...$source->requests($actor, $branch));
+            }
+        }
+        usort($requests, fn (ApprovalRequest $a, ApprovalRequest $b): int => $a->since <=> $b->since);
+
+        return array_map(fn (ApprovalRequest $request): array => $request->toArray($now), $requests);
     }
 
     /**
@@ -117,12 +138,12 @@ final class ApprovalInbox
         Cache::put($key, ((int) Cache::get($key, 1)) + 1, 86400 * 7);
     }
 
-    /** @return array<string, int> raw count per visible source key */
-    private function counts(User $actor, ?Branch $branch): array
+    /** @return array<string, int> raw count per visible source key; counted again (and kept) for a page that lists them */
+    private function counts(User $actor, ?Branch $branch, bool $fresh = false): array
     {
         $key = 'approvals:'.$actor->id.':'.((int) Cache::get('approvals:v:'.$actor->id, 1)).':'.($branch === null ? 0 : $branch->id);
         /** @var array<string, int> $cached */
-        $cached = Cache::get($key, []);
+        $cached = $fresh ? [] : Cache::get($key, []);
         $changed = false;
         foreach ($this->sources->visibleTo($actor, $branch) as $source) {
             if (! array_key_exists($source->key(), $cached)) {

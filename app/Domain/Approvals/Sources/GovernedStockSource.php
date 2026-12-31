@@ -3,7 +3,8 @@
 namespace App\Domain\Approvals\Sources;
 
 use App\Domain\Approvals\ApprovalItem;
-use App\Domain\Approvals\ApprovalSource;
+use App\Domain\Approvals\ApprovalRequest;
+use App\Domain\Approvals\ListsRequests;
 use App\Domain\Organisation\Inventory\Services\GovernedStockService;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
@@ -16,8 +17,10 @@ use Illuminate\Support\Facades\DB;
  * `GovernedStockService::act()`'s own: the approver is not the proposer, a counter or recounter (of the case or of the case it
  * reverses) and has not reported a difference on it. The two kinds have their own page, so there is one source for each.
  */
-abstract class GovernedStockSource implements ApprovalSource
+abstract class GovernedStockSource implements ListsRequests
 {
+    use BuildsRequests;
+
     /** @return list<string> the case kinds this source lists */
     abstract protected function kinds(): array;
 
@@ -83,5 +86,39 @@ abstract class GovernedStockSource implements ApprovalSource
     public function items(User $actor, ?Branch $branch, int $limit): array
     {
         return [];
+    }
+
+    public function requests(User $actor, ?Branch $branch): array
+    {
+        if ($branch === null) {
+            return [];
+        }
+        $rows = $this->waitingFor($actor, $branch)->join('inventory_skus as s', 's.id', '=', 'c.inventory_sku_id')->join('inventory_items as i', 'i.id', '=', 's.inventory_item_id')
+            ->join('inventory_batches as b', 'b.id', '=', 'c.inventory_batch_id')->join('inventory_locations as l', 'l.id', '=', 'c.inventory_location_id')
+            ->orderBy('a.created_at')->orderBy('c.id')
+            ->get(['c.id', 'c.kind', 'c.reason', 'c.base_unit', 'c.expected_quantity', 'c.quantity', 'c.disposal_reference', 'c.proposer_user_id', 'a.quantity as counted', 'a.actor_user_id', 'a.lock_version', 'a.created_at',
+                'b.batch_number', 'b.expiry_date', 'l.name as location', self::itemName()]);
+        $name = self::people($actor, $rows->pluck('proposer_user_id')->merge($rows->pluck('actor_user_id')));
+
+        return array_values($rows->map(function (\stdClass $r) use ($branch, $name): ApprovalRequest {
+            $unit = (string) $r->base_unit;
+            $count = $r->kind === 'count';
+            $gap = $count ? round((float) $r->counted - (float) $r->expected_quantity, 3) : 0.0;
+            $quantity = $count ? self::quantity(abs($gap)).($gap < 0 ? ' missing' : ' extra') : self::quantity($r->quantity, $unit);
+            $reason = ['expired' => 'Expired', 'damaged' => 'Damaged', 'contaminated' => 'Contaminated'][$r->reason] ?? 'Other';
+            $where = [['Batch', (string) $r->batch_number], ...($r->expiry_date === null ? [] : [['Expiry date', self::day($r->expiry_date)]]), ['Location', (string) $r->location]];
+            $body = ['expected_branch_id' => $branch->id, 'lock_version' => (int) $r->lock_version];
+
+            return new ApprovalRequest('stock-'.$r->id, $count ? 'Stock count' : ($r->kind === 'reversal' ? 'Undo write-off' : 'Write-off'), 'Stock', (string) $r->item,
+                $count ? 'Counted '.self::quantity($r->counted).', expected '.self::quantity($r->expected_quantity) : $quantity.($r->kind === 'reversal' ? ' back into stock' : ', '.lcfirst($reason)), $branch->name, self::at($r->created_at), $quantity,
+                $count ? [['Expected', self::quantity($r->expected_quantity, $unit)], ['Counted', self::quantity($r->counted, $unit)], ...$where, ['Counted by', $name($r->actor_user_id)]]
+                    : array_values(array_filter([...$where, $r->kind === 'reversal' ? null : ['Reason', $reason], $r->disposal_reference ? ['Disposal reference', (string) $r->disposal_reference] : null, ['Asked by', $name($r->proposer_user_id)]])),
+                ['label' => $count ? 'Stock take' : 'Write-offs', 'href' => $this->href()],
+                self::send('Approve', route('inventory.governed.act', [$r->id, 'approved'], false), $body, [], 'retry_key'),
+                self::send('Send back', route('inventory.governed.act', [$r->id, 'returned'], false), $body, [
+                    self::choice(['wrong_quantity' => 'Wrong quantity', 'wrong_batch_or_location' => 'Wrong batch or location', 'wrong_reason' => 'Wrong reason', 'not_needed' => 'Not needed', 'other' => 'Other'], 'Reason', 'return_reason'),
+                    self::otherNote('return_note', 'return_reason'),
+                ], 'retry_key'), $count ? [$quantity] : []);
+        })->all());
     }
 }
